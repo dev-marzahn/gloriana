@@ -20,9 +20,8 @@ in the manifest.
 
 The version is `gloriana.version` in `gradle.properties`, used by every app. It follows epoch semantic versioning: the
 first number is EPOCH × 100 + MAJOR, then MINOR and PATCH, so epoch 1, major 0, minor 1 is `100.1.0`. The
-version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. A release is tagged
-`v<version>`; the tag starts `release.yml`, which checks it against `gloriana.version` and requires that commit to have
-a passing `nightly.yml` run.
+version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. Tag the release `v<version>`.
+The [release workflow](#ci) checks the tag against `gloriana.version`.
 
 Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Each APK's version code is the version code
 times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3), so every ABI of one release can be
@@ -68,21 +67,20 @@ Where the JanitorAI import fixtures come from is in
 
 ## Build
 
-Every module's build is a few lines on top of the convention plugins in `build-logic`: `gloriana.kmp-library`,
-`gloriana.android-app`, `gloriana.kotlin-jvm`, `gloriana.compose`, `gloriana.koin`, `gloriana.serialization`,
-`gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned JetBrains Runtime
-`jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
+Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multiplatform, Android and JVM builds,
+detekt, copy-paste detection (CPD), Android Lint and test tiers. Keep Gloriana-specific settings in the `gloriana.*`
+plugins in `build-logic`: `gloriana.android-app` (release signing, ABI splits and device-test timeout/watchdog),
+`gloriana.device-tests` (library device-test timeout, failure reporting and stall watchdog), `gloriana.compose`,
+`gloriana.koin`, `gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned
+JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
 `~/.gradle/gloriana-jbr/` on first configuration so fresh checkouts build with the configuration cache on),
-`gloriana.detekt` and `gloriana.detekt-core` (detekt without the project's own rules, for `detektRules` itself),
-`gloriana.no-http-logging` (see [Logs, keys and chats](#logs-keys-and-chats)), `gloriana.benchmark` (kotlinx-benchmark,
-for `sharedLogic`) and `gloriana.test-tiers-root` (the root project's `fastCheck`, which adds `build-logic`'s own
-`check`). They hold the shared settings once: the SDK levels, the JVM level, warnings as errors, JUnit Platform for
-every JVM test, lint and detekt.
+`gloriana.detekt` (adds the project's own rules from `detektRules`), `gloriana.no-http-logging` (see
+[Logs, keys and chats](#logs-keys-and-chats)), `gloriana.benchmark` (kotlinx-benchmark, for `sharedLogic`) and
+`gloriana.test-jvm` (caps parallel test forks using `BUILD_SLOT_CPUS`).
 
-Every target compiles to Java 11 and, off Android, against Java 11's class library (`-Xjdk-release`, `release`), so
-desktop and shared code can't use a JDK method newer than Java 11. That alone doesn't keep shared code within what
-Android 8 offers: some Java 11 methods (`List.of`, `String.isBlank`) need a newer Android. Lint's `NewApi` check on
-the Android target catches those.
+All targets compile to Java 17 bytecode. In common and Android code, use APIs available on Android 8 (API 26).
+A method can compile against the JDK but fail on an older phone. The shared `NewApi` rule in detekt flags calls
+such as `java.time.Duration.toSecondsPart()`, which needs API 31.
 
 Tests in `sharedLogic` and `sharedUI` go in `jvmTest`: the modules have no Android host tests, so a `commonTest` would
 run on the JVM only and make the Android plugin warn.
@@ -120,8 +118,8 @@ code 1. The file is `library.db`:
 
 - Android: the app's files directory, `/data/data/dev.marzahn.gloriana/files/library.db`
   (`dev.marzahn.gloriana.debug` for the debug build).
-- Desktop: the per-OS application-data directory, in `Gloriana`, or `Gloriana Debug` for the debuggable build, so a
-  test run never touches a real library: `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows,
+- Desktop: `Gloriana` for release builds or `Gloriana Debug` for debug runs, under the OS application-data
+  directory: `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows,
   `$XDG_DATA_HOME` (or `~/.local/share`) on Linux.
 
 Files a row points to (avatars, a Character Card's assets) are in `assets/<first two hex digits>/<SHA-256>` beside
@@ -363,9 +361,13 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
 
 ## Versions
 
-Pin library versions in `gradle/libs.versions.toml`. Before updating Kotlin, check support in the Koin compiler
+Use the shared `conventions` catalog for dependencies it covers, including Kotlin and Compose. Keep the catalog
+and plugin versions in sync in `settings.gradle.kts` and `build-logic/settings.gradle.kts`. For Gloriana's own
+dependencies, use `libs` (`gradle/libs.versions.toml`). Before updating Kotlin, check support in the Koin compiler
 plugin. Check detekt against the Compose rules, Material 3 against Compose Multiplatform and `androidx-sqlite`
 against Room.
+
+For dependency updates, `renovate.json` extends the shared Renovate preset `github>dev-marzahn/conventions`.
 
 Gradle's own JVM uses a 4 GB heap and 1 GB Metaspace (`gradle.properties`): Android, KSP and multiplatform compilations
 run out of memory at Gradle's defaults (512 MB heap, 384 MB Metaspace). A user-home `gradle.properties` overrides this
@@ -373,22 +375,26 @@ locally, while CI and fresh checkouts rely on the repo setting.
 
 ## Checks
 
-```sh
-./gradlew check
-```
+Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers).
+For the PR checks with just the fast tier, run `./gradlew fastCheck`. Both commands run the shared typed detekt
+rules, `checkNoHttpLogging`, the Konsist architecture tests (`:sharedLogic:archTest`) and `:build-logic:check`.
+Typed detekt needs the Android app's release compilation even in `fastCheck`.
 
-It compiles every module for every target and runs every unit test (`build-logic`'s included), Android lint on every
-Android module, and detekt on every module. Warnings are errors in the Kotlin compiler, lint and detekt.
+**Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
+Neither `check` nor `fastCheck` runs Lint.
 
 - detekt runs its default rules plus the Compose rules, from `config/detekt/detekt.yml`. That file lists only where the
   project differs: `FunctionNaming` skips `@Composable` functions, which are named in PascalCase; Material 2 is
   refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and `@Database` classes,
   `logicTesting` and the test source sets the file lists; and a `CompositionLocal` must be on the file's allowlist.
+  Existing detekt findings are recorded per module and source set in `<module>/detekt-baseline-*.xml`.
+- Copy-paste detection (CPD) runs from the shared conventions as part of `check` and `fastCheck`, with per-module
+  baselines in `<module>/config/cpd/baseline.txt`.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
-  `config/config.yml`. `HardcodedUiText` fails on a string literal passed as UI text: `Text`, `BasicText`, the
-  `contentDescription` of `Icon`, `Image` or any named argument or assignment, a desktop `Notification`, and an Android
-  notification's title, text, ticker, big text, summary or action title. Test sources, `sharedLogic` and `stubHost` are
-  out of its scope. `RawColor` fails on a colour literal: `Color(0x…)`, `Color` or `Color.hsv`/`hsl`/`rgb`/`argb`
+  `config/config.yml`. `HardcodedUiText` checks selected UI text expressions, including `Text` and `BasicText`
+  arguments, `contentDescription` values and notification titles. It flags literals containing letters after
+  stripping recognised format specifiers. Test sources, `sharedLogic` and `stubHost` are out of its scope.
+  `RawColor` fails on a colour literal: `Color(0x…)`, `Color` or `Color.hsv`/`hsl`/`rgb`/`argb`
   from numbers, or a named hue such as `Color.Red`; `Color.Black`, `Color.White` and `Color.Transparent` pass.
   `RawFontSize` fails on a raw `sp` size: `16.sp` or `TextUnit(…, TextUnitType.Sp)`. `RawAnimationDuration` fails on a
   timed animation: `tween`, `keyframes`, or `snap` with a delay. Each finding names the theme token to use instead:
@@ -402,19 +408,20 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
   they share with desktop, and the app. It skips the desktop target and test sources.
 
 Start with the narrowest task that covers your change, such as `./gradlew :sharedUI:jvmTest --tests '*TopLevelScreenTest'`
-or `./gradlew :desktopApp:detekt`. Run `./gradlew check` before you push. `./gradlew fastCheck` runs the PR tier: it
-compiles every module for every target (only the debug build of `androidApp`; the app builds in [CI](#ci) compile the
-release), and runs detekt, `checkNoHttpLogging`, `:sharedLogic:archTest`, `build-logic`'s `check` and the fast JVM
-tests, without Android lint. `./gradlew heavyTest` runs only the heavy tier, and `./gradlew check` runs Android lint
-and both test tiers. The Konsist architecture rules run in `:sharedLogic:archTest` (part of `check` and `fastCheck`),
-so `:sharedLogic:jvmTest` reruns only on `sharedLogic`'s own inputs.
+or `./gradlew :desktopApp:detekt`. Use `./gradlew heavyTest` for the heavy tier alone. The Konsist architecture rules
+run in `:sharedLogic:archTest` (part of `check` and `fastCheck`), so `:sharedLogic:jvmTest` reruns only on
+`sharedLogic`'s own inputs.
 
 Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). The JVM conventions cap parallel test forks at
 half that budget, rounded up. `jvmJcefTest` uses one fork.
 
-The instrumented tests run only locally, with an emulator or device attached:
-`./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.
-Run them when your change touches what they cover.
+To run the instrumented tests for `androidApp`, `sharedLogic` and `sharedUI`, connect an Android device or
+start an emulator, then run `./gradlew deviceTest` from the repo root. Each device test carries a 90-second
+`AndroidJUnitRunner` timeout (`timeout_msec=90000`), and `build-logic` adds a 10-minute stall watchdog that dumps
+device state and fails a hung device-test task, plus failure reporting in the build log.
+
+The nightly and release workflows run the device tests on emulators. Both workflows fail before publication
+if a device test or heavy JVM test fails or Android Lint reports an error.
 
 ### Test tiers
 
@@ -439,33 +446,29 @@ JVM test in both tiers.
 
 ## CI
 
-GitHub Actions uses the shared `.github/actions/setup` action.
+GitHub Actions uses the shared `.github/actions/setup` action and runs the workflows in `.github/workflows`:
 
 | Workflow | Trigger outside packaging PRs | Checks and output |
 | --- | --- | --- |
-| `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison and `fastCheck`; skipped tests in the run summary |
-| `canary.yml` | Push to `main` | Package and publish the `canary` prerelease without waiting for nightly |
-| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android lint and packaging for the `nightly` prerelease; skip a green commit with its tag, prerelease and downloads intact |
-| `release.yml` | Tag matching `v[0-9]*.[0-9]*.[0-9]*` | Verify the version and green nightly, rebuild and publish the versioned release |
+| `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison, `fastCheck` (with skipped tests in the run summary) and the shared conventions drift check |
+| `canary.yml` | Push to `main` | Package and publish the rolling `canary` prerelease without waiting for nightly |
+| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, emulator device tests and packaging for the rolling `nightly` prerelease |
+| `release.yml` | Tag matching `v[0-9]*.[0-9]*.[0-9]*` | Verify `gloriana.version`, run or reuse the publication checks, rebuild and publish the versioned release |
 
-**Packaging PRs** also run the workflows whose `pull_request.paths` match. Canary, nightly and release each
-match their own workflow file, `package-apps.yml`, `.github/actions/setup/**`, `.github/scripts/**` and either
-app's `build.gradle.kts`. Release also matches `publish-release.yml` and `cliff.toml`. Matching workflows run
-CI script tests and unsigned packaging without publishing. A nightly match adds heavy tests and Android lint
-before merge.
+If a nightly passed on the same commit, the scheduled nightly skips it and the release workflow reuses that
+result instead of rerunning the checks. To rebuild the same commit, run the nightly manually on `main`.
 
-Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. The Android
-job runs `:androidApp:assembleRelease` to build the release APKs. The Linux packaging job smoke-tests the AppImage
-under `xvfb`. Canary and nightly call two shared
-workflows from `dev-marzahn/conventions`: `prerelease-version.yml` works out the version (`100.2.0+12.fa9720c`), and
-`publish-prerelease.yml` replaces the channel's tag and prerelease, titled with the channel and the version without its
-commit (`Canary 100.2.0+12`). Both are pinned to a conventions release tag in their `uses:` lines; to update it, change
-the tag in every `dev-marzahn/conventions` line of `canary.yml` and `nightly.yml` together. To retry publication,
-rerun the whole workflow. Publishing requires a packaging check in the same run attempt that the build is at or
-ahead of the channel tag, so an older retry cannot roll back a newer build. Notes show changes since the previous
-build and since the last stable tag, made with git-cliff from the repo's `cliff.toml`, as stable releases are. Only
-`release.yml` calls `publish-release.yml`.
+**Packaging PRs** also run the workflows whose `pull_request.paths` match. Matching workflows run CI script tests and
+unsigned packaging without publishing; a `nightly.yml` match also runs heavy tests, Android Lint and device tests before
+merge.
 
-The `build` job in `build.yml` is the required check on `main`.
+Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. The Android job runs
+`:androidApp:assembleRelease` to build the release APKs, and the Linux packaging job smoke-tests the AppImage under
+`xvfb`. To retry a rolling prerelease, rerun the whole workflow. Publication needs a fresh packaging check in the same
+run attempt that the commit is at or ahead of the channel tag, so a retry can't roll back a later build. Release notes
+are generated with git-cliff from `cliff.toml`.
 
-Every third-party action is pinned to a full commit SHA; Dependabot proposes the updates.
+When updating the shared workflows from `dev-marzahn/conventions`, check the `uses:` pins in all four workflows.
+
+The `build` job in `build.yml` is the required check on `main`. Every third-party action is pinned to a full commit
+SHA; Renovate proposes dependency and action updates via `renovate.json`.

@@ -221,8 +221,13 @@ private class SnapshotPublication(initial: SnapshotUiState) {
       return
     }
     try {
-      val outcome = ticket?.awaitOrCancel(ready is SnapshotUiState.Ready) ?: RevealOutcome.Publish
-      if (outcome != RevealOutcome.Superseded) published = ready
+      if (ticket == null) {
+        published = ready
+      } else {
+        ticket.awaitOrCancel(ready is SnapshotUiState.Ready) { outcome ->
+          if (outcome != RevealOutcome.Superseded) published = ready
+        }
+      }
     } finally {
       ticket?.cancel()
     }
@@ -280,7 +285,7 @@ private suspend fun loadSnapshotState(
       val next = SnapshotUiState.Ready(variant, result.bitmap, height)
       if (next.readyToReplace(previous, visibleBand, environment, renderer, cache)) next else SnapshotUiState.Failed
     }
-    SnapshotResult.Failed -> SnapshotUiState.Failed
+    is SnapshotResult.Failed -> SnapshotUiState.Failed
     SnapshotResult.Unavailable -> SnapshotUiState.Unavailable
   }
 }

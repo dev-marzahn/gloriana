@@ -49,6 +49,7 @@ import dev.marzahn.gloriana.ui.components.PanelHeading
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
+import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.lists.ReorderHandle
 import dev.marzahn.gloriana.ui.lists.ReorderNews
 import dev.marzahn.gloriana.ui.lists.RowLift
@@ -244,7 +245,7 @@ private fun ReplacementsPanel(page: RegexSetPageState.Shown, editing: RegexSetEd
               rows = reorder.rows,
               onOpen = { editing.onOpenReplacement(script.id) },
               onToggle = { on -> editing.onIntent(RegexSetIntent.Edit(RegexSetEdit.SetScriptOn(script.id, on))) },
-              modifier = reorder.places.row(script.id)
+              modifier = Modifier.trackRow(reorder.places, script.id)
                 .zIndex(if (lifted) 1f else 0f)
                 .graphicsLayer { translationY = lift.translation(script.id) },
             )

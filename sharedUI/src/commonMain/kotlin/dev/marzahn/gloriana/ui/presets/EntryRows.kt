@@ -82,6 +82,7 @@ internal fun EntryRow(
   entry: PresetEntry,
   indented: Boolean,
   actions: EntriesActions,
+  modifier: Modifier = Modifier,
   handleModifier: Modifier = Modifier,
   movesModifier: Modifier = Modifier,
 ) {
@@ -91,7 +92,7 @@ internal fun EntryRow(
   val tone = if (entry.enabled) colors.text else colors.textSubtle
   val lineTone = if (entry.enabled) colors.textMuted else colors.textSubtle
   Row(
-    Modifier
+    modifier
       .fillMaxWidth()
       .heightIn(min = entryRowHeight)
       .tappable(GlorianaTheme.shapes.control) { actions.onOpenEntry(entry.id) }
@@ -135,13 +136,14 @@ internal fun GroupRow(
   folded: Boolean,
   onFold: () -> Unit,
   actions: EntriesActions,
+  modifier: Modifier = Modifier,
   handleModifier: Modifier = Modifier,
   movesModifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
-  Column(Modifier.fillMaxWidth().background(colors.surface2)) {
+  Column(modifier.fillMaxWidth().background(colors.surface2)) {
     Row(
       Modifier
         .fillMaxWidth()

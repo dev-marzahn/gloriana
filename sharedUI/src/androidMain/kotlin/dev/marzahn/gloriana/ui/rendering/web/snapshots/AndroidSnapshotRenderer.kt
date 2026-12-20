@@ -1,14 +1,15 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import android.webkit.WebView
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.live.PageExtent
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import dev.marzahn.gloriana.ui.rendering.web.useRenderer
 import kotlinx.coroutines.CancellationException
@@ -25,31 +26,47 @@ import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+internal sealed interface PageRead {
+  data class Value(val text: String?) : PageRead
+
+  data object TimedOut : PageRead
+}
+
 internal class PageReader(private val view: WebView) {
   private val enabled = view.settings.javaScriptEnabled
   private var pending = 0
 
+  suspend fun read(script: String): String? = when (val result = readResult(script)) {
+    is PageRead.Value -> result.text
+    PageRead.TimedOut -> null
+  }
+
   @SuppressLint("SetJavaScriptEnabled")
-  suspend fun read(script: String): String? {
+  suspend fun readResult(script: String, timeout: Duration = VISUAL_STATE_TIMEOUT): PageRead {
     if (!enabled && pending == 0) view.settings.javaScriptEnabled = true
     pending++
-    val raw = try {
-      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
-        suspendCancellableCoroutine<String?> { continuation ->
-          view.evaluateJavascript(script) { value ->
-            if (continuation.isActive) continuation.resume(value)
-          }
-        }
-      }
+    return try {
+      withTimeoutOrNull(timeout) {
+        PageRead.Value(
+          decodeJsString(
+            suspendCancellableCoroutine<String?> { continuation ->
+              view.evaluateJavascript(script) { value ->
+                if (continuation.isActive) continuation.resume(value)
+              }
+            },
+          ),
+        )
+      } ?: PageRead.TimedOut
     } finally {
       pending--
       if (!enabled && pending == 0) view.settings.javaScriptEnabled = false
     }
-    return try {
-      raw?.let { JSONTokener(it).nextValue() as? String }
-    } catch (_: JSONException) {
-      null
-    }
+  }
+
+  private fun decodeJsString(raw: String?): String? = try {
+    raw?.let { JSONTokener(it).nextValue() as? String }
+  } catch (_: JSONException) {
+    null
   }
 }
 
@@ -57,10 +74,18 @@ private const val INITIAL_LAYOUT_HEIGHT_PX = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val VISUAL_STATE_TIMEOUT: Duration = 2.seconds
 
-class AndroidSnapshotRenderer(
+class AndroidSnapshotRenderer internal constructor(
   private val pool: WebRendererPool<AndroidWebRenderer>,
   private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+  private val linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+  private val waitForVisualState: suspend (WebView, Duration) -> Boolean,
 ) : SnapshotRenderer {
+  constructor(
+    pool: WebRendererPool<AndroidWebRenderer>,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+  ) : this(pool, mainDispatcher, linkEvalTimeout, WebView::awaitVisualState)
+
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
     pool.useRenderer(dark = request.environment.theme.dark) { renderer ->
@@ -68,8 +93,8 @@ class AndroidSnapshotRenderer(
     }
   } catch (cancelled: CancellationException) {
     throw cancelled
-  } catch (_: Throwable) {
-    SnapshotResult.Failed
+  } catch (failure: Throwable) {
+    SnapshotResult.Failed.from(failure)
   }
 
   private suspend fun renderOnRenderer(
@@ -85,19 +110,15 @@ class AndroidSnapshotRenderer(
       javaScriptRequested = request.javaScriptRequested,
       timeout = SNAPSHOT_LOAD_TIMEOUT,
     )
-    if (!loaded) return@withContext SnapshotResult.Failed
+    if (!loaded) return@withContext failed("Timed out waiting for document load")
 
-    webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
-    val fallbackHeightPx = ceil(request.environment.fontSizeCssPx * request.environment.density).toInt()
-    val contentHeight = SnapshotHeightSettler.settleContentHeight(
-      contentHeightCss = webView::getContentHeight,
-      nextFrame = { webView.awaitVisualState(VISUAL_STATE_TIMEOUT) },
-      density = request.environment.density,
-      fallbackHeightPx = fallbackHeightPx,
-    )
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for initial visual state")
+    }
+    val contentHeight = measureContentHeight(webView, request.environment)
     val contentHeightPx = contentHeight.px
     if (request.offsetYPx >= contentHeightPx) {
-      return@withContext SnapshotResult.Failed
+      return@withContext failed("Offset ${request.offsetYPx} past content height $contentHeightPx")
     }
     val remainingHeightPx = contentHeightPx - request.offsetYPx
     val maxForOffsetPx = if (request.offsetYPx == 0) {
@@ -107,16 +128,27 @@ class AndroidSnapshotRenderer(
     }
     val snapshotHeightPx = minOf(maxForOffsetPx, remainingHeightPx)
     layoutWebView(webView, widthPx, snapshotHeightPx)
+    if (request.offsetYPx > 0 && !waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for offset visual state")
+    }
     webView.scrollTo(0, request.offsetYPx)
     webView.invalidate()
-    webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for scrolled visual state")
+    }
 
-    val bitmap = Bitmap.createBitmap(widthPx, snapshotHeightPx, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(widthPx, snapshotHeightPx)
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
-    val raw = PageReader(webView).read(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
-    val targets = SnapshotLinkRects.parseLines(raw, request.environment.density)
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for drawn visual state")
+    }
+    val linkRead = PageReader(webView).readResult(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT, linkEvalTimeout)
+    if (linkRead !is PageRead.Value) {
+      return@withContext failed("Link extraction failed")
+    }
+    val targets = SnapshotLinkRects.parseLines(linkRead.text, request.environment.density)
 
     SnapshotResult.Ready(
       SnapshotBitmap(
@@ -130,6 +162,20 @@ class AndroidSnapshotRenderer(
         probeLimitReached = targets.probeLimitReached,
         heightMeasured = contentHeight.measured,
       ),
+    )
+  }
+
+  private suspend fun measureContentHeight(webView: WebView, environment: SnapshotEnvironment): ContentHeight {
+    val extentPx = PageExtent.devicePx(PageReader(webView).read(PageExtent.READ), environment.density)
+    if (extentPx != null) {
+      return ContentHeight(maxOf(extentPx, 1), measured = true)
+    }
+    val fallbackHeightPx = ceil(environment.fontSizeCssPx * environment.density).toInt()
+    return SnapshotHeightSettler.settleContentHeight(
+      contentHeightCss = webView::getContentHeight,
+      nextFrame = { waitForVisualState(webView, VISUAL_STATE_TIMEOUT) },
+      density = environment.density,
+      fallbackHeightPx = fallbackHeightPx,
     )
   }
 
@@ -166,3 +212,5 @@ internal suspend fun WebView.awaitVisualState(timeout: Duration): Boolean {
     }
   } ?: false
 }
+
+private fun failed(reason: String): SnapshotResult.Failed = SnapshotResult.Failed(reason)

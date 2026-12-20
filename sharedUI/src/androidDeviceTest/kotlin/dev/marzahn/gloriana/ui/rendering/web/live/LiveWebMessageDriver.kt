@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -36,11 +37,14 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.components.WindowFocusHost
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.web.LiveWebViewEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.awaitVisualState
+import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
+import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
@@ -78,7 +82,9 @@ internal class LiveWebMessageDriver(
   private val env: LiveWebViewEnvironment,
 ) {
   private val height = MutableStateFlow(0)
-  private val shownHeights = mutableListOf<Int>()
+  private val shownHeights = mutableListOf<HeightSample>()
+  private var recordedSpatialEasing: CssEasing? = null
+  val spatialEasing: CssEasing get() = checkNotNull(recordedSpatialEasing) { "No live page rendered yet" }
   private val delegate = AndroidSnapshotRenderer(env.pool)
   private val drawnHeight = MutableStateFlow(0)
   private val renderer = object : SnapshotRenderer {
@@ -91,20 +97,30 @@ internal class LiveWebMessageDriver(
     markup: String,
     javaScript: JavaScriptPolicy,
     coordinator: LiveWebCoordinator,
+    reducedMotion: Boolean? = null,
     container: @Composable (@Composable () -> Unit) -> Unit = { message -> ScrollingColumn(message) },
   ): Int {
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     compose.setContent {
-      GlorianaTheme(WidthClass.of(400.dp)) {
-        val states = rememberLocalBlockStates()
-        container {
-          WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
-            height.value = it
-            shownHeights += it
+      GlorianaTheme(
+        WidthClass.of(400.dp),
+        reducedMotion = reducedMotion ?: dev.marzahn.gloriana.ui.theme.rememberReducedMotion(),
+      ) {
+        recordedSpatialEasing = SectionMotion.of(GlorianaTheme.motion).spatial
+        WindowFocusHost { hostModifier ->
+          androidx.compose.foundation.layout.Box(hostModifier) {
+            val states = rememberLocalBlockStates()
+            container {
+              WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
+                height.value = it
+                shownHeights += HeightSample(it, SystemClock.uptimeMillis())
+              }
+            }
           }
         }
       }
     }
+    compose.waitUntil(WAIT_MS) { compose.activity.hasWindowFocus() }
     awaitHeight { it > 0 && it == drawnHeight.value }
     val snapshotHeight = messageHeight
     compose.onNode(hasClickAction() and hasTestTag("page")).performSemanticsAction(SemanticsActions.OnClick)
@@ -119,10 +135,10 @@ internal class LiveWebMessageDriver(
     compose.waitForIdle()
   }
 
-  fun heightsWhile(action: () -> Unit): List<Int> {
+  fun heightSamplesWhile(action: () -> Unit): List<HeightSample> {
     compose.runOnIdle {
       shownHeights.clear()
-      shownHeights += height.value
+      shownHeights += HeightSample(height.value, SystemClock.uptimeMillis())
     }
     action()
     return compose.runOnIdle { shownHeights.toList() }
@@ -184,10 +200,13 @@ internal class LiveWebMessageDriver(
   fun pressEnterOnSummary() {
     val page = livePage
     compose.runOnUiThread { page.requestFocus() }
+    awaitView { it?.focused == true }
     runBlocking(Dispatchers.Main) {
-      val reader = PageReader(page)
-      reader.read("document.querySelector('summary').focus()")
-      assertEquals("SUMMARY", reader.read("document.activeElement.tagName"))
+      val focused = PageReader(page).read(
+        "(() => { const s = document.querySelector('summary'); s.focus();" +
+          " return document.activeElement ? document.activeElement.tagName : null; })()",
+      )
+      assertEquals("SUMMARY", focused)
     }
     compose.runOnUiThread {
       val frame = page.parent as View
@@ -201,13 +220,15 @@ internal class LiveWebMessageDriver(
     compose.onNodeWithContentDescription(label).performTouchInput { click() }
   }
 
-  fun tapLiveSummary(at: SummaryTap = SummaryTap.OnTheRow) {
+  fun tapLiveSummary(at: SummaryTap = SummaryTap.OnTheRow): Long {
     val page = compose.runOnUiThread {
       checkNotNull(findWebView(compose.activity.window.decorView)?.takeIf { it.isShown }) { "No live page shown" }
     }
     val summary = page.summaryInWindow(at)
     val message = compose.onNodeWithTag(MESSAGE_TAG).fetchSemanticsNode().positionInWindow
+    val tapAtMs = SystemClock.uptimeMillis()
     compose.onNodeWithTag(MESSAGE_TAG).performTouchInput { click(summary - message) }
+    return tapAtMs
   }
 
   val messageHeight: Int get() = compose.onNodeWithTag("page").fetchSemanticsNode().size.height

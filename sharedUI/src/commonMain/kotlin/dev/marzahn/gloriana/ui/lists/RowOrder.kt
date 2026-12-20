@@ -66,27 +66,27 @@ internal fun FollowArrangedOrder(rows: RowOrder) {
 }
 
 @Composable
-internal fun <K> liftedLook(lift: RowLift<K>, key: K): Modifier {
+internal fun <K> Modifier.liftedLook(lift: RowLift<K>, key: K): Modifier {
   val raised by animateFloatAsState(if (lift.lifted == key) 1f else 0f, GlorianaTheme.motion.fade { fast })
   val elevated = GlorianaTheme.shadows.overlay
   val shape = GlorianaTheme.shapes.control
-  return Modifier
+  return this
     .lookShadow(elevated.copy(elevation = elevated.elevation * raised), shape)
     .background(GlorianaTheme.colors.raised.copy(alpha = raised), shape)
 }
 
 internal fun <K> RowLift<K>.followsFinger(key: K): Boolean = (lifted == key && !byKeys) || settling == key
 
-internal fun <K> RowLift<K>.fingerPlacement(key: K): Modifier =
-  Modifier.zIndex(1f).graphicsLayer { translationY = translation(key) }
+internal fun <K> Modifier.fingerPlacement(lift: RowLift<K>, key: K): Modifier =
+  zIndex(1f).graphicsLayer { translationY = lift.translation(key) }
 
 @Composable
-internal fun LazyItemScope.reorderRow(rows: RowOrder, id: Uuid): Modifier {
+internal fun Modifier.reorderRow(scope: LazyItemScope, rows: RowOrder, id: Uuid): Modifier {
   val lift = rows.lift
   val actions = moveActions(rows, id)
-  val placement = if (lift.followsFinger(id)) lift.fingerPlacement(id) else listMotion()
+  val placement = if (lift.followsFinger(id)) fingerPlacement(lift, id) else listMotion(scope)
   return placement
-    .then(liftedLook(lift, id))
+    .liftedLook(lift, id)
     .semantics { customActions = actions }
 }
 

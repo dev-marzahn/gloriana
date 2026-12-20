@@ -135,6 +135,45 @@ class AppearanceAndroidTest {
     }
   }
 
+  @Test
+  fun switchingFromFixedLightLaunchToSystemDefaultFollowsSystemFlip() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val appearances = GlobalContext.get().get<Appearances>()
+    runBlocking { appearances.choose(Appearance.Light) }
+    OpeningAppearanceStore.write(context, Appearance.Light)
+
+    val initialNightMode = readSystemNightMode()
+    setSystemNightMode("no")
+    try {
+      ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        waitForCondition("initial fixed light mode") {
+          scenario.hasAppearance(dark = false, lightBars = true)
+        }
+
+        runBlocking { appearances.choose(Appearance.SystemDefault) }
+        waitForCondition("cached appearance updated to SystemDefault") {
+          OpeningAppearanceStore.read(context) == Appearance.SystemDefault
+        }
+
+        setSystemNightMode("yes")
+        waitForCondition("dark configuration and canvas after switching to SystemDefault") {
+          scenario.hasConfigurationAndCanvas(dark = true)
+        }
+        scenario.assertBarIcons(dark = true)
+
+        setSystemNightMode("no")
+        waitForCondition("light configuration and canvas after flipping back") {
+          scenario.hasConfigurationAndCanvas(dark = false)
+        }
+        scenario.assertBarIcons(dark = false)
+      }
+    } finally {
+      runBlocking { appearances.choose(Appearance.Default) }
+      OpeningAppearanceStore.write(context, Appearance.Default)
+      setSystemNightMode(initialNightMode)
+    }
+  }
+
   private fun readSystemNightMode(): String {
     val output = runShellCommand("cmd uimode night")
     return output.substringAfter("Night mode:", "").trim().ifEmpty {

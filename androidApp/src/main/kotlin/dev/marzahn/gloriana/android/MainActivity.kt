@@ -21,9 +21,8 @@ class MainActivity : ComponentActivity() {
   private val appearance = ActivityAppearance.forDevice()
 
   override fun attachBaseContext(newBase: Context) {
-    val overrideConfig = appearance.attachBaseContext(newBase)
+    appearance.attachBaseContext(newBase)
     super.attachBaseContext(newBase)
-    overrideConfig?.let(::applyOverrideConfiguration)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

@@ -364,8 +364,25 @@ class TavoObjectBoxImportTest {
   }
 
   @Test
-  fun zeroFreeSpaceReadingDoesNotReportNotEnoughStorage() = runTest {
-    assertUnknownSpaceStillImports("ZeroSpacePersona", "space-check-zero.tbk") { 0L }
+  fun zeroFreeSpaceReadingReportsNotEnoughStorage() = runTest {
+    val db = SyntheticObjectBoxBuilder().apply {
+      addPersona(TavoPersonaRow(1L, "ZeroSpacePersona", "desc", avatar = ""))
+    }.build()
+    val tbk = writeBackup(
+      "space-check-zero.tbk",
+      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
+    )
+    val opener = JvmTavoDatabaseOpener(harness.extracts, usableSpaceFrom { 0L })
+    val outcome = harness.importer(dbOpener = opener).import(
+      tbk,
+      { error("unexpected duplicate") },
+    )
+    val notEnough = assertIs<TavoBackupProblem.NotEnoughStorage>(
+      assertIs<ImportOutcome.Failed<TavoBackupImportReport, TavoBackupProblem>>(outcome).problem,
+    )
+    assertTrue(notEnough.neededBytes > db.size)
+    assertTrue(harness.chats.personas.repository.personas().first().none { it.fields.name == "ZeroSpacePersona" })
+    assertNoExtractLeftovers()
   }
 
   @Test
@@ -374,11 +391,11 @@ class TavoObjectBoxImportTest {
   }
 
   @Test
-  fun usableSpaceFromMapsPositiveToKnownAndZeroNegativeOrThrowToUnknown() {
-    assertEquals(UsableSpace.Known(4096L), usableSpaceFrom { 4096L }(directory))
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { 0L }(directory))
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }(directory))
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }(directory))
+  fun usableSpaceFromMapsNonNegativeToKnownAndNegativeOrThrowToUnknown() {
+    assertEquals(UsableSpace.Known(4096L), usableSpaceFrom { 4096L }())
+    assertEquals(UsableSpace.Known(0L), usableSpaceFrom { 0L }())
+    assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }())
+    assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }())
   }
 
   @Test
@@ -403,7 +420,7 @@ class TavoObjectBoxImportTest {
   private suspend fun assertUnknownSpaceStillImports(
     personaName: String,
     backupName: String,
-    readBytes: (Path) -> Long,
+    readBytes: () -> Long,
   ) {
     val db = SyntheticObjectBoxBuilder().apply {
       addPersona(TavoPersonaRow(1L, personaName, "desc", avatar = ""))

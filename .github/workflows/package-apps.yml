@@ -11,7 +11,7 @@ on:
         description: Android versionName for rolling prereleases
         type: string
       release_build:
-        description: Sign Android APKs, generate tagged changelog, and upload release-assets artifact
+        description: Sign Android APKs and upload release-assets artifact
         required: false
         type: boolean
         default: false
@@ -25,9 +25,6 @@ on:
       ANDROID_KEY_PASSWORD:
         required: false
     outputs:
-      version:
-        description: Validated application version from gradle.properties
-        value: ${{ jobs.version.outputs.version }}
       checked_attempt:
         description: Run attempt that verified the channel can advance
         value: ${{ jobs.bundle.outputs.checked_attempt }}
@@ -81,7 +78,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Prepare Android signing
         if: inputs.release_build
-        uses: dev-marzahn/conventions/.github/android-signing@101.0.0
+        uses: dev-marzahn/conventions/.github/android-signing@101.0.1
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -351,43 +348,10 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  changelog:
-    needs: [version]
-    if: inputs.channel == 'release'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-      - name: Generate changelog for tag
-        if: inputs.release_build
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff
-        env:
-          OUTPUT: ${{ runner.temp }}/changelog/CHANGELOG.md
-        with:
-          config: cliff.toml
-          args: --latest --strip all
-      - name: Generate unreleased changelog
-        if: '!inputs.release_build'
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff
-        env:
-          OUTPUT: ${{ runner.temp }}/changelog/CHANGELOG.md
-        with:
-          config: cliff.toml
-          args: --unreleased --tag v${{ needs.version.outputs.version }} --strip all
-      - name: Add changelog to job summary
-        run: cat "${RUNNER_TEMP}/changelog/CHANGELOG.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: changelog
-          path: ${{ runner.temp }}/changelog/CHANGELOG.md
-          if-no-files-found: error
-
   bundle:
     outputs:
       checked_attempt: ${{ steps.guard.outputs.attempt }}
-    needs: [version, android, android-unsigned, desktop, changelog]
+    needs: [version, android, android-unsigned, desktop]
     if: '!cancelled() && !failure()'
     runs-on: ubuntu-latest
     timeout-minutes: 15

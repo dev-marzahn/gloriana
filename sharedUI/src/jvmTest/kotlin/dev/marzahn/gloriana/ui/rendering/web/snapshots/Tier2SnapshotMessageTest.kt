@@ -140,7 +140,7 @@ class Tier2SnapshotMessageTest {
         gate.await()
         val width = request.environment.widthPx
         val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
-        if (isOpen && failsOpen) return SnapshotResult.Failed
+        if (isOpen && failsOpen) return SnapshotResult.Failed()
         val height = if (isOpen) 360 else 220
         val summary = SummaryRow(sha256Hex("Status"), isOpen, Rect(0f, 0f, width.toFloat(), 48f), row = 0)
         val bitmap = SnapshotBitmap(ImageBitmap(width, height), width, height, height, summaries = listOf(summary))
@@ -492,7 +492,7 @@ class Tier2SnapshotMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val expanded = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
-        if (expanded && request.offsetYPx == 2048) return SnapshotResult.Failed
+        if (expanded && request.offsetYPx == 2048) return SnapshotResult.Failed()
         val color = if (expanded) Color.Blue else Color.Red
         return SnapshotResult.Ready(tiledSnapshot(request.environment.widthPx, request.offsetYPx, color))
       }
@@ -724,7 +724,7 @@ class Tier2SnapshotMessageTest {
   fun `failed snapshot shows raw text and web view error line`() = runComposeUiTest {
     val errorLine = runBlocking { getString(Res.string.render_error_web_view) }
     val failingRenderer = object : SnapshotRenderer {
-      override suspend fun render(request: SnapshotRequest): SnapshotResult = SnapshotResult.Failed
+      override suspend fun render(request: SnapshotRequest): SnapshotResult = SnapshotResult.Failed()
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
 

@@ -87,6 +87,12 @@ internal val SectionToggles?.moveDeadlines: MoveDeadlines
     return MoveDeadlines(still = still, moving = still + MOVING_PAGE_ALLOWANCE)
   }
 
+internal enum class TogglePhase {
+  Idle,
+  Moving,
+  Settling,
+}
+
 internal class SectionToggles(
   val window: Duration,
   private val clock: TimeSource = TimeSource.Monotonic,
@@ -99,7 +105,17 @@ internal class SectionToggles(
     last = clock.markNow()
   }
 
-  val moving: Boolean get() = last?.let { it.elapsedNow() < window } == true
+  val phase: TogglePhase
+    get() {
+      val elapsed = last?.elapsedNow() ?: return TogglePhase.Idle
+      return when {
+        elapsed < window -> TogglePhase.Moving
+        window > Duration.ZERO && elapsed < window + MOVE_SETTLE_ALLOWANCE -> TogglePhase.Settling
+        else -> TogglePhase.Idle
+      }
+    }
+
+  val moving: Boolean get() = phase == TogglePhase.Moving
 
   companion object {
     fun of(motion: SectionMotion?, clock: TimeSource = TimeSource.Monotonic): SectionToggles = SectionToggles(
@@ -140,6 +156,23 @@ internal class LiveClose(
   }
 }
 
+private enum class MotionPolicy(
+  private val resetOnProgress: Boolean,
+  private val feedback: (step: Int, lastStep: Int) -> Boolean,
+) {
+  Moving(resetOnProgress = true, feedback = { step, lastStep -> step > 0 && step == lastStep }),
+  Settling(resetOnProgress = false, feedback = { step, lastStep -> step > 0 || step == lastStep }),
+  ;
+
+  fun isFeedback(step: Int, lastStep: Int): Boolean = feedback(step, lastStep)
+
+  fun nextBudget(remaining: Int, feedback: Boolean): Int = when {
+    feedback -> remaining - 1
+    resetOnProgress -> MAX_RESIZE_PASSES - 1
+    else -> remaining
+  }
+}
+
 internal class LivePageHeight(
   initial: Int,
   private val limit: Int,
@@ -149,7 +182,8 @@ internal class LivePageHeight(
     private set
   private var remainingResizes = MAX_RESIZE_PASSES
   private var rejectedHeight: Int? = null
-  private var lastStep = 0
+  private var inMotion = false
+  private var lastMotionStep = 0
   private var closing: LiveClose? = null
   private var pendingSurfaceHeight: Int? = null
 
@@ -167,8 +201,7 @@ internal class LivePageHeight(
     pendingSurfaceHeight = null
     closing = null
     rejectedHeight = null
-    remainingResizes = MAX_RESIZE_PASSES
-    lastStep = 0
+    leaveMotion()
     current = heightPx.coerceIn(1, limit)
   }
 
@@ -186,34 +219,48 @@ internal class LivePageHeight(
 
   fun follow(measured: Int): Boolean {
     val next = measured.coerceIn(1, limit)
-    if (heldBy != null && !atClosedHeight(next)) return false
-    return if (toggles?.moving == true) followSection(next) else followGuarded(next)
+    val held = heldBy != null && !atClosedHeight(next)
+    if (held) return false
+    return when (toggles?.phase ?: TogglePhase.Idle) {
+      TogglePhase.Moving -> followInMotion(next, MotionPolicy.Moving)
+      TogglePhase.Settling -> followInMotion(next, MotionPolicy.Settling)
+      TogglePhase.Idle -> followAtRest(next)
+    }
   }
 
-  private fun followGuarded(next: Int): Boolean {
-    lastStep = 0
+  private fun followInMotion(next: Int, policy: MotionPolicy): Boolean {
+    inMotion = true
+    rejectedHeight = null
+    val step = next - current
+    val feedback = policy.isFeedback(step, lastMotionStep)
+    val exhausted = feedback && remainingResizes == 0
+    val resize = step != 0 && !exhausted
+    if (resize) {
+      remainingResizes = policy.nextBudget(remainingResizes, feedback)
+      lastMotionStep = step
+      current = next
+    }
+    return resize
+  }
+
+  private fun leaveMotion() {
+    inMotion = false
+    lastMotionStep = 0
+    remainingResizes = MAX_RESIZE_PASSES
+  }
+
+  private fun followAtRest(next: Int): Boolean {
+    if (inMotion) leaveMotion()
     if (next == rejectedHeight) return false
-    val resize = next != current && remainingResizes > 0
+    val exhausted = next != current && remainingResizes == 0
+    val resize = next != current && !exhausted
     if (resize) {
       rejectedHeight = null
       remainingResizes--
       current = next
     } else {
-      rejectedHeight = if (next == current) null else next
+      rejectedHeight = if (exhausted) next else null
       remainingResizes = MAX_RESIZE_PASSES
-    }
-    return resize
-  }
-
-  private fun followSection(next: Int): Boolean {
-    rejectedHeight = null
-    val step = next - current
-    val repeatsGrowth = step > 0 && step == lastStep
-    val resize = step != 0 && !(repeatsGrowth && remainingResizes == 0)
-    if (resize) {
-      remainingResizes = if (repeatsGrowth) remainingResizes - 1 else MAX_RESIZE_PASSES - 1
-      lastStep = step
-      current = next
     }
     return resize
   }

@@ -253,7 +253,7 @@ private fun MessageText(
   val streaming = message.look.streaming && !message.reasoningStreaming
   if (message.text.isEmpty() && !streaming) return
   val display = context.page.display
-  val semanticsModifier = messageSemanticsModifier(message, current, context.speakerName)
+  val semanticsModifier = Modifier.messageSemantics(message, current, context.speakerName)
   val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = context.webBlockStates)
   val selecting = context.work.selection != null
   if (current == null) {
@@ -302,7 +302,7 @@ private val ReservesSpaceOnly: Modifier = Modifier.layout { measurable, constrai
 }
 
 @Composable
-private fun messageSemanticsModifier(
+private fun Modifier.messageSemantics(
   message: ShownMessage,
   current: RenderedMessage?,
   speakerName: String,
@@ -331,9 +331,9 @@ private fun messageSemanticsModifier(
     if (progress != null) stateDescription = progress
   }
   return if (hasSections) {
-    Modifier.semantics(properties = describe)
+    semantics(properties = describe)
   } else {
-    Modifier.clearAndSetSemantics(describe)
+    clearAndSetSemantics(describe)
   }
 }
 

@@ -268,7 +268,7 @@ private fun LazyItemScope.ChatListRow(
     thirdLine = row.status?.rowLine(),
     onClick = { actions.onOpen(row) },
     avatar = { ChatAvatar(row.picture, avatar.side) },
-    modifier = listMotion(),
+    modifier = Modifier.listMotion(this),
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,
     time = times.rowTime(row.activeAt),

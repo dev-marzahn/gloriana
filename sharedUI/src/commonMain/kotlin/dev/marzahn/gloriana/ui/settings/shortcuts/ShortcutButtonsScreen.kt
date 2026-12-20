@@ -225,7 +225,7 @@ private fun LazyItemScope.AddOrEmpty(empty: Boolean, onCreate: () -> Unit, modif
     AddRow(
       stringResource(Res.string.create_shortcut_button),
       onCreate,
-      listMotion()
+      Modifier.listMotion(this)
         .padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(ListDensity.Screen))
         .then(modifier),

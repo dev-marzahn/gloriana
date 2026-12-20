@@ -6,13 +6,18 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
+import dev.marzahn.gloriana.ui.rendering.web.fakeDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.awt.event.MouseEvent
+import java.util.concurrent.CompletableFuture
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -325,4 +330,84 @@ class DesktopLiveSessionTest {
         repaintRequests.close()
       }
     }
+
+  @Test
+  fun `frame follower settles after DesktopWebRenderer evaluate loses a probe result`() = runTest {
+    val env = SnapshotEnvironment(
+      theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF000000.toInt()),
+      fontSizeCssPx = 16f,
+      density = 1f,
+      widthPx = 100,
+      loadImages = false,
+    )
+    val viewport = LiveViewportSize(env, initialHeightPx = 120, toggles = null)
+    val session = DesktopLiveSession()
+    val frames = Channel<ReceivedFrame>(Channel.CONFLATED)
+    val repaintRequests = Channel<Unit>(Channel.CONFLATED)
+    var showTapProbes = 0
+    val renderer = fakeDesktopWebRenderer(devToolsTimeout = 20.milliseconds) { method, params ->
+      assertEquals("Runtime.evaluate", method)
+      val script = Json.parseToJsonElement(requireNotNull(params)).jsonObject["expression"]?.jsonPrimitive?.content
+      when (script) {
+        SectionTapScripts.showsTapped(open = true) -> {
+          showTapProbes++
+          if (showTapProbes == 1) {
+            CompletableFuture()
+          } else {
+            CompletableFuture.completedFuture("""{"result":{"value":"true"}}""")
+          }
+        }
+        PageExtent.READ -> CompletableFuture.completedFuture("""{"result":{"value":"120"}}""")
+        else -> CompletableFuture.completedFuture("""{"result":{"value":""}}""")
+      }
+    }
+
+    val follower = LiveFrameFollower(viewport, session, renderer)
+    val job = launch { follower.follow(frames, repaintRequests) }
+    try {
+      session.tapped(tapOn("0|0|notes"))
+      frames.trySend(ReceivedFrame(RawPaintFrame(ByteArray(100 * 120 * 4), 100, 120), null))
+      testScheduler.advanceTimeBy(30.milliseconds)
+      testScheduler.runCurrent()
+
+      assertTrue(job.isActive)
+      assertFalse(session.settled)
+
+      frames.trySend(ReceivedFrame(RawPaintFrame(ByteArray(100 * 120 * 4), 100, 120), null))
+      testScheduler.runCurrent()
+      assertTrue(session.settled)
+      assertEquals(2, showTapProbes)
+    } finally {
+      job.cancel()
+      frames.close()
+      repaintRequests.close()
+      renderer.destroy()
+    }
+  }
+
+  @Test
+  fun `section taps do not reissue a toggle when DesktopWebRenderer evaluate loses its result`() = runTest {
+    var toggleDispatches = 0
+    val renderer = fakeDesktopWebRenderer(devToolsTimeout = 20.milliseconds) { method, _ ->
+      assertEquals("Runtime.evaluate", method)
+      toggleDispatches++
+      CompletableFuture()
+    }
+    try {
+      val taps = SectionTaps(
+        scope = this,
+        density = 1f,
+        slop = 8f,
+        timeout = 500L,
+        evaluate = renderer::evaluate,
+        repeatChoice = { _, _ -> false },
+        toggles = SectionToggles(window = 1.seconds),
+        targeting = TapTargeting.UnderThePointer,
+      )
+      taps.applyChoices(mapOf("notes" to true))
+      assertEquals(1, toggleDispatches)
+    } finally {
+      renderer.destroy()
+    }
+  }
 }

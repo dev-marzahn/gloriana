@@ -48,15 +48,21 @@ class CharacterPageBackWithKeyboardTest {
   private val compose = createAndroidComposeRule<ComponentActivity>()
 
   @get:Rule
-  val rules: RuleChain = RuleChain.outerRule(ShowSoftKeyboard()).around(compose)
+  val rules: RuleChain = edgeToEdgeKeyboardRules(compose)
 
   @Test
   fun backAfterWalkingToDescriptionWithEnterClosesKeyboardAndLeavesNoFieldFocused() {
     compose.setContent { CharacterFormContent() }
     focusNameAndOpenKeyboard()
-    repeat(STEPS_TO_DESCRIPTION) {
+    repeat(STEPS_TO_DESCRIPTION) { step ->
+      val before = checkNotNull(focusedNodeId()) {
+        "Focus lost before Enter step ${step + 1} of $STEPS_TO_DESCRIPTION"
+      }
       sendKey(KeyEvent.KEYCODE_ENTER)
-      compose.waitForIdle()
+      compose.waitUntil(DEVICE_TIMEOUT_MILLIS) {
+        val current = focusedNodeId()
+        current != null && current != before
+      }
     }
     assertDescriptionFocusedThenBackClearsKeyboardAndFocus()
   }
@@ -142,6 +148,9 @@ class CharacterPageBackWithKeyboardTest {
       lorebooks = emptyList(),
     )
   }
+
+  private fun focusedNodeId(): Int? =
+    compose.onAllNodes(isFocused()).fetchSemanticsNodes().singleOrNull()?.id
 
   private fun sendKey(keyCode: Int) = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(keyCode)
 }

@@ -215,7 +215,7 @@ private fun <Item : Any, Sort> LazyListScope.libraryBrowseFolders(context: Libra
       onRename = header.onRenameFolder,
       onMove = header.onMoveFolder,
       onDelete = header.onDeleteFolder,
-      modifier = listMotion(),
+      modifier = Modifier.listMotion(this),
     )
   }
 }
@@ -240,7 +240,7 @@ private fun <Item : Any, Sort> LazyListScope.libraryBrowseFooter(
       AddRow(
         stringResource(context.spec.createLabel),
         callbacks.onCreate,
-        listMotion()
+        Modifier.listMotion(this)
           .padding(top = GlorianaTheme.spacing.s8)
           .padding(horizontal = drawnBoxInset(context.density))
           .then(callbacks.focusModifier(ADD_ROW_KEY)),

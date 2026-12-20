@@ -28,6 +28,8 @@ private const val COPY_BUFFER_BYTES = 64 * 1024
 internal class TavoExtractStore(private val cache: CacheDirectory) {
   val directory: Path get() = cache.path().resolve(EXTRACT_SUBDIR)
 
+  fun allocatableBytes(): Long = cache.allocatableBytes(directory)
+
   fun createTempFile(): Path {
     val dir = directory
     Files.createDirectories(dir)
@@ -59,14 +61,14 @@ internal sealed interface UsableSpace {
   data object Unknown : UsableSpace
 }
 
-internal fun usableSpaceFrom(readBytes: (Path) -> Long): (Path) -> UsableSpace = { directory ->
-  val bytes = runCatching { readBytes(directory) }.getOrNull()
-  if (bytes != null && bytes > 0L) UsableSpace.Known(bytes) else UsableSpace.Unknown
+internal fun usableSpaceFrom(readBytes: () -> Long): () -> UsableSpace = {
+  val bytes = runCatching { readBytes() }.getOrNull()
+  if (bytes != null && bytes >= 0L) UsableSpace.Known(bytes) else UsableSpace.Unknown
 }
 
 internal class JvmTavoDatabaseOpener(
   private val extracts: TavoExtractStore,
-  private val usableSpace: (Path) -> UsableSpace = usableSpaceFrom { it.toFile().usableSpace },
+  private val usableSpace: () -> UsableSpace = usableSpaceFrom(extracts::allocatableBytes),
 ) : TavoDatabaseOpener {
   override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
     val entry = archive.entries.firstOrNull {
@@ -84,7 +86,7 @@ internal class JvmTavoDatabaseOpener(
     val needed = requiredBytes(entry.size)
     val createProblem = ensureExtractDirectory(needed)
     if (createProblem != null) return TavoDatabaseOpenResult.Failed(createProblem)
-    val available = usableSpace(extracts.directory)
+    val available = usableSpace()
     return if (available is UsableSpace.Known && available.bytes < needed) {
       TavoDatabaseOpenResult.Failed(TavoBackupProblem.NotEnoughStorage(needed))
     } else {

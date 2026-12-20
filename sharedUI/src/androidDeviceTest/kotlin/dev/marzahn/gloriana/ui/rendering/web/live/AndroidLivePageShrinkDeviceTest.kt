@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.marzahn.gloriana.ui.rendering.web.LiveWebViewEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
@@ -10,10 +11,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private const val COMPOSE_SAFE_HEIGHT_BOUND = 16_383
-private const val CURVE_STEP_SHARE = 4
 
 class AndroidLivePageShrinkDeviceTest {
   @get:Rule
@@ -49,10 +51,10 @@ class AndroidLivePageShrinkDeviceTest {
     message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
     assertTrue(message.messageHeight < COMPOSE_SAFE_HEIGHT_BOUND)
     assertTrue(message.shownPage?.scrollable == true)
-    val lowestWhileClosing = message.heightsWhile {
+    val lowestWhileClosing = message.heightSamplesWhile {
       message.tapLiveSummary()
       message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
-    }.min()
+    }.minOf(HeightSample::heightPx)
     assertTrue(lowestWhileClosing >= baseline - HEIGHT_TOLERANCE_PX, "shrank to $lowestWhileClosing px")
   }
 
@@ -73,16 +75,44 @@ class AndroidLivePageShrinkDeviceTest {
   @Test
   fun closingSectionsThatShareASummaryMovesInOneCurveToTheClosedPage() {
     val openTwins = STYLED_SECTION.replace("<details ", "<details open ").repeat(2)
-    val openHeight = message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator())
+    val openHeight = message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator(), reducedMotion = false)
     val page = message.livePage
-    val heights = message.heightsWhile {
-      message.tapLiveSummary()
+    var tapAtMs = 0L
+    val samples = message.heightSamplesWhile {
+      tapAtMs = message.tapLiveSummary()
       message.awaitHeight { it < openHeight / OPEN_SECTION_GROWTH }
       message.awaitHeight(page::atTheDocumentsExtent)
     }
-    val steps = heights.zipWithNext { before, after -> before - after }
-    val travel = heights.first() - heights.last()
-    assertTrue(steps.all { it >= -HEIGHT_TOLERANCE_PX }, "Grew while closing: $heights")
-    assertTrue(steps.max() < travel / CURVE_STEP_SHARE, "Jumped while closing: $heights")
+    val steps = samples.zipWithNext { before, after -> before.heightPx - after.heightPx }
+    val closedHeight = samples.last().heightPx
+    val moving = samples.dropWhile { it.heightPx == samples.first().heightPx }
+    assertTrue(steps.all { it >= -HEIGHT_TOLERANCE_PX }, "Grew while closing: $samples")
+    assertTrue(
+      moving.any { it.heightPx > closedHeight + HEIGHT_TOLERANCE_PX },
+      "Closed without intermediate curve frames: $samples",
+    )
+    val failure = closingCurveFailure(samples, tapAtMs = tapAtMs, easing = message.spatialEasing)
+    assertTrue(failure == null, failure)
+  }
+
+  @Test
+  fun pageHeightCommitDefersReadsToLayoutUnlessCoordinated() {
+    val fixtureStartHeightPx = 400
+    val fixtureShrunkHeightPx = fixtureStartHeightPx / 2
+    val pageHeightPx = mutableIntStateOf(fixtureStartHeightPx)
+
+    val animated = assertIs<PageHeightCommit.InLayout>(
+      pageHeightCommit(coordinated = false, heightPx = pageHeightPx),
+    )
+    assertEquals(fixtureStartHeightPx, animated.readPx())
+    pageHeightPx.intValue = fixtureShrunkHeightPx
+    assertEquals(fixtureShrunkHeightPx, animated.readPx())
+
+    val coordinated = assertIs<PageHeightCommit.InComposition>(
+      pageHeightCommit(coordinated = true, heightPx = pageHeightPx),
+    )
+    assertEquals(fixtureShrunkHeightPx, coordinated.heightPx)
+    pageHeightPx.intValue = fixtureStartHeightPx
+    assertEquals(fixtureShrunkHeightPx, coordinated.heightPx)
   }
 }

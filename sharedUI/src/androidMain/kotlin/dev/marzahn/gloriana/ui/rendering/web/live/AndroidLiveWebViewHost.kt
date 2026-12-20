@@ -16,16 +16,19 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.LiveReveal
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
@@ -37,6 +40,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.layoutWebView
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -97,30 +101,34 @@ class AndroidLiveWebViewHost(
       renderer = reader,
       targeting = touchRetargeting,
       onApply = if (coordinated) {
-        { live, apply -> applyCoordinatedSection(live, frameRef[0], renderer?.webView, reader, density, apply) }
+        { live, apply ->
+          applyCoordinatedSection(live, frameRef[0], renderer?.webView, reader, density, apply)
+        }
       } else {
         null
       },
     ) { read(it) }
     val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
-    var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
+    val pageHeightPx = remember(request) { mutableIntStateOf(startHeightPx) }
     AndroidView(
-      factory = { context -> PageHeightFrame(context, startHeightPx) },
-      modifier = modifier.sizedByPage { pageHeightPx },
+      factory = ::PageHeightFrame,
+      modifier = modifier.sizedByPage(pageHeightCommit(coordinated, pageHeightPx)),
       update = { container ->
         frameRef[0] = container
-        container.onPageHeight = { pageHeightPx = it }
+        container.onPageHeight = { pageHeightPx.intValue = it }
         container.moving.anchor = anchor
         container.reveal = reveal
         container.taps = taps
         container.toggles = request.sectionToggles
         container.startHeightPx = startHeightPx
-        attachWebView(container, renderer?.webView)
+        attachWebView(container, renderer?.webView, widthPx)
         container.onPageDrawn = { extent?.request() }
         container.pageExtentPx = extentPx
       },
       onRelease = { container ->
         if (frameRef[0] === container) frameRef[0] = null
+        container.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        container.clearFocus()
         container.removeAllViews()
       },
     )
@@ -170,30 +178,39 @@ class AndroidLiveWebViewHost(
     density: Float,
     apply: suspend () -> Unit,
   ) {
+    var completed = false
     try {
-      withContext(mainDispatcher) { container?.freezePicture() }
+      withContext(mainDispatcher) { container?.coordinatedSection?.begin() }
       apply()
       val nextPx = withContext(mainDispatcher) {
         PageExtent.devicePx(reader?.read(PageExtent.READ), density)
       }
       withContext(mainDispatcher) {
         if (nextPx != null && container != null && webView != null) {
-          val surfacePx = container.prepareCoordinatedHeight(nextPx)
+          val surfacePx = container.coordinatedSection.prepare(nextPx)
           if (surfacePx != null && webView.height < surfacePx) {
             webView.awaitHeightAtLeast(surfacePx, LIVE_SHOW_TIMEOUT)
           }
           webView.awaitVisualState(LIVE_SHOW_TIMEOUT)
-          container.commitCoordinatedHeight(nextPx)
+          Snapshot.withMutableSnapshot {
+            container.coordinatedSection.commit(nextPx)
+            live?.release()
+          }
         } else {
           webView?.awaitVisualState(LIVE_SHOW_TIMEOUT)
-          container?.unfreezePicture()
+          Snapshot.withMutableSnapshot {
+            container?.coordinatedSection?.abort()
+            live?.release()
+          }
         }
-        live?.release()
+        completed = true
       }
     } finally {
-      withContext(mainDispatcher) {
-        container?.unfreezePicture()
-        live?.cancel()
+      if (!completed) {
+        withContext(NonCancellable + mainDispatcher) {
+          container?.coordinatedSection?.abort()
+          live?.cancel()
+        }
       }
     }
   }
@@ -218,12 +235,13 @@ class AndroidLiveWebViewHost(
     }
   }
 
-  private fun attachWebView(container: FrameLayout, webView: WebView?) {
+  private fun attachWebView(container: PageHeightFrame, webView: WebView?, widthPx: Int) {
     if (webView == null) {
       container.removeAllViews()
     } else if (webView.parent !== container) {
       detachFromParent(webView)
       container.removeAllViews()
+      container.sizing = LivePageHeight(container.startHeightPx, liveHeightLimit(widthPx), container.toggles)
       container.addView(
         webView,
         FrameLayout.LayoutParams(
@@ -280,14 +298,30 @@ internal class SectionWebView(context: Context) : WebView(context) {
   }
 }
 
-private fun Modifier.sizedByPage(pageHeightPx: () -> Int): Modifier = layout { measurable, constraints ->
-  val frame = measurable.measure(constraints)
-  layout(frame.width, pageHeightPx()) { frame.place(0, 0) }
+internal sealed interface PageHeightCommit {
+  data class InComposition(val heightPx: Int) : PageHeightCommit
+  class InLayout(val readPx: () -> Int) : PageHeightCommit
 }
 
-private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameLayout(context), LivePageSurface {
+internal fun pageHeightCommit(coordinated: Boolean, heightPx: State<Int>): PageHeightCommit =
+  if (coordinated) {
+    PageHeightCommit.InComposition(heightPx.value)
+  } else {
+    PageHeightCommit.InLayout(heightPx::value)
+  }
+
+internal fun Modifier.sizedByPage(height: PageHeightCommit): Modifier = layout { measurable, constraints ->
+  val frame = measurable.measure(constraints)
+  val heightPx = when (height) {
+    is PageHeightCommit.InComposition -> height.heightPx
+    is PageHeightCommit.InLayout -> height.readPx()
+  }
+  layout(frame.width, heightPx) { frame.place(0, 0) }
+}
+
+private class PageHeightFrame(context: Context) : FrameLayout(context), LivePageSurface {
+  var startHeightPx: Int = 0
   override var sizing: LivePageHeight? = null
-    private set
   private val driver = LiveSectionDriver(this)
   val moving: SectionMoving get() = driver.moving
   var reveal: SectionReveal
@@ -361,22 +395,35 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
     if (!frozenOverlay.draw(canvas)) super.dispatchDraw(canvas)
   }
 
-  fun prepareCoordinatedHeight(nextPx: Int): Int? {
-    val bounds = sizing ?: return null
-    moving.start(bounds.current)
-    bounds.prepareSurface(nextPx)
-    requestLayout()
-    return bounds.surfaceHeight
-  }
+  val coordinatedSection = CoordinatedSection()
 
-  fun commitCoordinatedHeight(nextPx: Int) {
-    val bounds = sizing ?: return
-    bounds.snapTo(nextPx)
-    pageExtentPx = bounds.current
-    unfreezePicture()
-    resizeBeforeTheListFollows(bounds.current)
-    moving.show(bounds.current)
-    moving.end()
+  inner class CoordinatedSection {
+    fun begin() {
+      freezePicture()
+      sizing?.let { moving.start(it.current) }
+    }
+
+    fun prepare(nextPx: Int): Int? {
+      val bounds = sizing ?: return null
+      bounds.prepareSurface(nextPx)
+      requestLayout()
+      return bounds.surfaceHeight
+    }
+
+    fun commit(nextPx: Int) {
+      val bounds = sizing ?: return
+      bounds.snapTo(nextPx)
+      pageExtentPx = bounds.current
+      unfreezePicture()
+      resizeBeforeTheListFollows(bounds.current)
+      moving.show(bounds.current)
+      moving.end()
+    }
+
+    fun abort() {
+      unfreezePicture()
+      moving.end()
+    }
   }
 
   override fun onViewRemoved(child: View) {
@@ -389,10 +436,10 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     val width = MeasureSpec.getSize(widthMeasureSpec)
     val page = getChildAt(0)
-    val pageHeight = if (page == null) {
+    val bounds = sizing
+    val pageHeight = if (page == null || bounds == null) {
       startHeightPx
     } else {
-      val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
       pageExtentPx?.takeUnless { moving.active }?.let(bounds::follow)
       page.measure(exactly(width), exactly(bounds.surfaceHeight))
       driver.shownPx ?: bounds.current
@@ -422,7 +469,7 @@ private class FrozenOverlay {
     val captureHeight = shownHeight.coerceAtMost(webView.height).takeIf { it > 0 }
     val valid = bitmap == null && captureWidth != null && captureHeight != null
     if (valid) {
-      val captured = Bitmap.createBitmap(captureWidth, captureHeight, Bitmap.Config.ARGB_8888)
+      val captured = createBitmap(captureWidth, captureHeight)
       val canvas = Canvas(captured)
       canvas.translate(0f, -webView.scrollY.toFloat())
       webView.draw(canvas)

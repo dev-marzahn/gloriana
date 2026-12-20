@@ -24,7 +24,7 @@ class SectionRevealTest {
     val revealed = mutableListOf<String>()
 
     launch(start = CoroutineStart.UNDISPATCHED) {
-      assertEquals(RevealOutcome.Publish, first.awaitReveal())
+      first.awaitReveal { assertEquals(RevealOutcome.Publish, it) }
       revealed += "first"
     }
     testScheduler.runCurrent()
@@ -37,7 +37,7 @@ class SectionRevealTest {
     assertEquals(0, published)
 
     launch(start = CoroutineStart.UNDISPATCHED) {
-      assertEquals(RevealOutcome.Publish, second.awaitReveal())
+      second.awaitReveal { assertEquals(RevealOutcome.Publish, it) }
       revealed += "second"
     }
     testScheduler.runCurrent()
@@ -65,7 +65,7 @@ class SectionRevealTest {
     assertFalse(snapshotsReady)
 
     launch(start = CoroutineStart.UNDISPATCHED) {
-      assertEquals(RevealOutcome.Publish, snapshot.awaitReveal())
+      snapshot.awaitReveal { assertEquals(RevealOutcome.Publish, it) }
       snapshotRevealed = true
     }
     testScheduler.runCurrent()
@@ -80,6 +80,76 @@ class SectionRevealTest {
   }
 
   @Test
+  fun `live release invokes waiting snapshot reveal callbacks synchronously before coroutine resumption`() = runTest {
+    val reveal = SectionReveal(scope = backgroundScope)
+    val order = mutableListOf<String>()
+    val generation = reveal.begin { order += "publish" }!!
+    val live = generation.claimLive()
+    val snapshot = generation.joinSnapshot()
+    var resumed = false
+
+    launch(start = CoroutineStart.UNDISPATCHED) {
+      snapshot.awaitReveal { outcome ->
+        assertEquals(RevealOutcome.Publish, outcome)
+        order += "snapshot-callback"
+      }
+      resumed = true
+    }
+    reveal.seal(generation)
+    testScheduler.runCurrent()
+    assertEquals(emptyList(), order)
+
+    live.release()
+    assertEquals(listOf("publish", "snapshot-callback"), order)
+    assertFalse(resumed)
+
+    testScheduler.runCurrent()
+    assertTrue(resumed)
+  }
+
+  @Test
+  fun `cancelling a waiting snapshot drops its synchronous reveal callback`() = runTest {
+    val reveal = SectionReveal(scope = backgroundScope)
+    val generation = reveal.begin()!!
+    val live = generation.claimLive()
+    val snapshot = generation.joinSnapshot()
+    var callbackCalls = 0
+
+    val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
+      snapshot.awaitReveal { callbackCalls++ }
+    }
+    reveal.seal(generation)
+    testScheduler.runCurrent()
+
+    waiter.cancel()
+    testScheduler.runCurrent()
+
+    live.release()
+    testScheduler.runCurrent()
+    assertEquals(0, callbackCalls)
+  }
+
+  @Test
+  fun `cancelling a waiting snapshot drops its synchronous reveal callback before dispatch`() = runTest {
+    val reveal = SectionReveal(scope = backgroundScope)
+    val generation = reveal.begin()!!
+    val live = generation.claimLive()
+    val snapshot = generation.joinSnapshot()
+    var callbackCalls = 0
+
+    val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
+      snapshot.awaitReveal { callbackCalls++ }
+    }
+    reveal.seal(generation)
+    testScheduler.runCurrent()
+
+    waiter.cancel()
+    live.release()
+    testScheduler.runCurrent()
+    assertEquals(0, callbackCalls)
+  }
+
+  @Test
   fun `cancelling a live claim when the live row leaves unblocks waiting snapshots`() = runTest {
     val reveal = SectionReveal(scope = backgroundScope)
     val generation = reveal.begin()!!
@@ -88,7 +158,7 @@ class SectionRevealTest {
     var snapshotRevealed = false
 
     launch(start = CoroutineStart.UNDISPATCHED) {
-      assertEquals(RevealOutcome.Publish, snapshot.awaitReveal())
+      snapshot.awaitReveal { assertEquals(RevealOutcome.Publish, it) }
       snapshotRevealed = true
     }
     reveal.seal(generation)
@@ -110,14 +180,14 @@ class SectionRevealTest {
     val firstSnap = firstGen.joinSnapshot()
     var firstOutcome: RevealOutcome? = null
 
-    launch(start = CoroutineStart.UNDISPATCHED) { firstOutcome = firstSnap.awaitReveal() }
+    launch(start = CoroutineStart.UNDISPATCHED) { firstSnap.awaitReveal { firstOutcome = it } }
     reveal.seal(firstGen)
     testScheduler.runCurrent()
 
     val secondGen = reveal.begin { secondPublished = true }!!
     val secondSnap = secondGen.joinSnapshot()
     var secondOutcome: RevealOutcome? = null
-    launch(start = CoroutineStart.UNDISPATCHED) { secondOutcome = secondSnap.awaitReveal() }
+    launch(start = CoroutineStart.UNDISPATCHED) { secondSnap.awaitReveal { secondOutcome = it } }
     testScheduler.runCurrent()
 
     assertEquals(RevealOutcome.Superseded, firstOutcome)
@@ -145,7 +215,7 @@ class SectionRevealTest {
     val slow = generation.joinSnapshot()
     var fastOutcome: RevealOutcome? = null
 
-    launch(start = CoroutineStart.UNDISPATCHED) { fastOutcome = fast.awaitReveal() }
+    launch(start = CoroutineStart.UNDISPATCHED) { fast.awaitReveal { fastOutcome = it } }
     reveal.seal(generation)
     testScheduler.runCurrent()
 
@@ -158,7 +228,9 @@ class SectionRevealTest {
     testScheduler.runCurrent()
     assertEquals(RevealOutcome.TimedOut, fastOutcome)
     assertEquals(1, published)
-    assertEquals(RevealOutcome.TimedOut, slow.awaitReveal())
+    var slowOutcome: RevealOutcome? = null
+    slow.awaitReveal { slowOutcome = it }
+    assertEquals(RevealOutcome.TimedOut, slowOutcome)
   }
 
   @Test

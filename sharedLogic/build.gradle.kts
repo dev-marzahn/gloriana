@@ -12,9 +12,11 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 
 plugins {
-  id("gloriana.kmp-library")
+  id("conventions.kmp-library")
+  alias(conventions.plugins.kotlin.serialization)
+  id("gloriana.device-tests")
   id("gloriana.detekt")
-  id("gloriana.serialization")
+  id("gloriana.test-jvm")
   id("gloriana.room")
   id("gloriana.benchmark")
 }
@@ -127,28 +129,28 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       api(libs.androidx.paging.common)
-      api(libs.koin.core)
-      implementation(libs.kotlinx.coroutines.core)
-      implementation(libs.kotlinx.serialization.json)
-      implementation(libs.ktor.client.core)
-      implementation(libs.ktor.client.content.negotiation)
-      implementation(libs.ktor.serialization.kotlinx.json)
+      api(conventions.koin.core)
+      implementation(conventions.kotlinx.coroutines.core)
+      implementation(conventions.kotlinx.serialization.json)
+      implementation(conventions.ktor.client.core)
+      implementation(conventions.ktor.client.content.negotiation)
+      implementation(conventions.ktor.serialization.kotlinx.json)
       implementation(libs.quickjs.kt)
     }
     getByName("jvmSharedMain").dependencies {
-      implementation(libs.ktor.client.okhttp)
+      implementation(conventions.ktor.client.okhttp)
       implementation(libs.bouncycastle.prov)
       implementation(libs.jtokkit)
     }
     androidMain.dependencies {
-      implementation(libs.tink.android)
+      implementation(conventions.tink.android)
     }
     jvmMain.dependencies {
-      implementation(libs.tink)
+      implementation(conventions.tink)
     }
     jvmTest.dependencies {
       implementation(libs.androidx.paging.testing)
-      implementation(libs.kotlinx.coroutines.test)
+      implementation(conventions.kotlinx.coroutines.test)
       implementation(libs.konsist)
       implementation(libs.kotest.property)
       implementation(libs.androidx.room.testing)
@@ -156,9 +158,9 @@ kotlin {
       implementation(projects.logicTesting)
     }
     getByName("androidDeviceTest").dependencies {
-      implementation(libs.kotlin.test)
-      implementation(libs.androidx.test.runner)
-      implementation(libs.androidx.test.ext.junit)
+      implementation(conventions.kotlin.test)
+      implementation(conventions.androidx.test.runner)
+      implementation(conventions.androidx.test.ext.junit)
       implementation(libs.androidx.room.testing)
     }
   }

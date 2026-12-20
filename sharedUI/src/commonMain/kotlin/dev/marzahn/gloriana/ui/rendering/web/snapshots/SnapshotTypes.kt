@@ -111,7 +111,13 @@ data class SnapshotRequest(
 sealed interface SnapshotResult {
   data class Ready(val bitmap: SnapshotBitmap) : SnapshotResult
 
-  data object Failed : SnapshotResult
+  data class Failed(val reason: String = "") : SnapshotResult {
+    companion object {
+      fun from(failure: Throwable): Failed = Failed(
+        listOfNotNull(failure::class.simpleName, failure.message?.takeIf { it.isNotBlank() }).joinToString(": "),
+      )
+    }
+  }
 
   data object Unavailable : SnapshotResult
 }

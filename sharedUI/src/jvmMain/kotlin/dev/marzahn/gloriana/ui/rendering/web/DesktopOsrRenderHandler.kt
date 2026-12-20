@@ -75,19 +75,10 @@ private fun targetBounds(
   return TargetBounds(minW, maxWidthPx.coerceAtLeast(minW), minH, maxHeightPx.coerceAtLeast(minH))
 }
 
-private sealed interface PaintWait {
-  val bounds: TargetBounds
-
-  class Frame(
-    override val bounds: TargetBounds,
-    val deferred: CompletableDeferred<PaintedFrame>,
-  ) : PaintWait
-
-  class Ready(
-    override val bounds: TargetBounds,
-    val deferred: CompletableDeferred<Unit>,
-  ) : PaintWait
-}
+private class PaintWait(
+  val bounds: TargetBounds,
+  val deferred: CompletableDeferred<PaintedFrame>,
+)
 
 internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var viewWidth: Int = DEFAULT_VIEWPORT_WIDTH
@@ -110,17 +101,7 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     maxHeightPx: Int = expectedHeightPx,
   ): CompletableDeferred<PaintedFrame> = CompletableDeferred<PaintedFrame>().also { deferred ->
     transparentFallback = null
-    paintWait = PaintWait.Frame(targetBounds(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx), deferred)
-  }
-
-  fun armPaintReadyWait(
-    expectedWidthPx: Int,
-    expectedHeightPx: Int,
-    maxWidthPx: Int = expectedWidthPx,
-    maxHeightPx: Int = expectedHeightPx,
-  ): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { deferred ->
-    transparentFallback = null
-    paintWait = PaintWait.Ready(targetBounds(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx), deferred)
+    paintWait = PaintWait(targetBounds(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx), deferred)
   }
 
   fun clearPaintWait() {
@@ -165,11 +146,7 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     height: Int,
   ) {
     if (popup || buffer == null || !hasValidFrameDimensions(buffer, width, height)) return
-    val wait = paintWait?.takeIf { it.bounds.matches(width, height) }
-    if (wait is PaintWait.Ready && wait.deferred.complete(Unit)) {
-      paintWait = null
-    }
-    val frameWait = wait as? PaintWait.Frame
+    val frameWait = paintWait?.takeIf { it.bounds.matches(width, height) }
     val sink = liveFrameSink
     if (frameWait != null || sink != null) {
       val raw = copyRawFrame(buffer, width, height)

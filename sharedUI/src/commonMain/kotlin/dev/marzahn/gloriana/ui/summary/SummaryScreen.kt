@@ -157,9 +157,9 @@ private fun LazyListScope.shownSummaryItems(page: SummaryPage, actions: SummaryA
     item(key = "empty") { SummaryEmptyState(page.countdown, page.snippetMessages) }
   } else {
     page.layers.forEach { layer ->
-      item(key = "layer-${layer.layer}") { LayerHeading(layer.layer, layer.snippets.size, listMotion()) }
+      item(key = "layer-${layer.layer}") { LayerHeading(layer.layer, layer.snippets.size, Modifier.listMotion(this)) }
       items(layer.snippets, key = { it.id.toString() }) { snippet ->
-        SnippetCard(snippet, page, actions, listMotion())
+        SnippetCard(snippet, page, actions, Modifier.listMotion(this))
       }
     }
   }

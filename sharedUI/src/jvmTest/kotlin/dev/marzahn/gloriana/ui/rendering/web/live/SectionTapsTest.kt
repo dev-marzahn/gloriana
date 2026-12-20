@@ -484,7 +484,7 @@ class SectionTapsTest {
         if (ticket == null) return@LaunchedEffect
         if (ticketIndex == 2) {
           releaseSecondSnapshot.await()
-          ticket.awaitReveal()
+          ticket.awaitReveal {}
         }
       }
       LaunchedEffect(generation) {

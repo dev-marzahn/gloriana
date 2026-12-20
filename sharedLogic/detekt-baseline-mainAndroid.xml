@@ -1,0 +1,36 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>FallbackWithoutCause:AndroidCardFiles.kt:AndroidExportDestination$getOrDefault(false)</ID>
+    <ID>FallbackWithoutCause:AndroidCardFiles.kt:AndroidPickedFile$getOrNull()</ID>
+    <ID>FallbackWithoutCause:AndroidPickedFolder.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:AssetPurge.kt:AssetPurge$getOrNull()</ID>
+    <ID>FallbackWithoutCause:ConnectionRepository.kt:ConnectionRepository$catch { emit(SummaryConnectionUse.Unknown) }</ID>
+    <ID>FallbackWithoutCause:HostMessage.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorClient.kt:JanitorClient$getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorHiddenDefinitionProbe.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorHosts.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorHttp.kt:JanitorHttp$getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorLorebookMapper.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorSignInSessionTracker.kt:JanitorSignInSessionTracker$getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorSupabaseSessionParser.kt:JanitorSupabaseSessionParser$getOrNull()</ID>
+    <ID>FallbackWithoutCause:JanitorSupabaseSessionParser.kt:getOrDefault(raw)</ID>
+    <ID>FallbackWithoutCause:JanitorSupabaseSessionParser.kt:getOrDefault(rawKey)</ID>
+    <ID>FallbackWithoutCause:JanitorSupabaseSessionParser.kt:getOrDefault(rawValue)</ID>
+    <ID>FallbackWithoutCause:JanitorSupabaseSessionParser.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:RegexScriptFileReader.kt:RegexScriptFileReader$getOrElse { OpenedFile.Unavailable }</ID>
+    <ID>FallbackWithoutCause:TavoExtractStore.kt:getOrNull()</ID>
+    <ID>ForbiddenMethodCall:HostCalls.kt:readRawBytes()</ID>
+    <ID>ForbiddenMethodCall:JanitorHttp.kt:JanitorHttp$bodyAsBytes()</ID>
+    <ID>ForbiddenMethodCall:JanitorHttp.kt:JanitorHttp$bodyAsText()</ID>
+    <ID>MigrationCallsLiveCode:AddSearchFts.kt:nameSortKey(name)</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$decodedOrNull&lt;JsonObject&gt;(cardJson)</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$decodedOrNull&lt;KeptCardFields&gt;(keptJson)</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$denormalisedTagsText(attached.values.map { it.name })</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$keptFields(it)</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$newId()</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$normaliseTagName(raw)</ID>
+    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$tagKey(trimmed)</ID>
+  </CurrentIssues>
+</SmellBaseline>

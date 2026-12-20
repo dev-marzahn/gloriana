@@ -8,7 +8,8 @@ import org.gradle.kotlin.dsl.getByType
 internal val Project.catalog: VersionCatalog
   get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-internal fun VersionCatalog.sdkLevel(alias: String): Int = findVersion(alias).get().requiredVersion.toInt()
+internal val Project.conventionsCatalog: VersionCatalog
+  get() = extensions.getByType<VersionCatalogsExtension>().named("conventions")
 
 internal fun VersionCatalog.version(alias: String): String = findVersion(alias).get().requiredVersion
 

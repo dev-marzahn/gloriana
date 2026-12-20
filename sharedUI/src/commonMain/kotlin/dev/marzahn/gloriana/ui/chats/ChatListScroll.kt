@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
@@ -40,7 +41,7 @@ internal fun LazyListScope.latestMessageRow(
   val rowKey = message.id.toString()
   item(key = rowKey) {
     var height by remember(message.id) { mutableIntStateOf(0) }
-    val anchor = animatedItem(motion).onGloballyPositioned { coordinates ->
+    val anchor = Modifier.animatedItem(this, motion).onGloballyPositioned { coordinates ->
       val previous = height
       height = coordinates.size.height
       val growth = (height - previous).takeIf { previous > 0 && it > 0 }

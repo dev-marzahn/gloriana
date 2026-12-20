@@ -200,7 +200,7 @@ private fun PersonaRows(
           density = density,
           actions = actions,
           searchQuery = browse.filters.searchText,
-          modifier = listMotion(),
+          modifier = Modifier.listMotion(this),
         )
       },
     )

@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.androidGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.koinApplication
@@ -40,9 +41,9 @@ class BulkImportDeviceTimingTest {
   @Test
   fun zipOf500ImportsWithinLowEndPhoneBudget() = runBlocking {
     val zipFile = File(CORPUS_PATH)
-    assertTrue(
-      zipFile.isFile && zipFile.canRead(),
+    assumeTrue(
       "Missing corpus zip at $CORPUS_PATH; push the generated 500 PNG Character Card zip before running this test.",
+      zipFile.isFile && zipFile.canRead(),
     )
     assertTrue(
       zipFile.length() >= MIN_CORPUS_BYTES,

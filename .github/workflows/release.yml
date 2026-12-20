@@ -8,16 +8,13 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - ".github/workflows/package-apps.yml"
-      - ".github/workflows/publish-release.yml"
       - ".github/actions/setup/**"
       - ".github/scripts/**"
-      - "cliff.toml"
       - "androidApp/build.gradle.kts"
       - "desktopApp/build.gradle.kts"
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -40,18 +37,6 @@ jobs:
               exit 1
             fi
           fi
-      - name: Verify green nightly on commit
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          verified_run_id=$(.github/scripts/nightly-runs.sh)
-          if [ -z "$verified_run_id" ]; then
-            echo "::error::No successful nightly on main for ${GITHUB_SHA}. Wait for or trigger a green nightly before tagging."
-            exit 1
-          fi
-          echo "Verified green nightly run ${verified_run_id} for commit ${GITHUB_SHA}"
 
   package-pr:
     needs: [verify]
@@ -77,11 +62,18 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-  publish:
+  release:
     needs: [package]
     if: github.event_name == 'push'
     permissions:
+      actions: read
       contents: write
-    uses: ./.github/workflows/publish-release.yml
+    uses: dev-marzahn/conventions/.github/workflows/release.yml@101.0.1
     with:
-      version: ${{ needs.package.outputs.version }}
+      heavy-test-task: heavyTest
+      lint-task: lint
+      device-test-task: deviceTest
+      device-api-levels: '[26, "37.0"]'
+      nightly-workflow: nightly.yml
+      java-version: "25.0.5+8"
+      assets-artifact: release-assets

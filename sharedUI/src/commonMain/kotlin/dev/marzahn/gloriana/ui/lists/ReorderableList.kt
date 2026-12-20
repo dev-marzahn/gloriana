@@ -153,12 +153,12 @@ class ReorderableListScope<T> internal constructor(
     val rowOrder = order
     val idOf = id
     rowOrder.notMoved?.let { notMoved ->
-      item(key = NOT_MOVED_KEY) { NotMovedNote(notMoved, rowOrder::dismiss, listMotion()) }
+      item(key = NOT_MOVED_KEY) { NotMovedNote(notMoved, rowOrder::dismiss, Modifier.listMotion(this)) }
     }
     val byId = rows.associateBy(idOf)
     items(rowOrder.shown.mapNotNull(byId::get), key = { rowOrder.keyOf(idOf(it)) }) { shown ->
       val rowId = idOf(shown)
-      row(shown, ReorderRow(rowOrder, rowId, reorderRow(rowOrder, rowId)))
+      row(shown, ReorderRow(rowOrder, rowId, Modifier.reorderRow(this, rowOrder, rowId)))
     }
   }
 }

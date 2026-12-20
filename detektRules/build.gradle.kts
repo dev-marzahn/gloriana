@@ -1,10 +1,11 @@
 plugins {
-  id("gloriana.kotlin-jvm")
-  id("gloriana.detekt-core")
+  id("conventions.kotlin-jvm")
+  id("gloriana.test-jvm")
 }
 
 dependencies {
-  compileOnly(libs.detekt.api)
-  testImplementation(libs.detekt.api)
-  testImplementation(libs.detekt.test)
+  compileOnly(conventions.detekt.api)
+  testImplementation(conventions.detekt.api)
+  testImplementation(conventions.detekt.test)
+  detektPlugins(conventions.compose.rules.detekt)
 }
