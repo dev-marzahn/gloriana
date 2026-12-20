@@ -68,7 +68,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/release.yml@101.0.0
+    uses: dev-marzahn/conventions/.github/workflows/release.yml@101.0.1
     with:
       heavy-test-task: heavyTest
       lint-task: lint
