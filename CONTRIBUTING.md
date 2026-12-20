@@ -13,16 +13,14 @@
 - Android: `./gradlew :androidApp:installDebug` with a device or emulator attached, then open Gloriana. The debug
   build installs as `dev.marzahn.gloriana.debug`, beside a release install of `dev.marzahn.gloriana`.
 
-The Android app keeps its data out of Android's cloud backup and device-to-device transfer (`allowBackup`, the
-backup and data extraction rules): chats and keys stay on the device unless the user exports them.
+See [Privacy](README.md#privacy) for Android's backup policy.
 
 ## Releases
 
 The version is `gloriana.version` in `gradle.properties`, used by every app. It follows epoch semantic versioning: the
-first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. The first release is `100.1.0` (epoch 1, major 0). The
-version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. A release is tagged
-`v<version>`; the tag starts `release.yml`, which checks it against `gloriana.version` and requires that commit to have
-a passing `nightly.yml` run.
+first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. For example, `100.1.0` has epoch 1 and major 0. The
+version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. Tag the release `v<version>`.
+The [release workflow](#ci) checks the tag against `gloriana.version`.
 
 Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Each APK's version code is the version code
 times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3), so every ABI of one release can be
@@ -43,32 +41,28 @@ Each module's code lives under its own package root, so a test can tell the modu
   Compose. One package per feature, each holding its domain types, use cases and storage. A feature's Room entities
   and DAOs stay inside it: other features see its repositories and domain types only, so a feature can change its
   tables without touching another feature's code.
-- `sharedUI` (`dev.marzahn.gloriana.ui`): the Compose screens, one package per screen. Each screen has a `ViewModel`
-  exposing one `StateFlow` of screen state, and a Navigation 3 route. Every route is registered in
-  `navigation/BackStack.kt`, so the back stack survives a configuration change and process death. `theme` holds the
-  look, `components` the shared composables every screen is built from, and `navigation` the app shell.
+- `sharedUI` (`dev.marzahn.gloriana.ui`): Compose screens and their view models. A view model can expose several
+  `StateFlow`s. For example, `RegexSetsViewModel` exposes `listing` and `importState` separately. Register
+  Navigation 3 routes in `navigation/BackStack.kt` for back stack restoration. Put shared composables in
+  `components`, theme definitions in `theme` and the app shell in `navigation`.
 - `androidApp` (`dev.marzahn.gloriana.android`) and `desktopApp` (`dev.marzahn.gloriana.desktop`): each platform's
   entry point and its implementations of the platform seams (plain interfaces in common code), bound in that
   platform's Koin module.
 - `stubHost` (`dev.marzahn.gloriana.stubhost`): a test host for AI provider requests, used by tests and QA. Never part
   of an app.
-- `detektRules` (`dev.marzahn.gloriana.detekt`): the project's own detekt rules, run on every other module.
+- `logicTesting` (`dev.marzahn.gloriana.logic.testing`): shared test helpers and [test tier annotations](#test-tiers).
+- `detektRules` (`dev.marzahn.gloriana.detekt`): the project's own detekt rules.
 
 ## Build
 
-Every module's build is a few lines on top of the convention plugins in `build-logic`: `gloriana.kmp-library`,
-`gloriana.android-app`, `gloriana.kotlin-jvm`, `gloriana.compose`, `gloriana.koin`, `gloriana.serialization`,
-`gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned JetBrains Runtime
-`jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
-`~/.gradle/gloriana-jbr/` on first configuration so fresh checkouts build with the configuration cache on),
-`gloriana.detekt` and `gloriana.detekt-core` (detekt without the project's own rules, for `detektRules` itself). They
-hold the shared settings once: the SDK levels, the JVM level, warnings as errors, JUnit Platform for every JVM test,
-lint and detekt.
+Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multiplatform, Android and JVM builds,
+detekt, Android Lint and test tiers. Keep Gloriana-specific settings in the `gloriana.*` plugins in `build-logic`.
+For example, `gloriana.android-app` configures release signing, and `gloriana.jcef` provisions the JetBrains Runtime
+with JCEF for running and packaging the desktop app (`jbr` in `gradle/libs.versions.toml`).
 
-Every target compiles to Java 11 and, off Android, against Java 11's class library (`-Xjdk-release`, `release`), so
-desktop and shared code can't use a JDK method newer than Java 11. That alone doesn't keep shared code within what
-Android 8 offers: some Java 11 methods (`List.of`, `String.isBlank`) need a newer Android. Lint's `NewApi` check on
-the Android target catches those.
+All targets compile to Java 17 bytecode. In common and Android code, use APIs available on Android 8 (API 26).
+A method can compile against the JDK but fail on an older phone. The shared `NewApi` rule in detekt flags calls
+such as `java.time.Duration.toSecondsPart()`, which needs API 31.
 
 Tests in `sharedLogic` and `sharedUI` go in `jvmTest`: the modules have no Android host tests, so a `commonTest` would
 run on the JVM only and make the Android plugin warn.
@@ -82,51 +76,46 @@ resolves. `sharedUI` applies the Koin compiler plugin and uses its DSL (`viewMod
 constructors at compile time; `sharedLogic` and the apps don't apply it and call constructors in `single { … }`
 lambdas, which the `verify()` tests read. The plugin's own graph check is off: it cannot yet follow modules declared in
 other Gradle modules, so the `verify()` tests are the graph check. A feature whose implementation is shared JVM code
-(`jvmShared`) exposes its Koin module to common code through one `internal expect val` (`cardFilesModule`,
+(`jvmSharedMain`) exposes its Koin module to common code through one `internal expect val` (`cardFilesModule`,
 `vaultModule`, `debugModule`).
 
 Debuggable-build hooks live in `logic.debug`: `DebugHooks` reads `debug/hooks.properties` (nothing in a release build)
 and is the one binding of `Faults` and `DebugSwitches`. A write with fault points takes `Faults` and passes
 `FaultPoint`s; a feature's switches are a `DebugSwitch` enum; both keys name their feature
 (`fault.characters.DeleteRowRemoved=kill`, `fault.keys.NewKeysetStaged=fail`, `characters.import.hold=on`,
-`assets.purge.now=on`, `keys.passphrase=on`). Before the feature prefixes, the keys were `fault.<Point>`, `import.hold`
-and `purge.now`; a hooks file with those does nothing now.
+`assets.purge.now=on`, `keys.passphrase=on`).
 
 ## Storage
 
 The library is one Room database, `GlorianaDatabase` in `sharedLogic`'s `storage` package, on the bundled SQLite
 driver in WAL mode. Each platform's Koin module binds the database its builder makes (`androidGlorianaDatabase`,
 `desktopGlorianaDatabase`). Both pass Room's generated `GlorianaDatabase_Impl` as the factory, so nothing finds it by
-reflection and the desktop release's ProGuard keeps it. `desktopApp/proguard-rules.pro` keeps only what the bundled
-driver's native code reaches by name: its native methods, and the `SQLiteException(String)` constructor it throws.
+reflection and the desktop release's ProGuard keeps it. The SQLite rules in `desktopApp/proguard-rules.pro` keep the
+bundled driver's native methods and the `SQLiteException(String)` constructor.
 `DatabaseOpenedAtStart` opens the database at start on the app-wide `ApplicationScope` (`logic.app`). A failure
 there goes to its `onFailure`, which in the app is `stopApp`: on Android the default crash handler, on desktop the
 stack trace and exit code 1. The file is `library.db`:
 
 - Android: the app's files directory, `/data/data/dev.marzahn.gloriana/files/library.db`
   (`dev.marzahn.gloriana.debug` for the debug build).
-- Desktop: the per-OS application-data directory, in `Gloriana`, or `Gloriana Debug` for the debuggable build, so a
-  test run never touches a real library: `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows,
+- Desktop: `Gloriana` for release builds or `Gloriana Debug` for debug runs, under the OS application-data
+  directory: `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows,
   `$XDG_DATA_HOME` (or `~/.local/share`) on Linux.
 
 Files a row points to (avatars, a Character Card's assets) are in `assets/<first two hex digits>/<SHA-256>` beside
 `library.db`. `AssetStore` writes a file to `assets/staging` while hashing it, syncs it, and renames it into place only
 after the import has read the whole file, so a stored file is never partial and is never changed; rows hold the hash.
 
-Rules for every table:
+Rules for library tables:
 
-- **IDs and timestamps come only from `IdFactory` and `UpdatedAtClock`.** Every row's `id` is a UUIDv7 from the
-  factory, stored as a 16-byte BLOB. Every write sets `updatedAt` to `UpdatedAtClock.updatedAt(previous)`, the larger
-  of now and the previous value plus one, so it only grows when the clock steps back. A write that also stores a
-  time (`deletedAt`) reads `now()` once and passes it to `updatedAt(previous, now)`. Tests pass their own `Clock` or
-  `IdFactory`. Nothing orders rows by `id`.
-- **Every user action that writes is one transaction** (`useWriterConnection { it.immediateTransaction { … } }`), so
-  a crash leaves the state before or after it.
-- **Deletes are final and leave tombstones.** In the delete's transaction, call `Tombstones.record` once per removed
-  row, join rows included: the `EntityType` and the row's key (its `id`, or a join row's two ids in column order).
-  Each table keeps one constant for its name, used by both `@Entity(tableName = …)` and its `EntityType`. Deleting
-  a key again updates its one tombstone. `record` runs in its own transaction, which joins the delete's as a
-  savepoint.
+- **IDs and timestamps.** Use `IdFactory.newId()` when generating a UUID for a row. `UuidV7IdFactory` generates
+  UUIDv7 values and `StorageConverters` stores UUIDs as 16-byte BLOBs. For a monotonic `updatedAt`, use
+  `UpdatedAtClock.updatedAt(previous)`: the current time for a new row, otherwise the larger of the current time
+  and the previous value plus one.
+- **Group related writes in one transaction** (`useWriterConnection { it.immediateTransaction { … } }`).
+- **Record tombstones in the delete transaction.** Use `Tombstones.record` for individual keys. For bulk
+  deletes, see the `INSERT_TOMBSTONES … SELECT` queries in `ChatDao`. `MessageWrites.recall` records tombstones
+  for the messages and their Swipes. To undo a recall, `restore` puts the rows back and drops their tombstones.
 - **A feature's entities and DAOs stay in its package** (`dev.marzahn.gloriana.logic.<feature>`); other code sees its
   repositories and domain types. Only the `@Database` class in `logic.storage` lists them, and each feature binds its
   own DAOs in its own Koin module. `FeatureBoundaryTest` (Konsist) enforces it.
@@ -160,7 +149,7 @@ using Git, as CI does. Normal builds use the checked-in files offline. Don't edi
 source upstream or adjust how `ui/theme` maps it into the default `LookTokens`.
 
 - **Tokens only.** No screen names a colour, font, radius, spacing, shadow or duration: it reads them through
-  `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `motion`, `avatarGradients`, `chat`).
+  `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `motion`, `chat`).
   `LookTokens` holds a light and a dark `LookSet` with all of them, Material's container and fixed roles included, so a
   theme can replace the whole look at run time. Material You's dynamic colour is not used.
 - **Wrappers only.** Screens use the `components` wrappers (`GlorianaButton`, `GlorianaIconButton`, `GlorianaSwitch`,
@@ -178,18 +167,17 @@ source upstream or adjust how `ui/theme` maps it into the default `LookTokens`.
   window's width and carries the policies that depend on it: the `Navigation` (bar, labelled rail, or the workbench of
   rail, top bar, list pane and detail pane), the `SheetStyle`, and `pointerDense` (expanded's denser type and controls,
   with no 48 dp touch-target padding).
-- **Top-level screens** start with `TopLevelScreen`. Below expanded it hands the title row to the list as its first
-  item, so it scrolls with the list; on the workbench it draws the top bar, the list pane and the detail pane, which
+- **Top-level screens** start with `TopLevelScreen`. At compact and medium widths the title stays pinned
+  above the list. On the workbench, `TopLevelScreen` draws the top bar, the list pane and the detail pane, which
   shows the pushed screen or, with nothing pushed, the Nothing picked block. Its `TopLevelContent` is either `Empty`
-  (one `EmptyBlock`, no Create) or `Items` (the list, its Nothing picked block and an optional `createRoute`, which
-  Create pushes). Screens navigate through `LocalShellNavigator`; each `Destination` keeps its own back stack there.
+  (one `EmptyBlock`, no Create) or `Items` (the list, its Nothing picked block and an optional `TitleCreate` action).
+  Screens navigate through `LocalShellNavigator`; each `Destination` keeps its own back stack there.
 - **Back and Escape.** A pushed screen pops on system Back, on Escape (desktop) and with the predictive gesture. System
   Back on a destination's root goes to Chats; Escape on a root does nothing.
 - **Unsaved changes.** A page that edits a copy calls `GuardUnsavedChanges(route, page)` with an `UnsavedPage` while
-  something differs from what is stored. `ShellNavigator` asks before any pop, return to the root or `replaceTop` that
-  would drop it, and Discard runs the page's `discard` first. Two moves never ask: `close(destination, route)`, for a
-  page whose subject is gone (a deleted Connection), and `swap(destination, shown, with)`, for a page whose route
-  changes under it (a new Connection's first Save turns its route into the saved one). On desktop, closing the window
+  something differs from what is stored. Use `ShellNavigator.leaving` to check for unsaved changes before dropping
+  pages. To bypass that check, `closeWithoutAsking(destination, shown)` removes a pushed page and those above it;
+  `replaceWithoutAsking(destination, shown, with)` replaces a pushed page in place. On desktop, closing the window
   and the system quit go through `QuitRequests`, which ask once for every page still holding changes and quit at
   once when none does. The question sits above the keys gate, so quitting works at the unlock screen too.
 - **The edited copy** is one `UnsavedCopy` (`ui/state`) per page: the stored value it follows, the user's edits as
@@ -208,7 +196,7 @@ source upstream or adjust how `ui/theme` maps it into the default `LookTokens`.
 No API key, custom header value or message text is ever logged, put in an error message, or sent anywhere but the
 host the user set up for it. A log line can't be taken back once it is in a crash report or a shared bug report.
 The `checkNoHttpLogging` task (part of `check`, from `gloriana.no-http-logging`) refuses Ktor's and OkHttp's HTTP
-loggers on each app's shipped runtime classpath, and `NoHttpLoggingTest` refuses their imports in any source.
+loggers on each app's shipped runtime classpath, and `NoHttpLoggingTest` checks production sources for their imports.
 `KeysAtRestTest` saves a Connection with a marker key and header value through `ConnectionRepository`, searches
 every file the app writes, with the database open, in UTF-8 and UTF-16, and the test's standard output and
 `java.util.logging` output for the markers, then deletes the Connection and checks that no ciphertext of it opens.
@@ -218,48 +206,42 @@ small search helpers, since an Android test can't use the JVM test sources.
 Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing else:
 
 - `seal` encrypts a value for a `SecretSlot` (a Connection's key, or one header of it by `HeaderName`) and `open`
-  decrypts it, only when a request is built. The Connection's id, and the header's name in lower case, are bound into
+  decrypts it for uses such as requests and stored-value checks. The Connection's id and lower-case header name are bound into
   the ciphertext, so renaming a header means sealing its value again. Store the `SealedSecret` bytes; never keep the
   opened value in state. The vault clears every passphrase array it is given.
-- Each Connection has its own data key in `keys/connections.json`, made on its first `seal`. Call `erase` right after a
-  Connection's delete commits, and after every save when the Connection's row, read again, holds no key or header
-  value (a failed save of a new Connection, or a save that removed them all); never erase a data key that stored
-  values still need. A row this version can't read counts as needing its key. Saves and deletes run one at a time
-  inside `DataKeyErasure.oneAtATime`, the only place the erase can be called, so no other save commits between that
-  read and the erase.
+- Each Connection gets a data key in `keys/connections.json` on its first `seal`. Keep row writes and key cleanup
+  under the same `ConnectionRepository` mutex (`rowAndDataKeyWrites`) so a save can't race an erase. After a
+  delete commits, the repository calls `DataKeyErasure.erase`. If a save may have created or left behind a data
+  key, `eraseUnlessStoredValuesNeedIt` checks the stored row again. It keeps the key if the read fails.
 - `findings` tells the screens which values can't be opened: a Connection with no data key on file, or a value `open`
   found missing. A screen that shows held values collects `KeyVault.secretChecks(connections)` (`logic.connection`):
   it opens each held value when the keyset opens and again when the held values change, so a value sealed under a data
   key a reset or Start over erased reads as missing after a restart too, without a send failing first.
-  `Connection.secretsState` turns the findings and the vault state into what a row or page shows. A count of
-  Connections holding keys (the reset and Start over warnings) uses `holdsOpenableSecrets` or
-  `countHoldingOpenableSecrets`, which leave out values a reset or Start over already erased.
-  `prepareIfPassphraseProtected` opens only a passphrase keyset (no keychain is asked) and leaves a device keyset
-  closed; the keys gate calls it at launch and asks for the passphrase whenever the keys are passphrase-protected.
-  `prepareIfStored` opens a keyset only when a data key is filed and the keyset file exists, and never makes one, so
-  a screen that only shows the vault's state (Settings) asks no keychain while no key or header value is stored.
-- At start (`DataKeysSweptAtStart`, through `prepareIfPassphraseProtected`) the vault removes every data key whose
-  Connection `StoredConnections` (bound in
-  `connectionsModule`) doesn't list, so a crash between a delete and its `erase` still erases the key. If the ids or
-  the file can't be read or written, the sweep fails nothing and runs again at the vault's next call, until the first
-  `seal` of the run, after which it waits for the next start. Neither `erase` nor the sweep opens the keyset; `erase`
-  answers `KeyFileResult.Unavailable` when the file can't be written. `open` answers `Missing` for a value whose data
-  key is gone or can't be read, `Locked` until a passphrase is set or entered, `Unreadable` when the keyset is damaged
-  or its device key is gone (only a reset or Start over helps), and `Unavailable` otherwise.
+  `Connection.secretsState` turns the findings and the vault state into what a row or page shows. For reset and
+  Start over warnings, use `KeyFindings.countHolding(connections)` to leave out values already erased.
+- At launch the keys gate calls `prepare(KeysOpening.IfPassphraseProtected)` to check for a passphrase without
+  asking the keychain. In Settings, `prepare(KeysOpening.IfStored)` returns the current state if both the
+  Connection and Janitor data key checks return false. If either check returns true or throws `IOException`,
+  the vault tries to open an existing keyset.
+- At startup, `DataKeysSweptAtStart` triggers a sweep. `StoredConnections` lists the Connections that need data
+  keys. The sweep removes unlisted Connection keys, including any left after a crash between delete and erase.
+  If the sweep fails, `StartSweep` retries on later vault calls. Once `seal` or a Janitor session save obtains
+  a data key, further cleanup by the sweep waits until the next launch.
+- Distinguish `OpenResult.Missing` from `OpenResult.Blocked` before offering recovery. `KeysBlocked.Unreadable`
+  means `DeviceDamaged` or `DeviceKeyNotFound`. Retry an unconfirmed keychain lookup before choosing Start over.
+  Reserve `reset` for `Locked` or `PassphraseDamaged`.
 - One app instance per library. A second desktop instance on the same library can sweep the data key of a Connection
   the first is still saving, so that value reads as missing.
-- The vault owns the keyset file and opens it only when a key is needed (`prepare` opens it at once). The file's name
+- The vault owns the keyset file and opens it only when a key is needed (`prepare()` defaults to `KeysOpening.Always`). The file's name
   records what wraps it (`keys/keyset-device.json` or `keys/keyset-passphrase.json`), so even a damaged file keeps its
   protection. The platform's `DeviceKeyStore` holds named keys: an AES-GCM key in the Android Keystore, or a secret in
   the OS keychain through java-keyring on desktop; the device keyset's header names its key. A lookup answers `Found`,
-  `Lost` (confirmed gone or invalidated: only then is a new key and keyset made), `Unconfirmed` (the Secret Service
+  `Lost` (confirmed gone or invalidated, so the vault attempts replacement), `Unconfirmed` (the Secret Service
   reports D-Bus errors as not found; the state is `DeviceKeyNotFound`, retried at each use), `Unusable` (an entry that
   isn't a key), `Unreachable` (retried at the next use) or `NoStore`. A key that is there but doesn't open the keyset,
   an unusable entry or a damaged device file give `DeviceDamaged`. In `DeviceDamaged` and `DeviceKeyNotFound` the user
-  can start over with `replaceDeviceKeyset`; nothing replaces a key on its own. Every new keyset is written under a
-  newly named key, and the old key is deleted only after the file is in place, so a replace cut short keeps the old
-  key and file; data keys are erased first, as `reset` does. A desktop key is read back before a keyset is written
-  under it.
+  can start over with `replaceDeviceKeyset`. Each new device keyset uses a fresh key name. The vault deletes
+  the old key after installing the file. On desktop it reads the new key back before writing the keyset.
 - Which store wraps the keyset is recorded in the file name, so a device that starts on the passphrase stays on it.
   Where no store exists the state is `NoKeychain`, `seal` answers `NeedsPassphrase` and `setPassphrase` sets one
   (Argon2id, at most the shipped cost, which needs the Android app's large heap); after a restart it is `Locked`,
@@ -276,12 +258,9 @@ Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing e
   the old one, then the directory synced where the file system allows it; new directories come from
   `createDirectoriesDurably`. A `.part` file a kill leaves in `keys/` is removed the next time the keyset is opened.
 - `desktopApp/proguard-rules.pro` keeps what Tink, JNA and the keychain backends reach by reflection. Check a change to
-  the rules or those libraries in the release build: run `./gradlew :desktopApp:proguardReleaseJars`, then
-  `java -Duser.home=<empty temp dir> -Dgloriana.debuggable=true` with
-  `-cp "desktopApp/build/compose/tmp/main-release/proguard/*" dev.marzahn.gloriana.desktop.MainKt`, save a
-  Connection with a made-up key, quit and launch again: the page shows the key as saved and
-  `keys/keyset-device.json` is unchanged. For a run without the window, a temporary `seal` and `open` call after Koin
-  starts in `Main.kt` does the same. Remove the `Gloriana Debug` keychain entries afterwards.
+  the rules or those libraries in a disposable VM with its own OS keychain and no shared application data.
+  Changing `user.home` alone doesn't isolate the keychain. In the packaged desktop app, save a Connection with
+  a made-up key, quit and relaunch. Check that the key still shows as saved. Discard the VM after the test.
 
 ## Calling a model
 
@@ -336,15 +315,11 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
 
 ## Versions
 
-Exact versions live only in `gradle/libs.versions.toml`; build files refer to the catalog. Each library is on its
-newest stable release, with these exceptions:
+Use the shared `conventions` catalog for dependencies it covers, including Kotlin and Compose. Keep the catalog
+and plugin versions in sync in `settings.gradle.kts` and `build-logic/settings.gradle.kts`. For Gloriana's own
+dependencies, use `libs` (`gradle/libs.versions.toml`).
 
-- Kotlin is on 2.4.20, the newest release the Koin compiler plugin supports: on 2.4.21 the plugin warns, and warnings
-  are errors.
-- detekt is on its 2.0 pre-release, the first that reads current Kotlin, with the Compose rules release built for it.
-- Compose Multiplatform's Material 3 ships only as pre-releases for each Compose Multiplatform minor; it is on the
-  newest one for the Compose Multiplatform version in use.
-- `androidx-sqlite` stays on the line Room's release is built against.
+For dependency updates, `renovate.json` extends the shared Renovate preset `github>dev-marzahn/conventions`.
 
 Gradle's own JVM uses a 4 GB heap and 1 GB Metaspace (`gradle.properties`): Android, KSP and multiplatform compilations
 run out of memory at Gradle's defaults (512 MB heap, 384 MB Metaspace). A user-home `gradle.properties` overrides this
@@ -352,22 +327,22 @@ locally, while CI and fresh checkouts rely on the repo setting.
 
 ## Checks
 
-```sh
-./gradlew check
-```
+Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers).
+For the PR checks with just the fast tier, run `./gradlew fastCheck`. Both commands run the shared typed detekt
+rules, `checkNoHttpLogging`, the Konsist architecture tests (`:sharedLogic:archTest`) and `:build-logic:check`.
+Typed detekt needs the Android app's release compilation even in `fastCheck`.
 
-It compiles every module for every target and runs every unit test (`build-logic`'s included), Android lint on every
-Android module, and detekt on every module. Warnings are errors in the Kotlin compiler, lint and detekt.
+**Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
+Neither `check` nor `fastCheck` runs Lint. The nightly and release workflows require both Lint and the heavy
+JVM tests to pass before publication.
 
-- detekt runs its default rules plus the Compose rules, from `config/detekt/detekt.yml`. That file lists only where the
-  project differs: `@Composable` functions are named in PascalCase; Material 2 is refused, since the app is Material 3
-  only; `TooManyFunctions` skips Room's `@Dao` and `@Database` classes, `logicTesting` and every test source set but
-  `androidDeviceTest`; and a `CompositionLocal` must be on the file's allowlist.
+- Configure detekt and the Compose rules in `config/detekt/detekt.yml`. For example, use Material 3 instead of
+  Material 2 and add any `CompositionLocal` to the allowlist.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
-  `config/config.yml`. `HardcodedUiText` fails on a string literal passed as UI text: `Text`, `BasicText`, the
-  `contentDescription` of `Icon`, `Image` or any named argument or assignment, a desktop `Notification`, and an Android
-  notification's title, text, ticker, big text, summary or action title. Test sources, `sharedLogic` and `stubHost` are
-  out of its scope. `RawColor` fails on a colour literal: `Color(0x…)`, `Color` or `Color.hsv`/`hsl`/`rgb`/`argb`
+  `config/config.yml`. `HardcodedUiText` checks selected UI text expressions, including `Text` and `BasicText`
+  arguments, `contentDescription` values and notification titles. It flags literals containing letters after
+  stripping recognised format specifiers. Test sources, `sharedLogic` and `stubHost` are out of its scope.
+  `RawColor` fails on a colour literal: `Color(0x…)`, `Color` or `Color.hsv`/`hsl`/`rgb`/`argb`
   from numbers, or a named hue such as `Color.Red`; `Color.Black`, `Color.White` and `Color.Transparent` pass.
   `RawFontSize` fails on a raw `sp` size: `16.sp` or `TextUnit(…, TextUnitType.Sp)`. `RawAnimationDuration` fails on a
   timed animation: `tween`, `keyframes`, or `snap` with a delay. Each finding names the theme token to use instead:
@@ -376,25 +351,15 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
 - Lint ignores the checks that compare dependencies with the newest releases (`lint.xml`): a release elsewhere must
   not fail a build that passed. The app also skips `ChromeOsAbiSupport`, which can't read the ABI list from
   `Abi` (the list holds `x86_64`).
-- Lint checks shipped Android code only: the Android target of `sharedLogic` and `sharedUI`, with the common code
-  they share with desktop, and the app. It skips the desktop target and test sources, which have no Android API or
-  `minSdk` to check and which detekt already covers; on them lint cost more than half its time and found nothing.
 
-Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
-`./gradlew :desktopApp:detekt`, and `./gradlew check` before you push. `./gradlew fastCheck` runs the PR tier
-(compile every module for every target — debug only for `androidApp`, with release compile checked in canary, nightly
-and release — detekt, `checkNoHttpLogging`, `:sharedLogic:archTest`, `:build-logic:check` and the fast
-JVM tests, without Android lint); `./gradlew heavyTest` runs only the heavy tier, and `./gradlew check` still runs
-Android lint and both test tiers. The Konsist architecture
-rules run in `:sharedLogic:archTest` (part of `check` and `fastCheck`) so `:sharedLogic:jvmTest` reruns only on
-`sharedLogic`'s own inputs.
+While you work, run the narrowest task that covers your change, such as `./gradlew :desktopApp:detekt`.
+Use `./gradlew heavyTest` for the heavy tier alone.
 
 Set `BUILD_SLOT_CPUS` to the build's CPU budget (defaults to 2 when unset); parallel test forks run at half the slot's
 CPUs (rounding up, so 1 at 2 CPUs, 3 at 5, 4 at 8). Every test JVM runs with a heap cap from the convention plugins.
 
-The instrumented tests run only locally, with an emulator or device attached (API 26 and 36):
-`./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.
-Run them when your change touches what they cover.
+For changes covered by instrumented tests, attach a device or emulator and run
+`./gradlew connectedCheck androidConnectedCheck` for the app and libraries.
 
 ### Test tiers
 
@@ -421,30 +386,21 @@ JVM test in both tiers.
 
 ## CI
 
-CI runs on GitHub Actions, set up by the shared `.github/actions/setup`, in four tiers:
+GitHub Actions runs the workflows in `.github/workflows`:
 
-| Tier | Workflow | Trigger | Checks and tests run | Publishes |
-| --- | --- | --- | --- | --- |
-| PR | `build.yml` (`build` job) | `pull_request`, `push` to `main` (keeps the Gradle cache warm for PRs) | Fast tier (`./gradlew fastCheck`: compile Android and desktop, detekt, fast tests; no Android lint, no app builds, no `xvfb`) | Nothing |
-| Canary | `canary.yml` | Push to `main` | App builds from the merged commit before the heavy tier runs (Android APKs and desktop installers; no tests) | Moving prerelease tag `canary` (Android APKs and desktop installers) |
-| Nightly | `nightly.yml` | Daily schedule (`0 3 * * *`) and `workflow_dispatch` on `main` only (skipped only for a green run with the tag, prerelease and all downloads still on this commit) | Heavy tier (`xvfb-run --auto-servernum ./gradlew heavyTest --continue`) and Android lint (`./gradlew lint --continue`) | Moving prerelease tag `nightly` when green; failing tests and lint issues in the run summary when red |
-| Release | `release.yml` | Tag `v*` | None (checks `gloriana.version` and refuses any commit without a passing `nightly.yml` run) | Versioned GitHub Release (`v<version>`) rebuilt from that commit |
+| Workflow | Trigger | Result |
+| --- | --- | --- |
+| `build.yml` | Pull request or push to `main` | `fastCheck`, an Elizabeth Design comparison and the shared conventions drift check |
+| `canary.yml` | Push to `main` | Rolling `canary` prerelease without waiting for the heavy tests |
+| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Rolling `nightly` prerelease after the [checks](#checks) for publication |
+| `release.yml` | Push of a tag matching `v[0-9]*.[0-9]*.[0-9]*` | Versioned GitHub Release after the tagged commit passes its own [publication checks](#checks) |
 
-Android lint runs in `nightly.yml` (and locally in `./gradlew check`), and the app builds run in `canary.yml`,
-`nightly.yml` and `release.yml`. The trade-off for faster PR checks is that a lint error or a packaging-only failure
-surfaces after the merge (in canary or the next nightly) rather than on the PR; releases still require a green nightly.
+A scheduled nightly skips a commit only if a successful nightly published it and the tag, prerelease and complete
+set of downloads still match. To rebuild the same commit, run the nightly manually on `main`.
 
-All three use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Canary and nightly call two shared
-workflows from `dev-marzahn/conventions`: `prerelease-version.yml` works out the version (`100.2.0+12.fa9720c`), and
-`publish-prerelease.yml` replaces the channel's tag and prerelease, titled with the channel and the version without its
-commit (`Canary 100.2.0+12`). Both are pinned to a conventions release tag in their `uses:` lines; to update it, change
-the tag in all four lines of `canary.yml` and `nightly.yml` together. To retry publication, rerun the whole workflow.
-Publishing requires a fresh packaging check that the build is at or ahead of the channel tag, so an older retry cannot
-roll back a newer build.
-Notes show changes since the previous build and since the last stable tag, using the same git-cliff and `cliff.toml`
-as stable releases. Only `release.yml` calls `publish-release.yml`. Packaging PRs run the CI script tests and
-unsigned builds without publishing.
+Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Pull requests
+that match the packaging workflows' path filters run CI script tests and unsigned builds without publishing.
+To retry a rolling prerelease, rerun the whole workflow. Publication needs a fresh packaging check that the
+commit is at or ahead of the channel tag, so a retry can't roll back a later build.
 
-The `build` job in `build.yml` is the required check on `main`. The instrumented (emulator) tests run only locally.
-
-Every third-party action is pinned to a full commit SHA; Dependabot proposes the updates.
+When updating the shared workflows from `dev-marzahn/conventions`, check the `uses:` pins in all four workflows.
