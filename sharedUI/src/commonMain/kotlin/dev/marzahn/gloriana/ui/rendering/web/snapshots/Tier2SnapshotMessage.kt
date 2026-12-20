@@ -221,8 +221,13 @@ private class SnapshotPublication(initial: SnapshotUiState) {
       return
     }
     try {
-      val outcome = ticket?.awaitOrCancel(ready is SnapshotUiState.Ready) ?: RevealOutcome.Publish
-      if (outcome != RevealOutcome.Superseded) published = ready
+      if (ticket == null) {
+        published = ready
+      } else {
+        ticket.awaitOrCancel(ready is SnapshotUiState.Ready) { outcome ->
+          if (outcome != RevealOutcome.Superseded) published = ready
+        }
+      }
     } finally {
       ticket?.cancel()
     }

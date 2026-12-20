@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -58,6 +60,7 @@ internal class SectionReveal(
         var sealed: Boolean = false
         val pending = mutableSetOf<RevealTicket>()
         val lives = mutableSetOf<LiveReveal>()
+        val releaseListeners = mutableListOf<(RevealOutcome) -> Unit>()
         var timeoutJob: Job? = null
       }
 
@@ -66,7 +69,6 @@ internal class SectionReveal(
 
     private var state: State = State.Open()
     private val snapshotsReady = CompletableDeferred<RevealOutcome>()
-    private val release = CompletableDeferred<RevealOutcome>()
 
     val isCompleted: Boolean get() = state is State.Finished
     internal val outcomeOrPublish: RevealOutcome
@@ -92,9 +94,24 @@ internal class SectionReveal(
       if (state === open) open.timeoutJob = owner.scheduleTimeout(this)
     }
 
-    internal suspend fun awaitRelease(ticket: RevealTicket): RevealOutcome {
-      leaveSnapshot(ticket)
-      return release.await()
+    internal suspend fun awaitRelease(
+      ticket: RevealTicket,
+      onRelease: (RevealOutcome) -> Unit,
+    ) {
+      val open = state as? State.Open
+      if (open == null) {
+        onRelease(outcomeOrPublish)
+        return
+      }
+      suspendCancellableCoroutine { continuation ->
+        val listener: (RevealOutcome) -> Unit = { outcome ->
+          onRelease(outcome)
+          if (continuation.isActive) continuation.resume(Unit)
+        }
+        open.releaseListeners += listener
+        continuation.invokeOnCancellation { open.releaseListeners.remove(listener) }
+        leaveSnapshot(ticket)
+      }
     }
 
     internal fun cancelSnapshot(ticket: RevealTicket): RevealOutcome {
@@ -126,7 +143,9 @@ internal class SectionReveal(
       open.timeoutJob?.cancel()
       snapshotsReady.complete(outcome)
       if (outcome != RevealOutcome.Superseded) onPublish()
-      release.complete(outcome)
+      val listeners = open.releaseListeners.toList()
+      open.releaseListeners.clear()
+      listeners.forEach { it(outcome) }
       owner.finished(this)
     }
   }
@@ -139,13 +158,18 @@ internal class SectionReveal(
 internal class RevealTicket(private val generation: SectionReveal.Generation) {
   private var done = false
 
-  suspend fun awaitReveal(): RevealOutcome {
-    if (done) return RevealOutcome.Superseded
+  suspend fun awaitReveal(onReveal: (RevealOutcome) -> Unit) {
+    if (done) {
+      onReveal(RevealOutcome.Superseded)
+      return
+    }
     done = true
-    return generation.awaitRelease(this)
+    generation.awaitRelease(this, onReveal)
   }
 
-  suspend fun awaitOrCancel(ready: Boolean): RevealOutcome = if (ready) awaitReveal() else cancel()
+  suspend fun awaitOrCancel(ready: Boolean, onReveal: (RevealOutcome) -> Unit) {
+    if (ready) awaitReveal(onReveal) else onReveal(cancel())
+  }
 
   fun cancel(): RevealOutcome {
     if (done) return generation.outcomeOrPublish
