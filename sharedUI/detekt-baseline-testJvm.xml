@@ -15,6 +15,7 @@
     <ID>RestatedDesignValue:ChatSettingsPanelTest.kt:ChatSettingsPanelTest$16.dp</ID>
     <ID>RestatedDesignValue:ChatSettingsPanelTest.kt:ChatSettingsPanelTest$32.dp</ID>
     <ID>RestatedDesignValue:CodeBlockStyleTest.kt:CodeBlockStyleTest$25.sp</ID>
+    <ID>RestatedDesignValue:ControlFrameTest.kt:ControlFrameTest$Color.Transparent</ID>
     <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$0.dp</ID>
     <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$104.dp</ID>
     <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$48.dp</ID>
@@ -28,6 +29,33 @@
     <ID>RestatedDesignValue:JumpToLatestTest.kt:JumpToLatestTest$8.dp</ID>
     <ID>RestatedDesignValue:LibraryKindPickerTest.kt:LibraryKindPickerTest$12.dp</ID>
     <ID>RestatedDesignValue:LibraryKindPickerTest.kt:LibraryKindPickerTest$16.dp</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.avatarDense</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.avatarTouch</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.choiceDot</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.choiceRadio</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.choiceSize</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.elevationElev</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.iconStroke</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.imageTile</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.listPane</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.listRowDense</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.listRowTouch</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.motionSnackbarTimeout</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.radiusMedium</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.radiusSmall</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderGrooveDense</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderGrooveTouch</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleDense</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleGap</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandlePressedWidth</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleTouch</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleWidth</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderStop</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchHeight</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchThumbOff</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchThumbOn</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchThumbPressed</ID>
+    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchWidth</ID>
     <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$0.dp</ID>
     <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$12.dp</ID>
     <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$4.dp</ID>
