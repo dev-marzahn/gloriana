@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.setup
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.characterMetaLine
+import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.InfoCard
@@ -229,21 +230,27 @@ private class CharacterPick(val selected: Boolean, val onPick: () -> Unit)
 
 @Composable
 private fun CharacterRow(character: SetupCharacter, tile: DpSize = RowTileSize, pick: CharacterPick? = null) {
-  ListRow(
-    name = character.name,
-    line = characterMetaLine(character.creator, character.version),
-    onClick = pick?.onPick,
-    modifier = pick?.let { choice -> Modifier.semantics { selected = choice.selected } } ?: Modifier,
-    avatar = {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
-      ) {
-        pick?.let { GlorianaRadioButton(it.selected, onClick = null) }
-        CharacterTile(character, tile)
-      }
-    },
-  )
+  val row: @Composable (MutableInteractionSource?) -> Unit = { source ->
+    ListRow(
+      name = character.name,
+      line = characterMetaLine(character.creator, character.version),
+      onClick = null,
+      avatar = {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
+        ) {
+          pick?.let { GlorianaRadioButton(it.selected, onClick = null, interactionSource = source) }
+          CharacterTile(character, tile)
+        }
+      },
+    )
+  }
+  if (pick != null) {
+    ChoiceRow(pick.selected, Role.RadioButton, pick.onPick) { source -> row(source) }
+  } else {
+    row(null)
+  }
 }
 
 @Composable

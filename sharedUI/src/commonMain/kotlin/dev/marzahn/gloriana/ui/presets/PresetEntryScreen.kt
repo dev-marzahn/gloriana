@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.ui.components.BackButtonShown
+import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.FocusWhenAsked
@@ -51,7 +53,6 @@ import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.components.rememberTypedField
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.depth
@@ -256,15 +257,17 @@ private fun HowItsSent(
 @Composable
 private fun PlacementChoice(title: String, hint: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
   val spacing = GlorianaTheme.spacing
-  Row(
-    Modifier.fillMaxWidth().tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onSelect),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-  ) {
-    GlorianaRadioButton(selected, null, enabled = enabled)
-    Column {
-      Text(title, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
-      FieldNote(AnnotatedString(hint), null)
+  ChoiceRow(selected, Role.RadioButton, onSelect, Modifier.fillMaxWidth(), enabled = enabled) { source ->
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+    ) {
+      GlorianaRadioButton(selected, null, enabled = enabled, interactionSource = source)
+      Column {
+        Text(title, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
+        FieldNote(AnnotatedString(hint), null)
+      }
     }
   }
 }

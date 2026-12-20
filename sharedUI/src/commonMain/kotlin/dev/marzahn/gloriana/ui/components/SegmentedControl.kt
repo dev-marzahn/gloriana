@@ -1,13 +1,14 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,9 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,8 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
@@ -37,24 +36,27 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookMotion
-import dev.marzahn.gloriana.ui.theme.disabledUnless
-import dev.marzahn.gloriana.ui.theme.lookShadow
+import dev.marzahn.gloriana.ui.theme.animateLookColor
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private val TrackInset = 3.dp
-private val SegmentMinHeight = 30.dp
-private val NeighbourPeek = 32.dp
-private val DrawnTop = HorizontalAlignmentLine(::minOf)
-private val DrawnBottom = HorizontalAlignmentLine(::maxOf)
+private val TrackInset = ElizabethTokens.segmentInset
+private val SegmentRadius = ElizabethTokens.segmentRadius
+private val NeighbourPeek = ElizabethTokens.space32
+private val NotchWidth = ElizabethTokens.iconInline
+private val NotchHeight = ElizabethTokens.focusWidth
+private val NotchBottomOffset = ElizabethTokens.focusOffset
 
 class Segment<T>(val value: T, val label: String, val enabled: Boolean = true, val count: SegmentCount? = null)
 
@@ -143,6 +145,7 @@ private sealed interface PillState<out T> {
 private class PillMotion<T>(
   val left: Animatable<Float, AnimationVector1D> = Animatable(0f),
   val width: Animatable<Float, AnimationVector1D> = Animatable(0f),
+  val travel: Animatable<Float, AnimationVector1D> = Animatable(0f),
 ) {
   var shown: PillState<T> by mutableStateOf(PillState.Unplaced)
     private set
@@ -152,9 +155,12 @@ private class PillMotion<T>(
     is PillState.Placed -> HorizontalSpan(left.value.roundToInt(), width.value.roundToInt().coerceAtLeast(0))
   }
 
+  fun notchWidthMultiplier(): Float = 1f + sin(travel.value.coerceIn(0f, 1f) * PI.toFloat())
+
   suspend fun snapTo(selected: T, span: HorizontalSpan) {
     left.snapTo(span.start.toFloat())
     width.snapTo(span.width.toFloat())
+    travel.snapTo(0f)
     shown = PillState.Placed(selected)
   }
 
@@ -167,9 +173,11 @@ private class PillMotion<T>(
   ) {
     val span = snapshot.spans[selectedIndex]
     shown = PillState.Placed(selected)
+    travel.snapTo(0f)
     coroutineScope {
       launch { left.animateTo(span.start.toFloat(), motion.spatial.fast.spec()) }
       launch { width.animateTo(span.width.toFloat(), motion.spatial.fast.spec()) }
+      launch { travel.animateTo(1f, motion.spatial.fast.spec()) }
       launch { scrollDriver.animateTo(snapshot, selectedIndex, motion.spatial.default.specWithoutOvershoot()) }
     }
   }
@@ -201,6 +209,8 @@ private class TrackState<T> {
 
   fun currentPillSpan(selectedIndex: Int): HorizontalSpan? =
     pill.currentSpan(measured?.spans?.getOrNull(selectedIndex))
+
+  fun notchWidthMultiplier(): Float = pill.notchWidthMultiplier()
 
   fun recordTrack(spans: List<HorizontalSpan>, contentWidth: Int, contentOffsetPx: Int) {
     measured = MeasuredTrack(spans, contentWidth, contentOffsetPx)
@@ -365,57 +375,81 @@ private fun <T> SegmentedTrack(
   edgePadding: Dp,
   modifier: Modifier = Modifier,
 ) {
-  val pillShape = RoundedCornerShape(GlorianaTheme.shapes.controlRadius - TrackInset)
+  val sources = remember(segments.size) { List(segments.size) { MutableInteractionSource() } }
+  val activePressed = sources.getOrNull(selectedIndex)?.collectIsPressedAsState()?.value == true
+  val scheme = GlorianaTheme.colors.scheme
   Layout(
     content = {
-      Box(
-        Modifier
-          .layout { measurable, constraints ->
-            val span = state.currentPillSpan(selectedIndex)
-            val pillWidth = span?.width?.let { w ->
-              if (constraints.hasBoundedWidth) w.coerceIn(0, constraints.maxWidth) else w.coerceAtLeast(0)
-            } ?: 0
-            val pillHeight = if (pillWidth > 0 && constraints.hasBoundedHeight) constraints.maxHeight else 0
-            val placeable = measurable.measure(Constraints.fixed(pillWidth, pillHeight))
-            val outerWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else pillWidth
-            val outerHeight = if (constraints.hasBoundedHeight) constraints.maxHeight else pillHeight
-            layout(outerWidth, outerHeight) {
-              if (span != null && pillWidth > 0) placeable.placeRelative(span.start, 0)
-            }
-          }
-          .lookShadow(GlorianaTheme.shadows.soft, pillShape)
-          .background(GlorianaTheme.colors.raised, pillShape),
-      )
+      SegmentIndicator(state, selectedIndex, pressed = enabled && activePressed)
       segments.forEachIndexed { index, segment ->
         SegmentView(
           segment = segment,
           chosen = index == selectedIndex,
-          enabled = enabled && segment.enabled,
-          shape = pillShape,
+          trackEnabled = enabled,
+          interactionSource = sources[index],
           onClick = { onSelect(segment.value) },
         )
       }
     },
     modifier = modifier
       .padding(horizontal = edgePadding)
+      .fadeWhenDisabled(enabled)
       .selectableGroup()
-      .background(GlorianaTheme.colors.surface2, GlorianaTheme.shapes.control)
+      .background(scheme.containerHigh, GlorianaTheme.shapes.medium)
       .padding(TrackInset),
   ) { measurables, constraints ->
     val segmentPlaceables = measureSegments(measurables.drop(1), width, constraints)
     val spans = computeSpans(segmentPlaceables)
     val totalWidth = maxOf(spans.lastOrNull()?.end ?: 0, constraints.minWidth)
     val rowHeight = segmentPlaceables.maxOfOrNull { it.height } ?: 0
-    val pillHeight = drawnSegmentHeight(segmentPlaceables, rowHeight)
     val contentOffsetPx = edgePadding.roundToPx() + TrackInset.roundToPx()
     state.recordTrack(spans, totalWidth + 2 * contentOffsetPx, contentOffsetPx)
-    val pillContainer = measurables.first().measure(Constraints.fixed(totalWidth, pillHeight))
+    val pillContainer = measurables.first().measure(Constraints.fixed(totalWidth, rowHeight))
     layout(totalWidth, rowHeight) {
-      pillContainer.placeRelative(0, (rowHeight - pillHeight) / 2)
+      pillContainer.placeRelative(0, 0)
       segmentPlaceables.forEachIndexed { index, placeable ->
         placeable.placeRelative(spans[index].start, (rowHeight - placeable.height) / 2)
       }
     }
+  }
+}
+
+@Composable
+private fun <T> SegmentIndicator(state: TrackState<T>, selectedIndex: Int, pressed: Boolean) {
+  val indicatorRadius by animateDpAsState(
+    targetValue = if (pressed) GlorianaTheme.shapes.tagRadius else SegmentRadius,
+    animationSpec = spatialFastSpec(),
+    label = "segment-indicator-radius",
+  )
+  Box(
+    Modifier
+      .layout { measurable, constraints ->
+        val span = state.currentPillSpan(selectedIndex)
+        val pillWidth = span?.width?.let { w ->
+          if (constraints.hasBoundedWidth) w.coerceIn(0, constraints.maxWidth) else w.coerceAtLeast(0)
+        } ?: 0
+        val pillHeight = if (pillWidth > 0 && constraints.hasBoundedHeight) constraints.maxHeight else 0
+        val placeable = measurable.measure(Constraints.fixed(pillWidth, pillHeight))
+        val outerWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else pillWidth
+        val outerHeight = if (constraints.hasBoundedHeight) constraints.maxHeight else pillHeight
+        layout(outerWidth, outerHeight) {
+          if (span != null && pillWidth > 0) placeable.placeRelative(span.start, 0)
+        }
+      }
+      .background(GlorianaTheme.colors.scheme.containerBright, RoundedCornerShape(indicatorRadius)),
+    contentAlignment = Alignment.BottomCenter,
+  ) {
+    Box(
+      Modifier
+        .padding(bottom = NotchBottomOffset)
+        .layout { measurable, _ ->
+          val widthPx = (NotchWidth.toPx() * state.notchWidthMultiplier()).roundToInt()
+          val heightPx = NotchHeight.roundToPx()
+          val placeable = measurable.measure(Constraints.fixed(widthPx, heightPx))
+          layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        .background(GlorianaTheme.colors.accent, GlorianaTheme.shapes.pill),
+    )
   }
 }
 
@@ -426,17 +460,6 @@ private fun computeSpans(placeables: List<Placeable>): List<HorizontalSpan> = bu
     x += placeable.width
   }
 }
-
-private fun drawnSegmentHeight(placeables: List<Placeable>, rowHeight: Int): Int =
-  placeables.maxOfOrNull { placeable ->
-    val top = placeable[DrawnTop]
-    val bottom = placeable[DrawnBottom]
-    if (top != AlignmentLine.Unspecified && bottom != AlignmentLine.Unspecified) {
-      (bottom - top).coerceAtLeast(0)
-    } else {
-      0
-    }
-  }?.coerceIn(0, rowHeight) ?: 0
 
 private fun measureSegments(
   measurables: List<Measurable>,
@@ -503,48 +526,42 @@ internal fun scrollTargetForSpan(
 private fun SegmentView(
   segment: Segment<*>,
   chosen: Boolean,
-  enabled: Boolean,
-  shape: RoundedCornerShape,
+  trackEnabled: Boolean,
+  interactionSource: MutableInteractionSource,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val enabled = trackEnabled && segment.enabled
+  val segmentEnabledInTrack = !trackEnabled || segment.enabled
   val colors = GlorianaTheme.colors
-  val targetColor = (if (chosen) colors.text else colors.textMuted).disabledUnless(enabled)
-  val textColor by animateColorAsState(
-    targetValue = targetColor,
-    animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.effects.fast.spec(),
+  val pressed by interactionSource.collectIsPressedAsState()
+  val cornerRadius by animateDpAsState(
+    targetValue = if (enabled && pressed) GlorianaTheme.shapes.tagRadius else SegmentRadius,
+    animationSpec = spatialFastSpec(),
+    label = "segment-corner",
+  )
+  val segmentShape = RoundedCornerShape(cornerRadius)
+  val textColor by animateLookColor(
+    target = if (chosen) colors.text else colors.textMuted,
     label = "segment-label-color",
   )
-  Box(
-    modifier
-      .selectable(
-        chosen,
-        enabled = enabled,
-        role = Role.Tab,
-        interactionSource = null,
-        indication = GlorianaIndication(shape),
-        onClick = onClick,
-      )
-      .minimumInteractiveComponentSize(),
-    contentAlignment = Alignment.Center,
-  ) {
+  CompositionLocalProvider(LocalContentColor provides textColor) {
     Box(
-      Modifier
-        .heightIn(min = SegmentMinHeight)
-        .padding(horizontal = GlorianaTheme.spacing.s12)
-        .layout { measurable, constraints ->
-          val placeable = measurable.measure(constraints)
-          layout(
-            placeable.width,
-            placeable.height,
-            alignmentLines = mapOf(DrawnTop to 0, DrawnBottom to placeable.height),
-          ) {
-            placeable.place(0, 0)
-          }
-        },
+      modifier
+        .fadeWhenDisabled(segmentEnabledInTrack)
+        .selectable(
+          chosen,
+          enabled = enabled,
+          role = Role.Tab,
+          interactionSource = interactionSource,
+          indication = GlorianaIndication(segmentShape),
+          onClick = onClick,
+        )
+        .heightIn(min = currentTargetSize())
+        .padding(horizontal = GlorianaTheme.spacing.s12),
       contentAlignment = Alignment.Center,
     ) {
-      SegmentLabel(segment, textColor, enabled)
+      SegmentLabel(segment, textColor)
     }
   }
 }

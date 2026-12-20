@@ -53,6 +53,7 @@ import dev.marzahn.gloriana.ui.resources.chats_search_no_match_with
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_person
+import dev.marzahn.gloriana.ui.resources.ic_person_filled
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
@@ -117,8 +118,10 @@ private fun CharacterFilterChip(
     selected = selected != null,
     onClick = onOpen,
     leadingIcon = Res.drawable.ic_person,
+    selectedLeadingIcon = Res.drawable.ic_person_filled,
     trailingIcon = Res.drawable.ic_arrow_drop_down.takeIf { selected == null },
     clear = if (selected != null) FilterChipClear(clearDescription, onClear) else null,
+    picker = true,
   )
 }
 

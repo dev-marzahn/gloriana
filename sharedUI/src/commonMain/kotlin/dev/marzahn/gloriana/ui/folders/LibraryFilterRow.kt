@@ -95,7 +95,8 @@ fun <S> LibraryFilterRow(
       label = stringResource(Res.string.filter_favourites),
       selected = state.favouritesOnly,
       onClick = actions.onToggleFavourites,
-      leadingIcon = if (state.favouritesOnly) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite,
+      leadingIcon = Res.drawable.ic_favorite,
+      selectedLeadingIcon = Res.drawable.ic_favorite_filled,
     )
     val tagsActive = state.tagFilterCount > 0
     GlorianaFilterChip(
@@ -106,15 +107,18 @@ fun <S> LibraryFilterRow(
       },
       selected = tagsActive,
       onClick = actions.onOpenTags,
-      leadingIcon = if (tagsActive) Res.drawable.ic_sell_filled else Res.drawable.ic_sell,
+      leadingIcon = Res.drawable.ic_sell,
+      selectedLeadingIcon = Res.drawable.ic_sell_filled,
       trailingIcon = Res.drawable.ic_arrow_drop_down,
+      picker = true,
     )
     if (state.hasLorebook != null && actions.onToggleHasLorebook != null) {
       GlorianaFilterChip(
         label = stringResource(Res.string.filter_has_lorebook),
         selected = state.hasLorebook,
         onClick = actions.onToggleHasLorebook,
-        leadingIcon = if (state.hasLorebook) Res.drawable.ic_menu_book_filled else Res.drawable.ic_menu_book,
+        leadingIcon = Res.drawable.ic_menu_book,
+        selectedLeadingIcon = Res.drawable.ic_menu_book_filled,
       )
     }
     if (state.hasAnyFilter) {
@@ -144,6 +148,8 @@ private fun <S> SortFilterChip(
       onClick = { sortOpen = true },
       leadingIcon = Res.drawable.ic_sort,
       trailingIcon = Res.drawable.ic_arrow_drop_down,
+      picker = true,
+      expanded = sortOpen,
     )
     GlorianaMenu(
       expanded = sortOpen,

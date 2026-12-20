@@ -10,12 +10,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.disabledUnless
 
 class SegmentCount(val shown: String, val spokenLabel: String)
 
 @Composable
-internal fun SegmentLabel(segment: Segment<*>, color: Color, enabled: Boolean) {
+internal fun SegmentLabel(segment: Segment<*>, color: Color) {
   val count = segment.count
   if (count == null) {
     Text(segment.label, style = GlorianaTheme.type.material.labelLarge, color = color, maxLines = 1)
@@ -30,7 +29,7 @@ internal fun SegmentLabel(segment: Segment<*>, color: Color, enabled: Boolean) {
     Text(
       count.shown,
       style = GlorianaTheme.type.material.labelMedium,
-      color = GlorianaTheme.colors.textSubtle.disabledUnless(enabled),
+      color = GlorianaTheme.colors.textSubtle,
       maxLines = 1,
     )
   }

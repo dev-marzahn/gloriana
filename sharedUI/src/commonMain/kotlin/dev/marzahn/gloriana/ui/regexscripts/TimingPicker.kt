@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
 import dev.marzahn.gloriana.ui.characters.FocusFirstForKeyboard
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -283,18 +283,17 @@ private fun TimingOptionRow(timing: RegexTiming, selected: Boolean, onClick: () 
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-      .padding(vertical = spacing.s8),
-    verticalAlignment = Alignment.Top,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
-    GlorianaRadioButton(selected = selected, onClick = null)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-      Text(stringResource(timing.label), style = type.titleMedium, color = colors.text)
-      Text(stringResource(timing.pickerLine), style = type.bodyMedium, color = colors.textMuted)
+  ChoiceRow(selected, Role.RadioButton, onClick, Modifier.fillMaxWidth()) { source ->
+    Row(
+      Modifier.fillMaxWidth().padding(vertical = spacing.s8),
+      verticalAlignment = Alignment.Top,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+    ) {
+      GlorianaRadioButton(selected = selected, onClick = null, interactionSource = source)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+        Text(stringResource(timing.label), style = type.titleMedium, color = colors.text)
+        Text(stringResource(timing.pickerLine), style = type.bodyMedium, color = colors.textMuted)
+      }
     }
   }
 }

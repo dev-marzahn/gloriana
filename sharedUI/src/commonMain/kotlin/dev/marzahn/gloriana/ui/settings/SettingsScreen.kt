@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.EmptyAction
@@ -378,15 +378,16 @@ private fun ListScope.RouteDestinationRow(
 
 @Composable
 private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
-  ListRow(
-    name = stringResource(Res.string.load_images),
-    line = explanationFor(density, Res.string.load_images_row, Res.string.load_images_row_short),
-    onClick = null,
-    modifier = Modifier.toggleable(loads, role = Role.Switch, onValueChange = onChange),
-    density = density,
-    trailing = { GlorianaSwitch(loads, onCheckedChange = null) },
-    avatar = { RowTile(Res.drawable.ic_image, density) },
-  )
+  ChoiceRow(loads, Role.Switch, { onChange(!loads) }) { source ->
+    ListRow(
+      name = stringResource(Res.string.load_images),
+      line = explanationFor(density, Res.string.load_images_row, Res.string.load_images_row_short),
+      onClick = null,
+      density = density,
+      trailing = { GlorianaSwitch(loads, onCheckedChange = null, interactionSource = source) },
+      avatar = { RowTile(Res.drawable.ic_image, density) },
+    )
+  }
 }
 
 @Composable

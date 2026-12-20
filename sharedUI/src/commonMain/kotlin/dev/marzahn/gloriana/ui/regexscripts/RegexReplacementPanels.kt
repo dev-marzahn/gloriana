@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +18,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexProblem
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
+import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -250,31 +250,26 @@ private fun PlacementCheckbox(
   val checked = placement.code in script.placement
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .toggleable(
-        value = checked,
-        enabled = enabled,
-        role = Role.Checkbox,
-        onValueChange = { next ->
-          val updated = if (next) {
-            if (placement.code in script.placement) script.placement else script.placement + placement.code
-          } else {
-            script.placement.filterNot { it == placement.code }
-          }
-          onUpdate(script.copy(placement = updated))
-        },
-      )
-      .padding(vertical = GlorianaTheme.spacing.s6),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    GlorianaCheckbox(checked = checked, onCheckedChange = null, enabled = enabled)
-    Column(Modifier.weight(1f)) {
-      Text(stringResource(placement.label), style = type.bodyLarge, color = colors.text.disabledUnless(enabled))
-      placement.hint?.let { hintRes ->
-        Text(stringResource(hintRes), style = type.bodySmall, color = colors.textSubtle.disabledUnless(enabled))
+  val onToggle = {
+    val updated = if (!checked) {
+      if (placement.code in script.placement) script.placement else script.placement + placement.code
+    } else {
+      script.placement.filterNot { it == placement.code }
+    }
+    onUpdate(script.copy(placement = updated))
+  }
+  ChoiceRow(checked, Role.Checkbox, onToggle, Modifier.fillMaxWidth(), enabled = enabled) { source ->
+    Row(
+      Modifier.fillMaxWidth().padding(vertical = GlorianaTheme.spacing.s6),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+    ) {
+      GlorianaCheckbox(checked = checked, onCheckedChange = null, enabled = enabled, interactionSource = source)
+      Column(Modifier.weight(1f)) {
+        Text(stringResource(placement.label), style = type.bodyLarge, color = colors.text.disabledUnless(enabled))
+        placement.hint?.let { hintRes ->
+          Text(stringResource(hintRes), style = type.bodySmall, color = colors.textSubtle.disabledUnless(enabled))
+        }
       }
     }
   }
