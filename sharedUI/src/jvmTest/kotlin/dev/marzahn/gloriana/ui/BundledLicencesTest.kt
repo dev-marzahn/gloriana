@@ -36,8 +36,12 @@ class BundledLicencesTest {
 
   @Test
   fun everyShippedCatalogLibraryMapsToBundledLicenceTexts() {
-    val catalogAliases = readCatalogLibraryAliases()
-    val knownAliases = SHIPPED_LIBRARY_LICENCES.keys + TEST_OR_BUILD_ONLY_LIBRARIES
+    val catalogAliases = assertNotNull(
+      readCatalogLibraryAliases(),
+      "Missing $CATALOG_LIBRARIES_PROPERTY system property; run through Gradle :sharedUI:jvmTest",
+    )
+    assertTrue(catalogAliases.isNotEmpty(), "$CATALOG_LIBRARIES_PROPERTY must list the catalog library aliases")
+    val knownAliases = SHIPPED_LIBRARY_LICENCES.keys + CATALOG_LIBRARIES_NOT_SHIPPED
 
     val unmapped = (catalogAliases - knownAliases).sorted()
     assertEquals(
@@ -80,18 +84,12 @@ class BundledLicencesTest {
       .map(Path::name)
       .toSet()
 
-  private fun readCatalogLibraryAliases(): Set<String> {
-    val raw = checkNotNull(System.getProperty(CATALOG_LIBRARIES_PROPERTY)) {
-      "Missing $CATALOG_LIBRARIES_PROPERTY system property; run through Gradle :sharedUI:jvmTest"
-    }
-    return raw.split(',')
-      .map(String::trim)
-      .filter(String::isNotEmpty)
-      .toSet()
-      .also { aliases ->
-        assertTrue(aliases.isNotEmpty(), "$CATALOG_LIBRARIES_PROPERTY must list the catalog library aliases")
-      }
-  }
+  private fun readCatalogLibraryAliases(): Set<String>? =
+    System.getProperty(CATALOG_LIBRARIES_PROPERTY)
+      ?.split(',')
+      ?.map(String::trim)
+      ?.filter(String::isNotEmpty)
+      ?.toSet()
 
   private fun discoverBundledLicenceFiles(): Set<String> =
     javaClass.classLoader
@@ -225,7 +223,7 @@ class BundledLicencesTest {
       "androidx-webkit" to common(APACHE_2),
     )
 
-    val TEST_OR_BUILD_ONLY_LIBRARIES = setOf(
+    val CATALOG_LIBRARIES_NOT_SHIPPED = setOf(
       "kotlin-test",
       "kotlin-test-junit5",
       "junit-bom",
