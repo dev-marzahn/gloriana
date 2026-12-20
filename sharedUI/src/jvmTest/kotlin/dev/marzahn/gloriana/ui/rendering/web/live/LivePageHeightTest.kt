@@ -31,6 +31,92 @@ class LivePageHeightTest {
   }
 
   @Test
+  fun `a viewport minus one line stops shrinking and still responds to growth`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    repeat(10) { page.follow(page.current - 24) }
+    val settled = page.current
+    assertEquals(400 - 4 * 24, settled)
+    repeat(10) { page.follow(page.current - 24) }
+    assertEquals(settled, page.current)
+    page.follow(500)
+    assertEquals(500, page.current)
+  }
+
+  @Test
+  fun `an oscillating page at rest stops after four passes`() {
+    val page = LivePageHeight(initial = 900, limit = 12_288, toggles = toggles)
+    var resizes = 0
+    repeat(10) {
+      val next = if (page.current == 900) 1100 else 900
+      if (page.follow(next)) resizes++
+    }
+    assertEquals(4, resizes)
+    assertEquals(900, page.current)
+    assertFalse(page.follow(1100))
+    assertTrue(page.follow(500))
+    assertEquals(500, page.current)
+  }
+
+  @Test
+  fun `a geometrically growing page at rest stops after four passes`() {
+    val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
+    var resizes = 0
+    repeat(10) {
+      if (page.follow((page.current * 12) / 10)) resizes++
+    }
+    val settled = page.current
+    assertEquals(4, resizes)
+    assertEquals(206, settled)
+    assertFalse(page.follow((settled * 12) / 10))
+    assertTrue(page.follow(48))
+    assertEquals(48, page.current)
+  }
+
+  @Test
+  fun `an opening spring overshoot that settles after the toggle window ends at the settled extent`() {
+    val page = LivePageHeight(initial = 4133, limit = 12_288, toggles = toggles)
+
+    toggles.toggled()
+    assertTrue(page.follow(6510))
+    clock += 1001.milliseconds
+    val settledFrames = listOf(6508, 6505, 6501, 6475)
+    assertEquals(settledFrames.size, settledFrames.count { page.follow(it) })
+
+    assertEquals(6475, page.current)
+  }
+
+  @Test
+  fun `inside the post-toggle settle allowance a page that keeps growing stops after its budget`() {
+    val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
+
+    toggles.toggled()
+    clock += 1001.milliseconds
+    assertEquals(TogglePhase.Settling, toggles.phase)
+    var resizes = 0
+    repeat(10) {
+      if (page.follow((page.current * 12) / 10)) resizes++
+    }
+
+    assertEquals(4, resizes)
+    assertEquals(206, page.current)
+  }
+
+  @Test
+  fun `inside the post-toggle settle allowance repeated equal shrinks stop after their budget`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+
+    toggles.toggled()
+    clock += 1001.milliseconds
+    assertEquals(TogglePhase.Settling, toggles.phase)
+    repeat(10) { page.follow(page.current - 24) }
+    val settled = page.current
+
+    assertEquals(400 - 5 * 24, settled)
+    assertFalse(page.follow(settled - 24))
+    assertEquals(settled, page.current)
+  }
+
+  @Test
   fun `while a section moves the height follows every frame, repeated steps too, and settles where the page does`() {
     val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
     val growingFrames = listOf(104, 116, 128, 150, 172, 194, 207, 211, 212)
@@ -194,11 +280,18 @@ class LivePageHeightTest {
     moving.toggled()
     reduced.toggled()
     clock += 349.milliseconds
+    val phaseDuringMotion = moving.phase
     val movingDuringMotion = moving.moving
     clock += 1.milliseconds
+    val phaseDuringSettle = moving.phase
+    clock += 1000.milliseconds
 
+    assertEquals(TogglePhase.Moving, phaseDuringMotion)
     assertTrue(movingDuringMotion)
+    assertEquals(TogglePhase.Settling, phaseDuringSettle)
+    assertEquals(TogglePhase.Idle, moving.phase)
     assertFalse(moving.moving)
+    assertEquals(TogglePhase.Idle, reduced.phase)
     assertFalse(reduced.moving)
   }
 
