@@ -44,8 +44,10 @@ data class PresetSession(
   val nameMissing: Boolean = false,
   val nameFocus: NameFocusRequest? = null,
   val importNotes: ImportNotes? = null,
-  val saved: Boolean = false,
+  val savedPreset: Preset? = null,
 ) : HoldsItemWork<PresetSession> {
+  val saved: Boolean get() = savedPreset != null
+
   val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = work.isIdle && !isSaving
@@ -115,8 +117,9 @@ class PresetSessions {
   fun edit(edited: EditedPreset, latestStored: Preset, edit: DraftEdit<Preset>) = when (edited) {
     is EditedPreset.Stored -> sessions.update(edited) { it.withEdit(latestStored, edit) }
     is EditedPreset.New -> sessions.updateTwo(edited, EditedPreset.Stored(edited.id)) { newSession, storedSession ->
-      if (newSession.saved) {
-        newSession to storedSession.withEdit(latestStored, edit)
+      val savedPreset = newSession.savedPreset
+      if (savedPreset != null) {
+        newSession to storedSession.withEdit(savedPreset, edit)
       } else {
         newSession.withEdit(latestStored, edit) to storedSession
       }
@@ -139,7 +142,7 @@ class PresetSessions {
         } else {
           storedSession.copy(unsaved = (storedSession.unsaved ?: UnsavedCopy.of(written)).withEdits(postSaveEdits))
         }
-        newSession.copy(unsaved = null, saved = true) to nextStored
+        newSession.copy(unsaved = null, savedPreset = written) to nextStored
       }
     }
 

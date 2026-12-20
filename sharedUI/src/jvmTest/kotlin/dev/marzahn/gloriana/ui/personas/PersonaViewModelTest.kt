@@ -97,7 +97,10 @@ class PersonaViewModelTest {
         page.on(PersonaIntent.Save)
         withTimeout(WAIT_MILLIS) {
           page.state.first {
-            it is PersonaPageState.Shown && it.stored?.persona?.fields?.avatar == secondHash && !it.canSave
+            it is PersonaPageState.Shown &&
+              it.stored?.persona?.fields?.avatar == secondHash &&
+              it.session.isIdle &&
+              !it.canSave
           }
         }
         assertEquals(secondHash, library.personas().single { it.id == wren.id }.fields.avatar)
@@ -111,7 +114,12 @@ class PersonaViewModelTest {
 
         page.on(PersonaIntent.Save)
         withTimeout(WAIT_MILLIS) {
-          page.state.first { it is PersonaPageState.Shown && it.stored?.persona?.fields?.avatar == null && !it.canSave }
+          page.state.first {
+            it is PersonaPageState.Shown &&
+              it.stored?.persona?.fields?.avatar == null &&
+              it.session.isIdle &&
+              !it.canSave
+          }
         }
         assertNull(library.personas().single { it.id == wren.id }.fields.avatar)
         collector.cancel()
