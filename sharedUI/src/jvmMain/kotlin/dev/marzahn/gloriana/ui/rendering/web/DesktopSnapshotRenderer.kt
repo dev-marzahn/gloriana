@@ -72,7 +72,9 @@ class DesktopSnapshotRenderer(
           timeout = SNAPSHOT_PAINT_TIMEOUT,
         )
       },
-      evaluateString = renderer::evaluateString,
+      evaluateString = { expression, timeout ->
+        renderer.evaluateIdempotentString(expression = expression, attemptTimeout = timeout)
+      },
     )
   }
 }

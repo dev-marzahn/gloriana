@@ -90,7 +90,7 @@ internal suspend fun createDesktopWebRenderer(
     }
     check(ready == true) { "Timed out waiting for JCEF browser creation" }
     return DesktopWebRenderer(
-      client = client,
+      disposeClient = client::dispose,
       browser = createdBrowser,
       requestState = requestState,
       renderHandler = renderHandler,

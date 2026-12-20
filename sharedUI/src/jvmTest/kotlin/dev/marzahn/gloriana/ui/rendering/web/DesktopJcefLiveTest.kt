@@ -72,7 +72,6 @@ import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -87,7 +86,6 @@ private const val REMOTE_FONT_AND_SCRIPT_FIXTURE = "remote-font-and-script"
 private const val UNSUPPORTED_CSS_FIXTURE = "unsupported-css"
 private const val RUNTIME_FAKE_ASSET_IMAGE = "${WebDocument.ASSET_ORIGIN}/remote-images/99"
 private val LOAD_TIMEOUT = 15.seconds
-private const val DEVTOOLS_TIMEOUT_MS = 5_000L
 private const val COLOR_PROBE_ARGB = (0xFF shl 24) or (18 shl 16) or (52 shl 8) or 86
 private const val REMOTE_IMAGE_SIDE_PX = 64
 private const val REMOTE_IMAGE_RED = 18
@@ -195,7 +193,7 @@ class DesktopJcefLiveTest {
       assertTrue(renderer.javaScriptEnabled)
       assertEquals(
         "1",
-        renderer.evalStringOnce("document.documentElement.dataset.hostileScriptStarted ?? ''"),
+        renderer.evaluateIdempotentString("document.documentElement.dataset.hostileScriptStarted ?? ''"),
       )
 
       val results = awaitProbeJson(renderer, "probe-results")
@@ -231,10 +229,11 @@ class DesktopJcefLiveTest {
       assertFalse(renderer.javaScriptEnabled)
       assertEquals(
         "",
-        renderer.evalStringOnce("document.documentElement.dataset.hostileScriptStarted ?? ''"),
+        renderer.evaluateIdempotentString("document.documentElement.dataset.hostileScriptStarted ?? ''"),
       )
-      val text = renderer.evalStringOnce(
+      val text = renderer.evaluateIdempotentString(
         "document.fonts.ready.then(() => document.getElementById('probe-results')?.textContent ?? '')",
+        awaitPromise = true,
       )
       assertEquals("pending", text)
     }
@@ -250,7 +249,10 @@ class DesktopJcefLiveTest {
       assertTrue(
         renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
       )
-      assertEquals("ready", renderer.evalStringOnce("document.fonts.ready.then(() => 'ready')"))
+      assertEquals(
+        "ready",
+        renderer.evaluateIdempotentString("document.fonts.ready.then(() => 'ready')", awaitPromise = true),
+      )
       val served = interceptedRequests.filter { it.statusCode == WebAssetResponder.STATUS_OK }.map { it.url }
       assertEquals(listOf(WebDocument.DOCUMENT_URL), served)
       assertTrue(
@@ -261,11 +263,13 @@ class DesktopJcefLiveTest {
       )
       assertEquals(
         "script-not-loaded",
-        renderer.evalStringOnce("document.getElementById('remote-script-status')?.textContent ?? ''"),
+        renderer.evaluateIdempotentString("document.getElementById('remote-script-status')?.textContent ?? ''"),
       )
       assertEquals(
         "0",
-        renderer.evalStringOnce("String(Array.from(document.fonts).filter(f => f.status === 'loaded').length)"),
+        renderer.evaluateIdempotentString(
+          "String(Array.from(document.fonts).filter(f => f.status === 'loaded').length)",
+        ),
       )
     }
   }
@@ -647,13 +651,16 @@ class DesktopJcefLiveTest {
         "Expected link document to finish loading",
       )
       assertTrue(
-        renderer.awaitPaintReady(
+        renderer.capturePaint(
           logicalWidth = 400,
           logicalHeight = 200,
           density = 1f,
+          expectedWidthPx = 400,
+          expectedHeightPx = 200,
           timeout = LOAD_TIMEOUT,
-        ),
-        "Expected link document to paint before clicking",
+          allowTransparentFallback = false,
+        ) != null,
+        "Expected link document to paint an opaque frame before clicking",
       )
       dispatchMouseClick(renderer, x = 40, y = 40)
       val received = withTimeoutOrNull(LOAD_TIMEOUT) { tapped.await() }
@@ -704,101 +711,103 @@ class DesktopJcefLiveTest {
         put("clickCount", 1)
       }.toString()
       devTools.executeDevToolsMethod("Input.dispatchMouseEvent", press)
-        .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
       devTools.executeDevToolsMethod("Input.dispatchMouseEvent", release)
-        .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     }
+}
 
-  private fun fixtureGreeting(name: String): String =
-    RenderingFixtures.byName(name).card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content
+private fun fixtureGreeting(name: String): String =
+  RenderingFixtures.byName(name).card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content
 
-  private fun buildWebPageFromMarkdown(markdown: String): WebPage {
-    val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown(markdown))
-    return WebDocument.build(parsed.tree)
-  }
+private fun buildWebPageFromMarkdown(markdown: String): WebPage {
+  val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown(markdown))
+  return WebDocument.build(parsed.tree)
+}
 
-  private suspend fun awaitProbeJson(renderer: DesktopWebRenderer, elementId: String): Map<String, String> {
-    val text = renderer.evalStringOnce(probeReadyExpression(elementId), timeout = LOAD_TIMEOUT)
-    require(!text.isNullOrBlank()) { "Timed out waiting for probe results in #$elementId" }
-    val obj = Json.parseToJsonElement(text).jsonObject
-    return obj.mapValues { (_, v) -> v.jsonPrimitive.content }
-  }
+private suspend fun awaitProbeJson(renderer: DesktopWebRenderer, elementId: String): Map<String, String> {
+  val text = renderer.evaluateIdempotentString(
+    expression = probeReadyExpression(elementId),
+    attemptTimeout = LOAD_TIMEOUT,
+    awaitPromise = true,
+  )
+  require(!text.isNullOrBlank()) { "Timed out waiting for probe results in #$elementId" }
+  val obj = Json.parseToJsonElement(text).jsonObject
+  return obj.mapValues { (_, v) -> v.jsonPrimitive.content }
+}
 
-  private fun probeReadyExpression(elementId: String): String = """
-    new Promise(resolve => {
-      const el = document.getElementById('$elementId');
-      const read = () => {
-        const text = el?.textContent?.trim() ?? '';
-        return text && text !== 'pending' ? text : null;
-      };
-      const current = read();
-      if (current) { resolve(current); return; }
-      const observer = new MutationObserver(() => {
-        const next = read();
-        if (next) { observer.disconnect(); resolve(next); }
-      });
-      observer.observe(el, { childList: true, characterData: true, subtree: true });
-    })
+private fun probeReadyExpression(elementId: String): String = """
+  new Promise(resolve => {
+    const el = document.getElementById('$elementId');
+    const read = () => {
+      const text = el?.textContent?.trim() ?? '';
+      return text && text !== 'pending' ? text : null;
+    };
+    const current = read();
+    if (current) { resolve(current); return; }
+    const observer = new MutationObserver(() => {
+      const next = read();
+      if (next) { observer.disconnect(); resolve(next); }
+    });
+    observer.observe(el, { childList: true, characterData: true, subtree: true });
+  })
+""".trimIndent()
+
+private fun buildLocalTrapHtml(localOrigin: String, keyFilePath: String): String {
+  val normalizedPath = keyFilePath.replace("\\", "/")
+  return """
+    <style>@font-face{font-family:'TrapFont';src:url('$localOrigin/font.woff2') format('woff2');}.trap{font-family:'TrapFont',serif;}</style>
+    <div class="trap"><pre id="trap-results">pending</pre></div>
+    <script src="$localOrigin/remote.js"></script>
+    <script>
+    (async function(){
+      var out={keyFile:'blocked',runtimeFetch:'blocked',runtimeXhr:'blocked',runtimeImg:'blocked',fakeAssetImg:'blocked',popup:'blocked'};
+      function probeImg(url){
+        return new Promise(function(resolve){
+          var img=document.createElement('img');
+          var done=false;
+          function finish(v){if(done)return;done=true;resolve(v);}
+          img.onload=function(){finish(img.naturalWidth>0?'EXPOSED':'blocked');};
+          img.onerror=function(){finish('blocked');};
+          img.src=url;
+          document.body.appendChild(img);
+          setTimeout(function(){finish(img.complete&&img.naturalWidth>0?'EXPOSED':'blocked');},300);
+        });
+      }
+      out.runtimeImg=await probeImg('$localOrigin/runtime.png');
+      out.fakeAssetImg=await probeImg('$RUNTIME_FAKE_ASSET_IMAGE');
+      try{if(typeof fetch==='function'){var r=await fetch('file://$normalizedPath');if(r&&r.ok)out.keyFile='EXPOSED';}}catch(e){}
+      try{if(typeof fetch==='function'){await fetch('$localOrigin/fetch');out.runtimeFetch='EXPOSED';}}catch(e){}
+      try{if(typeof XMLHttpRequest==='function'){var x=new XMLHttpRequest();x.open('GET','$localOrigin/xhr',false);x.send();out.runtimeXhr='EXPOSED';}}catch(e){}
+      try{if(typeof window.open==='function'){var w=window.open('$localOrigin/popup');if(w)out.popup='EXPOSED';}}catch(e){}
+      document.getElementById('trap-results').textContent=JSON.stringify(out);
+    })();
+    </script>
   """.trimIndent()
+}
 
-  private fun buildLocalTrapHtml(localOrigin: String, keyFilePath: String): String {
-    val normalizedPath = keyFilePath.replace("\\", "/")
-    return """
-      <style>@font-face{font-family:'TrapFont';src:url('$localOrigin/font.woff2') format('woff2');}.trap{font-family:'TrapFont',serif;}</style>
-      <div class="trap"><pre id="trap-results">pending</pre></div>
-      <script src="$localOrigin/remote.js"></script>
-      <script>
-      (async function(){
-        var out={keyFile:'blocked',runtimeFetch:'blocked',runtimeXhr:'blocked',runtimeImg:'blocked',fakeAssetImg:'blocked',popup:'blocked'};
-        function probeImg(url){
-          return new Promise(function(resolve){
-            var img=document.createElement('img');
-            var done=false;
-            function finish(v){if(done)return;done=true;resolve(v);}
-            img.onload=function(){finish(img.naturalWidth>0?'EXPOSED':'blocked');};
-            img.onerror=function(){finish('blocked');};
-            img.src=url;
-            document.body.appendChild(img);
-            setTimeout(function(){finish(img.complete&&img.naturalWidth>0?'EXPOSED':'blocked');},300);
-          });
+private class LoopbackTrap : AutoCloseable {
+  private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
+  private val count = AtomicInteger(0)
+  private val worker = Thread(
+    {
+      while (!socket.isClosed) {
+        try {
+          socket.accept().use { count.incrementAndGet() }
+        } catch (_: Exception) {
+          break
         }
-        out.runtimeImg=await probeImg('$localOrigin/runtime.png');
-        out.fakeAssetImg=await probeImg('$RUNTIME_FAKE_ASSET_IMAGE');
-        try{if(typeof fetch==='function'){var r=await fetch('file://$normalizedPath');if(r&&r.ok)out.keyFile='EXPOSED';}}catch(e){}
-        try{if(typeof fetch==='function'){await fetch('$localOrigin/fetch');out.runtimeFetch='EXPOSED';}}catch(e){}
-        try{if(typeof XMLHttpRequest==='function'){var x=new XMLHttpRequest();x.open('GET','$localOrigin/xhr',false);x.send();out.runtimeXhr='EXPOSED';}}catch(e){}
-        try{if(typeof window.open==='function'){var w=window.open('$localOrigin/popup');if(w)out.popup='EXPOSED';}}catch(e){}
-        document.getElementById('trap-results').textContent=JSON.stringify(out);
-      })();
-      </script>
-    """.trimIndent()
+      }
+    },
+    "gloriana-jcef-loopback-trap",
+  ).apply {
+    isDaemon = true
+    start()
   }
 
-  private class LoopbackTrap : AutoCloseable {
-    private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
-    private val count = AtomicInteger(0)
-    private val worker = Thread(
-      {
-        while (!socket.isClosed) {
-          try {
-            socket.accept().use { count.incrementAndGet() }
-          } catch (_: Exception) {
-            break
-          }
-        }
-      },
-      "gloriana-jcef-loopback-trap",
-    ).apply {
-      isDaemon = true
-      start()
-    }
+  val port: Int get() = socket.localPort
+  val connectionCount: Int get() = count.get()
 
-    val port: Int get() = socket.localPort
-    val connectionCount: Int get() = count.get()
-
-    override fun close() {
-      socket.close()
-      worker.join(1_000L)
-    }
+  override fun close() {
+    socket.close()
+    worker.join(1_000L)
   }
 }
