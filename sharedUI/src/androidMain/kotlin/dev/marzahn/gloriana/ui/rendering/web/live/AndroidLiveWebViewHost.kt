@@ -106,7 +106,7 @@ class AndroidLiveWebViewHost(
     val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
     var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
     AndroidView(
-      factory = { context -> PageHeightFrame(context).apply { this.startHeightPx = startHeightPx } },
+      factory = ::PageHeightFrame,
       modifier = modifier.sizedByPage { pageHeightPx },
       update = { container ->
         frameRef[0] = container
