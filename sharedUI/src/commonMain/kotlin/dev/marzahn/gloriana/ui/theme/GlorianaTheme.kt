@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.theme
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -17,7 +18,7 @@ import androidx.compose.ui.unit.Dp
 @Immutable
 class Look(val tokens: LookTokens, val dark: Boolean, val widthClass: WidthClass, val reducedMotion: Boolean) {
   val set: LookSet = tokens.forMode(dark)
-  val shapes = LookShapes(tokens.baseRadius, tokens.pressedRadii)
+  val shapes = tokens.shapes
   val type = lookType(tokens.fonts, widthClass)
 }
 
@@ -41,6 +42,7 @@ fun GlorianaTheme(
   ) {
     CompositionLocalProvider(
       LocalLook provides look,
+      LocalContentColor provides look.set.colors.text,
       LocalRippleConfiguration provides null,
       LocalIndication provides GlorianaIndication(look.shapes.control),
       LocalMinimumInteractiveComponentSize provides widthClass.minimumTouchTarget,
@@ -73,6 +75,12 @@ object GlorianaTheme {
 
   val motion: LookMotion
     @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.motion
+
+  val sizes: LookSizes
+    @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.sizes
+
+  val states: LookStates
+    @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.states
 
   val chat: ChatLook
     @Composable @ReadOnlyComposable get() = LocalLook.current.set.chat

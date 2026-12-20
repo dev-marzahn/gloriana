@@ -68,7 +68,7 @@ internal fun FollowArrangedOrder(rows: RowOrder) {
 @Composable
 internal fun <K> Modifier.liftedLook(lift: RowLift<K>, key: K): Modifier {
   val raised by animateFloatAsState(if (lift.lifted == key) 1f else 0f, GlorianaTheme.motion.fade { fast })
-  val elevated = GlorianaTheme.shadows.elevated
+  val elevated = GlorianaTheme.shadows.overlay
   val shape = GlorianaTheme.shapes.control
   return this
     .lookShadow(elevated.copy(elevation = elevated.elevation * raised), shape)

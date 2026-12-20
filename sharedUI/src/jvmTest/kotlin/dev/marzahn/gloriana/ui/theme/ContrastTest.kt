@@ -55,8 +55,20 @@ class ContrastTest {
     assertContrast("$mode text-muted on danger-soft", colors.textMuted, colors.dangerSoft, TEXT_CONTRAST)
     assertContrast("$mode accent-fg on accent", colors.accentFg, colors.accent, TEXT_CONTRAST)
     assertContrast("$mode accent-fg on accent-hover", colors.accentFg, colors.accentHover, TEXT_CONTRAST)
+    assertContrast(
+      "$mode on-accent-container on accent-container",
+      colors.onAccentContainer,
+      colors.accentContainer,
+      TEXT_CONTRAST,
+    )
     assertContrast("$mode on-danger on danger", colors.onDanger, colors.danger, TEXT_CONTRAST)
     assertContrast("$mode on-danger on danger-text", colors.onDanger, colors.dangerText, TEXT_CONTRAST)
+    assertContrast(
+      "$mode on-danger-container on danger-container",
+      colors.onDangerContainer,
+      colors.dangerContainer,
+      TEXT_CONTRAST,
+    )
     assertContrast("$mode inverse-fg on inverse", colors.inverseFg, colors.inverse, TEXT_CONTRAST)
     assertContrast("$mode inverse accent on inverse", colors.inverseAccent, colors.inverse, TEXT_CONTRAST)
   }

@@ -13,13 +13,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.LookColors
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val WarningIconCentre = 10.dp
-private const val COLOR_TOLERANCE = 0.03f
 
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.assertWarningBox(detail: String, colors: LookColors) {
@@ -41,8 +39,3 @@ private fun layoutOf(node: SemanticsNode): TextLayoutResult {
   node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
   return layouts.single()
 }
-
-private fun Color.near(other: Color): Boolean =
-  abs(red - other.red) <= COLOR_TOLERANCE &&
-    abs(green - other.green) <= COLOR_TOLERANCE &&
-    abs(blue - other.blue) <= COLOR_TOLERANCE

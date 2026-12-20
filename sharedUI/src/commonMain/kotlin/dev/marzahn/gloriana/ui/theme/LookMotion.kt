@@ -8,6 +8,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import kotlin.time.Duration
 
 @Immutable
 data class MotionSpring(val dampingRatio: Float, val stiffness: Float, val mayOvershoot: Boolean) {
@@ -30,6 +31,7 @@ data class LookMotion(
   val effects: MotionSprings,
   val settleBounds: Dp,
   val settleAlpha: Float,
+  val snackbarTimeout: Duration,
 ) {
   val scheme: MotionScheme = SpringMotionScheme(this)
 
