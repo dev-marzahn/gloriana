@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveViewportSurface
@@ -95,19 +96,25 @@ class DesktopWebRenderer internal constructor(
       put("deviceScaleFactor", density.toDouble())
       put("mobile", false)
     }.toString()
+    val attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT)
     hasDeviceMetricsOverride = true
     executeIdempotentDevToolsCall(
       call = IdempotentDevToolsCall("Emulation.setDeviceMetricsOverride", metricsParams),
-      attemptTimeout = timeout,
+      attemptTimeout = attemptTimeout,
     )
     executeIdempotentDevToolsCall(
       call = IdempotentDevToolsCall(
         "Emulation.setDefaultBackgroundColorOverride",
         TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS,
       ),
-      attemptTimeout = timeout,
+      attemptTimeout = attemptTimeout,
     )
-    if (evaluateIdempotentString(AWAIT_IMAGES_DECODED_SCRIPT, attemptTimeout = timeout, awaitPromise = true) == null) {
+    val imagesDecoded = evaluateIdempotentString(
+      AWAIT_IMAGES_DECODED_SCRIPT,
+      attemptTimeout = attemptTimeout,
+      awaitPromise = true,
+    )
+    if (imagesDecoded == null) {
       return null
     }
     val screenshotParams = buildJsonObject {
@@ -126,7 +133,7 @@ class DesktopWebRenderer internal constructor(
     }.toString()
     val raw = executeIdempotentDevToolsCall(
       call = IdempotentDevToolsCall("Page.captureScreenshot", screenshotParams),
-      attemptTimeout = timeout,
+      attemptTimeout = attemptTimeout,
     )
     return DesktopJcefConfig.parseScreenshotPng(raw)?.let { bytes ->
       withContext(Dispatchers.IO) { decodePngFrame(bytes) }
@@ -137,6 +144,7 @@ class DesktopWebRenderer internal constructor(
     renderHandler.setLiveFrameSink(sink)
   }
 
+  @Suppress("TooGenericExceptionCaught")
   override suspend fun reset() {
     requestState.activePage = null
     requestState.allowJavaScript = false
@@ -146,26 +154,22 @@ class DesktopWebRenderer internal constructor(
     renderHandler.setLiveFrameSink(null)
     val hadOverride = hasDeviceMetricsOverride
     hasDeviceMetricsOverride = false
-    if (!hadOverride) {
-      loadAboutBlank()
-      return
+    if (hadOverride) {
+      try {
+        executeIdempotentDevToolsCall(
+          call = IdempotentDevToolsCall("Emulation.clearDeviceMetricsOverride"),
+          attemptTimeout = resetTimeout,
+        )
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (clearFailure: Exception) {
+        failingAs({ loadFailure -> clearFailure.addSuppressed(loadFailure) }) {
+          loadAboutBlank()
+        }
+        throw clearFailure
+      }
     }
-    val clearFailure = runCatching {
-      executeIdempotentDevToolsCall(
-        call = IdempotentDevToolsCall("Emulation.clearDeviceMetricsOverride"),
-        attemptTimeout = resetTimeout,
-      )
-    }.exceptionOrNull()
-    if (clearFailure is CancellationException) throw clearFailure
-    if (clearFailure == null) {
-      loadAboutBlank()
-      return
-    }
-    val loadFailure = runCatching { loadAboutBlank() }.exceptionOrNull()
-    if (loadFailure != null && loadFailure !is CancellationException) {
-      clearFailure.addSuppressed(loadFailure)
-    }
-    throw (loadFailure as? CancellationException) ?: clearFailure
+    loadAboutBlank()
   }
 
   override suspend fun destroy() {

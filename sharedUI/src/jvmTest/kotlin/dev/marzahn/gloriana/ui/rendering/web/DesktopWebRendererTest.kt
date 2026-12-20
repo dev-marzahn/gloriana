@@ -11,7 +11,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopWebRendererTest {
   @Test
@@ -22,8 +21,6 @@ class DesktopWebRendererTest {
     val loadSignals = DesktopLoadSignals()
     val renderer = fakeDesktopWebRenderer(
       loadSignals = loadSignals,
-      devToolsTimeout = 20.milliseconds,
-      resetTimeout = 20.milliseconds,
       onLoadUrl = { url ->
         loadedUrls += url
         loadSignals.onLoadEnd(url)
@@ -32,19 +29,25 @@ class DesktopWebRendererTest {
       onDisposeClient = { clientDisposed = true },
     ) { method, _ ->
       when (method) {
-        "Emulation.clearDeviceMetricsOverride" -> CompletableFuture()
+        "Emulation.clearDeviceMetricsOverride" ->
+          CompletableFuture.failedFuture(IllegalStateException("clear override failed"))
         "Runtime.evaluate" -> CompletableFuture.completedFuture("""{"result":{"value":"ok"}}""")
         else -> CompletableFuture.completedFuture("{}")
       }
     }
     val pool = BoundedWebRendererPool(capacity = 1) { renderer }
     val acquired = pool.acquire()
-    acquired.captureSnapshot(logicalWidth = 100, logicalHeight = 100, density = 1f, timeout = 20.milliseconds)
+    acquired.captureSnapshot(
+      logicalWidth = 100,
+      logicalHeight = 100,
+      density = 1f,
+      timeout = DEFAULT_DEVTOOLS_TIMEOUT,
+    )
 
-    val failure = assertFailsWith<LostDevToolsResultException> {
+    val failure = assertFailsWith<IllegalStateException> {
       pool.release(acquired)
     }
-    assertEquals("Emulation.clearDeviceMetricsOverride", failure.method)
+    assertEquals("clear override failed", failure.message)
     assertEquals(listOf(DesktopJcefConfig.ABOUT_BLANK), loadedUrls)
     assertTrue(browserClosed)
     assertTrue(clientDisposed)
@@ -53,22 +56,26 @@ class DesktopWebRendererTest {
   @Test
   fun resetSuppressesBlankLoadFailureWhenClearOverrideAlsoFails() = runTest {
     val renderer = fakeDesktopWebRenderer(
-      devToolsTimeout = 20.milliseconds,
-      resetTimeout = 20.milliseconds,
       onLoadUrl = { throw IllegalStateException("blank load failed") },
     ) { method, _ ->
       when (method) {
-        "Emulation.clearDeviceMetricsOverride" -> CompletableFuture()
+        "Emulation.clearDeviceMetricsOverride" ->
+          CompletableFuture.failedFuture(IllegalStateException("clear override failed"))
         "Runtime.evaluate" -> CompletableFuture.completedFuture("""{"result":{"value":"ok"}}""")
         else -> CompletableFuture.completedFuture("{}")
       }
     }
     try {
-      renderer.captureSnapshot(logicalWidth = 100, logicalHeight = 100, density = 1f, timeout = 20.milliseconds)
-      val failure = assertFailsWith<LostDevToolsResultException> {
+      renderer.captureSnapshot(
+        logicalWidth = 100,
+        logicalHeight = 100,
+        density = 1f,
+        timeout = DEFAULT_DEVTOOLS_TIMEOUT,
+      )
+      val failure = assertFailsWith<IllegalStateException> {
         renderer.reset()
       }
-      assertEquals("Emulation.clearDeviceMetricsOverride", failure.method)
+      assertEquals("clear override failed", failure.message)
       val suppressed = failure.suppressedExceptions.single()
       assertEquals("blank load failed", suppressed.message)
     } finally {
@@ -79,8 +86,8 @@ class DesktopWebRendererTest {
 
 internal fun fakeDesktopWebRenderer(
   loadSignals: DesktopLoadSignals = DesktopLoadSignals(),
-  devToolsTimeout: Duration = 20.milliseconds,
-  resetTimeout: Duration = 20.milliseconds,
+  devToolsTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  resetTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
   onLoadUrl: (String) -> Unit = {},
   onClose: () -> Unit = {},
   onDisposeClient: () -> Unit = {},

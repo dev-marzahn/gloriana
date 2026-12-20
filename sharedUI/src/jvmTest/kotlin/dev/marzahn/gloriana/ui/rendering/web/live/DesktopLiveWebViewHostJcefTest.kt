@@ -642,7 +642,8 @@ class DesktopLiveWebViewHostJcefTest {
     val snapshotRenderer = object : SnapshotRenderer {
       val delegate = DesktopSnapshotRenderer(blockedGatePool)
       override suspend fun render(request: SnapshotRequest): SnapshotResult = delegate.render(request).also {
-        drawn.value = assertIs<SnapshotResult.Ready>(it).bitmap.contentHeightPx
+        val ready = assertIs<SnapshotResult.Ready>(it, "Snapshot failed: $it")
+        drawn.value = ready.bitmap.contentHeightPx
       }
     }
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })

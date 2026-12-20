@@ -285,7 +285,7 @@ private suspend fun loadSnapshotState(
       val next = SnapshotUiState.Ready(variant, result.bitmap, height)
       if (next.readyToReplace(previous, visibleBand, environment, renderer, cache)) next else SnapshotUiState.Failed
     }
-    SnapshotResult.Failed -> SnapshotUiState.Failed
+    is SnapshotResult.Failed -> SnapshotUiState.Failed
     SnapshotResult.Unavailable -> SnapshotUiState.Unavailable
   }
 }

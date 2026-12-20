@@ -14,6 +14,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 internal val DEFAULT_DEVTOOLS_TIMEOUT: Duration = 5.seconds
+internal val DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT: Duration = 2.seconds
 internal const val MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS: Int = 3
 
 internal typealias DevToolsDispatch = () -> CompletableFuture<String>?

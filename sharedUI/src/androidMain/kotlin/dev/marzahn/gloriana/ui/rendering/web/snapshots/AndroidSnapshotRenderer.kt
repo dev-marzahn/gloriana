@@ -93,8 +93,8 @@ class AndroidSnapshotRenderer internal constructor(
     }
   } catch (cancelled: CancellationException) {
     throw cancelled
-  } catch (_: Throwable) {
-    SnapshotResult.Failed
+  } catch (failure: Throwable) {
+    SnapshotResult.Failed.from(failure)
   }
 
   private suspend fun renderOnRenderer(
@@ -110,13 +110,15 @@ class AndroidSnapshotRenderer internal constructor(
       javaScriptRequested = request.javaScriptRequested,
       timeout = SNAPSHOT_LOAD_TIMEOUT,
     )
-    if (!loaded) return@withContext SnapshotResult.Failed
+    if (!loaded) return@withContext failed("Timed out waiting for document load")
 
-    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for initial visual state")
+    }
     val contentHeight = measureContentHeight(webView, request.environment)
     val contentHeightPx = contentHeight.px
     if (request.offsetYPx >= contentHeightPx) {
-      return@withContext SnapshotResult.Failed
+      return@withContext failed("Offset ${request.offsetYPx} past content height $contentHeightPx")
     }
     val remainingHeightPx = contentHeightPx - request.offsetYPx
     val maxForOffsetPx = if (request.offsetYPx == 0) {
@@ -127,19 +129,25 @@ class AndroidSnapshotRenderer internal constructor(
     val snapshotHeightPx = minOf(maxForOffsetPx, remainingHeightPx)
     layoutWebView(webView, widthPx, snapshotHeightPx)
     if (request.offsetYPx > 0 && !waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
-      return@withContext SnapshotResult.Failed
+      return@withContext failed("Timed out waiting for offset visual state")
     }
     webView.scrollTo(0, request.offsetYPx)
     webView.invalidate()
-    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for scrolled visual state")
+    }
 
     val bitmap = createBitmap(widthPx, snapshotHeightPx)
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
-    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
+      return@withContext failed("Timed out waiting for drawn visual state")
+    }
     val linkRead = PageReader(webView).readResult(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT, linkEvalTimeout)
-    if (linkRead !is PageRead.Value) return@withContext SnapshotResult.Failed
+    if (linkRead !is PageRead.Value) {
+      return@withContext failed("Link extraction failed")
+    }
     val targets = SnapshotLinkRects.parseLines(linkRead.text, request.environment.density)
 
     SnapshotResult.Ready(
@@ -204,3 +212,5 @@ internal suspend fun WebView.awaitVisualState(timeout: Duration): Boolean {
     }
   } ?: false
 }
+
+private fun failed(reason: String): SnapshotResult.Failed = SnapshotResult.Failed(reason)

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.ContentHeight
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotHeightSettler
@@ -7,7 +8,6 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotLinkRects
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
@@ -21,16 +21,14 @@ private val SNAPSHOT_PAINT_TIMEOUT: Duration = 10.seconds
 class DesktopSnapshotRenderer(
   private val pool: WebRendererPool<DesktopWebRenderer>,
 ) : SnapshotRenderer {
-  @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = withContext(Dispatchers.IO) {
-    try {
-      pool.useRenderer { renderer ->
+    failingAs(SnapshotResult.Failed::from) {
+      val renderer = pool.acquire()
+      try {
         renderOnRenderer(renderer, request)
+      } finally {
+        failingAs(Unit) { pool.release(renderer) }
       }
-    } catch (cancelled: CancellationException) {
-      throw cancelled
-    } catch (_: Throwable) {
-      SnapshotResult.Failed
     }
   }
 
@@ -48,7 +46,7 @@ class DesktopSnapshotRenderer(
       timeout = SNAPSHOT_LOAD_TIMEOUT,
       onLinkTap = null,
     )
-    if (!loaded) return SnapshotResult.Failed
+    if (!loaded) return SnapshotResult.Failed("Timed out waiting for document load")
 
     val contentHeightCss = renderer.measureContentHeightCss()
     val fallbackHeightPx = ceil(env.fontSizeCssPx * env.density).toInt()
@@ -73,7 +71,10 @@ class DesktopSnapshotRenderer(
         )
       },
       evaluateString = { expression, timeout ->
-        renderer.evaluateIdempotentString(expression = expression, attemptTimeout = timeout)
+        renderer.evaluateIdempotentString(
+          expression = expression,
+          attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT),
+        )
       },
     )
   }
@@ -85,13 +86,13 @@ internal suspend fun captureAndReadLinks(
   capture: suspend () -> PaintedFrame?,
   evaluateString: suspend (String, Duration) -> String?,
 ): SnapshotResult {
-  val painted = capture() ?: return SnapshotResult.Failed
+  val painted = capture() ?: return SnapshotResult.Failed("Snapshot capture returned no frame")
   val rawLinks = evaluateString(
     SnapshotLinkRects.EXTRACT_LINKS_SCRIPT,
     SnapshotLinkRects.LINK_EVAL_TIMEOUT,
   )
   return if (rawLinks == null) {
-    SnapshotResult.Failed
+    SnapshotResult.Failed("Link extraction returned no result")
   } else {
     val targets = SnapshotLinkRects.parseLines(rawLinks, density)
     SnapshotResult.Ready(
