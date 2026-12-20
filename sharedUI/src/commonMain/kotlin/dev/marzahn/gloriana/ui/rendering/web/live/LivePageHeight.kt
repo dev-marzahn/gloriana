@@ -156,21 +156,21 @@ internal class LiveClose(
   }
 }
 
-private enum class MotionPolicy {
-  Moving {
-    override fun isFeedback(step: Int, lastStep: Int): Boolean = step > 0 && step == lastStep
-    override fun nextBudget(remaining: Int, feedback: Boolean): Int =
-      if (feedback) remaining - 1 else MAX_RESIZE_PASSES - 1
-  },
-  Settling {
-    override fun isFeedback(step: Int, lastStep: Int): Boolean = step > 0 || step == lastStep
-    override fun nextBudget(remaining: Int, feedback: Boolean): Int =
-      if (feedback) remaining - 1 else remaining
-  },
+private enum class MotionPolicy(
+  private val resetOnProgress: Boolean,
+  private val feedback: (step: Int, lastStep: Int) -> Boolean,
+) {
+  Moving(resetOnProgress = true, feedback = { step, lastStep -> step > 0 && step == lastStep }),
+  Settling(resetOnProgress = false, feedback = { step, lastStep -> step > 0 || step == lastStep }),
   ;
 
-  abstract fun isFeedback(step: Int, lastStep: Int): Boolean
-  abstract fun nextBudget(remaining: Int, feedback: Boolean): Int
+  fun isFeedback(step: Int, lastStep: Int): Boolean = feedback(step, lastStep)
+
+  fun nextBudget(remaining: Int, feedback: Boolean): Int = when {
+    feedback -> remaining - 1
+    resetOnProgress -> MAX_RESIZE_PASSES - 1
+    else -> remaining
+  }
 }
 
 internal class LivePageHeight(
