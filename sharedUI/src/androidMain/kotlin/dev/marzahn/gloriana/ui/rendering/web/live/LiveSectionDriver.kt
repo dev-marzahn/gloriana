@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.webkit.WebView
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
@@ -12,6 +11,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+private val TAP_DECISION_TIMEOUT: Duration = 2.seconds
 
 internal fun View.onHeightAtLeast(heightPx: Int, onReady: () -> Unit): () -> Unit {
   if (height >= heightPx) {
@@ -89,37 +91,24 @@ internal class LiveSectionDriver(private val surface: LivePageSurface) {
     moving.end()
   }
 
-  private sealed interface SectionMoveMode {
-    data object Coordinated : SectionMoveMode
-    data class Direct(val easing: CssEasing?) : SectionMoveMode
-  }
-
-  private fun moveMode(): SectionMoveMode {
-    val easing = surface.toggles?.easing
-    return if (reveal.coordinated && easing == null) {
-      SectionMoveMode.Coordinated
-    } else {
-      SectionMoveMode.Direct(easing)
-    }
-  }
-
   fun released(tap: SectionTap, event: MotionEvent) {
     val release = HeldRelease(tap, MotionEvent.obtain(event)).also { heldRelease = it }
     if (tap.decided) {
       move(tap, release)
     } else {
+      release.scheduleFallback()
       tap.whenDecided { host.post { move(tap, release) } }
-      if (moveMode() is SectionMoveMode.Direct) {
-        host.postDelayed(release::sendNative, ViewConfiguration.getTapTimeout().toLong())
-      }
     }
   }
 
   private fun move(tap: SectionTap, release: HeldRelease) {
     if (release.sent) return
-    when (val mode = moveMode()) {
-      SectionMoveMode.Coordinated -> moveCoordinated(tap, release)
-      is SectionMoveMode.Direct -> moveDirect(tap, release, mode.easing)
+    release.clearFallback()
+    val easing = surface.toggles?.easing
+    if (reveal.coordinated && easing == null) {
+      moveCoordinated(tap, release)
+    } else {
+      moveDirect(tap, release, easing)
     }
   }
 
@@ -207,24 +196,37 @@ internal class LiveSectionDriver(private val surface: LivePageSurface) {
   ) {
     var sent = false
       private set
+    private var fallback: Runnable? = null
 
-    fun sendNative(onNoRetarget: () -> Unit = {}) {
+    fun scheduleFallback() {
+      val action = Runnable { sendNative() }
+      fallback = action
+      host.postDelayed(action, TAP_DECISION_TIMEOUT.inWholeMilliseconds)
+    }
+
+    fun clearFallback() {
+      fallback?.let(host::removeCallbacks)
+      fallback = null
+    }
+
+    private fun finish(deliver: (MotionEvent) -> Unit) {
       if (sent) return
       sent = true
+      clearFallback()
       if (heldRelease === this) heldRelease = null
-      surface.deliverRelease(event)
+      deliver(event)
       event.recycle()
+    }
+
+    fun sendNative(onNoRetarget: () -> Unit = {}) = finish {
+      surface.deliverRelease(it)
       tap.commitNative(onNoRetarget)
     }
 
-    fun cancel() {
-      if (sent) return
-      sent = true
-      if (heldRelease === this) heldRelease = null
-      val cancelled = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+    fun cancel() = finish {
+      val cancelled = MotionEvent.obtain(it).apply { action = MotionEvent.ACTION_CANCEL }
       surface.deliverRelease(cancelled)
       cancelled.recycle()
-      event.recycle()
     }
   }
 }

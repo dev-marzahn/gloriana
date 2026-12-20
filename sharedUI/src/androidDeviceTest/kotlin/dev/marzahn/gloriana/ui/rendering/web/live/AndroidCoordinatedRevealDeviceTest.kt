@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import android.content.Context
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.awaitVisualState
+import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
@@ -68,6 +70,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val LIVE_TAG = "web-message"
@@ -139,13 +142,13 @@ class AndroidCoordinatedRevealDeviceTest {
       compose.waitUntil(WAIT_MS) { closedSnapRequested.isCompleted }
       compose.waitForIdle()
 
-      assertEverySectionOpen()
+      driver.assertEverySectionOpen()
       assertTrue(liveHeight.value >= openLiveHeight - HEIGHT_TOLERANCE_PX, "Live height shrank early")
     } finally {
       releaseClosedSnap.complete(Unit)
     }
     compose.waitUntil(WAIT_MS) { liveHeight.value < openLiveHeight / 2 && snapHeight.value < openSnapHeight / 2 }
-    assertFalse(anySectionOpen(), "Both duplicate sections must be closed after coordinated reveal")
+    assertFalse(driver.anySectionOpen(), "Both duplicate sections must be closed after coordinated reveal")
     assertTrue(
       pairedHeights.any { (live, snap) -> live < openLiveHeight && snap < openSnapHeight },
       "No draw observed both rows shrunk: $pairedHeights",
@@ -158,18 +161,13 @@ class AndroidCoordinatedRevealDeviceTest {
   }
 
   @Test
-  fun coordinatedTapDoesNotScheduleTapTimeoutFallback() {
-    withSectionDriver(coordinated = true) { surface, sectionDriver, up ->
-      val tap = SectionTap(CompletableDeferred(), density = 1f) { _, _, _ -> }
-      compose.runOnUiThread {
-        sectionDriver.released(tap, up)
-        assertTrue(surface.host.delayed.isEmpty(), "Coordinated tap must not schedule tap-timeout fallback")
-        assertTrue(
-          surface.deliveredActions.isEmpty(),
-          "Native event delivered while undecided: ${surface.deliveredActions}",
-        )
-      }
-    }
+  fun coordinatedTapHoldsReleasePastTapTimeoutWithBoundedFallback() {
+    assertUndecidedTapSchedulesBoundedFallbackBeyondTapTimeout(coordinated = true)
+  }
+
+  @Test
+  fun directTapHoldsReleasePastTapTimeoutWithBoundedFallback() {
+    assertUndecidedTapSchedulesBoundedFallbackBeyondTapTimeout(coordinated = false)
   }
 
   @Test
@@ -185,29 +183,77 @@ class AndroidCoordinatedRevealDeviceTest {
         hit.complete("1|100|Status")
         surface.host.flushPosted()
       }
+      assertTrue(surface.host.delayed.isEmpty(), "Decided tap must clear fallback callback")
       assertEquals(listOf(MotionEvent.ACTION_CANCEL), surface.deliveredActions)
       assertFalse(committedNative!!, "Coordinated section tap must commit coordinated, not native")
     }
   }
 
   @Test
-  fun directTapSchedulesTapTimeoutFallbackWhileUndecided() {
-    withSectionDriver(coordinated = false) { surface, sectionDriver, up ->
-      val tap = SectionTap(CompletableDeferred(), density = 1f) { _, _, _ -> }
+  fun directCloseStartsClosingCurveWhenPressDecisionArrivesAfterTapTimeout() {
+    val curveDurationMs = 300L
+    val openHeightPx = 5_400
+    val maxHeightPx = 16_000
+    val easing = CssEasing(durationMs = curveDurationMs, stops = listOf(0f, 0.5f, 1f))
+    val toggles = SectionToggles(window = curveDurationMs.milliseconds, easing = easing)
+    val sizing = LivePageHeight(initial = openHeightPx, limit = maxHeightPx, toggles = toggles)
+    withSectionDriver(coordinated = false, sizing = sizing, toggles = toggles) { surface, sectionDriver, up ->
+      val hit = CompletableDeferred<String?>()
+      var committedNative: Boolean? = null
+      val tap = SectionTap(hit, density = 1f) { _, nativeToggled, _ ->
+        committedNative = nativeToggled
+      }
       compose.runOnUiThread {
         sectionDriver.released(tap, up)
-        assertEquals(1, surface.host.delayed.size, "Direct tap must keep tap-timeout fallback")
+        surface.host.runDelayedUpTo(ViewConfiguration.getTapTimeout().toLong())
+        hit.complete("1|132|Status")
+        surface.host.flushPosted()
       }
+      assertTrue(surface.host.delayed.isEmpty(), "Decided tap must clear fallback callback")
+      assertTrue(sectionDriver.shownPx != null, "Direct close must start closing curve after tap timeout")
+      assertTrue(surface.deliveredActions.isEmpty(), "Curved close must defer native toggle behind animation frames")
+      compose.runOnUiThread {
+        surface.host.flushAnimationFrames()
+        surface.host.flushAnimationFrames()
+      }
+      assertEquals(listOf(MotionEvent.ACTION_UP), surface.deliveredActions)
+      assertTrue(committedNative!!, "Curved direct close must deliver native toggle after two animation frames")
+    }
+  }
+
+  private fun assertUndecidedTapSchedulesBoundedFallbackBeyondTapTimeout(coordinated: Boolean) {
+    withSectionDriver(coordinated = coordinated) { surface, sectionDriver, up ->
+      var committedNative: Boolean? = null
+      val tap = SectionTap(CompletableDeferred(), density = 1f) { _, nativeToggled, _ ->
+        committedNative = nativeToggled
+      }
+      compose.runOnUiThread {
+        sectionDriver.released(tap, up)
+        assertTrue(
+          surface.deliveredActions.isEmpty(),
+          "Native event delivered while undecided: ${surface.deliveredActions}",
+        )
+        val fallback = surface.host.delayed.single()
+        assertTrue(
+          fallback.delayMillis > ViewConfiguration.getTapTimeout().toLong(),
+          "Fallback delay ${fallback.delayMillis}ms must outlast tap timeout ${ViewConfiguration.getTapTimeout()}ms",
+        )
+        fallback.action.run()
+      }
+      assertEquals(listOf(MotionEvent.ACTION_UP), surface.deliveredActions)
+      assertTrue(committedNative!!, "Timed-out tap must commit native release")
     }
   }
 
   private fun withSectionDriver(
     coordinated: Boolean,
+    sizing: LivePageHeight? = null,
+    toggles: SectionToggles? = null,
     block: (RecordingPageSurface, LiveSectionDriver, MotionEvent) -> Unit,
   ) {
     compose.setContent {}
     compose.waitForIdle()
-    val surface = RecordingPageSurface(RecordingHostView(compose.activity))
+    val surface = RecordingPageSurface(RecordingHostView(compose.activity), sizing = sizing, toggles = toggles)
     val sectionDriver = LiveSectionDriver(surface)
     val scope = CoroutineScope(Dispatchers.Main.immediate)
     sectionDriver.reveal = if (coordinated) SectionReveal(scope = scope) else SectionReveal.Immediate
@@ -220,27 +266,27 @@ class AndroidCoordinatedRevealDeviceTest {
       scope.cancel()
     }
   }
+}
 
-  private fun assertEverySectionOpen() {
-    val openStates = sectionOpenStates()
-    assertTrue(
-      openStates.isNotEmpty() && openStates.all { it },
-      "Live DOM closed before shared snapshot was ready (openStates=$openStates)",
-    )
-  }
+private fun LiveWebMessageDriver.assertEverySectionOpen() {
+  val openStates = sectionOpenStates()
+  assertTrue(
+    openStates.isNotEmpty() && openStates.all { it },
+    "Live DOM closed before shared snapshot was ready (openStates=$openStates)",
+  )
+}
 
-  private fun sectionOpenStates(): List<Boolean> = runBlocking(Dispatchers.Main) {
-    driver.livePage.awaitVisualState()
-    val raw = PageReader(driver.livePage).read(
-      "[...document.querySelectorAll('details')].map(d => d.open ? '1' : '0').join(',')",
-    )
-    raw?.split(',')?.filter { it.isNotEmpty() }?.map { it == "1" }.orEmpty()
-  }
+private fun LiveWebMessageDriver.sectionOpenStates(): List<Boolean> = runBlocking(Dispatchers.Main) {
+  livePage.awaitVisualState()
+  val raw = PageReader(livePage).read(
+    "[...document.querySelectorAll('details')].map(d => d.open ? '1' : '0').join(',')",
+  )
+  raw?.split(',')?.filter { it.isNotEmpty() }?.map { it == "1" }.orEmpty()
+}
 
-  private fun anySectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
-    driver.livePage.awaitVisualState()
-    PageReader(driver.livePage).read("String([...document.querySelectorAll('details')].some(d => d.open))") == "true"
-  }
+private fun LiveWebMessageDriver.anySectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
+  livePage.awaitVisualState()
+  PageReader(livePage).read("String([...document.querySelectorAll('details')].some(d => d.open))") == "true"
 }
 
 private fun renderSection(details: String): RenderedMessage.Rendered =
@@ -334,11 +380,11 @@ private fun CoordinatedAndroidPair(
 
 private class RecordingPageSurface(
   override val host: RecordingHostView,
+  override val sizing: LivePageHeight? = null,
+  override val toggles: SectionToggles? = null,
 ) : LivePageSurface {
   val deliveredActions = mutableListOf<Int>()
   override val page: WebView? = null
-  override val sizing: LivePageHeight? = null
-  override val toggles: SectionToggles? = null
   override val pageExtentPx: Int? = null
 
   override fun resizeBeforeTheListFollows(heightPx: Int) = Unit
@@ -352,9 +398,12 @@ private class RecordingPageSurface(
   override fun unfreezePicture() = Unit
 }
 
+private data class DelayedAction(val action: Runnable, val delayMillis: Long)
+
 private class RecordingHostView(context: Context) : View(context) {
   val posted = mutableListOf<Runnable>()
-  val delayed = mutableListOf<Runnable>()
+  val delayed = mutableListOf<DelayedAction>()
+  val animationFrames = mutableListOf<Runnable>()
 
   override fun post(action: Runnable): Boolean {
     posted += action
@@ -362,13 +411,32 @@ private class RecordingHostView(context: Context) : View(context) {
   }
 
   override fun postDelayed(action: Runnable, delayMillis: Long): Boolean {
-    delayed += action
+    delayed += DelayedAction(action, delayMillis)
     return true
   }
+
+  override fun postOnAnimation(action: Runnable) {
+    animationFrames += action
+  }
+
+  override fun removeCallbacks(action: Runnable?): Boolean =
+    delayed.removeAll { it.action === action }
 
   fun flushPosted() {
     val pending = posted.toList()
     posted.clear()
+    pending.forEach(Runnable::run)
+  }
+
+  fun runDelayedUpTo(elapsedMillis: Long) {
+    val due = delayed.filter { it.delayMillis <= elapsedMillis }
+    delayed.removeAll(due)
+    due.forEach { it.action.run() }
+  }
+
+  fun flushAnimationFrames() {
+    val pending = animationFrames.toList()
+    animationFrames.clear()
     pending.forEach(Runnable::run)
   }
 }
