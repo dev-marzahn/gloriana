@@ -56,6 +56,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.web.LiveReveal
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.RevealOutcome
+import dev.marzahn.gloriana.ui.rendering.web.RevealTicket
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.document.HighlightLook
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionLook
@@ -185,6 +186,55 @@ private class VisibleBandHolder {
   var current: VisibleBand? = null
 }
 
+private class SnapshotPublication(initial: SnapshotUiState) {
+  var published by mutableStateOf(initial)
+    private set
+  private var lastShown: SnapshotUiState.Ready? = null
+
+  fun joinReveal(variant: SnapshotVariant, generation: SectionReveal.Generation?): RevealTicket? {
+    val previous = lastShown
+    val changed = previous != null && previous.variant.key != variant.key
+    return if (changed) generation?.joinSnapshot() else null
+  }
+
+  suspend fun load(
+    cached: SnapshotUiState.Ready?,
+    variant: SnapshotVariant,
+    visibleBand: VisibleBand?,
+    variants: SnapshotVariants,
+    environment: SnapshotEnvironment,
+    renderer: SnapshotRenderer,
+    cache: SnapshotCache,
+  ): SnapshotUiState {
+    if ((published as? SnapshotUiState.Loading)?.takeIf { it.lastKnownHeightPx == null } != null) {
+      published = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
+    }
+    return loadSnapshotState(
+      cached, variant, published as? SnapshotUiState.Ready, visibleBand, variants, environment, renderer, cache,
+    )
+  }
+
+  suspend fun publish(ready: SnapshotUiState, ticket: RevealTicket?) {
+    if (published == ready) {
+      ticket?.cancel()
+      return
+    }
+    try {
+      val outcome = ticket?.awaitOrCancel(ready is SnapshotUiState.Ready) ?: RevealOutcome.Publish
+      if (outcome != RevealOutcome.Superseded) published = ready
+    } finally {
+      ticket?.cancel()
+    }
+  }
+
+  fun shown(cached: SnapshotUiState.Ready?, ticket: RevealTicket?, variants: SnapshotVariants): SnapshotUiState {
+    val immediate = ticket == null && cached?.canShowImmediately(published, variants) == true
+    val current = if (immediate) cached else published
+    (current as? SnapshotUiState.Ready)?.let { lastShown = it }
+    return current
+  }
+}
+
 @Composable
 private fun rememberSnapshotUiState(
   variant: SnapshotVariant,
@@ -197,41 +247,18 @@ private fun rememberSnapshotUiState(
 ): SnapshotUiState {
   val seen = remember(variant.key, variants) { cache.seenBeforeNow(variant.key, environment) }
   val cached = remember(variant, seen) { seen?.bitmap?.let { SnapshotUiState.Ready(variant, it) } }
-  val initial = cached ?: SnapshotUiState.Loading(seen?.lastKnownHeightPx)
-  val shownRef = remember { arrayOfNulls<SnapshotUiState.Ready>(1) }
-  var published by remember { mutableStateOf<SnapshotUiState>(initial) }
+  val pipeline = remember { SnapshotPublication(cached ?: SnapshotUiState.Loading(seen?.lastKnownHeightPx)) }
   val openGeneration = generation?.takeUnless { it.isCompleted }
-  val ticket = remember(variant.key, variants, openGeneration) {
-    val previous = shownRef[0]
-    val changed = previous != null && previous.variant.key != variant.key
-    if (changed) openGeneration?.joinSnapshot() else null
-  }
-  DisposableEffect(ticket) {
-    onDispose { ticket?.cancel() }
-  }
+  val ticket = remember(variant.key, variants, openGeneration) { pipeline.joinReveal(variant, openGeneration) }
+  DisposableEffect(ticket) { onDispose { ticket?.cancel() } }
   var resolved by remember(variant.key, variants) { mutableStateOf<SnapshotUiState?>(null) }
   LaunchedEffect(variant.key, variants) {
-    if (published is SnapshotUiState.Loading && (published as SnapshotUiState.Loading).lastKnownHeightPx == null) {
-      published = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
-    }
-    val previous = published as? SnapshotUiState.Ready
-    resolved = loadSnapshotState(
-      cached, variant, previous, visibleBand.current, variants, environment, renderer, cache,
-    )
+    resolved = pipeline.load(cached, variant, visibleBand.current, variants, environment, renderer, cache)
   }
   LaunchedEffect(variant.key, variants, ticket, resolved) {
-    val ready = resolved ?: return@LaunchedEffect
-    try {
-      val outcome = ticket?.awaitOrCancel(ready is SnapshotUiState.Ready) ?: RevealOutcome.Publish
-      if (outcome != RevealOutcome.Superseded) published = ready
-    } finally {
-      ticket?.cancel()
-    }
+    resolved?.let { pipeline.publish(it, ticket) }
   }
-  val immediate = ticket == null && cached?.canShowImmediately(published, variants) == true
-  val shown = if (immediate) cached else published
-  (shown as? SnapshotUiState.Ready)?.let { shownRef[0] = it }
-  return shown
+  return pipeline.shown(cached, ticket, variants)
 }
 
 private suspend fun loadSnapshotState(
