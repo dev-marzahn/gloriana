@@ -53,26 +53,26 @@ class AndroidAppPluginTest {
     File(projectDir, "build.gradle.kts").writeText(
       """
       plugins {
-        id("com.android.application")
+        id("conventions.android-app")
         id("gloriana.android-app")
       }
 
       android {
         namespace = "dev.marzahn.gloriana.fixture.app"
-        compileSdk = 36
       }
       """.trimIndent(),
     )
   }
 
   @Test
-  fun assembleReleaseSchedulesNoLintTasks() {
+  fun assembleReleaseSchedulesLintReleaseWithoutLintVital() {
     val tasks = scheduledTasks("assembleRelease", "--dry-run")
-    val lintTasks = tasks.filter { it.contains("lint", ignoreCase = true) }
+    val lintVitalTasks = tasks.filter { it.contains("lintVital", ignoreCase = true) }
 
+    assertTrue(":lintRelease" in tasks, "Expected :lintRelease in $tasks")
     assertTrue(
-      lintTasks.isEmpty(),
-      "Expected assembleRelease to schedule no Lint tasks, got $lintTasks",
+      lintVitalTasks.isEmpty(),
+      "Expected assembleRelease to schedule no lintVital tasks, got $lintVitalTasks",
     )
   }
 

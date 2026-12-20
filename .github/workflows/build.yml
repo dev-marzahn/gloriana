@@ -35,4 +35,4 @@ jobs:
           if [ "$count" -gt 0 ]; then echo "::warning title=Skipped tests::$count tests were skipped"; fi
 
   drift:
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@100.1.2
+    uses: dev-marzahn/conventions/.github/workflows/drift.yml@101.0.0

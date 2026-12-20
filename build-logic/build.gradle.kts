@@ -5,6 +5,11 @@ plugins {
 fun pluginArtifact(plugin: Provider<PluginDependency>) =
   plugin.map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}" }
 
+val sharedPlugins = configurations.create("sharedPlugins") {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+}
+
 dependencies {
   implementation(pluginArtifact(conventions.plugins.kotlin.multiplatform))
   implementation(pluginArtifact(conventions.plugins.kotlin.compose))
@@ -19,6 +24,7 @@ dependencies {
 
   testImplementation(gradleTestKit())
   testImplementation(conventions.shared.plugins)
+  sharedPlugins(conventions.shared.plugins)
   testImplementation(conventions.kotlin.test)
   testImplementation(platform(conventions.junit.bom))
   testRuntimeOnly(conventions.junit.platform.launcher)
@@ -37,6 +43,10 @@ val buildSlotTestForks = providers.environmentVariable("BUILD_SLOT_CPUS")
   }
   .orElse(buildSlotDefaultCpus)
   .map { cpus -> (cpus + 1) / 2 }
+
+tasks.pluginUnderTestMetadata {
+  pluginClasspath.from(sharedPlugins)
+}
 
 tasks.test {
   useJUnitPlatform()

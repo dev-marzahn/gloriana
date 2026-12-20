@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>FallbackWithoutCause:CardSources.kt:CardSources$getOrNull()</ID>
+  </CurrentIssues>
+</SmellBaseline>

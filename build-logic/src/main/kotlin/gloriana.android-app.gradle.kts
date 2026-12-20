@@ -13,9 +13,6 @@ pluginManager.withPlugin("com.android.application") {
     testOptions {
       execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
-    lint {
-      checkReleaseBuilds = false
-    }
     val releaseSigningConfig = ReleaseSigning.from(providers, isolated.rootProject.projectDirectory.asFile)?.let {
       signingConfigs.create("release") {
         storeFile = it.storeFile
