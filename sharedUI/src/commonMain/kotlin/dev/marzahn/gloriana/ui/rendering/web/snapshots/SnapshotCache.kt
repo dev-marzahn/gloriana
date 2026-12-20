@@ -2,14 +2,19 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val MAX_REMEMBERED_HEIGHTS = 512
 
-class SnapshotCache(budget: SnapshotCacheBudget) {
+class SnapshotCache(
+  budget: SnapshotCacheBudget,
+  inFlightMutex: Mutex = Mutex(),
+) {
   constructor(maxBytes: Long) : this(SnapshotCacheBudget { maxBytes })
 
   val maxBytes: Long = budget.budgetBytes().also {
@@ -21,7 +26,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   private val lastKnownHeights = LinkedHashMap<String, Int>()
   private var activeEnvironment: SnapshotEnvironment? = null
   private var usedBytesCount: Long = 0L
-  internal val renders = InFlightRenders(this)
+  internal val renders = InFlightRenders(this, inFlightMutex)
 
   fun seenBeforeNow(key: SnapshotKey, environment: SnapshotEnvironment): SnapshotSeenBefore? {
     if (!mutex.tryLock()) return null
@@ -111,8 +116,10 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   }
 }
 
-internal class InFlightRenders(private val cache: SnapshotCache) {
-  private val mutex = Mutex()
+internal class InFlightRenders(
+  private val cache: SnapshotCache,
+  private val mutex: Mutex = Mutex(),
+) {
   private val active = mutableMapOf<Pair<SnapshotKey, SnapshotEnvironment>, CompletableDeferred<SnapshotResult>>()
 
   suspend fun getOrRender(
@@ -164,17 +171,28 @@ internal class InFlightRenders(private val cache: SnapshotCache) {
     environment: SnapshotEnvironment,
     render: suspend () -> SnapshotResult,
   ): SnapshotResult = try {
-    val result = render()
-    if (result is SnapshotResult.Ready) cache.put(key, environment, result.bitmap)
-    deferred.complete(result)
+    val result = render().also {
+      if (it is SnapshotResult.Ready) cache.put(key, environment, it.bitmap)
+    }
+    finishSlot(slot, deferred) { deferred.complete(result) }
     result
+  } catch (cancelled: CancellationException) {
+    finishSlot(slot, deferred) { deferred.cancel(cancelled) }
+    throw cancelled
   } catch (error: Throwable) {
-    if (error is CancellationException) deferred.cancel(error) else deferred.completeExceptionally(error)
+    finishSlot(slot, deferred) { deferred.completeExceptionally(error) }
     throw error
-  } finally {
+  }
+
+  private suspend fun finishSlot(
+    slot: Pair<SnapshotKey, SnapshotEnvironment>,
+    deferred: CompletableDeferred<SnapshotResult>,
+    complete: () -> Unit,
+  ) = withContext(NonCancellable) {
     mutex.withLock {
       if (active[slot] === deferred) active.remove(slot)
     }
+    complete()
   }
 }
 

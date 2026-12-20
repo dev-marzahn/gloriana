@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
@@ -41,6 +40,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+
+private const val WAIT_TIMEOUT_MS = 5_000L
 
 class SectionTapsTest {
   @Test
@@ -115,7 +116,17 @@ class SectionTapsTest {
   fun `a scroll, a long press or a press beside every summary is no tap`() = runTest {
     val scrolled = tapsSampling(this) { "1|120|notebook" }
     val held = tapsSampling(this) { "1|120|notebook" }
-    val beside = tapsSampling(this) { "" }
+    var besideToggled = false
+    val beside = SectionTaps(
+      this, 2f, 8f, 500L,
+      evaluate = { "" },
+      repeatChoice = { _, _ ->
+        besideToggled = true
+        false
+      },
+      toggles = SectionToggles.of(motion = null),
+      targeting = TapTargeting.UnderThePointer,
+    )
 
     scrolled.start(Offset.Zero, 0L)
     scrolled.move(Offset(0f, 40f))
@@ -124,7 +135,11 @@ class SectionTapsTest {
 
     assertNull(scrolled.finish(Offset(0f, 40f), 100L))
     assertNull(held.finish(Offset.Zero, 600L))
-    assertNull(beside.finish(Offset.Zero, 100L)?.section)
+    val miss = assertNotNull(beside.finish(Offset.Zero, 100L))
+    assertNull(miss.section)
+    miss.commitNative()
+    testScheduler.advanceUntilIdle()
+    assertFalse(besideToggled)
   }
 
   @Test
@@ -376,19 +391,18 @@ class SectionTapsTest {
     runComposeUiTest {
       val harness = StagedCoordinatedDomHarness()
       setContent { harness.Content() }
-      mainClock.autoAdvance = false
-      advanceFramesUntil { harness.shown != null }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { harness.shown != null }
 
       runOnIdle { harness.shown!!.visible.toggle(BlockKind.Html("Status"), defaultOpen = false) }
-      advanceFramesUntil { harness.tickets.size == 1 }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { harness.tickets.size == 1 }
       assertEquals(mapOf(harness.statusId to false, harness.notebookId to false), harness.dom)
 
       runOnIdle { harness.shown!!.visible.toggle(BlockKind.Html("Notebook"), defaultOpen = false) }
-      advanceFramesUntil { harness.tickets.size == 2 }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { harness.tickets.size == 2 }
       assertEquals(mapOf(harness.statusId to false, harness.notebookId to false), harness.dom)
 
       harness.releaseSecondSnapshot.complete(Unit)
-      advanceFramesUntil {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
         harness.dom[harness.statusId] == true && harness.dom[harness.notebookId] == true
       }
 
@@ -396,30 +410,16 @@ class SectionTapsTest {
       assertTrue(harness.shown!!.visible.isOpen(BlockKind.Html("Notebook"), defaultOpen = false))
     }
 
-  @OptIn(ExperimentalTestApi::class)
-  private fun ComposeUiTest.advanceFramesUntil(maxFrames: Int = 30, condition: () -> Boolean) {
-    repeat(maxFrames) {
-      if (condition()) return
-      mainClock.advanceTimeByFrame()
-    }
-    assertTrue(condition(), "Condition not reached within $maxFrames frames")
-  }
-
-  private class StagedCoordinatedDomHarness {
-    private val chatId = Uuid.random()
+  private class CoordinatedDomFixture {
     private val html = "<style>.s{display:grid;}</style>" +
       "<details class=\"s\"><summary>Status</summary>A</details>" +
       "<details class=\"s\"><summary>Notebook</summary>B</details>"
     private val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(html))
-    private val details = indexWebDetails(rendered.tree, "Details")
+    val details = indexWebDetails(rendered.tree, "Details")
     val statusId = details.kinds.entries.single { it.value.summary == "Status" }.key
     val notebookId = details.kinds.entries.single { it.value.summary == "Notebook" }.key
     val dom = mutableMapOf(statusId to false, notebookId to false)
     val reveal = SectionReveal()
-    val tickets = mutableListOf<RevealTicket>()
-    val releaseSecondSnapshot = CompletableDeferred<Unit>()
-    var shown: ShownBlockStates? = null
-    private var nextRevision = 1L
     private val appliedRegex = Regex("""details\[$DETAIL_KEY="([^"]+)"][^;]*\.open = (true|false)\);""")
     private val env = SnapshotEnvironment(
       theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF000000.toInt()),
@@ -429,6 +429,46 @@ class SectionTapsTest {
       loadImages = false,
     )
     private val renderer = Any()
+
+    @Composable
+    fun WireTaps(blockStates: BlockStates, liveReveal: LiveReveal?) {
+      val sections = LiveSections(details, blockStates)
+      val latestSections = rememberUpdatedState(sections)
+      val latestLive = rememberUpdatedState(liveReveal)
+      val request = remember {
+        LiveWebRequest(
+          page = WebPage(html = html, remoteImages = AllowedWebImages.Empty),
+          environment = env,
+          javaScriptRequested = false,
+          sections = SectionInput(latestSections, SectionToggles.of(motion = null), latestLive),
+        )
+      }
+      request.rememberSectionTaps(
+        renderer = renderer,
+        targeting = TapTargeting.UnderThePointer,
+        onApply = { live, apply ->
+          apply()
+          live?.release()
+        },
+      ) { script ->
+        appliedRegex.findAll(script).forEach { match ->
+          dom[match.groupValues[1]] = match.groupValues[2].toBoolean()
+        }
+        null
+      }
+    }
+  }
+
+  private class StagedCoordinatedDomHarness(private val fixture: CoordinatedDomFixture = CoordinatedDomFixture()) {
+    private val chatId = Uuid.random()
+    val statusId get() = fixture.statusId
+    val notebookId get() = fixture.notebookId
+    val dom get() = fixture.dom
+    val reveal get() = fixture.reveal
+    val tickets = mutableListOf<RevealTicket>()
+    val releaseSecondSnapshot = CompletableDeferred<Unit>()
+    var shown: ShownBlockStates? = null
+    private var nextRevision = 1L
 
     @Composable
     fun Content() {
@@ -450,81 +490,21 @@ class SectionTapsTest {
       LaunchedEffect(generation) {
         if (generation != null) reveal.seal(generation)
       }
-      val sections = LiveSections(details, currentShown.staged)
-      val latestSections = rememberUpdatedState(sections)
-      val latestLive = rememberUpdatedState(liveReveal)
-      val request = remember {
-        LiveWebRequest(
-          page = WebPage(html = html, remoteImages = AllowedWebImages.Empty),
-          environment = env,
-          javaScriptRequested = false,
-          sections = SectionInput(latestSections, SectionToggles.of(motion = null), latestLive),
-        )
-      }
-      request.rememberSectionTaps(
-        renderer = renderer,
-        targeting = TapTargeting.UnderThePointer,
-        onApply = { live, apply ->
-          apply()
-          live?.release()
-        },
-      ) { script ->
-        appliedRegex.findAll(script).forEach { match ->
-          dom[match.groupValues[1]] = match.groupValues[2].toBoolean()
-        }
-        null
-      }
+      fixture.WireTaps(currentShown.staged, liveReveal)
     }
   }
 
-  private class CoordinatedDomHarness {
-    private val html = "<style>.s{display:grid;}</style>" +
-      "<details class=\"s\"><summary>Status</summary>A</details>" +
-      "<details class=\"s\"><summary>Notebook</summary>B</details>"
-    private val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(html))
-    private val details = indexWebDetails(rendered.tree, "Details")
-    val statusId = details.kinds.entries.single { it.value.summary == "Status" }.key
-    val notebookId = details.kinds.entries.single { it.value.summary == "Notebook" }.key
-    val dom = mutableMapOf(statusId to false, notebookId to false)
-    val reveal = SectionReveal()
+  private class CoordinatedDomHarness(private val fixture: CoordinatedDomFixture = CoordinatedDomFixture()) {
+    val statusId get() = fixture.statusId
+    val notebookId get() = fixture.notebookId
+    val dom get() = fixture.dom
+    val reveal get() = fixture.reveal
     var blockStates by mutableStateOf(mapOf<BlockKind, Boolean>())
     var liveReveal by mutableStateOf<LiveReveal?>(null)
-    private val appliedRegex = Regex("""details\[$DETAIL_KEY="([^"]+)"][^;]*\.open = (true|false)\);""")
-    private val env = SnapshotEnvironment(
-      theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF000000.toInt()),
-      fontSizeCssPx = 16f,
-      density = 1f,
-      widthPx = 320,
-      loadImages = false,
-    )
-    private val renderer = Any()
 
     @Composable
     fun Content() {
-      val sections = LiveSections(details, BlockStates(blockStates) { _, _ -> })
-      val latestSections = rememberUpdatedState(sections)
-      val latestLive = rememberUpdatedState(liveReveal)
-      val request = remember {
-        LiveWebRequest(
-          page = WebPage(html = html, remoteImages = AllowedWebImages.Empty),
-          environment = env,
-          javaScriptRequested = false,
-          sections = SectionInput(latestSections, SectionToggles.of(motion = null), latestLive),
-        )
-      }
-      request.rememberSectionTaps(
-        renderer = renderer,
-        targeting = TapTargeting.UnderThePointer,
-        onApply = { live, apply ->
-          apply()
-          live?.release()
-        },
-      ) { script ->
-        appliedRegex.findAll(script).forEach { match ->
-          dom[match.groupValues[1]] = match.groupValues[2].toBoolean()
-        }
-        null
-      }
+      fixture.WireTaps(BlockStates(blockStates) { _, _ -> }, liveReveal)
     }
   }
 
@@ -538,6 +518,40 @@ class SectionTapsTest {
       secondOpen = open
     }
   }
+
+  @Test
+  fun `the deferred returned by start completes only on that press sample and surfaces null on evaluation error`() =
+    runTest {
+      val applyGate = CompletableDeferred<String?>()
+      val pressGate = CompletableDeferred<String?>()
+      var calls = 0
+      val taps = SectionTaps(
+        this, 1f, 8f, 500L,
+        evaluate = {
+          when (++calls) {
+            1 -> applyGate.await()
+            2 -> pressGate.await()
+            else -> null
+          }
+        },
+        repeatChoice = { _, _ -> false },
+        toggles = SectionToggles.of(motion = null),
+        targeting = TapTargeting.UnderThePointer,
+      )
+      val applyJob = launch(start = CoroutineStart.UNDISPATCHED) {
+        taps.applyChoices(mapOf("status" to true))
+      }
+      val sample = taps.start(Offset.Zero, 0L)
+      applyGate.complete("")
+      applyJob.join()
+      assertFalse(sample.isCompleted)
+
+      pressGate.complete("1|40|status")
+      assertEquals("1|40|status", sample.await())
+
+      val failedSample = taps.start(Offset.Zero, 100L)
+      assertNull(failedSample.await())
+    }
 
   private fun tapsSampling(scope: CoroutineScope, sample: suspend () -> String?) = SectionTaps(
     scope, 2f, 8f, 500L,

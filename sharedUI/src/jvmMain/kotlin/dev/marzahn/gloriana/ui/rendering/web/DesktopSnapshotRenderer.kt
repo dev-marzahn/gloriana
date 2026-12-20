@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -20,14 +22,16 @@ class DesktopSnapshotRenderer(
   private val pool: WebRendererPool<DesktopWebRenderer>,
 ) : SnapshotRenderer {
   @Suppress("TooGenericExceptionCaught")
-  override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
-    pool.useRenderer { renderer ->
-      renderOnRenderer(renderer, request)
+  override suspend fun render(request: SnapshotRequest): SnapshotResult = withContext(Dispatchers.IO) {
+    try {
+      pool.useRenderer { renderer ->
+        renderOnRenderer(renderer, request)
+      }
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Throwable) {
+      SnapshotResult.Failed
     }
-  } catch (cancelled: CancellationException) {
-    throw cancelled
-  } catch (_: Throwable) {
-    SnapshotResult.Failed
   }
 
   private suspend fun renderOnRenderer(

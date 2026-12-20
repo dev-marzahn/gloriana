@@ -1,7 +1,7 @@
 # Gloriana
 
-Local-first roleplay chats with AI models, using your own keys. Pick a Character and a Persona and play out an
-ongoing story, with no account. Your library and chats stay on your device.
+Roleplay with AI models using your own API keys. Pick a [Character and a Persona](GLOSSARY.md#language)
+and play out an ongoing story. You don't need a Gloriana account.
 
 Gloriana runs on Android 8 and later, and on Windows, macOS and Linux.
 
@@ -14,15 +14,16 @@ Gloriana runs on Android 8 and later, and on Windows, macOS and Linux.
 
 ## Features
 
-- **Your own Connections.** Reach OpenAI-compatible, Anthropic and Google Gemini hosts, each Connection with its own
-  key, model and sampler settings.
-- **Characters, Personas, Lorebooks and Presets.** Build a library, tag it, and import or export it in SillyTavern
-  formats: Character Cards v1 to v3 as PNG, JSON or CHARX, Lorebooks, Presets, and chats as JSONL. A Tavo backup
-  comes over from Settings.
-- **Long stories.** The latest messages stay in the Verbatim Window, while a layered Summary condenses older ones
-  into Snippets.
-- **Chat tools.** Swipes, Fork, Hidden Messages, editing, Continue, Impersonate, regex scripts, and a context log
-  of every prompt sent.
+- **Connections.** Choose a host that supports Anthropic Messages, OpenAI Chat Completions or OpenAI Responses.
+  Set the model and sampler settings for each Connection.
+- **Library.** Organise Characters, Personas, Lorebooks and Presets with tags and folders. In Settings, choose
+  **Import from SillyTavern** or **Import a Tavo backup**.
+- **Files.** Import Character Cards (v1 to v3) from PNG, JSON or CHARX files. Export a Character as PNG or JSON.
+  You can also import and export Lorebooks, Presets and JSONL chats.
+- **Long stories.** Review the [Summary](GLOSSARY.md#memory) and edit individual Snippets.
+- **Chat tools.** Swipe between replies, fork a chat, edit or hide messages, and run regex scripts.
+  Use **Continue** to extend a reply or **Write for me** to draft your turn. Open **Context logs** to see
+  what went into recent requests.
 
 ## Install
 
@@ -38,8 +39,7 @@ There is one APK per processor type:
 | `…-armeabi-v7a.apk` | Older 32-bit phones. |
 | `…-x86_64.apk` | Emulators and some Chromebooks. |
 
-If the arm64 APK won't install, the phone wants the 32-bit one. Your browser or file manager asks you to allow
-installing apps from it the first time.
+Open the APK. If Android asks, allow your browser or file manager to install apps from this source.
 
 ### Desktop
 
@@ -50,34 +50,32 @@ installing apps from it the first time.
 | `…-windows-x64.msi` | Windows |
 | `…-linux-x64.AppImage`, `…-linux-x64.deb` | Linux |
 
-The desktop installers are not signed, so the system warns before the first launch:
+The desktop installers are unsigned. [Check your download](#check-a-download) before opening it.
 
-- **macOS** says it can't check the app for malicious software and won't open it. Try to open Gloriana once, then
-  go to System Settings → Privacy & Security and choose **Open Anyway**.
-- **Windows** SmartScreen shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
-
-Checking the download (below) is how you know the file is the one published here.
+- **macOS:** If macOS blocks Gloriana because it can't verify the developer, go to System Settings →
+  Privacy & Security and choose **Open Anyway**.
+- **Windows:** If SmartScreen shows “Windows protected your PC”, choose **More info**, then **Run anyway**.
 
 ### Check a download
 
-Each release has a `SHA256SUMS` file. Put it in the same folder as your download and run:
+Save `SHA256SUMS` from the same release alongside your download. In that folder, run:
 
 - Linux: `sha256sum --ignore-missing -c SHA256SUMS`
 - macOS: `shasum -a 256 --ignore-missing -c SHA256SUMS`
-- Windows (PowerShell): `Get-FileHash .\gloriana-<version>-windows-x64.msi`, and compare the hash with the file's
-  line in `SHA256SUMS`.
+- Windows (PowerShell): `Get-FileHash .\gloriana-*-windows-x64.msi -Algorithm SHA256`
 
-Your file should read `OK`, or its hash should match.
+On Linux and macOS, look for `OK` next to your filename. On Windows, compare the hash with the line for
+that filename in `SHA256SUMS`, ignoring letter case.
 
 ## Privacy
 
-- **Chats** are sent only to the Connections you set up. There is no Gloriana server and no account.
-- **Keys** are encrypted on your device and sent only to the host they belong to. Where the device has no keychain,
-  a Passphrase protects them. No key or message text is ever written to a log.
-- **Images** in cards, greetings and messages load from their hosts, and only from secure public addresses, after
-  you turn on **Load images** in Settings. Until then each one is a placeholder.
-- **Backups:** Android's cloud backup and device-to-device transfer leave Gloriana's data out. Your library and
-  chats leave the device in a backup only when you export them.
+- **Chats.** Gloriana stores your library and chats on your device. Requests go to the Connections you set up
+  and can include messages, summaries and details from your library.
+- **Keys.** Gloriana encrypts API keys on your device and sends each key to its Connection's host.
+  On devices without a keychain, you set a [Passphrase](GLOSSARY.md#connections).
+- **Images.** You see placeholders for remote images in cards, greetings and messages until you turn on
+  **Load images** in Settings. Gloriana then contacts the image hosts over HTTPS at public addresses.
+- **Backups.** Gloriana excludes its data from Android cloud backups and device-to-device transfers.
 
 ## Building and contributing
 
@@ -85,4 +83,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to build from source, run the checks and 
 
 ## License
 
-Gloriana is free software under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+Gloriana is free software under the [GNU General Public License](LICENSE), version 3 or (at your option) any
+later version. See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled libraries, fonts and icons.

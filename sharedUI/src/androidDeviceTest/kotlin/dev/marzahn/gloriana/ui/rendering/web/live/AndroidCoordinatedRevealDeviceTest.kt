@@ -118,12 +118,13 @@ class AndroidCoordinatedRevealDeviceTest {
         snapHeight.value > 0
     }
     compose.waitForIdle()
-    val openLiveHeight = liveHeight.value
-    val openSnapHeight = snapHeight.value
 
     compose.onNode(hasClickAction() and hasTestTag(LIVE_PAGE_TAG)).performSemanticsAction(SemanticsActions.OnClick)
     driver.awaitView { it?.shown == true }
     runBlocking { driver.livePage.awaitVisualState() }
+    compose.waitForIdle()
+    val openLiveHeight = liveHeight.value
+    val openSnapHeight = snapHeight.value
 
     recording = true
     try {
@@ -139,8 +140,12 @@ class AndroidCoordinatedRevealDeviceTest {
     compose.waitUntil(WAIT_MS) { liveHeight.value < openLiveHeight / 2 && snapHeight.value < openSnapHeight / 2 }
     assertFalse(anySectionOpen(), "Both duplicate sections must be closed after coordinated reveal")
     assertTrue(
-      pairedHeights.none { (live, snap) -> snap < openSnapHeight && live >= openLiveHeight },
-      "Snapshot shrank before live page committed its height: $pairedHeights",
+      pairedHeights.any { (live, snap) -> live < openLiveHeight && snap < openSnapHeight },
+      "No draw observed both rows shrunk: $pairedHeights",
+    )
+    assertTrue(
+      pairedHeights.none { (live, snap) -> (live < openLiveHeight) != (snap < openSnapHeight) },
+      "Rows changed on different draws (openLive=$openLiveHeight, openSnap=$openSnapHeight): $pairedHeights",
     )
     coordinator.clear()
   }
