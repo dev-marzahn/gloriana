@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.marzahn.gloriana.ui.rendering.web.LiveWebViewEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
@@ -10,6 +11,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private const val COMPOSE_SAFE_HEIGHT_BOUND = 16_383
@@ -88,9 +91,28 @@ class AndroidLivePageShrinkDeviceTest {
       moving.any { it.heightPx > closedHeight + HEIGHT_TOLERANCE_PX },
       "Closed without intermediate curve frames: $samples",
     )
-    assertTrue(
-      followsClosingCurve(samples, tapAtMs = tapAtMs, easing = message.spatialEasing),
-      "Departed from closing curve (tapAtMs=$tapAtMs): $samples",
+    val failure = closingCurveFailure(samples, tapAtMs = tapAtMs, easing = message.spatialEasing)
+    assertTrue(failure == null, failure)
+  }
+
+  @Test
+  fun pageHeightCommitDefersReadsToLayoutUnlessCoordinated() {
+    val fixtureStartHeightPx = 400
+    val fixtureShrunkHeightPx = fixtureStartHeightPx / 2
+    val pageHeightPx = mutableIntStateOf(fixtureStartHeightPx)
+
+    val animated = assertIs<PageHeightCommit.InLayout>(
+      pageHeightCommit(coordinated = false, heightPx = pageHeightPx),
     )
+    assertEquals(fixtureStartHeightPx, animated.readPx())
+    pageHeightPx.intValue = fixtureShrunkHeightPx
+    assertEquals(fixtureShrunkHeightPx, animated.readPx())
+
+    val coordinated = assertIs<PageHeightCommit.InComposition>(
+      pageHeightCommit(coordinated = true, heightPx = pageHeightPx),
+    )
+    assertEquals(fixtureShrunkHeightPx, coordinated.heightPx)
+    pageHeightPx.intValue = fixtureStartHeightPx
+    assertEquals(fixtureShrunkHeightPx, coordinated.heightPx)
   }
 }

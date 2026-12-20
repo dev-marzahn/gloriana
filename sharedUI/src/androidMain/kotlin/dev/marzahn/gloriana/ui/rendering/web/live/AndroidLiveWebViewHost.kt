@@ -16,6 +16,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -108,13 +109,13 @@ class AndroidLiveWebViewHost(
       },
     ) { read(it) }
     val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
-    var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
+    val pageHeightPx = remember(request) { mutableIntStateOf(startHeightPx) }
     AndroidView(
       factory = ::PageHeightFrame,
-      modifier = modifier.sizedByPage(pageHeightPx),
+      modifier = modifier.sizedByPage(pageHeightCommit(coordinated, pageHeightPx)),
       update = { container ->
         frameRef[0] = container
-        container.onPageHeight = { pageHeightPx = it }
+        container.onPageHeight = { pageHeightPx.intValue = it }
         container.moving.anchor = anchor
         container.reveal = reveal
         container.taps = taps
@@ -297,8 +298,24 @@ internal class SectionWebView(context: Context) : WebView(context) {
   }
 }
 
-private fun Modifier.sizedByPage(heightPx: Int): Modifier = layout { measurable, constraints ->
+internal sealed interface PageHeightCommit {
+  data class InComposition(val heightPx: Int) : PageHeightCommit
+  class InLayout(val readPx: () -> Int) : PageHeightCommit
+}
+
+internal fun pageHeightCommit(coordinated: Boolean, heightPx: State<Int>): PageHeightCommit =
+  if (coordinated) {
+    PageHeightCommit.InComposition(heightPx.value)
+  } else {
+    PageHeightCommit.InLayout(heightPx::value)
+  }
+
+internal fun Modifier.sizedByPage(height: PageHeightCommit): Modifier = layout { measurable, constraints ->
   val frame = measurable.measure(constraints)
+  val heightPx = when (height) {
+    is PageHeightCommit.InComposition -> height.heightPx
+    is PageHeightCommit.InLayout -> height.readPx()
+  }
   layout(frame.width, heightPx) { frame.place(0, 0) }
 }
 

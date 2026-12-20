@@ -89,23 +89,37 @@ internal class LiveSectionDriver(private val surface: LivePageSurface) {
     moving.end()
   }
 
+  private sealed interface SectionMoveMode {
+    data object Coordinated : SectionMoveMode
+    data class Direct(val easing: CssEasing?) : SectionMoveMode
+  }
+
+  private fun moveMode(): SectionMoveMode {
+    val easing = surface.toggles?.easing
+    return if (reveal.coordinated && easing == null) {
+      SectionMoveMode.Coordinated
+    } else {
+      SectionMoveMode.Direct(easing)
+    }
+  }
+
   fun released(tap: SectionTap, event: MotionEvent) {
     val release = HeldRelease(tap, MotionEvent.obtain(event)).also { heldRelease = it }
     if (tap.decided) {
       move(tap, release)
     } else {
       tap.whenDecided { host.post { move(tap, release) } }
-      host.postDelayed(release::sendNative, ViewConfiguration.getTapTimeout().toLong())
+      if (moveMode() is SectionMoveMode.Direct) {
+        host.postDelayed(release::sendNative, ViewConfiguration.getTapTimeout().toLong())
+      }
     }
   }
 
   private fun move(tap: SectionTap, release: HeldRelease) {
     if (release.sent) return
-    val easing = surface.toggles?.easing
-    if (reveal.coordinated && easing == null) {
-      moveCoordinated(tap, release)
-    } else {
-      moveDirect(tap, release, easing)
+    when (val mode = moveMode()) {
+      SectionMoveMode.Coordinated -> moveCoordinated(tap, release)
+      is SectionMoveMode.Direct -> moveDirect(tap, release, mode.easing)
     }
   }
 

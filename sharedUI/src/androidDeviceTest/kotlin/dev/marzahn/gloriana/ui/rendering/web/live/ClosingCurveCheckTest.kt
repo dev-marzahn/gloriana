@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.theme.LookFonts
 import dev.marzahn.gloriana.ui.theme.defaultLookTokens
 import org.junit.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val OPEN_HEIGHT_PX = 1904
@@ -113,5 +114,39 @@ class ClosingCurveCheckTest {
     )
 
     assertFalse(followsClosingCurve(samples, tapAtMs = TAP_AT_MS, easing = spatialEasing))
+  }
+
+  @Test
+  fun closingCurveFailureNamesFitsStepAndPrintsBandsForAStalledStep() {
+    val stalledThenCaughtUp = recordedHeightsWithReconstructedTimings.map { sample ->
+      if (sample.heightPx == 1690) sample.copy(atMs = 1058L) else sample
+    }
+
+    val failure = assertNotNull(
+      closingCurveFailure(stalledThenCaughtUp, tapAtMs = TAP_AT_MS, easing = spatialEasing),
+    )
+
+    assertTrue("fitsStep" in failure, failure)
+    assertTrue("tapBand=" in failure, failure)
+    assertTrue("moveBand=" in failure, failure)
+  }
+
+  @Test
+  fun closingCurveFailureNamesFitsSampleAndPrintsBandsForALateStart() {
+    val curveTimesMs = listOf(0L, 16L, 40L, 80L, 120L, 160L, 200L, 224L)
+    val samples = curveTimesMs.map { curveMs ->
+      HeightSample(
+        expectedClosingHeight(OPEN_HEIGHT_PX, CLOSED_HEIGHT_PX, spatialEasing, curveMs),
+        TAP_AT_MS + (curveMs * 3L) / 2L,
+      )
+    }
+
+    val failure = assertNotNull(
+      closingCurveFailure(samples, tapAtMs = TAP_AT_MS, easing = spatialEasing),
+    )
+
+    assertTrue("fitsSample" in failure, failure)
+    assertTrue("tapBand=" in failure, failure)
+    assertTrue("moveBand=" in failure, failure)
   }
 }

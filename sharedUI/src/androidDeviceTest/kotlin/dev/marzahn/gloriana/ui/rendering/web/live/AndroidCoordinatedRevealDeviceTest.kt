@@ -1,5 +1,9 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
+import android.content.Context
+import android.view.MotionEvent
+import android.view.View
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +54,9 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -58,6 +64,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -132,7 +139,7 @@ class AndroidCoordinatedRevealDeviceTest {
       compose.waitUntil(WAIT_MS) { closedSnapRequested.isCompleted }
       compose.waitForIdle()
 
-      assertTrue(driver.livePage.everySectionOpen(), "Live DOM closed before shared snapshot was ready")
+      assertEverySectionOpen()
       assertTrue(liveHeight.value >= openLiveHeight - HEIGHT_TOLERANCE_PX, "Live height shrank early")
     } finally {
       releaseClosedSnap.complete(Unit)
@@ -150,27 +157,108 @@ class AndroidCoordinatedRevealDeviceTest {
     coordinator.clear()
   }
 
-  private fun renderSection(details: String): RenderedMessage.Rendered =
-    assertIs(MessagePipeline.renderStandalone("<style>.s{color:inherit;}</style>$details"))
+  @Test
+  fun coordinatedTapDoesNotScheduleTapTimeoutFallback() {
+    withSectionDriver(coordinated = true) { surface, sectionDriver, up ->
+      val tap = SectionTap(CompletableDeferred(), density = 1f) { _, _, _ -> }
+      compose.runOnUiThread {
+        sectionDriver.released(tap, up)
+        assertTrue(surface.host.delayed.isEmpty(), "Coordinated tap must not schedule tap-timeout fallback")
+        assertTrue(
+          surface.deliveredActions.isEmpty(),
+          "Native event delivered while undecided: ${surface.deliveredActions}",
+        )
+      }
+    }
+  }
+
+  @Test
+  fun coordinatedSectionTapCancelsNativeReleaseAndCommitsCoordinated() {
+    withSectionDriver(coordinated = true) { surface, sectionDriver, up ->
+      val hit = CompletableDeferred<String?>()
+      var committedNative: Boolean? = null
+      val tap = SectionTap(hit, density = 1f) { _, nativeToggled, _ ->
+        committedNative = nativeToggled
+      }
+      compose.runOnUiThread {
+        sectionDriver.released(tap, up)
+        hit.complete("1|100|Status")
+        surface.host.flushPosted()
+      }
+      assertEquals(listOf(MotionEvent.ACTION_CANCEL), surface.deliveredActions)
+      assertFalse(committedNative!!, "Coordinated section tap must commit coordinated, not native")
+    }
+  }
+
+  @Test
+  fun directTapSchedulesTapTimeoutFallbackWhileUndecided() {
+    withSectionDriver(coordinated = false) { surface, sectionDriver, up ->
+      val tap = SectionTap(CompletableDeferred(), density = 1f) { _, _, _ -> }
+      compose.runOnUiThread {
+        sectionDriver.released(tap, up)
+        assertEquals(1, surface.host.delayed.size, "Direct tap must keep tap-timeout fallback")
+      }
+    }
+  }
+
+  private fun withSectionDriver(
+    coordinated: Boolean,
+    block: (RecordingPageSurface, LiveSectionDriver, MotionEvent) -> Unit,
+  ) {
+    compose.setContent {}
+    compose.waitForIdle()
+    val surface = RecordingPageSurface(RecordingHostView(compose.activity))
+    val sectionDriver = LiveSectionDriver(surface)
+    val scope = CoroutineScope(Dispatchers.Main.immediate)
+    sectionDriver.reveal = if (coordinated) SectionReveal(scope = scope) else SectionReveal.Immediate
+    val up = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_UP, 0f, 0f, 0)
+    try {
+      block(surface, sectionDriver, up)
+    } finally {
+      up.recycle()
+      compose.runOnUiThread { sectionDriver.detach() }
+      scope.cancel()
+    }
+  }
+
+  private fun assertEverySectionOpen() {
+    val openStates = sectionOpenStates()
+    assertTrue(
+      openStates.isNotEmpty() && openStates.all { it },
+      "Live DOM closed before shared snapshot was ready (openStates=$openStates)",
+    )
+  }
+
+  private fun sectionOpenStates(): List<Boolean> = runBlocking(Dispatchers.Main) {
+    driver.livePage.awaitVisualState()
+    val raw = PageReader(driver.livePage).read(
+      "[...document.querySelectorAll('details')].map(d => d.open ? '1' : '0').join(',')",
+    )
+    raw?.split(',')?.filter { it.isNotEmpty() }?.map { it == "1" }.orEmpty()
+  }
 
   private fun anySectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
     driver.livePage.awaitVisualState()
     PageReader(driver.livePage).read("String([...document.querySelectorAll('details')].some(d => d.open))") == "true"
   }
-  private fun gatedSnapshotRenderer(
-    delegate: SnapshotRenderer,
-    closedRequested: CompletableDeferred<Unit>,
-    releaseClosed: CompletableDeferred<Unit>,
-    initialRenders: MutableStateFlow<Int>,
-  ): SnapshotRenderer = object : SnapshotRenderer {
-    override suspend fun render(request: SnapshotRequest): SnapshotResult {
-      val hasOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
-      if (!hasOpen) {
-        closedRequested.complete(Unit)
-        withTimeout(WAIT_MS) { releaseClosed.await() }
-      }
-      return delegate.render(request).also { if (hasOpen) initialRenders.value += 1 }
+}
+
+private fun renderSection(details: String): RenderedMessage.Rendered =
+  assertIs(MessagePipeline.renderStandalone("<style>.s{color:inherit;}</style>$details"))
+
+private fun gatedSnapshotRenderer(
+  delegate: SnapshotRenderer,
+  closedRequested: CompletableDeferred<Unit>,
+  releaseClosed: CompletableDeferred<Unit>,
+  initialRenders: MutableStateFlow<Int>,
+): SnapshotRenderer = object : SnapshotRenderer {
+  override suspend fun render(request: SnapshotRequest): SnapshotResult {
+    val hasOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+    if (!hasOpen) {
+      closedRequested.complete(Unit)
+      withTimeout(WAIT_MS) { releaseClosed.await() }
     }
+    return delegate.render(request).also { if (hasOpen) initialRenders.value += 1 }
   }
 }
 
@@ -241,6 +329,47 @@ private fun CoordinatedAndroidPair(
   }
   generation?.let { active ->
     SideEffect { reveal.seal(active) }
+  }
+}
+
+private class RecordingPageSurface(
+  override val host: RecordingHostView,
+) : LivePageSurface {
+  val deliveredActions = mutableListOf<Int>()
+  override val page: WebView? = null
+  override val sizing: LivePageHeight? = null
+  override val toggles: SectionToggles? = null
+  override val pageExtentPx: Int? = null
+
+  override fun resizeBeforeTheListFollows(heightPx: Int) = Unit
+
+  override fun deliverRelease(event: MotionEvent) {
+    deliveredActions += event.actionMasked
+  }
+
+  override fun freezePicture() = Unit
+
+  override fun unfreezePicture() = Unit
+}
+
+private class RecordingHostView(context: Context) : View(context) {
+  val posted = mutableListOf<Runnable>()
+  val delayed = mutableListOf<Runnable>()
+
+  override fun post(action: Runnable): Boolean {
+    posted += action
+    return true
+  }
+
+  override fun postDelayed(action: Runnable, delayMillis: Long): Boolean {
+    delayed += action
+    return true
+  }
+
+  fun flushPosted() {
+    val pending = posted.toList()
+    posted.clear()
+    pending.forEach(Runnable::run)
   }
 }
 
