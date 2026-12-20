@@ -188,18 +188,21 @@ private fun CoordinatedAndroidPair(
       generation = reveal.begin()
     }
   }
-  val anchor = remember(reveal) {
-    object : SectionMoveAnchor {
-      override val reveal: SectionReveal = reveal
-      override fun moving(fromPx: Int): SectionMove = SectionMove(fromPx)
-    }
-  }
+  val anchor = remember(reveal) { sectionMoveAnchor(reveal) }
   val states = BlockStates(mapOf(BlockKind.Html("Status") to stagedOpen)) { _, next -> open = next }
   val cache = remember { SnapshotCache(AndroidSnapshotBudget(env.context)) }
   val host = remember { AndroidLiveWebViewHost(env.pool) }
   GlorianaTheme(WidthClass.of(400.dp), reducedMotion = true) {
     CompositionLocalProvider(LocalSectionMoveAnchor provides anchor) {
-      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).drawWithContent { drawContent(); onFrameDraw() }) {
+      Column(
+        Modifier
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .drawWithContent {
+            drawContent()
+            onFrameDraw()
+          },
+      ) {
         Tier2SnapshotMessage(
           rendered = snapRendered,
           style = TextStyle(fontSize = 16.sp),
@@ -232,3 +235,9 @@ private fun CoordinatedAndroidPair(
     SideEffect { reveal.seal(active) }
   }
 }
+
+private fun sectionMoveAnchor(reveal: SectionReveal): SectionMoveAnchor =
+  object : SectionMoveAnchor {
+    override val reveal: SectionReveal = reveal
+    override fun moving(fromPx: Int): SectionMove = SectionMove(fromPx)
+  }

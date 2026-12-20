@@ -57,10 +57,16 @@ private const val INITIAL_LAYOUT_HEIGHT_PX = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val VISUAL_STATE_TIMEOUT: Duration = 2.seconds
 
-class AndroidSnapshotRenderer(
+class AndroidSnapshotRenderer internal constructor(
   private val pool: WebRendererPool<AndroidWebRenderer>,
   private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+  private val waitForVisualState: suspend (WebView, Duration) -> Boolean,
 ) : SnapshotRenderer {
+  constructor(
+    pool: WebRendererPool<AndroidWebRenderer>,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+  ) : this(pool, mainDispatcher, WebView::awaitVisualState)
+
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
     pool.useRenderer(dark = request.environment.theme.dark) { renderer ->
@@ -87,11 +93,11 @@ class AndroidSnapshotRenderer(
     )
     if (!loaded) return@withContext SnapshotResult.Failed
 
-    if (!webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
     val fallbackHeightPx = ceil(request.environment.fontSizeCssPx * request.environment.density).toInt()
     val contentHeight = SnapshotHeightSettler.settleContentHeight(
       contentHeightCss = webView::getContentHeight,
-      nextFrame = { webView.awaitVisualState(VISUAL_STATE_TIMEOUT) },
+      nextFrame = { waitForVisualState(webView, VISUAL_STATE_TIMEOUT) },
       density = request.environment.density,
       fallbackHeightPx = fallbackHeightPx,
     )
@@ -107,18 +113,18 @@ class AndroidSnapshotRenderer(
     }
     val snapshotHeightPx = minOf(maxForOffsetPx, remainingHeightPx)
     layoutWebView(webView, widthPx, snapshotHeightPx)
-    if (request.offsetYPx > 0 && !webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) {
+    if (request.offsetYPx > 0 && !waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) {
       return@withContext SnapshotResult.Failed
     }
     webView.scrollTo(0, request.offsetYPx)
     webView.invalidate()
-    if (!webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
 
     val bitmap = createBitmap(widthPx, snapshotHeightPx)
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
-    if (!webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
+    if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
     val raw = PageReader(webView).read(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
     val targets = SnapshotLinkRects.parseLines(raw, request.environment.density)
 
