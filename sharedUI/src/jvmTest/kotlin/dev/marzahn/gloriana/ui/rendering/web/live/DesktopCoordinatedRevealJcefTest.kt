@@ -8,6 +8,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -44,6 +45,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
@@ -52,6 +54,7 @@ import org.junit.jupiter.api.TestInstance
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private const val COORDINATED_WAIT_TIMEOUT_MS = 15_000L
 
@@ -112,6 +115,7 @@ class DesktopCoordinatedRevealJcefTest {
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) {
           liveHeight.value < openLiveHeight / 2 && snapHeight.value < openSnapHeight * 3 / 4
         }
+        recording = false
         assertTrue(
           pairedHeights.any { (live, snap) -> live < openLiveHeight && snap < openSnapHeight },
           "No draw observed both rows shrunk: $pairedHeights",
@@ -138,8 +142,9 @@ class DesktopCoordinatedRevealJcefTest {
     onFrameDraw: () -> Unit,
   ) {
     val snapshotRenderer = remember { DesktopSnapshotRenderer(pool) }
+    val realTimeScope = rememberCoroutineScope { Dispatchers.Default }
     var open by remember { mutableStateOf(true) }
-    val currentReveal = remember { SectionReveal(coordinated = true) }
+    val currentReveal = remember(realTimeScope) { SectionReveal(scope = realTimeScope, timeout = 10.seconds) }
     val pendingGen = remember { arrayOfNulls<SectionReveal.Generation>(1) }
     val anchor = remember(currentReveal) {
       object : SectionMoveAnchor {
