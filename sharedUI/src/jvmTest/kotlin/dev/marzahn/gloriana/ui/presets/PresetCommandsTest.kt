@@ -368,6 +368,27 @@ class PresetCommandsTest {
   }
 
   @Test
+  fun anEditBeforeNewPresetSaveSurvivesAnEditLandingRightAfterSaveFinishes() = withPreset {
+    val newId = Uuid.random()
+    val newEdited = EditedPreset.New(Opening(newId))
+    sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+    val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
+    val firstPrompt = WrapperPrompt.entries[0]
+    val secondPrompt = WrapperPrompt.entries[1]
+
+    sessions.edit(newEdited, initial, PresetIntent.SetWrapper(firstPrompt, "before-save"))
+    commands.save(newEdited)
+    runBlocking { withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } } }
+
+    sessions.edit(newEdited, initial, PresetIntent.SetWrapper(secondPrompt, "after-save"))
+
+    assertNull(sessions.current(newEdited).unsaved)
+    val storedUnsaved = checkNotNull(sessions.current(EditedPreset.Stored(newId)).unsaved)
+    assertEquals("before-save", storedUnsaved.draft.content.wrappers[firstPrompt])
+    assertEquals("after-save", storedUnsaved.draft.content.wrappers[secondPrompt])
+  }
+
+  @Test
   fun concurrentEditsRacingWithNewPresetSaveCompletionAreNeverLost() = withPreset {
     repeat(10) {
       val newId = Uuid.random()
