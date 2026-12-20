@@ -1,8 +1,8 @@
-package dev.marzahn.gloriana.ui.rendering.web.snapshots
+package dev.marzahn.gloriana.ui.rendering.tree
 
-import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
+import com.fleeksoft.ksoup.nodes.Element
 
-internal object SnapshotScriptDetector {
+internal object ScriptMarkup {
   private val EventHandlerAttributes: Set<String> = setOf(
     "onanimationend",
     "onanimationiteration",
@@ -78,8 +78,8 @@ internal object SnapshotScriptDetector {
     "onwheel",
   )
 
-  fun containsScript(tree: RenderTree): Boolean =
-    tree.freshBody().getAllElements().any { element ->
+  fun appearsIn(body: Element): Boolean =
+    body.getAllElements().any { element ->
       element.normalName() == "script" ||
         element.attributes().any { attr -> isEventHandlerAttribute(attr.key) }
     }

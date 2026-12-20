@@ -12,11 +12,10 @@ internal suspend inline fun <R : RenderingStateRow> GlorianaDatabase.upsertByKey
   crossinline find: suspend () -> R?,
   crossinline build: (id: Uuid, updatedAt: Long) -> R,
   crossinline upsert: suspend (R) -> Unit,
-) {
-  writeTransaction {
-    val existing = find()
-    val id = existing?.id ?: ids.newId()
-    val updatedAt = clock.updatedAt(existing?.updatedAt)
-    upsert(build(id, updatedAt))
-  }
+): Long = writeTransaction {
+  val existing = find()
+  val id = existing?.id ?: ids.newId()
+  val updatedAt = clock.updatedAt(existing?.updatedAt)
+  upsert(build(id, updatedAt))
+  updatedAt
 }

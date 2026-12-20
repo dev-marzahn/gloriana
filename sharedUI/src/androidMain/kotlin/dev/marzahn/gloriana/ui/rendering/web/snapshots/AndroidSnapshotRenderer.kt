@@ -25,6 +25,34 @@ import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+internal class PageReader(private val view: WebView) {
+  private val enabled = view.settings.javaScriptEnabled
+  private var pending = 0
+
+  @SuppressLint("SetJavaScriptEnabled")
+  suspend fun read(script: String): String? {
+    if (!enabled && pending == 0) view.settings.javaScriptEnabled = true
+    pending++
+    val raw = try {
+      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
+        suspendCancellableCoroutine<String?> { continuation ->
+          view.evaluateJavascript(script) { value ->
+            if (continuation.isActive) continuation.resume(value)
+          }
+        }
+      }
+    } finally {
+      pending--
+      if (!enabled && pending == 0) view.settings.javaScriptEnabled = false
+    }
+    return try {
+      raw?.let { JSONTokener(it).nextValue() as? String }
+    } catch (_: JSONException) {
+      null
+    }
+  }
+}
+
 private const val INITIAL_LAYOUT_HEIGHT_PX = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val VISUAL_STATE_TIMEOUT: Duration = 2.seconds
@@ -33,8 +61,6 @@ class AndroidSnapshotRenderer(
   private val pool: WebRendererPool<AndroidWebRenderer>,
   private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) : SnapshotRenderer {
-  private val visualStateIds = AtomicLong(1L)
-
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
     pool.useRenderer(dark = request.environment.theme.dark) { renderer ->
@@ -61,13 +87,15 @@ class AndroidSnapshotRenderer(
     )
     if (!loaded) return@withContext SnapshotResult.Failed
 
-    awaitVisualState(webView)
+    webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
     val fallbackHeightPx = ceil(request.environment.fontSizeCssPx * request.environment.density).toInt()
-    val contentHeightPx = SnapshotHeightSettler.resolveContentHeightPx(
-      contentHeightCss = webView.contentHeight,
+    val contentHeight = SnapshotHeightSettler.settleContentHeight(
+      contentHeightCss = webView::getContentHeight,
+      nextFrame = { webView.awaitVisualState(VISUAL_STATE_TIMEOUT) },
       density = request.environment.density,
       fallbackHeightPx = fallbackHeightPx,
     )
+    val contentHeightPx = contentHeight.px
     if (request.offsetYPx >= contentHeightPx) {
       return@withContext SnapshotResult.Failed
     }
@@ -81,13 +109,14 @@ class AndroidSnapshotRenderer(
     layoutWebView(webView, widthPx, snapshotHeightPx)
     webView.scrollTo(0, request.offsetYPx)
     webView.invalidate()
-    awaitVisualState(webView)
+    webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
 
     val bitmap = createBitmap(widthPx, snapshotHeightPx)
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
-    val links = collectLinkRects(webView, request.environment.density)
+    val raw = PageReader(webView).read(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
+    val targets = SnapshotLinkRects.parseLines(raw, request.environment.density)
 
     SnapshotResult.Ready(
       SnapshotBitmap(
@@ -96,7 +125,10 @@ class AndroidSnapshotRenderer(
         heightPx = snapshotHeightPx,
         contentHeightPx = contentHeightPx,
         offsetYPx = request.offsetYPx,
-        links = links,
+        links = targets.links,
+        summaries = targets.summaries,
+        probeLimitReached = targets.probeLimitReached,
+        heightMeasured = contentHeight.measured,
       ),
     )
   }
@@ -108,62 +140,29 @@ class AndroidSnapshotRenderer(
     webView.isHorizontalScrollBarEnabled = false
     layoutWebView(webView, widthPx, heightPx)
   }
+}
 
-  private fun layoutWebView(webView: WebView, widthPx: Int, heightPx: Int) {
-    val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
-    val heightSpec = View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
-    webView.measure(widthSpec, heightSpec)
-    webView.layout(0, 0, widthPx, heightPx)
-  }
+private val visualStateIds = AtomicLong(1L)
 
-  private suspend fun collectLinkRects(webView: WebView, density: Float): List<SnapshotLinkRect> {
-    val raw = evaluateWithTemporaryJs(webView, SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
-    val decoded = decodeAndroidJsString(raw)
-    return SnapshotLinkRects.parseLines(decoded, density)
-  }
+internal fun layoutWebView(webView: WebView, widthPx: Int, heightPx: Int) {
+  val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
+  val heightSpec = View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
+  webView.measure(widthSpec, heightSpec)
+  webView.layout(0, 0, widthPx, heightPx)
+}
 
-  @SuppressLint("SetJavaScriptEnabled")
-  private suspend fun evaluateWithTemporaryJs(webView: WebView, script: String): String? {
-    val previousJs = webView.settings.javaScriptEnabled
-    return try {
-      if (!previousJs) webView.settings.javaScriptEnabled = true
-      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
-        suspendCancellableCoroutine<String?> { continuation ->
-          webView.evaluateJavascript(script) { value ->
-            if (continuation.isActive) continuation.resume(value)
+internal suspend fun WebView.awaitVisualState(timeout: Duration): Boolean {
+  val requestId = visualStateIds.getAndIncrement()
+  return withTimeoutOrNull(timeout) {
+    suspendCancellableCoroutine { continuation ->
+      postVisualStateCallback(
+        requestId,
+        object : WebView.VisualStateCallback() {
+          override fun onComplete(id: Long) {
+            if (id == requestId && continuation.isActive) continuation.resume(true)
           }
-        }
-      }
-    } finally {
-      if (!previousJs) webView.settings.javaScriptEnabled = false
+        },
+      )
     }
-  }
-
-  private fun decodeAndroidJsString(raw: String?): String? = if (raw.isNullOrBlank() || raw == "null") {
-    null
-  } else {
-    try {
-      JSONTokener(raw).nextValue() as? String
-    } catch (_: JSONException) {
-      null
-    }
-  }
-
-  private suspend fun awaitVisualState(webView: WebView) {
-    val requestId = visualStateIds.getAndIncrement()
-    withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
-      suspendCancellableCoroutine { continuation ->
-        webView.postVisualStateCallback(
-          requestId,
-          object : WebView.VisualStateCallback() {
-            override fun onComplete(id: Long) {
-              if (id == requestId && continuation.isActive) {
-                continuation.resume(Unit)
-              }
-            }
-          },
-        )
-      }
-    }
-  }
+  } ?: false
 }

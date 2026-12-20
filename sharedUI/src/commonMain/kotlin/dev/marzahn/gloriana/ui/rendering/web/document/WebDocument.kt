@@ -36,9 +36,10 @@ object WebDocument {
 
   val StartScript: String = WEB_START_SCRIPT
 
-  fun build(tree: RenderTree, headStyle: String = ""): WebPage {
+  fun build(tree: RenderTree, headStyle: String = "", javaScriptRequested: Boolean = tree.containsScript): WebPage {
     val copy = tree.freshDocument()
     stripForbiddenElements(copy)
+    if (!javaScriptRequested) highlightMessage(copy)
     val remoteImages = rewriteRemoteImages(copy, ASSET_ORIGIN)
     return WebPage(
       html = wrapDocument(copy.body().html(), headStyle),

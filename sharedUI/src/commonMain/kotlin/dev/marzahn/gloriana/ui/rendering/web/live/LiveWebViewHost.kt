@@ -15,6 +15,7 @@ data class LiveWebRequest(
   val page: WebPage,
   val environment: SnapshotEnvironment,
   val javaScriptRequested: Boolean,
+  val sections: SectionInput? = null,
 )
 
 sealed interface LiveWebState {
@@ -31,7 +32,7 @@ interface LiveWebViewHost {
   @Composable
   fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
@@ -44,7 +45,7 @@ object UnsupportedLiveWebViewHost : LiveWebViewHost {
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
@@ -66,6 +67,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   onCleanup: suspend (T) -> Unit,
   onStateChange: (LiveWebState) -> Unit,
   releasePolicy: LiveReleasePolicy = LiveReleasePolicy.Reuse,
+  awaitShown: suspend (T) -> Unit = {},
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
@@ -84,6 +86,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
       return
     }
     onReady(acquired)
+    awaitShown(acquired)
     onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
     awaitCancellation()
   } catch (cancelled: CancellationException) {

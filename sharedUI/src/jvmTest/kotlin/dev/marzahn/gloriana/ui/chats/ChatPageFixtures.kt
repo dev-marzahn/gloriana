@@ -93,7 +93,7 @@ internal fun testBubbleActions(
   on: (MessageIntent) -> Unit = {},
   onOpenLog: (Uuid) -> Unit = {},
   onOpenSummary: () -> Unit = {},
-  onRunChatScripts: () -> Unit = {},
+  onRunChatScripts: (onComplete: (Boolean) -> Unit) -> Unit = {},
   onSetBlockOpen: (BlockKind, Boolean) -> Unit = { _, _ -> },
 ) = BubbleActions(
   onRetry = onRetry,
@@ -102,7 +102,7 @@ internal fun testBubbleActions(
   onOpenLog = onOpenLog,
   onOpenSummary = onOpenSummary,
   onRunChatScripts = onRunChatScripts,
-  onSetBlockOpen = onSetBlockOpen,
+  onSetBlockOpen = { onSetBlockOpen(it.kind, it.open) },
 )
 
 internal fun testComposerActions(

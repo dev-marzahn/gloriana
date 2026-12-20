@@ -121,6 +121,25 @@ class RenderingStorageTest {
     }
   }
 
+  @Test
+  fun repeatedBlockStateWritesAdvanceRevisionWithinTheSameMillisecond() = runTest {
+    val chatId = UuidV7IdFactory.newId()
+    val status = BlockKind.Html("Status panel")
+
+    withStorage { _, blocks, _, _ ->
+      val first = blocks.setOpen(chatId, status, open = false)
+      val second = blocks.setOpen(chatId, status, open = true)
+      val third = blocks.setOpen(chatId, status, open = false)
+
+      assertEquals(first + 1, second)
+      assertEquals(second + 1, third)
+      assertEquals(
+        StoredBlockState(open = false, updatedAt = third),
+        blocks.observeStored(chatId).first()[status],
+      )
+    }
+  }
+
   private suspend fun withStorage(
     use: suspend (TierOverrideRepository, BlockStateRepository, ChatScriptsAllowed, GlorianaDatabase) -> Unit,
   ) {

@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkUrl
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.live.SectionWebView
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -102,6 +103,7 @@ class AndroidWebRenderer internal constructor(
   ) {
     jsEnabled = allowJs
     webView.settings.javaScriptEnabled = allowJs
+    client.allowScripts = allowJs
     client.activePage = page
     client.onLinkTap = onLinkTap
     webView.loadUrl(WebDocument.DOCUMENT_URL)
@@ -111,6 +113,7 @@ class AndroidWebRenderer internal constructor(
 internal class PoolWebViewClient(
   private val fetchImage: suspend (String, AllowedWebImages) -> ImageFetchResult,
 ) : WebViewClient(), WebViewLoadClient {
+  @Volatile var allowScripts = false
   @Volatile var activePage: WebPage? = null
   @Volatile var onLinkTap: ((String) -> Unit)? = null
   @Volatile override var onPageFinished: ((String?) -> Unit)? = null
@@ -142,7 +145,12 @@ internal class PoolWebViewClient(
         page = activePage,
         fetchImage = fetchImage,
       )
-    }.toAndroidResponse()
+    }.toAndroidResponse().apply {
+      if (!allowScripts && request.url.toString() == WebDocument.DOCUMENT_URL) {
+        val policy = WebDocument.ContentSecurityPolicy + ", script-src 'none'"
+        responseHeaders = responseHeaders + ("Content-Security-Policy" to policy)
+      }
+    }
 }
 
 private fun Context.withNightMode(dark: Boolean): Context {
@@ -193,7 +201,7 @@ fun androidWebViewPool(
       if (slowWholeDocumentDrawEnabled.compareAndSet(false, true)) {
         WebView.enableSlowWholeDocumentDraw()
       }
-      val webView = WebView(appContext.withNightMode(dark))
+      val webView = SectionWebView(appContext.withNightMode(dark))
       val client = PoolWebViewClient(imageFetcher::fetch)
       AndroidWebViewHardening.applyTo(AndroidWebViewHardeningTarget(webView))
       applyWebViewDarkMode(webView, dark)

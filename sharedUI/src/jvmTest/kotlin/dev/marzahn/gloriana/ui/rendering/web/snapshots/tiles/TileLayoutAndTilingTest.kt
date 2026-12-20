@@ -27,7 +27,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTheme
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -45,7 +45,7 @@ class TileLayoutAndTilingTest {
   private val tallMarkup = "<style>.tall{display:grid;}</style><div class=\"tall\">Tall fixture</div>"
 
   private fun env(widthPx: Int = 320): SnapshotEnvironment = SnapshotEnvironment(
-    theme = SnapshotTheme(dark = false, linkColorArgb = 0xFF112233.toInt()),
+    theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF112233.toInt()),
     fontSizeCssPx = 16f,
     density = 1f,
     widthPx = widthPx,
@@ -79,6 +79,21 @@ class TileLayoutAndTilingTest {
       ),
       even,
     )
+  }
+
+  @Test
+  fun `requiredSliceRanges covers the real bottom-anchored viewport including a short final tile`() {
+    val slices = TileLayout.slicesFor(10_241)
+    assertEquals(6, slices.size)
+    assertEquals(1, slices.last().heightPx)
+
+    val ranges = SnapshotTiles.requiredSliceRanges(
+      slices = slices,
+      previousHeightPx = 400,
+      visibleBand = VisibleBand(localTopPx = 0f, localBottomPx = 400f, viewportHeightPx = 2_300f),
+    )
+
+    assertTrue(ranges.any { 3 in it && 4 in it && 5 in it }, "$ranges")
   }
 
   @Test

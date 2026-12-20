@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,13 +37,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.iconButtonInset
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -57,7 +58,6 @@ import dev.marzahn.gloriana.ui.resources.message_spoken
 import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,8 +76,8 @@ class BubbleActions(
   val on: (MessageIntent) -> Unit,
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
-  val onRunChatScripts: () -> Unit,
-  val onSetBlockOpen: (BlockKind, Boolean) -> Unit,
+  val onRunChatScripts: (onComplete: (Boolean) -> Unit) -> Unit,
+  val onSetBlockOpen: (ChatIntent.SetBlockOpen) -> Unit,
 )
 
 internal class MessageRendering(
@@ -94,6 +94,10 @@ internal class BubbleContext(
   val actions: BubbleActions,
   val copy: (ShownMessage) -> Unit,
   val rendering: MessageRendering = MessageRendering(),
+  val blockStates: BlockStates = BlockStates(page.display.blockStates) { kind, open ->
+    actions.onSetBlockOpen(ChatIntent.SetBlockOpen(kind, open))
+  },
+  val webBlockStates: BlockStates = blockStates,
 )
 
 @Composable
@@ -110,8 +114,16 @@ internal fun ChatMessages(
   PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
-  val motion = GlorianaTheme.motion.takeUnless { GlorianaTheme.reducedMotion }
+  val reducedMotion = GlorianaTheme.reducedMotion
+  val look = GlorianaTheme.motion.takeUnless { reducedMotion }
+  val moves = rememberSectionMoves(list, reducedMotion)
+  val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { moves.inProgress })
   val gutter = GlorianaTheme.gutter
+  val blockStates = rememberShownBlockStates(page.chat.id, page.display, moves.reveal, actions.onSetBlockOpen)
+  val generation = blockStates.generation
+  LaunchedEffect(generation) {
+    if (generation != null) moves.reveal.seal(generation)
+  }
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
       speakerName = page.speakerName(),
@@ -122,10 +134,12 @@ internal fun ChatMessages(
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
       rendering = rendering,
+      blockStates = blockStates.visible,
+      webBlockStates = blockStates.staged,
     )
     val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(
-      Modifier.fillMaxSize(),
+      Modifier.fillMaxSize().sealAfterMeasure(moves.reveal, generation),
       state = list,
       contentPadding = PaddingValues(start = gutter, end = gutter, top = spacing.s16, bottom = spacing.s6),
       reverseLayout = true,
@@ -133,19 +147,19 @@ internal fun ChatMessages(
     ) {
       if (lastCovered == null) {
         if (newestFirst.isNotEmpty()) {
-          latestMessageRow(newestFirst.first(), context, motion, list)
-          messageRows(newestFirst.drop(1), context, motion)
+          latestMessageRow(newestFirst.first(), context, motion, moves)
+          messageRows(newestFirst.drop(1), context, motion, moves)
         }
       } else {
         val (verbatim, covered) = newestFirst.partition { it.position == null || it.position > lastCovered }
         if (verbatim.isNotEmpty()) {
-          latestMessageRow(verbatim.first(), context, motion, list)
-          messageRows(verbatim.drop(1), context, motion)
+          latestMessageRow(verbatim.first(), context, motion, moves)
+          messageRows(verbatim.drop(1), context, motion, moves)
         }
         item(key = "summary-divider") {
           SummaryDivider(page.summary.countdown, actions.onOpenSummary, Modifier.animatedItem(this, motion))
         }
-        messageRows(covered, context, motion)
+        messageRows(covered, context, motion, moves)
       }
       if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
@@ -156,18 +170,21 @@ internal fun ChatMessages(
 private fun LazyListScope.messageRows(
   messages: List<ShownMessage>,
   context: BubbleContext,
-  motion: LookMotion?,
+  motion: RowMotion,
+  moves: SectionMoves,
 ) {
   items(messages, key = { it.id.toString() }) { message ->
-    MessageRow(message, context, Modifier.animatedItem(this, motion))
+    KeepHeaderWhileSectionsMove(moves, rowKey = message.id.toString()) {
+      MessageRow(message, context, Modifier.animatedItem(this, motion))
+    }
   }
 }
 
-internal fun Modifier.animatedItem(scope: LazyItemScope, motion: LookMotion?): Modifier = with(scope) {
+internal fun Modifier.animatedItem(scope: LazyItemScope, motion: RowMotion): Modifier = with(scope) {
   animateItem(
-    fadeInSpec = motion?.effects?.default?.spec(),
-    placementSpec = motion?.spatial?.default?.spec(),
-    fadeOutSpec = motion?.effects?.default?.spec(),
+    fadeInSpec = motion.fade?.spec(),
+    placementSpec = motion.placement?.spec(),
+    fadeOutSpec = motion.fade?.spec(),
   )
 }
 

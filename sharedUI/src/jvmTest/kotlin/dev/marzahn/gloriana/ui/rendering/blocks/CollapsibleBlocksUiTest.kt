@@ -132,7 +132,7 @@ class CollapsibleBlocksUiTest {
 
   private fun actions(onSetBlockOpen: (BlockKind, Boolean) -> Unit) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}, onSetBlockOpen = onSetBlockOpen),
+    messages = BubbleActions({}, {}, {}, {}, {}, {}) { onSetBlockOpen(it.kind, it.open) },
     composer = ComposerActions({}, {}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {}), {}),
     panel = { testPanelActions() },
@@ -201,7 +201,7 @@ class CollapsibleBlocksUiTest {
     onNode(completedButton and hasStateDescription(collapsed)).assertExists()
     onNode(streamingButton and hasStateDescription(collapsed)).assertExists()
     onAllNodes(hasText("First thought")).assertCountEquals(0)
-    onAllNodes(hasText("Streaming thought")).assertCountEquals(0)
+    onAllNodes(hasText("Streaming thought", substring = true)).assertCountEquals(0)
 
     onNode(completedButton).performClick()
     waitForIdle()
@@ -209,7 +209,7 @@ class CollapsibleBlocksUiTest {
     onNode(completedButton and hasStateDescription(expanded)).assertExists()
     onNode(streamingButton and hasStateDescription(expanded)).assertExists()
     onNodeWithText("First thought").assertExists()
-    onNodeWithText("Streaming thought").assertExists()
+    onNodeWithText("Streaming thought", substring = true).assertExists()
 
     onNode(completedButton).performClick()
     waitForIdle()

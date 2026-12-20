@@ -38,7 +38,7 @@ class AndroidSnapshotDarkModeDeviceTest {
 
     fun renderInMode(snapshotRenderer: AndroidSnapshotRenderer, dark: Boolean): Int {
       val environment = SnapshotEnvironment(
-        theme = SnapshotTheme(dark = dark, linkColorArgb = LINK_COLOR_ARGB),
+        theme = testSnapshotTheme(dark = dark, linkColorArgb = LINK_COLOR_ARGB),
         fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
         density = density,
         widthPx = TEST_WIDTH_PX,
