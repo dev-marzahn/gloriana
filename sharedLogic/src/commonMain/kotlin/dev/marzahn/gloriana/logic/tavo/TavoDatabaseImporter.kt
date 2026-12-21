@@ -261,7 +261,7 @@ internal class TavoDatabaseImporter(
 
 private class NamedPresetContent(val name: String, val content: PresetContent)
 
-private fun readSnapshot(database: TavoDatabase): DatabaseSnapshot {
+private suspend fun readSnapshot(database: TavoDatabase): DatabaseSnapshot {
   val conversations = database.conversations()
   val activeConvIds = conversations.map { it.id }.toSet()
   return DatabaseSnapshot(
@@ -273,7 +273,7 @@ private fun readSnapshot(database: TavoDatabase): DatabaseSnapshot {
     conversations = conversations,
     messageIdsByConversation = database.messageIdsByConversation(activeConvIds),
     variantIdsByConversation = database.variantIdsByConversation(activeConvIds),
-    activeEndpointCount = database.skippedEndpointCount,
+    activeEndpointCount = database.skippedEndpointCount(),
   )
 }
 

@@ -82,24 +82,28 @@ internal data class TavoMessageVariantRow(
   val reasoning: String,
 )
 
+internal typealias ConversationMessageIds = Map<Long, List<Long>>
+internal typealias ConversationVariantIds = Map<Long, Map<Long, List<Long>>>
+
+@Suppress("TooManyFunctions")
 internal interface TavoDatabase : AutoCloseable {
-  val skippedEndpointCount: Int
+  suspend fun skippedEndpointCount(): Int
 
-  fun characters(): List<TavoCharacterRow>
+  suspend fun characters(): List<TavoCharacterRow>
 
-  fun personas(): List<TavoPersonaRow>
+  suspend fun personas(): List<TavoPersonaRow>
 
-  fun lorebooks(): List<TavoLorebookRow>
+  suspend fun lorebooks(): List<TavoLorebookRow>
 
-  fun presets(): List<TavoPresetRow>
+  suspend fun presets(): List<TavoPresetRow>
 
-  fun regexSets(): List<TavoRegexRow>
+  suspend fun regexSets(): List<TavoRegexRow>
 
-  fun conversations(): List<TavoConversationRow>
+  suspend fun conversations(): List<TavoConversationRow>
 
-  fun messageIdsByConversation(activeConversationIds: Set<Long>): Map<Long, List<Long>>
+  suspend fun messageIdsByConversation(activeConversationIds: Set<Long>): ConversationMessageIds
 
-  fun variantIdsByConversation(activeConversationIds: Set<Long>): Map<Long, Map<Long, List<Long>>>
+  suspend fun variantIdsByConversation(activeConversationIds: Set<Long>): ConversationVariantIds
 
   fun readMessage(id: Long): TavoMessageRow?
 

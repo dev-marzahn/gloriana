@@ -44,13 +44,16 @@ private val androidPlatformModule = module {
   single<LibraryDirectory> { LibraryDirectory { androidContext().filesDir.toPath() } }
   single<CacheDirectory> {
     val context = androidContext()
+    val storage = context.getSystemService(StorageManager::class.java)
     object : CacheDirectory {
       override fun path(): Path = context.cacheDir.toPath()
 
-      override fun allocatableBytes(directory: Path): Long {
-        val storage = context.getSystemService(StorageManager::class.java)
-          ?: return super.allocatableBytes(directory)
-        return storage.getAllocatableBytes(storage.getUuidForPath(directory.toFile()))
+      override fun allocatableBytes(directory: Path): Long =
+        storage?.getAllocatableBytes(storage.getUuidForPath(directory.toFile()))
+          ?: super.allocatableBytes(directory)
+
+      override fun reclaimClearableCache(directory: Path, neededBytes: Long) {
+        storage?.allocateBytes(storage.getUuidForPath(directory.toFile()), neededBytes)
       }
     }
   }

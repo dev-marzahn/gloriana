@@ -1,0 +1,337 @@
+package dev.marzahn.gloriana.logic.tavo
+
+import dev.marzahn.gloriana.logic.characters.CardFixtures
+import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbOpenResult
+import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbReader
+import dev.marzahn.gloriana.logic.tavo.objectbox.ObjectBoxDatabase
+import dev.marzahn.gloriana.logic.tavo.objectbox.readObjectBoxSchema
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.io.TempDir
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.MappedByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
+import java.nio.channels.ReadableByteChannel
+import java.nio.channels.WritableByteChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.io.path.listDirectoryEntries
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val LMDB_MAGIC = 0xBEEFC0DE.toInt()
+private const val LMDB_VERSION = 1
+private const val PAGE_SIZE = 4096
+private const val PAGE_HEADER_BYTES = 16
+private const val NODE_HEADER_BYTES = 8
+private const val FLAG_BRANCH = 0x01
+private const val FLAG_LEAF = 0x02
+private const val META_MAGIC_OFFSET = 16
+private const val META_VERSION_OFFSET = 20
+private const val META_PAGE_SIZE_OFFSET = 40
+private const val META_MAIN_ROOT_OFFSET = 128
+private const val META_LAST_PG_OFFSET = 136
+private const val META_TXNID_OFFSET = 144
+
+class TavoLmdbWalkTest {
+  @TempDir
+  lateinit var directory: Path
+
+  private lateinit var harness: TavoTestHarness
+
+  @BeforeEach
+  fun open() {
+    harness = TavoTestHarness(directory)
+  }
+
+  @AfterEach
+  fun close() = harness.close()
+
+  @Test
+  fun craftedCyclicBranchLmdbFailsImportQuicklyAsDamaged() = runTest {
+    val tbk = writeBackup(
+      "cyclic.tbk",
+      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to buildCyclicFanOutLmdb()),
+    )
+    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+    assertNoExtractLeftovers()
+  }
+
+  @Test
+  fun cancellingImportDuringDatabaseScanStopsRemainingScans() = runTest {
+    val dbBytes = SyntheticObjectBoxBuilder().apply {
+      repeat(200) { index ->
+        addPersona(TavoPersonaRow(index + 1L, "Persona $index", "A ".repeat(40), avatar = ""))
+      }
+    }.build()
+    val totalPages = dbBytes.size / PAGE_SIZE
+    assertTrue(totalPages > 4)
+    val dbFile = directory.resolve("cancel-scan.mdb")
+    Files.write(dbFile, dbBytes)
+    val tbk = writeBackup(
+      "cancel-scan.tbk",
+      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to dbBytes),
+    )
+    lateinit var job: Job
+    val inPersonasScan = AtomicBoolean(false)
+    val personaPageReads = AtomicInteger(0)
+    val scanCompletedAfterCancel = AtomicBoolean(false)
+    val outcome = AtomicReference<TavoBackupImportOutcome?>()
+    val cancellingOpener = object : TavoDatabaseOpener {
+      override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
+        val raw = FileChannel.open(dbFile, StandardOpenOption.READ)
+        val counting = CountingFileChannel(raw) {
+          if (inPersonasScan.get() && personaPageReads.incrementAndGet() == 2) {
+            job.cancel()
+          }
+        }
+        val opened = assertIs<LmdbOpenResult.Opened>(LmdbReader.open(counting))
+        val schema = readObjectBoxSchema(opened.reader)
+        val database = ObjectBoxDatabase(opened.reader, schema)
+        return TavoDatabaseOpenResult.Opened(
+          object : TavoDatabase by database {
+            override suspend fun personas(): List<TavoPersonaRow> {
+              inPersonasScan.set(true)
+              return try {
+                database.personas().also { scanCompletedAfterCancel.set(true) }
+              } finally {
+                inPersonasScan.set(false)
+              }
+            }
+          },
+        )
+      }
+    }
+
+    job = launch(Dispatchers.Default) {
+      outcome.set(harness.importer(dbOpener = cancellingOpener).import(tbk, { error("unexpected duplicate") }))
+    }
+    job.join()
+    assertTrue(job.isCancelled)
+    assertNull(outcome.get())
+    assertEquals(2, personaPageReads.get())
+    assertFalse(scanCompletedAfterCancel.get())
+    assertTrue(harness.chats.personas.repository.personas().first().none { it.fields.name.startsWith("Persona ") })
+    assertNoExtractLeftovers()
+  }
+
+  @Test
+  fun scanRangeStopsMidScanWhenCancelled() {
+    val dbFile = directory.resolve("multi-page.mdb")
+    val dbBytes = SyntheticObjectBoxBuilder().apply {
+      repeat(200) { index ->
+        addPersona(TavoPersonaRow(index + 1L, "Persona $index", "A ".repeat(40), avatar = ""))
+      }
+    }.build()
+    Files.write(dbFile, dbBytes)
+    val opened = assertIs<LmdbOpenResult.Opened>(LmdbReader.open(dbFile))
+    opened.reader.use { reader ->
+      var visited = 0
+      assertFailsWith<CancellationException> {
+        reader.scanRange(
+          startInclusive = ByteArray(0),
+          endExclusive = null,
+          checkCancelled = { if (visited >= 3) throw CancellationException("cancelled mid-scan") },
+        ) { _, _ ->
+          visited++
+        }
+      }
+      assertEquals(3, visited)
+    }
+  }
+
+  @Test
+  fun revisitedBranchPageThrowsCorruptObjectBoxInScanRange() {
+    val dbFile = directory.resolve("revisited-branch.mdb")
+    Files.write(dbFile, buildRevisitedBranchLmdb())
+    val opened = assertIs<LmdbOpenResult.Opened>(LmdbReader.open(dbFile))
+    opened.reader.use { reader ->
+      assertFailsWith<CorruptObjectBoxException> {
+        reader.scanRange(ByteArray(0), null, checkCancelled = {}) { _, _ -> }
+      }
+    }
+  }
+
+  private fun assertNoExtractLeftovers() {
+    val leftovers = if (Files.isDirectory(harness.extracts.directory)) {
+      harness.extracts.directory.listDirectoryEntries()
+    } else {
+      emptyList()
+    }
+    assertEquals(emptyList(), leftovers)
+  }
+
+  private fun writeBackup(name: String, bytes: ByteArray): DesktopPickedFile {
+    val file = directory.resolve(name)
+    Files.write(file, bytes)
+    return DesktopPickedFile(file)
+  }
+}
+
+private fun backupInfo(): ByteArray = """
+  app_version: 1.15.0
+  database_format: 2
+  minimum_restore_version: 1.15.0
+""".trimIndent().encodeToByteArray()
+
+private fun buildCyclicFanOutLmdb(levels: Int = 30): ByteArray {
+  val rootPage = 2L
+  val leafPage = rootPage + levels
+  val totalPages = (leafPage + 1).toInt()
+  val pages = Array(totalPages) { ByteArray(PAGE_SIZE) }
+  pages[0] = metaPage(pgno = 0L, rootPage = rootPage, lastPage = leafPage, txnid = 2L)
+  pages[1] = metaPage(pgno = 1L, rootPage = rootPage, lastPage = leafPage, txnid = 1L)
+  pages[rootPage.toInt()] = branchPage(
+    pgno = rootPage,
+    children = listOf(
+      ByteArray(0) to (rootPage + 1),
+      byteArrayOf(0x00, 0x01) to (rootPage + 1),
+      byteArrayOf(0x00, 0x02) to rootPage,
+    ),
+  )
+  for (pageNo in (rootPage + 1) until leafPage) {
+    val next = pageNo + 1
+    pages[pageNo.toInt()] = branchPage(
+      pgno = pageNo,
+      children = listOf(
+        ByteArray(0) to next,
+        byteArrayOf(0x00, 0x01) to next,
+      ),
+    )
+  }
+  pages[leafPage.toInt()] = emptyLeafPage(leafPage)
+  val out = ByteArray(totalPages * PAGE_SIZE)
+  pages.forEachIndexed { index, page -> page.copyInto(out, index * PAGE_SIZE) }
+  return out
+}
+
+private fun buildRevisitedBranchLmdb(): ByteArray {
+  val pages = arrayOf(
+    metaPage(pgno = 0L, rootPage = 2L, lastPage = 4L, txnid = 2L),
+    metaPage(pgno = 1L, rootPage = 2L, lastPage = 4L, txnid = 1L),
+    branchPage(
+      pgno = 2L,
+      children = listOf(
+        ByteArray(0) to 3L,
+        byteArrayOf(0x00, 0x01) to 3L,
+      ),
+    ),
+    branchPage(pgno = 3L, children = listOf(ByteArray(0) to 4L)),
+    emptyLeafPage(4L),
+  )
+  val out = ByteArray(pages.size * PAGE_SIZE)
+  pages.forEachIndexed { index, page -> page.copyInto(out, index * PAGE_SIZE) }
+  return out
+}
+
+private fun metaPage(pgno: Long, rootPage: Long, lastPage: Long, txnid: Long): ByteArray {
+  val page = ByteArray(PAGE_SIZE)
+  val buf = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
+  buf.putLong(0, pgno)
+  buf.putInt(META_MAGIC_OFFSET, LMDB_MAGIC)
+  buf.putInt(META_VERSION_OFFSET, LMDB_VERSION)
+  buf.putInt(META_PAGE_SIZE_OFFSET, PAGE_SIZE)
+  buf.putLong(META_MAIN_ROOT_OFFSET, rootPage)
+  buf.putLong(META_LAST_PG_OFFSET, lastPage)
+  buf.putLong(META_TXNID_OFFSET, txnid)
+  return page
+}
+
+private fun branchPage(pgno: Long, children: List<Pair<ByteArray, Long>>): ByteArray {
+  val page = ByteArray(PAGE_SIZE)
+  val buf = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
+  var upper = PAGE_SIZE
+  val offsets = IntArray(children.size)
+  for (index in children.indices) {
+    val (sepKey, childPage) = children[index]
+    val key = if (index == 0) ByteArray(0) else sepKey
+    upper -= NODE_HEADER_BYTES + key.size
+    offsets[index] = upper
+    buf.putShort(upper, (childPage and 0xFFFFL).toShort())
+    buf.putShort(upper + 2, ((childPage ushr 16) and 0xFFFFL).toShort())
+    buf.putShort(upper + 4, ((childPage ushr 32) and 0xFFFFL).toShort())
+    buf.putShort(upper + 6, key.size.toShort())
+    key.copyInto(page, upper + NODE_HEADER_BYTES)
+  }
+  val lower = PAGE_HEADER_BYTES + children.size * 2
+  writePageHeader(page, pgno, FLAG_BRANCH, lower, upper)
+  offsets.forEachIndexed { index, offset -> buf.putShort(PAGE_HEADER_BYTES + index * 2, offset.toShort()) }
+  return page
+}
+
+private fun emptyLeafPage(pgno: Long): ByteArray {
+  val page = ByteArray(PAGE_SIZE)
+  writePageHeader(page, pgno, FLAG_LEAF, PAGE_HEADER_BYTES, PAGE_SIZE)
+  return page
+}
+
+private fun writePageHeader(page: ByteArray, pgno: Long, flags: Int, lower: Int, upper: Int) {
+  val buf = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
+  buf.putLong(0, pgno)
+  buf.putShort(8, 0)
+  buf.putShort(10, flags.toShort())
+  buf.putShort(12, lower.toShort())
+  buf.putShort(14, upper.toShort())
+}
+
+private class CountingFileChannel(
+  private val delegate: FileChannel,
+  private val onPositionedRead: () -> Unit,
+) : FileChannel() {
+  override fun read(dst: ByteBuffer, position: Long): Int {
+    onPositionedRead()
+    return delegate.read(dst, position)
+  }
+
+  override fun size(): Long = delegate.size()
+
+  override fun implCloseChannel() = delegate.close()
+
+  override fun read(dst: ByteBuffer): Int = error("unused")
+
+  override fun read(dsts: Array<out ByteBuffer>, offset: Int, length: Int): Long = error("unused")
+
+  override fun write(src: ByteBuffer): Int = error("unused")
+
+  override fun write(srcs: Array<out ByteBuffer>, offset: Int, length: Int): Long = error("unused")
+
+  override fun position(): Long = error("unused")
+
+  override fun position(newPosition: Long): FileChannel = error("unused")
+
+  override fun truncate(size: Long): FileChannel = error("unused")
+
+  override fun force(metaData: Boolean) = error("unused")
+
+  override fun transferTo(position: Long, count: Long, target: WritableByteChannel): Long = error("unused")
+
+  override fun transferFrom(src: ReadableByteChannel, position: Long, count: Long): Long = error("unused")
+
+  override fun write(src: ByteBuffer, position: Long): Int = error("unused")
+
+  override fun map(mode: MapMode, position: Long, size: Long): MappedByteBuffer = error("unused")
+
+  override fun lock(position: Long, size: Long, shared: Boolean): FileLock = error("unused")
+
+  override fun tryLock(position: Long, size: Long, shared: Boolean): FileLock = error("unused")
+}

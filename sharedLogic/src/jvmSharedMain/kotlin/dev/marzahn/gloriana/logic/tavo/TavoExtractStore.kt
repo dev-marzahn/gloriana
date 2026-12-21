@@ -30,6 +30,8 @@ internal class TavoExtractStore(private val cache: CacheDirectory) {
 
   fun allocatableBytes(): Long = cache.allocatableBytes(directory)
 
+  fun reclaimClearableCache(neededBytes: Long) = cache.reclaimClearableCache(directory, neededBytes)
+
   fun createTempFile(): Path {
     val dir = directory
     Files.createDirectories(dir)
@@ -83,14 +85,29 @@ internal class JvmTavoDatabaseOpener(
 
   private fun openEntry(archive: TavoBackupArchive, entry: TavoArchiveEntry): TavoDatabaseOpenResult {
     extracts.sweepStale()
-    val needed = requiredBytes(entry.size)
+    val expectedBytes = expectedDatabaseBytes(entry.size, archive.maxDatabaseBytes)
+    val needed = requiredBytes(expectedBytes)
     val createProblem = ensureExtractDirectory(needed)
     if (createProblem != null) return TavoDatabaseOpenResult.Failed(createProblem)
-    val available = usableSpace()
-    return if (available is UsableSpace.Known && available.bytes < needed) {
-      TavoDatabaseOpenResult.Failed(TavoBackupProblem.NotEnoughStorage(needed))
+    val spaceProblem = reserveSpace(needed)
+    return if (spaceProblem != null) {
+      TavoDatabaseOpenResult.Failed(spaceProblem)
     } else {
       extractAndOpen(archive, entry, needed)
+    }
+  }
+
+  private fun reserveSpace(neededBytes: Long): TavoBackupProblem? {
+    val available = usableSpace()
+    return when {
+      available !is UsableSpace.Known -> null
+      available.bytes < neededBytes -> TavoBackupProblem.NotEnoughStorage(neededBytes)
+      else -> try {
+        extracts.reclaimClearableCache(neededBytes)
+        null
+      } catch (_: IOException) {
+        TavoBackupProblem.NotEnoughStorage(neededBytes)
+      }
     }
   }
 
@@ -140,12 +157,7 @@ internal class JvmTavoDatabaseOpener(
   private fun copyStream(input: InputStream, target: Path, neededBytes: Long): TavoBackupProblem? = try {
     input.use { source ->
       Files.newOutputStream(target).use { output ->
-        val buffer = ByteArray(COPY_BUFFER_BYTES)
-        var read = source.read(buffer)
-        while (read > 0) {
-          output.write(buffer, 0, read)
-          read = source.read(buffer)
-        }
+        source.copyTo(output, COPY_BUFFER_BYTES)
       }
     }
     null
@@ -175,6 +187,9 @@ internal class JvmTavoDatabaseOpener(
     TavoDatabaseOpenResult.Failed(TavoBackupProblem.Damaged)
   }
 }
+
+internal fun expectedDatabaseBytes(entrySize: Long, maxDatabaseBytes: Long): Long =
+  if (entrySize < 0L) maxDatabaseBytes else entrySize
 
 internal fun requiredBytes(uncompressedSize: Long): Long {
   val size = uncompressedSize.coerceAtLeast(0L)
