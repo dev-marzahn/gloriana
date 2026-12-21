@@ -12,8 +12,13 @@ dependencyResolutionManagement {
     }
     mavenCentral()
     gradlePluginPortal()
-    maven("https://jitpack.io") {
-      content { includeGroup("com.github.dev-marzahn.conventions") }
+    exclusiveContent {
+      forRepository {
+        maven("https://jitpack.io")
+      }
+      filter {
+        includeGroup("com.github.dev-marzahn.conventions")
+      }
     }
   }
   versionCatalogs {
