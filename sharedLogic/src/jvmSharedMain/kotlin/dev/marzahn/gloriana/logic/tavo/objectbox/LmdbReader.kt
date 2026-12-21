@@ -67,83 +67,85 @@ internal class LmdbReader private constructor(
   fun scanRange(
     startInclusive: ByteArray,
     endExclusive: ByteArray?,
+    checkCancelled: () -> Unit,
     onEntry: (key: ByteArray, value: ByteArray) -> Unit,
   ) {
     if (rootPage == INVALID_PAGE) return
-    val stack = ArrayDeque<Frame>()
-    stack.addLast(Frame(rootPage, 0, started = false))
-    while (stack.isNotEmpty()) {
-      if (stack.size > MAX_TREE_DEPTH) throw CorruptObjectBoxException("B+tree depth exceeded")
-      val stop = stepScan(stack, startInclusive, endExclusive, onEntry)
-      if (stop) return
-    }
+    RangeScan(startInclusive, endExclusive, checkCancelled, onEntry).run()
   }
 
   override fun close() = channel.close()
 
-  private fun stepScan(
-    stack: ArrayDeque<Frame>,
-    startInclusive: ByteArray,
-    endExclusive: ByteArray?,
-    onEntry: (key: ByteArray, value: ByteArray) -> Unit,
-  ): Boolean {
-    val frame = stack.last()
-    val page = readPage(frame.pageNo)
-    val flags = page.u16(PAGE_FLAGS_OFFSET)
-    return when {
-      flags and FLAG_BRANCH != 0 -> {
-        advanceBranch(stack, frame, page, startInclusive, endExclusive)
-        false
-      }
-      flags and FLAG_LEAF != 0 -> {
-        stack.removeLast()
-        scanLeaf(page, startInclusive, endExclusive, onEntry)
-      }
-      else -> throw CorruptObjectBoxException("Unexpected page flags $flags")
-    }
-  }
-
-  private fun advanceBranch(
-    stack: ArrayDeque<Frame>,
-    frame: Frame,
-    page: ByteArray,
-    startInclusive: ByteArray,
-    endExclusive: ByteArray?,
+  private inner class RangeScan(
+    private val startInclusive: ByteArray,
+    private val endExclusive: ByteArray?,
+    private val checkCancelled: () -> Unit,
+    private val onEntry: (key: ByteArray, value: ByteArray) -> Unit,
   ) {
-    val count = pageKeyCount(page, pageSize)
-    if (!frame.started) {
-      frame.started = true
-      frame.index = firstBranchIndex(page, pageSize, count, startInclusive)
-    }
-    if (frame.index >= count) {
-      stack.removeLast()
-      return
-    }
-    val childIndex = frame.index++
-    val pastEnd = childIndex > 0 && endExclusive != null &&
-      compareUnsigned(branchKey(page, pageSize, childIndex), endExclusive) >= 0
-    if (pastEnd) {
-      stack.removeLast()
-    } else {
-      stack.addLast(Frame(branchChildPage(page, pageSize, childIndex), 0, started = false))
-    }
-  }
+    private val visited = HashSet<Long>()
+    private val stack = ArrayDeque<Frame>()
 
-  private fun scanLeaf(
-    page: ByteArray,
-    startInclusive: ByteArray,
-    endExclusive: ByteArray?,
-    onEntry: (key: ByteArray, value: ByteArray) -> Unit,
-  ): Boolean {
-    val count = pageKeyCount(page, pageSize)
-    for (index in 0 until count) {
-      val offset = pageNodeOffset(page, pageSize, index)
-      val key = pageNodeKey(page, pageSize, offset)
-      if (compareUnsigned(key, startInclusive) < 0) continue
-      if (endExclusive != null && compareUnsigned(key, endExclusive) >= 0) return true
-      onEntry(key, leafNodeValue(page, offset))
+    fun run() {
+      visited.add(rootPage)
+      stack.addLast(Frame(rootPage, 0, started = false))
+      while (stack.isNotEmpty()) {
+        checkCancelled()
+        if (stack.size > MAX_TREE_DEPTH) throw CorruptObjectBoxException("B+tree depth exceeded")
+        if (step()) return
+      }
     }
-    return false
+
+    private fun step(): Boolean {
+      val frame = stack.last()
+      val page = readPage(frame.pageNo)
+      val flags = page.u16(PAGE_FLAGS_OFFSET)
+      return when {
+        flags and FLAG_BRANCH != 0 -> {
+          advanceBranch(frame, page)
+          false
+        }
+        flags and FLAG_LEAF != 0 -> {
+          stack.removeLast()
+          scanLeaf(page)
+        }
+        else -> throw CorruptObjectBoxException("Unexpected page flags $flags")
+      }
+    }
+
+    private fun advanceBranch(frame: Frame, page: ByteArray) {
+      val count = pageKeyCount(page, pageSize)
+      if (!frame.started) {
+        frame.started = true
+        frame.index = firstBranchIndex(page, pageSize, count, startInclusive)
+      }
+      if (frame.index >= count) {
+        stack.removeLast()
+        return
+      }
+      val childIndex = frame.index++
+      val pastEnd = childIndex > 0 && endExclusive != null &&
+        compareUnsigned(branchKey(page, pageSize, childIndex), endExclusive) >= 0
+      if (pastEnd) {
+        stack.removeLast()
+      } else {
+        val childPage = branchChildPage(page, pageSize, childIndex)
+        if (!visited.add(childPage)) throw CorruptObjectBoxException("Cyclic B+tree page $childPage")
+        stack.addLast(Frame(childPage, 0, started = false))
+      }
+    }
+
+    private fun scanLeaf(page: ByteArray): Boolean {
+      val count = pageKeyCount(page, pageSize)
+      for (index in 0 until count) {
+        checkCancelled()
+        val offset = pageNodeOffset(page, pageSize, index)
+        val key = pageNodeKey(page, pageSize, offset)
+        if (compareUnsigned(key, startInclusive) < 0) continue
+        if (endExclusive != null && compareUnsigned(key, endExclusive) >= 0) return true
+        onEntry(key, leafNodeValue(page, offset))
+      }
+      return false
+    }
   }
 
   private fun branchChildFor(page: ByteArray, key: ByteArray): Long {
@@ -213,6 +215,10 @@ internal class LmdbReader private constructor(
       } catch (_: IOException) {
         return LmdbOpenResult.Unreadable
       }
+      return open(channel)
+    }
+
+    fun open(channel: FileChannel): LmdbOpenResult {
       var keepOpen = false
       return try {
         val opened = openChannel(channel)
