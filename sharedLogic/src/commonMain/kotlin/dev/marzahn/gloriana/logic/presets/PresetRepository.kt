@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.presets
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.writeAll
@@ -94,7 +93,7 @@ private suspend fun SummaryLeftOutEvents.writePreset(
   id: Uuid,
   write: suspend () -> PresetSaveResult,
 ): PresetSaveResult =
-  failingAs({ if (it.isStorageFull()) PresetSaveResult.StorageFull else PresetSaveResult.Failed }) {
+  failingAs(PresetSaveResult.Failed, storageFull = PresetSaveResult.StorageFull) {
     val result = write()
     if (result == PresetSaveResult.Saved) onPresetSaved(id)
     result

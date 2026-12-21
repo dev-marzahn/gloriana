@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.sillytavern
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.bulkimport.BulkFileFailure
 import dev.marzahn.gloriana.logic.bulkimport.BulkSizeLimit
 import dev.marzahn.gloriana.logic.characters.DamagedAs
@@ -20,7 +19,10 @@ internal sealed interface SillyTavernTextRead {
 }
 
 internal object SillyTavernTextFiles {
-  suspend fun read(file: PickedFile): SillyTavernTextRead = failingAs(::mapFailure) {
+  suspend fun read(file: PickedFile): SillyTavernTextRead = failingAs(
+    SillyTavernTextRead.Failed(BulkFileFailure.CantBeOpened),
+    storageFull = SillyTavernTextRead.Failed(BulkFileFailure.StorageFull),
+  ) {
     when (val opened = file.open()) {
       OpenedFile.Unavailable -> SillyTavernTextRead.Failed(BulkFileFailure.CantBeOpened)
       is OpenedFile.Opened -> opened.source.use(::readOpened)
@@ -34,9 +36,4 @@ internal object SillyTavernTextFiles {
         ?.let(SillyTavernTextRead::Read)
         ?: SillyTavernTextRead.Failed(BulkFileFailure.Damaged(DamagedAs.Json))
     }
-
-  private fun mapFailure(error: Exception): SillyTavernTextRead.Failed =
-    SillyTavernTextRead.Failed(
-      if (error.isStorageFull()) BulkFileFailure.StorageFull else BulkFileFailure.CantBeOpened,
-    )
 }

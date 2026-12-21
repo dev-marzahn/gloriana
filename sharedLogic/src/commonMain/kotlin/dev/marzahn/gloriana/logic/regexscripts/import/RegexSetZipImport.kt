@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.regexscripts.import
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJson
@@ -85,19 +84,13 @@ class RegexSetZipImporter internal constructor(
     val parsed = parseRegexZipEntries(entries, ids)
     if (parsed.scripts.isEmpty()) return RegexSetZipImportResult.NoValidScripts(parsed.skipped)
     val set = RegexSet(id = ids.newId(), name = regexSetNameFromZip(fileName), scripts = parsed.scripts)
-    return failingAs(::saveFailure) {
+    return failingAs(
+      RegexSetZipImportResult.Failed(RegexSetZipImportFailure.CouldNotSave),
+      storageFull = RegexSetZipImportResult.Failed(RegexSetZipImportFailure.StorageFull),
+    ) {
       repository.save(set)
       RegexSetZipImportResult.Imported(set, parsed.skipped)
     }
-  }
-
-  private fun saveFailure(error: Exception): RegexSetZipImportResult.Failed {
-    val reason = if (error.isStorageFull()) {
-      RegexSetZipImportFailure.StorageFull
-    } else {
-      RegexSetZipImportFailure.CouldNotSave
-    }
-    return RegexSetZipImportResult.Failed(reason)
   }
 }
 

@@ -3,9 +3,6 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>FallbackWithoutCause:App.kt:catch { emit(Appearance.Default) }</ID>
-    <ID>FallbackWithoutCause:CharacterViewModel.kt:CharacterViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:CharacterViewModel.kt:CharacterViewModel$catch { emit(false) }</ID>
-    <ID>FallbackWithoutCause:CharacterViewModel.kt:CharacterViewModel$catch { emit(null) }</ID>
     <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(ChatPageState.CouldNotLoad) }</ID>
     <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(JavaScriptLevel.Off) }</ID>
     <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(KeptLogs.Unknown) }</ID>

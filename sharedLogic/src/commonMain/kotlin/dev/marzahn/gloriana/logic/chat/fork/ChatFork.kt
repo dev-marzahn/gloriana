@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.chat.fork
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import kotlin.uuid.Uuid
 
 class ChatFork internal constructor(private val writes: ChatForkWrites) {
@@ -9,7 +8,7 @@ class ChatFork internal constructor(private val writes: ChatForkWrites) {
     chatId: Uuid,
     messageId: Uuid,
     titleFor: (String) -> String,
-  ): ForkResult = failingAs({ if (it.isStorageFull()) ForkResult.StorageFull else ForkResult.Failed }) {
+  ): ForkResult = failingAs(ForkResult.Failed, storageFull = ForkResult.StorageFull) {
     writes.fork(chatId, messageId, titleFor)
   }
 }

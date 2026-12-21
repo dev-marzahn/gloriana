@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
@@ -100,7 +99,10 @@ class ReplyWriter internal constructor(
     writeRows: suspend (ReplyMaterial) -> RowsWritten.Ready?,
   ): ReplyStartResult = starts.start(chatId) { material ->
     leftoverDrafts.kept.await()
-    val written = failingAs({ RowsWritten.Refused(rowsNotWritten(it)) }) {
+    val written = failingAs(
+      RowsWritten.Refused(ReplyStartResult.Failed),
+      storageFull = RowsWritten.Refused(ReplyStartResult.StorageFull),
+    ) {
       writeRows(material) ?: RowsWritten.Refused(refusedWhenNoRow)
     }
     when (written) {
@@ -121,7 +123,4 @@ class ReplyWriter internal constructor(
     if (draft == null) live.changeSettled { it - chatId }
     return draft
   }
-
-  private fun rowsNotWritten(cause: Exception): ReplyStartResult =
-    if (cause.isStorageFull()) ReplyStartResult.StorageFull else ReplyStartResult.Failed
 }

@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.writing
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
@@ -70,7 +69,7 @@ class WritingSettingsStore(
   suspend fun save(value: WritingSettings): WritingSettingsSave {
     val problems = value.problems()
     if (problems.isNotEmpty()) return WritingSettingsSave.Refused(problems)
-    return failingAs({ if (it.isStorageFull()) WritingSettingsSave.StorageFull else WritingSettingsSave.Failed }) {
+    return failingAs(WritingSettingsSave.Failed, storageFull = WritingSettingsSave.StorageFull) {
       database.writeTransaction {
         val chosenId = value.connection.chosenId
         if (chosenId != null && !connections.exists(chosenId)) {
