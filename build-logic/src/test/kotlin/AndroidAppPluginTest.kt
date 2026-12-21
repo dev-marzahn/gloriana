@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.Properties
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -60,6 +61,18 @@ class AndroidAppPluginTest {
       android {
         namespace = "dev.marzahn.gloriana.fixture.app"
       }
+
+      tasks.register("printReleaseSigning") {
+        val signingConfig = android.buildTypes.getByName("release").signingConfig
+        val signingName = signingConfig?.name ?: "none"
+        val storePath = signingConfig?.storeFile?.absolutePath ?: "none"
+        val keyAlias = signingConfig?.keyAlias ?: "none"
+        doLast {
+          println("RELEASE_SIGNING_NAME=${'$'}signingName")
+          println("RELEASE_SIGNING_STORE=${'$'}storePath")
+          println("RELEASE_SIGNING_ALIAS=${'$'}keyAlias")
+        }
+      }
       """.trimIndent(),
     )
   }
@@ -87,6 +100,55 @@ class AndroidAppPluginTest {
     )
   }
 
+  @Test
+  fun releaseBuildConfiguresWithSingleSharedSigningConfigWhenEnvVarsAreSet() {
+    val keystoreFile = File(projectDir, "release.keystore")
+    val output = runPrintReleaseSigning(signingEnv(keystoreFile.absolutePath))
+
+    assertContains(output, "RELEASE_SIGNING_NAME=release")
+    assertContains(output, "RELEASE_SIGNING_STORE=${keystoreFile.absolutePath}")
+    assertContains(output, "RELEASE_SIGNING_ALIAS=release-key")
+  }
+
+  @Test
+  fun releaseBuildResolvesRelativeKeystorePathAgainstProjectDir() {
+    val relativeKeystorePath = "keys/release.keystore"
+    val expectedKeystoreFile = File(projectDir.canonicalFile, relativeKeystorePath)
+    val output = runPrintReleaseSigning(signingEnv(relativeKeystorePath))
+
+    assertContains(output, "RELEASE_SIGNING_NAME=release")
+    assertContains(output, "RELEASE_SIGNING_STORE=${expectedKeystoreFile.absolutePath}")
+    assertContains(output, "RELEASE_SIGNING_ALIAS=release-key")
+  }
+
+  @Test
+  fun releaseBuildConfiguresUnsignedWhenNoSigningEnvVarsAreSet() {
+    val output = runPrintReleaseSigning(emptyMap())
+
+    assertContains(output, "RELEASE_SIGNING_NAME=none")
+  }
+
+  private fun signingEnv(keystorePath: String): Map<String, String> = mapOf(
+    "ANDROID_KEYSTORE_FILE" to keystorePath,
+    "ANDROID_KEYSTORE_PASSWORD" to "store-pass",
+    "ANDROID_KEY_ALIAS" to "release-key",
+    "ANDROID_KEY_PASSWORD" to "key-pass",
+  )
+
+  private fun runPrintReleaseSigning(extraEnv: Map<String, String>): String {
+    val env = System.getenv()
+      .filterKeys { it !in SIGNING_ENV_VARS }
+      .plus(extraEnv)
+
+    return GradleRunner.create()
+      .withProjectDir(projectDir)
+      .withPluginClasspath()
+      .withEnvironment(env)
+      .withArguments("printReleaseSigning")
+      .build()
+      .output
+  }
+
   private fun scheduledTasks(vararg args: String): Set<String> =
     GradleRunner.create()
       .withProjectDir(projectDir)
@@ -99,4 +161,13 @@ class AndroidAppPluginTest {
       .filter { it.startsWith(":") }
       .map { it.substringBefore(' ') }
       .toSet()
+
+  private companion object {
+    val SIGNING_ENV_VARS = setOf(
+      "ANDROID_KEYSTORE_FILE",
+      "ANDROID_KEYSTORE_PASSWORD",
+      "ANDROID_KEY_ALIAS",
+      "ANDROID_KEY_PASSWORD",
+    )
+  }
 }
