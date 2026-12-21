@@ -41,21 +41,28 @@ class ChatChoices(
   private val connections: ConnectionRepository,
   private val connectionLookup: ConnectionLookup,
 ) {
-  val lists: Flow<ChoiceLists> = combine(personas.items, presetItems(), connectionItems(), ::ChoiceLists)
+  val lists: Flow<ChoiceLists> = combine(
+    personas.items,
+    presetItems(),
+    connectionPickerItems(connections, connectionLookup),
+    ::ChoiceLists,
+  )
 
   private fun presetItems(): Flow<List<PickerItem>> =
     combine(presets.presets(), presetLookup.default()) { all, defaultId ->
       val markedDefaultId = all.markedDefaultId(defaultId, PresetSummary::id, PresetSummary::name)
       all.map { it.item(markedDefaultId) }
     }
-
-  private fun connectionItems(): Flow<List<PickerItem>> =
-    combine(connections.connections(), connectionLookup.default(), ::Pair)
-      .map { (all, defaultId) ->
-        val markedDefaultId = all.markedDefaultId(defaultId, Connection::id) { it.fields.name }
-        all.map { it.item(markedDefaultId) }
-      }
 }
+
+internal fun connectionPickerItems(
+  connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
+): Flow<List<PickerItem>> = combine(connections.connections(), connectionLookup.default(), ::Pair)
+  .map { (all, defaultId) ->
+    val markedDefaultId = all.markedDefaultId(defaultId, Connection::id) { it.fields.name }
+    all.map { it.item(markedDefaultId) }
+  }
 
 private fun PresetSummary.item(markedDefaultId: Uuid?) = PickerItem(id, name, null, id == markedDefaultId)
 

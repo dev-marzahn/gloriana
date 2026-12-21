@@ -1,17 +1,16 @@
 package dev.marzahn.gloriana.ui.rendering.native
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import dev.marzahn.gloriana.ui.components.contrastRatio
 import dev.marzahn.gloriana.ui.rendering.pipeline.CssDeclaration
 import dev.marzahn.gloriana.ui.rendering.pipeline.CssDeclarations
 
 private const val MIN_CONTRAST_RATIO = 3f
-private const val CONTRAST_OFFSET = 0.05f
 
 private val InlinePropertyHandlers: Map<String, (InlineCss, String) -> InlineCss> = mapOf(
   "color" to { css, value -> parseColor(value)?.let { css.copy(color = it) } ?: css },
@@ -84,12 +83,6 @@ internal fun parseBlockCss(style: String, alignAttribute: String? = null): Block
       BlockPropertyHandlers[decl.property]?.invoke(acc, decl.value) ?: acc
     }
   }
-}
-
-internal fun contrastRatio(foreground: Color, background: Color): Float {
-  val lighter = maxOf(foreground.luminance(), background.luminance())
-  val darker = minOf(foreground.luminance(), background.luminance())
-  return (lighter + CONTRAST_OFFSET) / (darker + CONTRAST_OFFSET)
 }
 
 internal fun resolveTextColor(requested: Color?, surface: Color, fallback: Color): Color =
