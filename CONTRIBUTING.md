@@ -162,86 +162,44 @@ Compose `app_name`.
 
 ## Look
 
-The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design), pinned to the release in
+The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design), pinned to a release tag in
 `build-logic/elizabeth.version`. From the repo root, check the generated `ElizabethTokens.kt`, Android launch colours,
-static fonts and licences against the pinned release:
+static fonts and licences against the pin:
 
 ```sh
 bash build-logic/elizabeth.sh
 ```
 
-To update the pin and those files together, pass a release tag (`v<major>.<minor>.<patch>`) or a full 40-character
-lowercase commit SHA:
+To update the pin and those files together, pass a release tag (`v<major>.<minor>.<patch>`):
 
 ```sh
 bash build-logic/elizabeth.sh v100.0.0
 ```
 
-Review the diff, update third-party notices if versions changed, and commit the files together. Normal builds use the
-checked-in files. Don't edit the generated file: change the source upstream or adjust how `ui/theme` maps it into the
-default `LookTokens`.
+Review the diff, update [third-party notices](THIRD_PARTY_NOTICES.md) if versions changed, and commit the files
+together. Normal builds use the checked-in files. Don't edit `ElizabethTokens.kt`: change the source upstream or adjust
+how `ui/theme/` maps it.
 
-- **Tokens only.** Don't hardcode colours, fonts, radii, spacing, sizes, shadows, state alphas or durations in screens.
-  Read them through `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `gutter`, `motion`,
-  `sizes`, `states`, `chat`). `LookTokens` holds fonts, radii (`shapes`), spacing, motion, sizes and states. Its light
-  and dark `LookSet` values each supply colours, shadows and chat styling.
-- **Wrappers and shared states.** Use the `components` wrappers (`GlorianaButton`, `GlorianaIconButton`,
-  `GlorianaSwitch`, `ListRow`, `SearchField`, `GlorianaSheet` and the rest) in screens, never the Material component
-  directly: they supply token colours and keep the shadow and focus outline on the drawn shape, inside the touch target
-  (`ControlFrame`). Material's ripple is off; `GlorianaTheme` sets `GlorianaIndication(shapes.control)` as
-  `LocalIndication`.
-  - **State layer and focus outline.** `GlorianaIndication(shape, feedback, onInverse)` draws a state layer in the
-    control's live `LocalContentColor` over its fill at `states.stateLayerHover`, `states.stateLayerFocus` and
-    `states.stateLayerPressed` (press winning over focus and hover), and a keyboard focus outline in `colors.accent`
-    (`colors.inverseAccent` when `onInverse` is true) that appears at once on keyboard focus. The state layer and focus
-    outline removal animate on `motion.fade { fast }` and snap under `reducedMotion`. Use `Feedback.LayerOnly` for a
-    state layer alone, `Modifier.focusRing(interactionSource, shape, onInverse)` for `Feedback.FocusOnly`, and
-    `Modifier.tappable(shape, …)` or `GlorianaIndication(shape)` for a plain clickable.
-  - **Disabled.** A disabled control takes no events. Use `Modifier.fadeWhenDisabled(enabled)` to fade a control as a
-    whole to `states.disabledAlpha` (animating on `motion.fade { fast }`, snapping under `reducedMotion`),
-    `disabledControlColors(hasContainer, hasBorder)` to split container and border (`states.disabledContainerAlpha`)
-    from content (`states.disabledAlpha`), or `Color.disabled()` / `disabledUnless(enabled)` on individual colours.
-  - **Busy.** `BusyContent(busy, modifier, trailing, spacing, indicator, content)` keeps `content` visible and
-    cross-fades `trailing` to `indicator` (default `RunningDot(color = LocalContentColor.current)`) in a slot separated
-    by `spacing` (default `spacing.s8`) on `motion.fade { fast }` (snapping under `reducedMotion`), reserving the full
-    row width so the control doesn't resize. The default dot draws in the content colour, so a caller on a coloured
-    container needs no indicator of its own. When `trailing` is null, `content` sits centred at rest and slides to make
-    room for `indicator` after it, on the same transition. Pass `busy` and `busyDescription` to `Modifier.tappable` (or
-    `paddedTarget`) to ignore repeat activations and announce progress through a polite live region without dropping
-    focus.
-- **Work while a list is shown.** A top-level list that acts on the shell from background work (an import opening the
-  page it made) runs that work in `WhileRootShown(destination)`: it runs only while that destination is current and
-  its root is on screen, not while it fades out or a pushed screen slides over it. Pages go through a `PageOpener`,
-  which opens a page only while a list shows and hands back any page the list left before opening, so the importer
-  shows its Snackbar instead.
-- **Width classes.** `WidthClass` (compact under 600 dp, medium to 839 dp, expanded from 840 dp) comes from the
-  window's width and carries the policies that depend on it: the `Navigation` (bar, labelled rail, or the workbench of
-  rail, top bar, list pane and detail pane), the `SheetStyle`, and `pointerDense` (expanded's denser type and controls,
-  with no 48 dp touch-target padding).
-- **Top-level screens** start with `TopLevelScreen`. Below expanded, `PinnedTopHeader` keeps the title above the
-  scrolling list. On the workbench, `TopLevelScreen` draws the top bar, list pane and detail pane, which
-  shows the pushed screen or, with nothing pushed, the Nothing picked block. Its `TopLevelContent` is either `Empty`
-  (one `EmptyBlock`, no Create) or `Items` (the list, its Nothing picked block and an optional `create`, the title
-  row's Create action). Screens navigate through `LocalShellNavigator`; each `Destination` keeps its own back stack there.
-- **Back and Escape.** A pushed screen pops on system Back, on Escape (desktop) and with the predictive gesture. System
-  Back on a destination's root goes to Chats; Escape on a root does nothing.
-- **Unsaved changes.** A page that edits a copy calls `GuardUnsavedChanges(route, page)` with an `UnsavedPage` while
-  something differs from what is stored. `ShellNavigator` asks before any `pop`, `returnToRoot` or other move made
-  through `leaving` that would drop it, and Discard runs the page's `discard` first. `replaceTop` goes through
-  `returnToRoot` when it changes the stack.
-  Use `closeWithoutAsking` for a page whose subject is gone, `closePushedPagesWithoutAsking` to close all pushed
-  pages without a prompt, and `replaceWithoutAsking` when a page changes route on its first save. On desktop,
-  closing the window and system quit go through `QuitRequests`. One confirmation covers all unsaved pages.
-  With no changes, the app quits without asking. The question sits above the keys gate, so quitting works at the
-  unlock screen too.
-- **The edited copy** is one `UnsavedCopy` (`ui/state`) per page: the stored value it follows, the user's edits as
-  `DraftEdit`s replayed over it, and the running save. A write from elsewhere lands under the open edits; a later
-  edit to the same field replaces the earlier one; edits made during a save stay over the saved value. Feed it
-  every stored emission with `storedNow`, from the one collector that reads the row.
-- **Detail pages** are built from `DetailPage` (scroll, padding, the back button by width), `DetailHeader` or
-  `PageTitle`, `SaveButton` and `DetailSkeleton` in `ui/components`; a key, value or address inside copy goes
-  through `textWithCode`, which sets it in monospace.
-- **Fonts and icons.** Put static TTF files in `composeResources/font`, vector drawables in
+- **Tokens only.** Never hardcode colours, font sizes, radii, spacing, sizes, shadows, state alphas or animation
+  durations in screens; read them from `GlorianaTheme` (`ui/theme/`). The `detektRules` checks ([Checks](#checks))
+  enforce colours, font sizes and animation durations outside `ui/theme/` and tests.
+- **Wrappers and shared states.** Use the wrappers in `ui/components/` instead of raw Material components in screens.
+  Material ripple is off; `GlorianaTheme` sets the shared indication, and the wrappers supply token colours, focus
+  outlines and shared interaction states. For custom interactive controls, use the shared helpers in
+  `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
+  press, disabled, busy and reduced-motion states match the rest of the app.
+- **Width classes.** Drive responsive layout, navigation chrome, sheets and desktop pointer density from
+  `ui/theme/WidthClass.kt` rather than raw window-width checks.
+- **Screens and navigation.** Build top-level screens with `ui/navigation/TopLevelScreen.kt`, navigate through
+  `ui/navigation/ShellNavigator.kt`, and build detail pages with `ui/components/DetailPage.kt`. Format keys, values or
+  addresses inside copy in monospace through `ui/components/CodeInCopy.kt`. Pushed screens pop on system Back and
+  Escape; Back on a destination root goes to Chats, and Escape on a root does nothing. Background work from a top-level
+  list that opens a page or acts on the shell must run only while that destination's root is on screen
+  (`ui/navigation/WhileRootShown.kt`, `ui/navigation/PageOpener.kt`).
+- **Unsaved changes.** Hold a page's edited draft in `ui/state/UnsavedCopy.kt` (fed every stored emission from the row
+  collector) and register dirty state through `ui/navigation/UnsavedPages.kt` so navigation and desktop quit prompt once
+  before discarding edits.
+- **Fonts and icons.** Put static TTF files in `sharedUI/src/commonMain/composeResources/font`, vector drawables in
   `composeResources/drawable` and licences in `composeResources/files/licenses`. See the
   [third-party notices](THIRD_PARTY_NOTICES.md) for the bundled assets.
 
@@ -389,11 +347,11 @@ Typed detekt needs the Android app's release compilation even in `fastCheck`.
 **Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
 Neither `check` nor `fastCheck` runs Lint.
 
-- detekt runs its default rules plus the Compose rules, from `config/detekt/detekt.yml`. That file lists only where the
-  project differs: `FunctionNaming` skips `@Composable` functions, which are named in PascalCase; Material 2 is
-  refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and `@Database` classes,
-  `logicTesting` and the test source sets the file lists; and a `CompositionLocal` must be on the file's allowlist.
-  Existing detekt findings are recorded per module and source set in `<module>/detekt-baseline-*.xml`.
+- detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
+  project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
+  `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
+  file's allowlist; and the file switches off rules the project doesn't follow. Existing detekt findings are recorded
+  per module and source set in `<module>/detekt-baseline-*.xml`.
 - Copy-paste detection (CPD) runs from the shared conventions as part of `check` and `fastCheck`, with per-module
   baselines in `<module>/config/cpd/baseline.txt`.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
@@ -474,8 +432,10 @@ Canary, nightly and release use `package-apps.yml` for APKs, desktop installers 
 run attempt that the commit is at or ahead of the channel tag, so a retry can't roll back a later build. Release notes
 are generated with git-cliff from `cliff.toml`.
 
-When updating the shared workflows or actions from `dev-marzahn/conventions`, check the `uses:` pins across
-`.github/workflows/`.
+When updating the shared workflows or actions from `dev-marzahn/conventions`, keep the `uses:` tags across
+`.github/workflows/` in sync.
 
-The `build` job in `build.yml` is the required check on `main`. Every third-party action is pinned to a full commit
-SHA; Renovate proposes dependency and action updates via `renovate.json`.
+The `build` job in `build.yml` is the required check on `main`. Third-party actions in `.github/` are pinned to full
+commit SHAs; the shared workflows and actions from `dev-marzahn/conventions` (in `.github/workflows/`) and the Elizabeth
+Design fetch (`build-logic/elizabeth.version`) are pinned to release tags whose repos lock them against moving. Renovate
+proposes dependency and action updates via `renovate.json`.
