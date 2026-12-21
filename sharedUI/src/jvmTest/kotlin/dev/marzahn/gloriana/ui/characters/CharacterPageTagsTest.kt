@@ -40,9 +40,9 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
+import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
 import dev.marzahn.gloriana.ui.folders.MoveToFolderPicker
-import dev.marzahn.gloriana.ui.folders.createAndMoveItem
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -212,9 +212,9 @@ class CharacterPageTagsTest {
 
       val controllerScope = CoroutineScope(coroutineContext + SupervisorJob())
       try {
-        val controller = LibraryFolderController(LibraryItemKind.Character, folders, messages, controllerScope)
+        val mover = ItemFolderMover(LibraryItemKind.Character, folders, messages, controllerScope)
         var done = false
-        controller.createAndMoveItem(charId, "Ada", "Heroes") { done = true }
+        mover.createAndMoveItem(charId, "Ada", "Heroes") { done = true }
         val shown = messages.messages.first()
         assertEquals(true, done)
         assertEquals(getString(Res.string.move_to_folder_moved, "Ada", "Heroes"), shown.text)

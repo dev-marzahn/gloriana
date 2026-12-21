@@ -27,7 +27,6 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.open
 import dev.marzahn.gloriana.ui.resources.preset_imported
 import dev.marzahn.gloriana.ui.resources.preset_not_imported
-import dev.marzahn.gloriana.ui.resources.samplers_copied
 import dev.marzahn.gloriana.ui.state.updateAndClaim
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +37,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -166,20 +164,13 @@ class PresetImports(
     val difference = offer.difference ?: return
     mutableState.updateOffer { it.copy(copying = true) }
     scope.launch {
+      val connectionName = offer.picked.name
       val result = offers.copy(difference.connectionId, difference.changes)
-      val failure = when (result) {
-        SamplersUpdateResult.Updated, SamplersUpdateResult.Unchanged -> null
-        SamplersUpdateResult.StorageFull -> CopyFailure.Storage
-        SamplersUpdateResult.Gone -> CopyFailure.ConnectionDeleted
-        SamplersUpdateResult.Unreadable, SamplersUpdateResult.Failed, is SamplersUpdateResult.Refused ->
-          CopyFailure.Other
-      }
       mutableState.update { it.copy(offer = null) }
       if (result == SamplersUpdateResult.Updated) {
-        val count = difference.changes.size
-        messages.show(AppMessage(getPluralString(Res.plurals.samplers_copied, count, count, offer.picked.name)))
+        messages.showSamplersCopied(difference.changes.size, connectionName)
       }
-      val copyFailed = failure?.let { CopyFailed.OnConnection(it, offer.picked.name) }
+      val copyFailed = result.copyFailure?.let { CopyFailed.OnConnection(it, connectionName) }
       opened(offer.presetId, offer.presetName, offer.notes(copyFailed))
     }
   }

@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.ui.components.LineTone
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.importing.ImportResultRow
 import dev.marzahn.gloriana.ui.importing.ImportResultSegment
+import dev.marzahn.gloriana.ui.importing.groupedImportRows
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.bulk_choose_another_folder
 import dev.marzahn.gloriana.ui.resources.bulk_choose_another_zip
@@ -314,7 +315,12 @@ internal fun bulkRowsFor(
   report: BulkImportReport,
   samplersDroppedNoConnectionIds: Set<Uuid>,
 ): List<ImportResultRow> = when (segment) {
-  ImportResultSegment.Imported -> groupedBulkRows(report.imported, { it.kind }) { index, item ->
+  ImportResultSegment.Imported -> groupedImportRows(
+    report.imported,
+    BulkItemKind.entries,
+    { it.kind },
+    BulkItemKind::label,
+  ) { index, item ->
     ImportResultRow.Item(
       key = "imported-${item.kind.name}-$index",
       icon = item.kind.icon,
@@ -322,7 +328,12 @@ internal fun bulkRowsFor(
       line = bulkImportedLine(item, samplersDroppedNoConnectionIds)?.let { RowLine.Plain(it) },
     )
   }
-  ImportResultSegment.Skipped -> groupedBulkRows(report.skipped, { it.kind }) { index, item ->
+  ImportResultSegment.Skipped -> groupedImportRows(
+    report.skipped,
+    BulkItemKind.entries,
+    { it.kind },
+    BulkItemKind::label,
+  ) { index, item ->
     ImportResultRow.Item(
       key = "skipped-${item.kind.name}-$index",
       icon = item.kind.icon,
@@ -330,7 +341,12 @@ internal fun bulkRowsFor(
       line = RowLine.Explanation(bulkSkippedLine(item)),
     )
   }
-  ImportResultSegment.Failed -> groupedBulkRows(report.failed, { it.kind ?: BulkItemKind.Other }) { index, item ->
+  ImportResultSegment.Failed -> groupedImportRows(
+    report.failed,
+    BulkItemKind.entries,
+    { it.kind ?: BulkItemKind.Other },
+    BulkItemKind::label,
+  ) { index, item ->
     val kind = item.kind ?: BulkItemKind.Other
     ImportResultRow.Item(
       key = "failed-${kind.name}-$index",
@@ -338,23 +354,5 @@ internal fun bulkRowsFor(
       title = item.name,
       line = RowLine.Explanation(bulkFailedLine(item), LineTone.Danger),
     )
-  }
-}
-
-@Composable
-private fun <T> groupedBulkRows(
-  items: List<T>,
-  kindOf: (T) -> BulkItemKind,
-  rowOf: @Composable (Int, T) -> ImportResultRow,
-): List<ImportResultRow> {
-  val byKind = items.withIndex().groupBy { kindOf(it.value) }
-  return buildList {
-    for (kind in BulkItemKind.entries) {
-      val group = byKind[kind] ?: continue
-      add(ImportResultRow.Header("group-${kind.name}", stringResource(kind.label), group.size))
-      for ((index, item) in group) {
-        add(rowOf(index, item))
-      }
-    }
   }
 }
