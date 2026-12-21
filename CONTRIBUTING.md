@@ -23,11 +23,16 @@ first number is EPOCH × 100 + MAJOR, then MINOR and PATCH, so epoch 1, major 0,
 version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. Tag the release `v<version>`.
 The [release workflow](#ci) checks the tag against `gloriana.version`.
 
-Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Each APK's version code is the version code
-times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3), so every ABI of one release can be
-published side by side and a device gets its best match: `100.1.0` gives 10001001, 10001002 and 10001003. The version
-is read only through `appVersion` in `build-logic`; `AppVersion` and `Abi` there turn it into the version codes,
-refuse a version whose codes would pass Google Play's limit, and are tested there.
+Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`), configured in `androidApp/build.gradle.kts`.
+Each APK's version code is the version code times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3),
+so every ABI of one release can be published side by side and a device gets its best match: `100.1.0` gives 10001001,
+10001002 and 10001003. The version is read only through `appVersion` in `build-logic`; `AppVersion` and `Abi` there turn
+it into the version codes, refuse a version whose codes would pass Google Play's limit, and are tested there.
+
+Android release signing comes from the shared `conventions.android-app` plugin via four environment variables
+(`ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). A relative
+`ANDROID_KEYSTORE_FILE` resolves against `androidApp/`. With none of those variables set, `:androidApp:assembleRelease`
+builds unsigned APKs.
 
 For rolling prereleases, `-Pgloriana.versionLabel=100.2.0+12.fa9720c` sets only the APK's `versionName`: 12 commits
 since `v100.2.0`, at `fa9720c`. Android version codes and the desktop package version use `gloriana.version`.
@@ -67,9 +72,10 @@ Where the JanitorAI import fixtures come from is in
 
 ## Build
 
-Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multiplatform, Android and JVM builds,
-detekt, copy-paste detection (CPD), Android Lint and test tiers. Keep Gloriana-specific settings in the `gloriana.*`
-plugins in `build-logic`: `gloriana.android-app` (release signing, ABI splits and device-test timeout/watchdog),
+Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multiplatform, Android (including
+[release signing](#releases)) and JVM builds, detekt, copy-paste detection (CPD), Android Lint and test tiers. Keep
+Gloriana-specific settings in the `gloriana.*` plugins in `build-logic`: `gloriana.android-app` (AndroidX Test
+Orchestrator, device-test timeout/watchdog, and stripping APK dependency and release VCS metadata),
 `gloriana.device-tests` (library device-test timeout, failure reporting and stall watchdog), `gloriana.compose`,
 `gloriana.koin`, `gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned
 JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
@@ -468,7 +474,8 @@ Canary, nightly and release use `package-apps.yml` for APKs, desktop installers 
 run attempt that the commit is at or ahead of the channel tag, so a retry can't roll back a later build. Release notes
 are generated with git-cliff from `cliff.toml`.
 
-When updating the shared workflows from `dev-marzahn/conventions`, check the `uses:` pins in all four workflows.
+When updating the shared workflows or actions from `dev-marzahn/conventions`, check the `uses:` pins across
+`.github/workflows/`.
 
 The `build` job in `build.yml` is the required check on `main`. Every third-party action is pinned to a full commit
 SHA; Renovate proposes dependency and action updates via `renovate.json`.
