@@ -125,7 +125,7 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
       val channel = storeIo { FileChannel.open(file, StandardOpenOption.READ) }
       var archive: ZipArchive? = null
       try {
-        val byteSource = ChannelSeekableSource(channel, storeIo { channel.size() })
+        val byteSource = StoreIoSeekableSource(FileChannelByteSource(channel, storeIo { channel.size() }))
         archive = ZipArchive(byteSource)
         return archive
       } finally {
@@ -302,14 +302,11 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
   }
 }
 
-private class ChannelSeekableSource(
-  private val channel: FileChannel,
-  override val size: Long,
-) : SeekableByteSource {
+private class StoreIoSeekableSource(
+  private val source: SeekableByteSource,
+) : SeekableByteSource by source {
   override fun readAt(position: Long, into: ByteArray, offset: Int, length: Int): Int =
-    storeIo { channel.read(ByteBuffer.wrap(into, offset, length), position) }
-
-  override fun close() = channel.close()
+    storeIo { source.readAt(position, into, offset, length) }
 }
 
 private inline fun checkZip(condition: Boolean, message: () -> String) {
@@ -329,11 +326,8 @@ private class SeekableSliceInputStream(
   private val source: SeekableByteSource,
   private val start: Long,
   private val length: Long,
-) : InputStream() {
+) : ChunkedInputStream() {
   private var offset = 0L
-  private val single = ByteArray(1)
-
-  override fun read(): Int = if (read(single, 0, 1) == -1) -1 else single[0].toUByte().toInt()
 
   override fun read(b: ByteArray, off: Int, len: Int): Int {
     if (offset >= length) return -1
@@ -382,14 +376,11 @@ private class VerifiedContentInputStream(
   private val content: InputStream,
   private val expectedSize: Long,
   private val expectedCrc: Long,
-) : InputStream() {
+) : ChunkedInputStream() {
   private val crc = CRC32()
-  private val single = ByteArray(1)
   private var bytesRead = 0L
   private var verified = false
   private var overflowed = false
-
-  override fun read(): Int = if (read(single, 0, 1) == -1) -1 else single[0].toUByte().toInt()
 
   override fun read(b: ByteArray, off: Int, len: Int): Int {
     val remaining = expectedSize - bytesRead

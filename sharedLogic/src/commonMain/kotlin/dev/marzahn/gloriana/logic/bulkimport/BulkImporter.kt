@@ -50,45 +50,35 @@ class BulkImporter internal constructor(
   }
 
   private fun openSource(source: BulkImportSource): OpenedSource = when (source) {
-    is BulkImportSource.Folder -> openFolder(source.folder)
-    is BulkImportSource.SillyTavernDataFolder -> openSillyTavernFolder(source.folder)
+    is BulkImportSource.Folder -> openFolder(source.folder) { entries, unreadableSubfolders ->
+      OpenedSource.Generic(FolderSourceEntries(entries), unreadableSubfolders)
+    }
+    is BulkImportSource.SillyTavernDataFolder -> openFolder(source.folder) { _, _ ->
+      OpenedSource.Failed(BulkImportProblem.NotASillyTavernDataFolder)
+    }
     is BulkImportSource.Zip -> when (val opened = zipOpener.open(source.file)) {
       is BulkZipOpenResult.Failed -> OpenedSource.Failed(opened.problem)
       is BulkZipOpenResult.Opened -> OpenedSource.Generic(opened.entries, emptyList())
     }
   }
 
-  private fun openFolder(folder: PickedFolder): OpenedSource =
-    when (val listed = folder.listFiles()) {
-      ListedFolder.Unavailable -> OpenedSource.Failed(BulkImportProblem.CantBeOpened)
-      is ListedFolder.Listed -> if (listed.files.isEmpty() && listed.unreadableSubfolders.isEmpty()) {
-        OpenedSource.Failed(BulkImportProblem.Empty)
+  private fun openFolder(
+    folder: PickedFolder,
+    whenNotSillyTavern: (List<BulkSourceEntry>, List<String>) -> OpenedSource,
+  ): OpenedSource = when (val listed = folder.listFiles()) {
+    ListedFolder.Unavailable -> OpenedSource.Failed(BulkImportProblem.CantBeOpened)
+    is ListedFolder.Listed -> if (listed.files.isEmpty() && listed.unreadableSubfolders.isEmpty()) {
+      OpenedSource.Failed(BulkImportProblem.Empty)
+    } else {
+      val entries = listed.files.map { BulkSourceEntry(it.relativePath, it.file) }
+      val layout = detectSillyTavernLayout(entries)
+      if (layout != null) {
+        OpenedSource.SillyTavern(layout, listed.unreadableSubfolders)
       } else {
-        val entries = listed.files.map { BulkSourceEntry(it.relativePath, it.file) }
-        val layout = detectSillyTavernLayout(entries)
-        if (layout != null) {
-          OpenedSource.SillyTavern(layout, listed.unreadableSubfolders)
-        } else {
-          OpenedSource.Generic(FolderSourceEntries(entries), listed.unreadableSubfolders)
-        }
+        whenNotSillyTavern(entries, listed.unreadableSubfolders)
       }
     }
-
-  private fun openSillyTavernFolder(folder: PickedFolder): OpenedSource =
-    when (val listed = folder.listFiles()) {
-      ListedFolder.Unavailable -> OpenedSource.Failed(BulkImportProblem.CantBeOpened)
-      is ListedFolder.Listed -> if (listed.files.isEmpty() && listed.unreadableSubfolders.isEmpty()) {
-        OpenedSource.Failed(BulkImportProblem.Empty)
-      } else {
-        val entries = listed.files.map { BulkSourceEntry(it.relativePath, it.file) }
-        val layout = detectSillyTavernLayout(entries)
-        if (layout != null) {
-          OpenedSource.SillyTavern(layout, listed.unreadableSubfolders)
-        } else {
-          OpenedSource.Failed(BulkImportProblem.NotASillyTavernDataFolder)
-        }
-      }
-    }
+  }
 
   private suspend fun runPipeline(
     source: BulkImportSource,

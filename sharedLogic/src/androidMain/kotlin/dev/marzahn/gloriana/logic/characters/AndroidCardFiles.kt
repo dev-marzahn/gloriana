@@ -16,16 +16,14 @@ import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
+import dev.marzahn.gloriana.logic.files.FileChannelByteSource
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
-import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.files.toExportFailure
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 
 class AndroidPickedFile(private val resolver: ContentResolver, private val uri: Uri) : SeekablePickedFile {
   override val name: String by lazy { displayName() ?: uri.lastPathSegment.orEmpty() }
@@ -60,7 +58,8 @@ class AndroidPickedFile(private val resolver: ContentResolver, private val uri: 
       OpenedSeekableFile.Unsupported
     } else {
       val stream = FileInputStream(descriptor.fileDescriptor)
-      OpenedSeekableFile.Opened(AndroidSeekableByteSource(descriptor, stream, stream.channel, statSize))
+      val source = FileChannelByteSource(stream.channel, statSize) { closeQuietly(stream, descriptor) }
+      OpenedSeekableFile.Opened(source)
     }
   }
 
@@ -75,18 +74,6 @@ class AndroidPickedFile(private val resolver: ContentResolver, private val uri: 
       if (cursor.moveToFirst()) cursor.getString(0) else null
     }
   }.getOrNull()
-}
-
-private class AndroidSeekableByteSource(
-  private val descriptor: ParcelFileDescriptor,
-  private val stream: FileInputStream,
-  private val channel: FileChannel,
-  override val size: Long,
-) : SeekableByteSource {
-  override fun readAt(position: Long, into: ByteArray, offset: Int, length: Int): Int =
-    channel.read(ByteBuffer.wrap(into, offset, length), position)
-
-  override fun close() = closeQuietly(stream, descriptor)
 }
 
 private fun closeQuietly(stream: FileInputStream, descriptor: ParcelFileDescriptor) {

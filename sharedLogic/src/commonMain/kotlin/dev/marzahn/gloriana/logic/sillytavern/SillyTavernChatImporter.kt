@@ -16,9 +16,6 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.NewChatDefaults
 import dev.marzahn.gloriana.logic.chat.chatFingerprint
 import dev.marzahn.gloriana.logic.files.stripFileExtension
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 internal suspend fun importChats(state: SillyTavernRunState) {
@@ -38,13 +35,7 @@ private suspend fun readAndImportChat(
 ) {
   val path = chatEntry.entry.relativePath
   val title = stripFileExtension(path.substringAfterLast('/'))
-  val text = when (val read = withContext(Dispatchers.IO) { SillyTavernTextFiles.read(chatEntry.entry.file) }) {
-    is SillyTavernTextRead.Read -> read.text
-    is SillyTavernTextRead.Failed -> {
-      state.fail(path, BulkItemKind.Chat, read.reason)
-      return
-    }
-  }
+  val text = state.readTextOrFail(chatEntry.entry, BulkItemKind.Chat) ?: return
   when (val result = SillyTavernChatReader.read(text)) {
     SillyTavernChatRead.GroupChat ->
       state.tracker.recordSkipped(path, title, BulkItemKind.Chat, BulkSkipReason.GroupChat())
