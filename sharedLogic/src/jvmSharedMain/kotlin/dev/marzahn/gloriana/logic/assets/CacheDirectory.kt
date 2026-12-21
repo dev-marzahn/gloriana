@@ -7,4 +7,6 @@ fun interface CacheDirectory {
   fun path(): Path
 
   fun allocatableBytes(directory: Path): Long = Files.getFileStore(directory).usableSpace
+
+  fun reclaimClearableCache(directory: Path, neededBytes: Long) = Unit
 }
