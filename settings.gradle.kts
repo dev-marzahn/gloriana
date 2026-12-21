@@ -5,8 +5,13 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 pluginManagement {
   includeBuild("build-logic")
   repositories {
-    maven("https://jitpack.io") {
-      content { includeGroup("com.github.dev-marzahn.conventions") }
+    exclusiveContent {
+      forRepository {
+        maven("https://jitpack.io")
+      }
+      filter {
+        includeGroup("com.github.dev-marzahn.conventions")
+      }
     }
     google {
       mavenContent {
@@ -38,8 +43,13 @@ dependencyResolutionManagement {
       }
     }
     mavenCentral()
-    maven("https://jitpack.io") {
-      content { includeGroup("com.github.dev-marzahn.conventions") }
+    exclusiveContent {
+      forRepository {
+        maven("https://jitpack.io")
+      }
+      filter {
+        includeGroup("com.github.dev-marzahn.conventions")
+      }
     }
   }
   versionCatalogs {
