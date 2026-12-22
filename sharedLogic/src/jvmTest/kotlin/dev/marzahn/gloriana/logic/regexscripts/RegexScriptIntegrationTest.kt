@@ -396,6 +396,36 @@ class RegexScriptIntegrationTest {
     }
   }
 
+  @Test
+  fun aFailedSummarisationScriptIsLoggedInFixedWordsAndShownInFull(@TempDir dir: Path) = runBlocking {
+    val script = RegexScript(
+      id = UuidV7IdFactory.newId(),
+      scriptName = "marker-name",
+      findRegex = "/(marker-pattern/g",
+      replaceString = "",
+      summarisationOnly = true,
+    )
+
+    ChatLibrary(dir).use { chats ->
+      val repo = regexRepo(chats, UpdatedAtClock())
+      val set = RegexSet(UuidV7IdFactory.newId(), "Broken", listOf(script))
+      repo.save(set)
+      val chat = chats.started(chats.newChat(chats.character()))
+      assertTrue(repo.attachToChat(chat.id, set.id))
+      val entries = mutableListOf<String>()
+      val log = ProblemLog { message, cause -> entries += "$message\n${cause.stackTraceToString()}" }
+      val transform = SummarisationRegexTransform(ChatRegexScripts(repo), generousEngine, macroContexts(chats), log)
+
+      val shown = transform.transform("We log every watch.", chat.id).failedRegexScripts.single()
+
+      assertEquals("marker-name", shown.scriptName)
+      assertTrue(shown.message.startsWith("marker-name: SyntaxError"), shown.message)
+      val entry = entries.single()
+      assertTrue(entry.startsWith("A summarisation regex script failed: Invalid regular expression\n"), entry)
+      assertFalse("marker-" in entry || "SyntaxError" in entry, entry)
+    }
+  }
+
   private suspend fun captureSummarySections(
     chats: ChatLibrary,
     connections: ConnectionLibrary,

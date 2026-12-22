@@ -1,18 +1,17 @@
 package dev.marzahn.gloriana.logic.app
 
-private const val CAUSES_KEPT = 8
+import java.util.Collections
+import java.util.IdentityHashMap
 
-internal actual fun Throwable.withoutMessages(): Throwable = withoutMessages(CAUSES_KEPT)
+internal actual fun Throwable.withoutMessages(): MessagelessFailure =
+  withoutMessages(copied = Collections.newSetFromMap(IdentityHashMap()))
 
-private fun Throwable.withoutMessages(causesLeft: Int): MessagelessFailure =
-  MessagelessFailure(this, cause?.takeIf { causesLeft > 0 }?.withoutMessages(causesLeft - 1))
-
-private class MessagelessFailure(failure: Throwable, cause: Throwable?) : Exception(null, cause) {
-  private val type = failure.javaClass.name
-
-  init {
-    stackTrace = failure.stackTrace
+private fun Throwable.withoutMessages(copied: MutableSet<Throwable>): MessagelessFailure {
+  copied += this
+  val messageless = MessagelessFailure(javaClass.name, cause?.takeIf { it !in copied }?.withoutMessages(copied))
+  messageless.stackTrace = stackTrace
+  for (failure in suppressedExceptions) {
+    if (failure !in copied) messageless.addSuppressed(failure.withoutMessages(copied))
   }
-
-  override fun toString(): String = type
+  return messageless
 }

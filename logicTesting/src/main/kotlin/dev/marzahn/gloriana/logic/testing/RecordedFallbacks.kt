@@ -11,9 +11,9 @@ import kotlinx.coroutines.flow.update
 class RecordedFallbacks: AutoCloseable {
   private val recorded = MutableStateFlow<List<String>>(emptyList())
 
-  private val replacedLog = FallbackLog.replaceLog { message, cause ->
-    recorded.update { it + "$message\n${cause.stackTraceToString()}" }
-  }
+  private val replacedLog = FallbackLog.replaceLog(
+    ProblemLog { message, cause -> recorded.update { it + "$message\n${cause.stackTraceToString()}" } },
+  )
 
   val entries: List<String> get() = recorded.value
 

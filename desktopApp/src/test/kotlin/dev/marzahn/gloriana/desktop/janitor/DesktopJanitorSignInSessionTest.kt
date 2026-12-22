@@ -370,7 +370,7 @@ class DesktopJanitorSignInSessionTest {
     val problems = mutableListOf<String>()
     val runner = DesktopJanitorSignInProcessRunner(
       processes = DesktopJanitorSignInProcesses(),
-      problemLog = { _, cause -> problems += cause.stackTraceToString() },
+      problemLog = ProblemLog { message, cause -> problems += "$message\n${cause.stackTraceToString()}" },
       commandBuilder = { _, _ -> fakeHelperCommand("failure") },
     )
 
@@ -380,6 +380,7 @@ class DesktopJanitorSignInSessionTest {
 
     assertEquals(JanitorSignInResult.Failed(JanitorFailure.Offline), result)
     assertContains(problems.single(), "java.lang.UnsatisfiedLinkError")
+    assertContains(problems.single(), "at ${FakeDesktopJanitorSignInHelper::class.java.name}.main(")
     assertFalse(SYNTHETIC_TOKEN in problems.single())
   }
 

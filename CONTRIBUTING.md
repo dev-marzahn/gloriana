@@ -26,8 +26,9 @@ The [release workflow](#ci) checks the tag against `gloriana.version`.
 Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`), configured in `androidApp/build.gradle.kts`.
 Each APK's version code is the version code times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3),
 so every ABI of one release can be published side by side and a device gets its best match: `100.1.0` gives 10001001,
-10001002 and 10001003. The version is read only through `appVersion` in `build-logic`; `AppVersion` and `Abi` there turn
-it into the version codes, refuse a version whose codes would pass Google Play's limit, and are tested there.
+10001002 and 10001003. Gradle builds read the version only through `appVersion` in `build-logic`; `AppVersion` and `Abi`
+there turn it into the version codes, refuse a version whose codes would pass Google Play's limit, and are tested there.
+The workflows read it with `.github/scripts/read-version.sh`.
 
 Android release signing comes from the shared `conventions.android-app` plugin via four environment variables
 (`ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). A relative
@@ -41,7 +42,8 @@ version, so links survive an update. Stable releases keep versioned names.
 
 ## Modules
 
-Each module's code lives under its own package root, so a test can tell the modules apart by package.
+Each module's code lives under its own package root, so a test can tell the modules apart by package. `logicTesting`'s
+root sits inside `sharedLogic`'s, and the generated `ElizabethTokens.kt` in `sharedUI` keeps `dev.marzahn.elizabeth`.
 
 - `sharedLogic` (`dev.marzahn.gloriana.logic`): the domain and everything below it (storage, networking), with no
   Compose. One package per feature, each holding its domain types, use cases and storage. A feature's Room entities
@@ -52,7 +54,8 @@ Each module's code lives under its own package root, so a test can tell the modu
   the look, `components` the shared composables and `navigation` the app shell.
 - `androidApp` (`dev.marzahn.gloriana.android`) and `desktopApp` (`dev.marzahn.gloriana.desktop`): each platform's
   entry point and its implementations of the platform seams (plain interfaces in common code), bound in that
-  platform's Koin module.
+  platform's Koin module. Other platform differences are `expect`/`actual` declarations in `sharedLogic` and
+  `sharedUI`.
 - `logicTesting` (`dev.marzahn.gloriana.logic.testing`): test helpers shared by the other modules' tests, and the
   heavy-tier annotations (see [Test tiers](#test-tiers)).
 - `stubHost` (`dev.marzahn.gloriana.stubhost`): a test host for AI provider requests, used by tests and QA. Never part
@@ -76,13 +79,13 @@ Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multip
 [release signing](#releases)) and JVM builds, detekt, copy-paste detection (CPD), Android Lint and test tiers. Keep
 Gloriana-specific settings in the `gloriana.*` plugins in `build-logic`: `gloriana.android-app` (AndroidX Test
 Orchestrator, device-test timeout/watchdog, and stripping APK dependency and release VCS metadata),
-`gloriana.device-tests` (library device-test timeout, failure reporting and stall watchdog), `gloriana.compose`,
+`gloriana.device-tests` (library device-test timeout, failure reporting and watchdog), `gloriana.compose`,
 `gloriana.koin`, `gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned
 JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
 `~/.gradle/gloriana-jbr/` on first configuration so fresh checkouts build with the configuration cache on),
 `gloriana.detekt` (adds the project's own rules from `detektRules`), `gloriana.no-http-logging` (see
 [Logs, keys and chats](#logs-keys-and-chats)), `gloriana.benchmark` (kotlinx-benchmark, for `sharedLogic`) and
-`gloriana.test-jvm` (caps parallel test forks using `BUILD_SLOT_CPUS`).
+`gloriana.test-jvm` (sets the test heap and caps parallel test forks using `BUILD_SLOT_CPUS`).
 
 All targets compile to Java 17 bytecode. In common and Android code, use APIs available on Android 8 (API 26).
 A method can compile against the JDK but fail on an older phone. The shared `NewApi` rule in detekt flags calls
@@ -108,7 +111,8 @@ Debuggable-build hooks live in `logic.debug`: `DebugHooks` reads `debug/hooks.pr
 and is the one binding of `Faults` and `DebugSwitches`. A write with fault points takes `Faults` and passes
 `FaultPoint`s; a feature's switches are a `DebugSwitch` enum; both keys name their feature
 (`fault.characters.DeleteRowRemoved=kill`, `fault.keys.NewKeysetStaged=fail`, `characters.import.hold=on`,
-`assets.purge.now=on`, `keys.passphrase=on`).
+`assets.purge.now=on`, `keys.passphrase=on`). A hook that needs a value is a `DebugSetting` in the same file
+(`janitor.api.baseUrl=…`), and a one-shot hook is a `DebugSignal`: a file in `debug/`, deleted when it is read.
 
 ## Storage
 
@@ -118,7 +122,7 @@ driver in WAL mode. Each platform's Koin module binds the database its builder m
 reflection and the desktop release's ProGuard keeps it. For the database, `desktopApp/proguard-rules.pro` keeps only
 what the bundled driver's native code reaches by name: its native methods, and the `SQLiteException(String)`
 constructor it throws. `DatabaseOpenedAtStart` opens the database at start on the app-wide `ApplicationScope`
-(`logic.app`), and the start-up work launched on that scope waits for it. A failure there goes to the scope's
+(`logic.app`); start-up work that must follow it awaits its `opened`. A failure there goes to the scope's
 `onFailure`, which in the app is `stopApp`: on Android the default crash handler, on desktop the stack trace and exit
 code 1. The file is `library.db`:
 
@@ -128,6 +132,8 @@ code 1. The file is `library.db`:
   directory: `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows,
   `$XDG_DATA_HOME` (or `~/.local/share`) on Linux.
 
+Context logs are in a second Room database, `ContextLogDatabase` (`logic.contextlog`), in `logs.db` beside `library.db`.
+
 Files a row points to (avatars, a Character Card's assets) are in `assets/<first two hex digits>/<SHA-256>` beside
 `library.db`. `AssetStore` writes a file to `assets/staging` while hashing it, syncs it, and renames it into place only
 after the import has read the whole file, so a stored file is never partial and is never changed; rows hold the hash.
@@ -135,7 +141,7 @@ after the import has read the whole file, so a stored file is never partial and 
 Storage conventions:
 
 - **IDs and timestamps.** Use `IdFactory` for UUIDv7 ids and store them as 16-byte BLOBs. `PersonaDao` uses the
-  timestamp prefix for recency and the full id to break ties. For rows with `updatedAt`, use
+  timestamp prefix for recency and breaks ties by name, then by the full id. For rows with `updatedAt`, use
   `UpdatedAtClock.updatedAt(previous)` to take the larger of the current time and the previous value plus one.
   To record `deletedAt` too, read `now()` once and pass it to `updatedAt(previous, now)`.
 - **Transactions.** Group writes that must succeed together in one `immediateTransaction` on the writer connection.
@@ -144,13 +150,15 @@ Storage conventions:
   Include join rows, with their ids in column order. Recording the same key again updates its tombstone.
   Drop the corresponding tombstones when undoing a deletion.
 - **A feature's entities and DAOs stay in its package** (`dev.marzahn.gloriana.logic.<feature>`); other code sees its
-  repositories and domain types. Only the `@Database` class in `logic.storage` lists them, and each feature binds its
-  own DAOs in its own Koin module. `FeatureBoundaryTest` (Konsist) enforces it.
+  repositories and domain types. Outside the feature, only `GlorianaDatabase` in `logic.storage` lists them, and each
+  feature binds its own DAOs in its own Koin module. `FeatureBoundaryTest` (Konsist) enforces it.
 - **Every schema change is a migration with its test.** Bump `DATABASE_VERSION`, keep the exported schema in
   `sharedLogic/schemas`, add the migration to `migrations`, and test it with `MigrationHarness`: `createAt` the
   previous version and write rows, then `migrateToLatest` and read them back through the DAOs. Never
   `fallbackToDestructiveMigration`: without a migration Room refuses to open the database, and the file stays as it
-  was (`GlorianaDatabaseTest` checks this for a file from a newer version).
+  was (`GlorianaDatabaseTest` checks this for a file from a newer version). For `logs.db`, bump `CONTEXT_LOG_VERSION`,
+  add the migration in `buildContextLogDatabase` and test it with Room's `MigrationTestHelper`, as
+  `AddAuthorsMigrationTest` does; `MigrationHarness` opens `library.db` only.
 
 ## Strings
 
@@ -210,8 +218,8 @@ host the user set up for it. A log line can't be taken back once it is in a cras
 The `checkNoHttpLogging` task (part of `check`, from `gloriana.no-http-logging`) refuses Ktor's and OkHttp's HTTP
 loggers on each app's shipped runtime classpath, and `NoHttpLoggingTest` refuses their imports in production sources.
 `KeysAtRestTest` saves a Connection with a marker key and header value through `ConnectionRepository`, searches
-every file the app writes, with the database open, in UTF-8 and UTF-16, and the test's standard output and
-`java.util.logging` output for the markers, then deletes the Connection and checks that no ciphertext of it opens.
+every file the app writes, with the database open, in UTF-8 and UTF-16, and the test's standard output, standard error
+and `java.util.logging` output for the markers, then deletes the Connection and checks that no ciphertext of it opens.
 `KeysAtRestDeviceTest` does the same in the Android app's data directory and its logcat; it repeats the JVM test's
 small search helpers, since an Android test can't use the JVM test sources.
 
@@ -229,10 +237,11 @@ failure in the problem log (logcat on Android, standard error on desktop), so do
 An expected failure, such as text that doesn't parse or a host that can't be reached, is an answer: handle it by its
 exception type or with a parser that returns null, and record nothing.
 
-The entry holds the type and stack trace of the exception and its causes, but not their messages, which can quote chat
-text or a key. Where no helper fits, call `FallbackLog.record(cause)`, which strips the messages the same way.
-`ProblemLog.record` writes the exception it is given with its message and its causes' messages, so don't pass it one
-where any of them could quote either.
+The problem log writes only the types and stack traces of an exception, its causes and its suppressed exceptions. It
+leaves out their messages, which can quote chat text or a key, whether a helper makes the entry or you write it
+directly. Where no helper fits, call `FallbackLog.record(cause)`, or `ProblemLog.record(message, cause)` to give the
+entry its own text. That text is written as it is: put any detail the entry needs there in fixed words, as
+`RegexFailureReason.fixedWords` does, never an exception's message, chat text, a key or a custom header value.
 
 Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing else:
 
@@ -303,11 +312,12 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
 (the name aside; the model list also lets an empty model through), and store nothing.
 `Connection.asDraft()` is the form as saved.
 
-- `ConnectionDraft.check` (`logic.connection`) is the one check of what the save refuses, for the save and the probe:
-  its `Ready` result holds the normalised fields and the `SecretSources`, where each key or header value comes from
-  (typed, or a stored secret and its slot). Only the save turns sources into a `secretsPlan` for its target. Secret
-  values are opened in one place, `openSecrets`, from sources, mapping a locked, missing or unavailable vault to its
-  `ModelApiError`; `Connection.secretSources()` gives a saved Connection's.
+- `ConnectionDraft.check` (`logic.connection`) is the one check of a form, for the save and the probe: its `Ready`
+  result holds the normalised fields and the `SecretSources`, where each key or header value comes from (typed, or a
+  stored secret and its slot). The save also passes it a taken name to refuse, and refuses a stored secret that turns
+  out to be missing when it moves it to another slot. Only the save turns sources into a `secretsPlan` for its target.
+  A request's secret values are opened in one place, `openSecrets`, from sources, mapping a locked, missing or
+  unavailable vault to its `ModelApiError`; `Connection.secretSources()` gives a saved Connection's.
 - Each API format is one `FormatAdapter`: its path and model list target, its own headers, its key header, the
   request body (the Connection's custom body JSON merged over it with `mergedWith`) and the readers for a stream and a
   whole reply. A `StreamReader` keeps its own `ReplyState` and decides the final events, also when a stream ends early
@@ -316,7 +326,7 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
 - `Sampler`, `SamplerRange` and each `ApiFormat`'s `samplerRanges` (`logic.connection`) are the one sampler model:
   the save checks and `mergeSamplers` both use them. For supported samplers, a Connection value takes
   precedence over an in-range global value. The Preset sampler offer uses `sentValue` for this choice. Check the
-  final body too: `ChatCompletionsAdapter` merges custom JSON after `samplers.putInto`, so it can override the choice.
+  final body too: each adapter merges custom JSON after `samplers.putInto`, so it can override the choice.
 - `headerFaults` (`logic.connection`) is the one header rule: the save refuses what it finds, and `HostCalls` refuses
   it again before sending. The key itself must pass `firstUnsendableCharacter`. The HTTP client trims spaces and tabs
   around a header value, so the checks look at the trimmed value, the draft check stores keys and header values
@@ -328,8 +338,9 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
   connect and idle timeout, with no total timeout, and no redirect is followed. A request that isn't a chat reply (a
   model list) is built with `hostRequest` and sent through it too.
 - Every host body that becomes an error (`KeyRejected`, `RateLimited`, `HostError`) goes through `Scrubber` where the
-  error is made: `HostCalls` for a status, the `StreamReader` for an error in the stream, `ModelReplies` for an error
-  in a 200 body. A successful reply is never scrubbed, since a short key would cut into its JSON. The scrubber is
+  error is made: `HostCalls` for a status or a streaming request answered without an event stream, the `StreamReader`
+  for an error in the stream, `ModelReplies` for an error in a 200 body, `modelListOf` for a 200 body that isn't a
+  model list. A successful reply is never scrubbed, since a short key would cut into its JSON. The scrubber is
   built from the secrets the request carries: every value sent under a credential header (each format's key header,
   `api-key`, `x-goog-api-key`), the Connection's key or a custom header that replaces it, and the token after an
   `Authorization` scheme, also JSON-escaped and percent-encoded. Other custom header values are not searched for.
@@ -341,7 +352,8 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
   is private; OkHttp connects only to the addresses it returns. Android's network security config permits
   cleartext and trusts system CAs only, so this check is the rule. Desktop sets `java.net.useSystemProxies` in `main`
   before Koin starts, so `https` requests take the system proxy.
-- Tests run the adapters against the stub host in-process (`startStubHost`), never a mock engine.
+- In tests that send a request, run the adapters against the stub host in-process (`startStubHost`), never a mock
+  engine.
 
 ## Versions
 
@@ -401,8 +413,9 @@ half that budget, rounded up. `jvmJcefTest` uses one fork.
 
 To run the instrumented tests for `androidApp`, `sharedLogic` and `sharedUI`, connect an Android device or
 start an emulator, then run `./gradlew deviceTest` from the repo root. Each device test carries a 90-second
-`AndroidJUnitRunner` timeout (`timeout_msec=90000`), and `build-logic` adds a 10-minute stall watchdog that dumps
-device state and fails a hung device-test task, plus failure reporting in the build log.
+`AndroidJUnitRunner` timeout (`timeout_msec=90000`), and `build-logic` adds a watchdog that dumps device state and
+fails a device-test task still running after 10 minutes. For `sharedLogic` and `sharedUI`, it also reports the failed
+tests in the build log.
 
 The nightly and release workflows run the device tests on emulators. Both workflows fail before publication
 if a device test or heavy JVM test fails or Android Lint reports an error.
@@ -411,11 +424,12 @@ if a device test or heavy JVM test fails or Android Lint reports an error.
 
 JVM tests are split into two tiers:
 
-- **Fast tier** (unannotated tests): unit and in-process tests with no browser (JCEF), no Compose UI rendering, no
-  emulator, no Docker, no real network and no `xvfb`.
-- **Heavy tier**: end-to-end (live JCEF), Compose UI, screenshot and any other slow test.
+- **Fast tier** (unannotated tests): for unit and in-process tests. Keep out any test that needs a browser (JCEF),
+  Compose UI rendering, an emulator, Docker, a real network or `xvfb`.
+- **Heavy tier** (annotated tests): for end-to-end (live JCEF), Compose UI, screenshot and any other slow test.
 
-Mark a heavy test class or function with an annotation from `dev.marzahn.gloriana.logic.testing` naming its kind:
+No check enforces the split. Mark a heavy test class or function with an annotation from
+`dev.marzahn.gloriana.logic.testing` naming its kind:
 
 - `@HeavyE2e` for end-to-end and live-browser tests (live JCEF tests also carry `@Tag(JCEF_LIVE_TAG)` so they run in
   the isolated `jvmJcefTest` JVM).
