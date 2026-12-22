@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -63,7 +62,9 @@ class ChatSenderTest {
     assertIs<ChatPageState.Shown>(koin.get<ChatPageSource>().of(id).first { it is ChatPageState.Shown }).page
   }
 
-  private suspend fun settled() = withTimeout(WAIT_MILLIS) { job.children.toList().joinAll() }
+  private suspend fun settled() = withTimeout(WAIT_MILLIS) {
+    generateSequence { job.children.firstOrNull() }.forEach { it.join() }
+  }
 
   private fun typed(id: Uuid, text: String) = drafts.field(id).setTextAndPlaceCursorAtEnd(text)
 
