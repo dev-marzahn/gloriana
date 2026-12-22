@@ -8,8 +8,6 @@ import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevelFailure
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.NoteCard
-import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
@@ -126,11 +124,7 @@ internal fun JavaScriptLevelChoiceSheet(
           )
         }
       }
-      choice.failure?.let { failure ->
-        NoteCard(Modifier.padding(bottom = spacing.s16)) {
-          NoteLine(boldThenPlain(stringResource(failure.headline), stringResource(failure.detail)))
-        }
-      }
+      choice.failure?.let { ChoiceFailureNote(it.headline, it.detail) }
     },
   )
 }

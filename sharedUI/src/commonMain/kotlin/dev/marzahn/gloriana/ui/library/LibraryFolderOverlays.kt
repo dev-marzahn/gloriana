@@ -15,7 +15,6 @@ import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.folders.FilterByTagsPicker
 import dev.marzahn.gloriana.ui.folders.FolderDialog
-import dev.marzahn.gloriana.ui.folders.FolderDialogCallbacks
 import dev.marzahn.gloriana.ui.folders.FolderOverlays
 import dev.marzahn.gloriana.ui.folders.LibraryFilterController
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
@@ -72,8 +71,7 @@ internal val CharactersFolderCopy = LibraryFolderCopy(
 )
 
 internal class FolderOverlayCallbacks(
-  val onOpenDialog: (FolderDialog) -> Unit,
-  val onDismissDialog: () -> Unit,
+  val onDialogChange: (FolderDialog?) -> Unit,
   val onDismissTags: () -> Unit,
 )
 
@@ -120,17 +118,7 @@ internal fun CharactersLibrarySheets(
     )
   }
   if (previewing != null) CharacterPreviewOverlay(previewing, previewOf, onOpenPreview, onDismissPreview)
-  FolderOverlays(
-    folders = folders,
-    dialog = folderDialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = { folder ->
-        folders.clearError()
-        folderCallbacks.onOpenDialog(FolderDialog.New(parent = null, thenMoveFolder = folder))
-      },
-      onDismiss = folderCallbacks.onDismissDialog,
-    ),
-  )
+  FolderOverlays(folders, folderDialog, folderCallbacks.onDialogChange)
   if (tagsPickerOpen) {
     val tagsCount = shownState?.tagsResultCount ?: 0
     FilterByTagsPicker(

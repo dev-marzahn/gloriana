@@ -8,15 +8,14 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SamplersUpdateResult
 import dev.marzahn.gloriana.logic.presets.DifferenceResult
 import dev.marzahn.gloriana.logic.presets.SamplerOffer
-import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.presets.CopyFailed
 import dev.marzahn.gloriana.ui.presets.CopyFailure
 import dev.marzahn.gloriana.ui.presets.OfferChoice
 import dev.marzahn.gloriana.ui.presets.OfferChoiceReads
 import dev.marzahn.gloriana.ui.presets.OfferChoices
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.samplers_copied
+import dev.marzahn.gloriana.ui.presets.copyFailure
+import dev.marzahn.gloriana.ui.presets.showSamplersCopied
 import dev.marzahn.gloriana.ui.state.updateAndClaim
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getPluralString
 
 internal class BulkSamplerOfferQueue(
   connections: ConnectionRepository,
@@ -135,30 +133,17 @@ internal class BulkSamplerOfferQueue(
       ) to ClaimedCopy(current.generation, active, difference)
     } ?: return
     scope.launch {
+      val connectionName = claimed.offer.picked.name
       val result = offers.copy(claimed.difference.connectionId, claimed.difference.changes)
-      val failure = when (result) {
-        SamplersUpdateResult.Updated, SamplersUpdateResult.Unchanged -> null
-        SamplersUpdateResult.StorageFull -> CopyFailure.Storage
-        SamplersUpdateResult.Gone -> CopyFailure.ConnectionDeleted
-        SamplersUpdateResult.Unreadable, SamplersUpdateResult.Failed, is SamplersUpdateResult.Refused ->
-          CopyFailure.Other
-      }
       if (result == SamplersUpdateResult.Updated) {
-        val count = claimed.difference.changes.size
-        messages.show(
-          AppMessage(getPluralString(Res.plurals.samplers_copied, count, count, claimed.offer.picked.name)),
-        )
+        messages.showSamplersCopied(claimed.difference.changes.size, connectionName)
+      }
+      val copyError = result.copyFailure?.let { failure ->
+        BulkSamplerCopyError(claimed.offer.presetName, CopyFailed.OnConnection(failure, connectionName))
       }
       val shouldAdvance = snapshot.updateAndClaim { current ->
         if (current.generation != claimed.generation) return@updateAndClaim current to false
-        val nextErrors = if (failure != null) {
-          current.ui.copyErrors + BulkSamplerCopyError(
-            claimed.offer.presetName,
-            CopyFailed.OnConnection(failure, claimed.offer.picked.name),
-          )
-        } else {
-          current.ui.copyErrors
-        }
+        val nextErrors = current.ui.copyErrors + listOfNotNull(copyError)
         current.copy(
           ui = current.ui.copy(active = null, position = null, hasMoreAfterActive = false, copyErrors = nextErrors),
         ) to true

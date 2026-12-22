@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.DialogOnlyCancel
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -96,11 +97,7 @@ fun CreatePresetSheet(
         enabled = true,
       )
     }
-    if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
-      SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s16)) { buttonModifier ->
-        GlorianaButton(stringResource(Res.string.cancel), onDismiss, buttonModifier, kind = ButtonKind.Ghost)
-      }
-    }
+    DialogOnlyCancel(onDismiss)
   }
 }
 

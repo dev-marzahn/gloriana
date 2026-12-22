@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.ui.chats.PickerItem
+import dev.marzahn.gloriana.ui.chats.connectionPickerItems
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.OutlivesItsPage
@@ -125,7 +126,7 @@ abstract class ConnectionSettingsViewModel<
   private val following = reads.follow(key = Unit) {
     combine(
       adapter.observe(),
-      observeConnectionPickerItems(connections, connectionLookup),
+      connectionPickerItems(connections, connectionLookup),
       ::ConnectionSettingsRead,
     )
   }.onEach { read ->

@@ -1,16 +1,11 @@
 package dev.marzahn.gloriana.ui.settings
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.marzahn.gloriana.logic.settings.StartTab
 import dev.marzahn.gloriana.logic.settings.StartTabFailure
 import dev.marzahn.gloriana.logic.settings.Tab
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.NoteCard
-import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
-import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_home_20
@@ -29,7 +24,6 @@ import dev.marzahn.gloriana.ui.resources.start_tab_not_changed_storage
 import dev.marzahn.gloriana.ui.resources.start_tab_not_changed_storage_detail
 import dev.marzahn.gloriana.ui.resources.start_tab_row
 import dev.marzahn.gloriana.ui.resources.start_tab_row_description
-import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,6 +75,16 @@ internal fun StartTabRow(choice: StartTab, density: ListDensity, onOpen: () -> U
   )
 }
 
+private val StartTabChoiceCopy = SettingChoiceCopy<StartTab, StartTabFailure>(
+  title = Res.string.start_tab,
+  subtitle = Res.string.start_tab_choice_text,
+  options = StartTab.choices,
+  labelOf = { it.label },
+  lineOf = { it.line },
+  failureHeadline = { it.headline },
+  failureDetail = { it.detail },
+)
+
 @Composable
 internal fun StartTabChoiceSheet(
   current: StartTab,
@@ -88,24 +92,4 @@ internal fun StartTabChoiceSheet(
   onPick: (StartTab) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
-) {
-  val spacing = GlorianaTheme.spacing
-  SingleChoiceSheet(
-    title = stringResource(Res.string.start_tab),
-    subtitle = stringResource(Res.string.start_tab_choice_text),
-    options = StartTab.choices,
-    current = current,
-    labelOf = { stringResource(it.label) },
-    lineOf = { stringResource(it.line) },
-    onPick = onPick,
-    onDismiss = onDismiss,
-    modifier = modifier,
-    notice = choice.failure?.let { failure ->
-      {
-        NoteCard(Modifier.padding(bottom = spacing.s16)) {
-          NoteLine(boldThenPlain(stringResource(failure.headline), stringResource(failure.detail)))
-        }
-      }
-    },
-  )
-}
+) = SettingChoiceSheet(StartTabChoiceCopy, current, choice, onPick, onDismiss, modifier)
