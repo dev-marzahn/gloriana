@@ -62,7 +62,7 @@ class MessageWorkTest {
     val replies = library.koin.get<ReplyWriter>()
     assertIs<ReplyStartResult.Started>(replies.send(id, "Hi"))
     withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] is LiveReply.Failed } }
-    val chat = library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+    val chat = library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
     launch(Dispatchers.Main) { chat.ui.collect {} }
     withContext(Dispatchers.Main) { chat.show(id) }
     val opened = Opened(chat, id, library)
@@ -130,7 +130,7 @@ class MessageWorkTest {
         val other = library.startedChat()
         val drafts = library.koin.get<ChatDrafts>()
         val impersonations = library.koin.get<ImpersonationWriter>()
-        val chat = library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+        val chat = library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
         val opened = Opened(chat, first, library)
         val shownOnScreen = launch(Dispatchers.Main) { chat.ui.collect {} }
         withContext(Dispatchers.Main) {

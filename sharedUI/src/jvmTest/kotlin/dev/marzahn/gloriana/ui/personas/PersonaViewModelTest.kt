@@ -40,7 +40,7 @@ class PersonaViewModelTest {
   fun aNewPersonaOnceSavedShowsItsStoredPageAndNeverAnEmptyUnsavedOne() = LiveLibrary.use { library ->
     runBlocking {
       val route = PersonaRoute.New(Opening.fresh(UuidV7IdFactory))
-      val page = library.koin.get<PersonaViewModel>()
+      val page = library.viewModel<PersonaViewModel>()
       val seen = CopyOnWriteArrayList<PersonaPageState>()
       launch(Dispatchers.Main) { page.state.collect { seen += it } }
       page.show(route)
@@ -70,7 +70,7 @@ class PersonaViewModelTest {
         val secondFile = files.png("second.png", Color.BLUE)
         val wren = library.createdPersona("Wren")
         val assets = library.koin.get<AssetFiles>()
-        val page = library.koin.get<PersonaViewModel>()
+        val page = library.viewModel<PersonaViewModel>()
         val collector = launch(Dispatchers.Main) { page.state.collect {} }
         page.show(PersonaRoute.Saved(wren.id))
         withTimeout(WAIT_MILLIS) { page.state.first { it is PersonaPageState.Shown } }
@@ -133,7 +133,7 @@ class PersonaViewModelTest {
       runBlocking {
         val image = files.png("first.png", Color.GREEN)
         val route = PersonaRoute.New(Opening.fresh(UuidV7IdFactory))
-        val page = library.koin.get<PersonaViewModel>()
+        val page = library.viewModel<PersonaViewModel>()
         val collector = launch(Dispatchers.Main) { page.state.collect {} }
         page.show(route)
         val initial = withTimeout(WAIT_MILLIS) {

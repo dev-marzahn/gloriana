@@ -118,7 +118,7 @@ class SummaryViewModelTest {
   fun emptyChatShowsCountdownAndNoSnippets() = LiveLibrary.use { library ->
     runBlocking {
       val (_, chatId) = seedChat(library)
-      val vm = library.koin.get<SummaryViewModel>()
+      val vm = library.viewModel<SummaryViewModel>()
       vm.show(chatId)
       val page = vm.shownWhen { true }
 
@@ -134,7 +134,7 @@ class SummaryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedTwoLayerChat(library, host)
-        val vm = library.koin.get<SummaryViewModel>()
+        val vm = library.viewModel<SummaryViewModel>()
         vm.show(chatId)
         val initial = vm.shownWhen { it.layers.any { layer -> layer.layer == 1 } }
         val parent = initial.layers.first { it.layer == 1 }.snippets.first()
@@ -174,7 +174,7 @@ class SummaryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.koin.get<SummaryViewModel>()
+        val vm = library.viewModel<SummaryViewModel>()
         vm.show(chatId)
         val initial = vm.shownWhen { it.hasSnippets }
         val snippetId = initial.layers.single().snippets.single().id
@@ -200,7 +200,7 @@ class SummaryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.koin.get<SummaryViewModel>()
+        val vm = library.viewModel<SummaryViewModel>()
         vm.show(chatId)
         val snippetId = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single().id
 
@@ -230,7 +230,7 @@ class SummaryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.koin.get<SummaryViewModel>()
+        val vm = library.viewModel<SummaryViewModel>()
         vm.show(chatId)
         val snippetId = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single().id
 
@@ -267,7 +267,7 @@ class SummaryViewModelTest {
           settings.save(settings.current().copy(summaryConnection = ConnectionPick.Chosen(broken.id))),
         )
 
-        val vm = library.koin.get<SummaryViewModel>()
+        val vm = library.viewModel<SummaryViewModel>()
         vm.show(chatId)
         vm.shownWhen { it.layers.singleOrNull()?.snippets?.singleOrNull()?.edited == true }
 
@@ -293,7 +293,7 @@ class SummaryViewModelTest {
         val snippetId = library.koin.get<SnippetRepository>().summary(chatId).single().id
         library.koin.get<CharacterDeletes>().delete(characterId, ChatsOfDeletedCharacter.Keep)
 
-        val vm = library.koin.get<SummaryViewModel>()
+        val vm = library.viewModel<SummaryViewModel>()
         vm.show(chatId)
         val page = vm.shownWhen { it.readOnly && it.hasSnippets }
 
