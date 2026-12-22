@@ -41,11 +41,12 @@ import kotlin.uuid.Uuid
 
 class LibraryBrowseActions<Sort>(
   val header: LibraryHeaderActions<Sort> = LibraryHeaderActions(),
-  val onNewFolder: () -> Unit = {},
   val onSearchEverywhere: () -> Unit = {},
   val onRetrySearch: () -> Unit = {},
-  val onGoUpFolder: () -> Unit = {},
-)
+) {
+  val onNewFolder: () -> Unit get() = header.folders.onNewFolder
+  val onGoUpFolder: () -> Unit get() = header.folders.onGoUpFolder
+}
 
 class LibraryListSpec<Item : Any, Sort>(
   val kind: LibraryItemKind,
@@ -150,22 +151,10 @@ private fun <Sort> libraryBrowseActions(
     onOpenTags = onOpenTags,
     onToggleHasLorebook = filters.lorebookFilter?.let { it::toggle },
     onClearFilters = filters::clearFilters,
-    onOpenFolder = folders::open,
-    onRenameFolder = { folder ->
-      folders.clearError()
-      onOpenDialog(FolderDialog.Rename(folder))
-    },
-    onMoveFolder = { folder -> onOpenDialog(FolderDialog.MoveFolder(folder)) },
-    onDeleteFolder = folders::requestDelete,
-    onRetryDeleteFolder = folders::requestDelete,
+    folders = folderNavigationActions(folders, openFolder, onOpenDialog),
   ),
-  onNewFolder = {
-    folders.clearError()
-    onOpenDialog(FolderDialog.New(parent = openFolder))
-  },
   onSearchEverywhere = { folders.open(null) },
   onRetrySearch = onRetrySearch,
-  onGoUpFolder = { folders.goUp() },
 )
 
 fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
@@ -209,16 +198,16 @@ fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
 }
 
 private fun <Item : Any, Sort> LazyListScope.libraryBrowseFolders(context: LibraryListContext<Item, Sort>) {
-  val header = context.browseActions.header
+  val actions = context.browseActions.header.folders
   items(context.browse.folders, key = { "folder-${it.folder.id}" }) { folderRow ->
     FolderListRow(
       item = folderRow,
       kind = context.spec.kind,
       density = context.density,
-      onOpen = header.onOpenFolder,
-      onRename = header.onRenameFolder,
-      onMove = header.onMoveFolder,
-      onDelete = header.onDeleteFolder,
+      onOpen = actions.onOpenFolder,
+      onRename = actions.onRenameFolder,
+      onMove = actions.onMoveFolder,
+      onDelete = actions.onDeleteFolder,
       modifier = Modifier.listMotion(this),
     )
   }

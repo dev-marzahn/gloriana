@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,19 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,15 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
-import dev.marzahn.gloriana.ui.theme.LookShadow
-import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabled
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.fillFor
 import dev.marzahn.gloriana.ui.theme.interactionState
-import dev.marzahn.gloriana.ui.theme.lookShadow
 import dev.marzahn.gloriana.ui.theme.pick
-import dev.marzahn.gloriana.ui.theme.pressedCorners
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -93,12 +85,8 @@ private fun Modifier.pulledInBy(start: Dp, edge: LabelEdge): Modifier = when (ed
 }
 
 private class ButtonLook(
-  val container: Color,
+  val surface: ControlSurfaceSpec,
   val content: Color,
-  val corners: CornerBasedShape,
-  val pressedRadius: Dp,
-  val shadow: LookShadow? = null,
-  val border: Color? = null,
 )
 
 @Composable
@@ -107,30 +95,38 @@ private fun buttonLook(kind: ButtonKind, state: InteractionState): ButtonLook {
   val shapes = GlorianaTheme.shapes
   return when (kind) {
     ButtonKind.Primary -> ButtonLook(
-      container = state.pick(colors.accent, colors.accentHover),
+      surface = ControlSurfaceSpec(
+        corners = shapes.pill,
+        pressedRadius = shapes.pressed.pill,
+        container = state.pick(colors.accent, colors.accentHover),
+      ),
       content = colors.accentFg,
-      corners = shapes.pill,
-      pressedRadius = shapes.pressed.pill,
     )
     ButtonKind.Secondary -> ButtonLook(
-      container = state.pick(colors.raised, colors.fillFor(state)),
+      surface = ControlSurfaceSpec(
+        corners = shapes.control,
+        pressedRadius = shapes.pressed.control,
+        container = state.pick(colors.raised, colors.fillFor(state)),
+        shadow = GlorianaTheme.shadows.soft,
+        border = colors.borderStrong,
+      ),
       content = colors.text,
-      corners = shapes.control,
-      pressedRadius = shapes.pressed.control,
-      shadow = GlorianaTheme.shadows.soft,
-      border = colors.borderStrong,
     )
     ButtonKind.Ghost -> ButtonLook(
-      container = colors.fillFor(state),
+      surface = ControlSurfaceSpec(
+        corners = shapes.control,
+        pressedRadius = shapes.pressed.control,
+        container = colors.fillFor(state),
+      ),
       content = colors.textMuted,
-      corners = shapes.control,
-      pressedRadius = shapes.pressed.control,
     )
     ButtonKind.Danger -> ButtonLook(
-      container = state.pick(colors.danger, colors.dangerText),
+      surface = ControlSurfaceSpec(
+        corners = shapes.control,
+        pressedRadius = shapes.pressed.control,
+        container = state.pick(colors.danger, colors.dangerText),
+      ),
       content = colors.onDanger,
-      corners = shapes.control,
-      pressedRadius = shapes.pressed.control,
     )
   }
 }
@@ -154,15 +150,11 @@ fun GlorianaButton(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
-  val corners = interactionSource.pressedCorners(look.corners, look.pressedRadius)
-  val container by animateLookColor(look.container)
-  val shadow = if (enabled) look.shadow else null
-  val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
+  val surface = rememberControlSurface(interactionSource, look.surface, enabled)
   val metrics = buttonMetrics(size, chipEnded = kind == ButtonKind.Primary && icon != null)
   val padding = metrics.padding
   val frame = modifier.pulledInBy(metrics.start, labelEdge)
-  val face = Modifier
-    .then(if (shadow != null) Modifier.lookShadow(shadow, corners.clipShape) else Modifier)
+  val face = surface.shadowModifier
     .describingState(stateDescription)
     .speaking(spokenLabel)
     .heightIn(min = size.minHeight)
@@ -172,24 +164,24 @@ fun GlorianaButton(
   }
   if (targetPadding != null) {
     val target = frame.paddedTarget(interactionSource, targetPadding, enabled, takesFocus, onClick)
-    ControlFrame(interactionSource, corners.drawShape, target) {
-      ButtonFace(look, corners.clipShape, container, enabled, border, padding, face, content)
+    ControlFrame(interactionSource, surface.corners.drawShape, target) {
+      ButtonFace(look, surface, enabled, padding, face, content)
     }
   } else {
-    ControlFrame(interactionSource, corners.drawShape, frame) {
+    ControlFrame(interactionSource, surface.corners.drawShape, frame) {
       Button(
         onClick = onClick,
         modifier = face.unfocusableUnless(takesFocus),
         enabled = enabled,
-        shape = corners.clipShape,
+        shape = surface.corners.clipShape,
         colors = ButtonDefaults.buttonColors(
-          containerColor = container,
+          containerColor = surface.container,
           contentColor = look.content,
-          disabledContainerColor = look.container.disabled(),
+          disabledContainerColor = look.surface.container.disabled(),
           disabledContentColor = look.content.disabled(),
         ),
         elevation = null,
-        border = border,
+        border = surface.border,
         contentPadding = padding,
         interactionSource = interactionSource,
         content = content,
@@ -201,20 +193,18 @@ fun GlorianaButton(
 @Composable
 private fun ButtonFace(
   look: ButtonLook,
-  shape: Shape,
-  container: Color,
+  surface: ResolvedControlSurface,
   enabled: Boolean,
-  border: BorderStroke?,
   padding: PaddingValues,
   modifier: Modifier = Modifier,
   content: @Composable RowScope.() -> Unit,
 ) {
   Surface(
     modifier = modifier,
-    shape = shape,
-    color = if (enabled) container else look.container.disabled(),
+    shape = surface.corners.clipShape,
+    color = if (enabled) surface.container else look.surface.container.disabled(),
     contentColor = look.content.disabledUnless(enabled),
-    border = border,
+    border = surface.border,
   ) {
     Row(
       Modifier.padding(padding),

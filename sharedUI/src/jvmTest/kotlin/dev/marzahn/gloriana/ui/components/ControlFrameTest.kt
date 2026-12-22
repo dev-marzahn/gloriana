@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,6 +45,7 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.COLOR_TOLERANCE
 import dev.marzahn.gloriana.ui.testing.assertColorNear
 import dev.marzahn.gloriana.ui.testing.channelDistance
+import dev.marzahn.gloriana.ui.testing.contrastBetween
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.DisabledControlColors
 import dev.marzahn.gloriana.ui.theme.FocusRingCenterOffset
@@ -68,13 +68,6 @@ private const val INDICATOR_DESC = "Busy indicator"
 private const val FRAME_MILLIS = 16L
 private const val MID_EPSILON = 0.005f
 private const val MIN_INDICATOR_CONTRAST = 3f
-private const val WCAG_LUMINANCE_OFFSET = 0.05f
-
-private fun contrastRatio(a: Color, b: Color): Float {
-  val lighter = maxOf(a.luminance(), b.luminance())
-  val darker = minOf(a.luminance(), b.luminance())
-  return (lighter + WCAG_LUMINANCE_OFFSET) / (darker + WCAG_LUMINANCE_OFFSET)
-}
 
 private fun assertTranslucentBlend(container: Color, content: Color, actual: Color, label: String) {
   assertTrue(
@@ -569,7 +562,7 @@ class ControlFrameTest {
         assertColorNear(surface.container, containerPixel, "${surface.name} container")
         assertColorNear(surface.content, dotPixel, "${surface.name} busy dot")
         assertTrue(
-          contrastRatio(dotPixel, containerPixel) >= MIN_INDICATOR_CONTRAST,
+          contrastBetween(dotPixel, containerPixel) >= MIN_INDICATOR_CONTRAST,
           "${surface.name} busy dot should contrast against container: dot=$dotPixel container=$containerPixel",
         )
         val haloPixel = pixels.sampleRenderedHalo(

@@ -67,7 +67,7 @@ internal fun LazyGridScope.shownLibraryGrid(
       RetryNote(
         headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
         detail = Res.string.folder_delete_failed_detail,
-        onRetry = { actions.onRetryDeleteFolder(failed) },
+        onRetry = { actions.folders.onRetryDeleteFolder(failed) },
       )
     }
   }
@@ -125,10 +125,10 @@ private fun LazyGridScope.searchAndFilterHeader(
       rootLabel = stringResource(Res.string.folder_all_characters),
       path = state.folderPath,
       density = density,
-      onSelectFolder = actions.onOpenFolder,
-      onRenameFolder = actions.onRenameFolder,
-      onMoveFolder = actions.onMoveFolder,
-      onDeleteFolder = actions.onDeleteFolder,
+      onSelectFolder = actions.folders.onOpenFolder,
+      onRenameFolder = actions.folders.onRenameFolder,
+      onMoveFolder = actions.folders.onMoveFolder,
+      onDeleteFolder = actions.folders.onDeleteFolder,
     )
   }
 }
@@ -225,10 +225,10 @@ private fun LazyGridScope.browseGridContent(
       directItemCount = folderTile.directItemCount,
       directFolderCount = folderTile.directFolderCount,
       metrics = metrics,
-      onOpen = { actions.onOpenFolder(folderTile.folder.id) },
-      onRename = actions.onRenameFolder,
-      onMove = actions.onMoveFolder,
-      onDelete = actions.onDeleteFolder,
+      onOpen = { actions.folders.onOpenFolder(folderTile.folder.id) },
+      onRename = actions.folders.onRenameFolder,
+      onMove = actions.folders.onMoveFolder,
+      onDelete = actions.folders.onDeleteFolder,
       modifier = Modifier.gridMotion(this),
     )
   }

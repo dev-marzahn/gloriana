@@ -72,6 +72,15 @@ internal class SillyTavernRunState(
     tracker.recordFailure(path, kind, reason)
   }
 
+  suspend fun readTextOrFail(entry: BulkSourceEntry, kind: BulkItemKind): String? =
+    when (val read = withContext(Dispatchers.IO) { SillyTavernTextFiles.read(entry.file) }) {
+      is SillyTavernTextRead.Read -> read.text
+      is SillyTavernTextRead.Failed -> {
+        fail(entry.relativePath, kind, read.reason)
+        null
+      }
+    }
+
   suspend inline fun <T> forEachUntilStorageFull(
     items: List<T>,
     kind: BulkItemKind,
@@ -140,13 +149,9 @@ internal class SillyTavernDirectoryImporter(
 
   private suspend fun readSettings(state: SillyTavernRunState): SillyTavernSettings {
     val entry = state.layout.settingsFile ?: return SillyTavernSettings.Empty
-    return when (val read = withContext(Dispatchers.IO) { SillyTavernTextFiles.read(entry.file) }) {
-      is SillyTavernTextRead.Failed -> {
-        state.fail(entry.relativePath, BulkItemKind.Settings, read.reason)
-        SillyTavernSettings.Empty
-      }
-      is SillyTavernTextRead.Read -> parseSettingsEntry(state, entry.relativePath, read.text)
-    }
+    return state.readTextOrFail(entry, BulkItemKind.Settings)
+      ?.let { text -> parseSettingsEntry(state, entry.relativePath, text) }
+      ?: SillyTavernSettings.Empty
   }
 
   private fun parseSettingsEntry(

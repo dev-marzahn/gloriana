@@ -100,53 +100,43 @@ private class CssUrlScanner(
     return end
   }
 
-  private fun copyAtRuleBlock(start: Int): Int {
+  private inline fun copyVerbatimUntil(start: Int, stopAfter: (Char) -> Boolean): Int {
     var index = start
-    var depth = 0
-    var sawBrace = false
     while (index < css.length) {
       when {
         css.startsWith("/*", index) -> index = copyComment(index)
         css[index] == '"' || css[index] == '\'' -> index = copyQuoted(index)
-        css[index] == '{' -> {
-          depth++
-          sawBrace = true
-          out.append(css[index])
-          index++
-        }
-        css[index] == '}' -> {
-          out.append(css[index])
-          index++
-          if (depth > 0) depth--
-          if (sawBrace && depth == 0) return index
-        }
         else -> {
-          out.append(css[index])
+          val ch = css[index]
+          out.append(ch)
           index++
+          if (stopAfter(ch)) return index
         }
       }
     }
     return index
   }
 
-  private fun copyAtRuleStatement(start: Int): Int {
-    var index = start
-    while (index < css.length) {
-      when {
-        css.startsWith("/*", index) -> index = copyComment(index)
-        css[index] == '"' || css[index] == '\'' -> index = copyQuoted(index)
-        css[index] == ';' -> {
-          out.append(css[index])
-          return index + 1
+  private fun copyAtRuleBlock(start: Int): Int {
+    var depth = 0
+    var sawBrace = false
+    return copyVerbatimUntil(start) { ch ->
+      when (ch) {
+        '{' -> {
+          depth++
+          sawBrace = true
+          false
         }
-        else -> {
-          out.append(css[index])
-          index++
+        '}' -> {
+          if (depth > 0) depth--
+          sawBrace && depth == 0
         }
+        else -> false
       }
     }
-    return index
   }
+
+  private fun copyAtRuleStatement(start: Int): Int = copyVerbatimUntil(start) { it == ';' }
 
   private fun copyImageSetCall(start: Int, openParenIndex: Int): Int {
     out.append(css, start, openParenIndex + 1)

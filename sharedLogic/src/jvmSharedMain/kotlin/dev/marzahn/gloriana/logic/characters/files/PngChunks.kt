@@ -113,17 +113,9 @@ internal fun OutputStream.writePngChunk(type: String, body: ByteArray) =
 internal fun OutputStream.writePngChunk(type: String, length: Long, body: (OutputStream) -> Unit) {
   val crc = CRC32()
   DataOutputStream(this).writeInt(Math.toIntExact(length))
-  val checked = CheckedOutputStream(NotClosing(this), crc)
+  val checked = CheckedOutputStream(NotClosingOutput(this), crc)
   checked.write(type.toByteArray(Charsets.ISO_8859_1))
   body(checked)
   checked.flush()
   DataOutputStream(this).writeInt(crc.value.toInt())
-}
-
-private class NotClosing(private val out: OutputStream) : OutputStream() {
-  override fun write(b: Int) = out.write(b)
-
-  override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
-
-  override fun close() = Unit
 }
