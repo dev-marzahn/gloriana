@@ -44,7 +44,7 @@ internal class ReplyRun(
   private suspend fun settle(reply: RunningReply, end: GenerationEnd) {
     if (!reply.endsWith(end)) return
     when (end) {
-      GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> live.changeSettled { it - reply.chatId }
+      GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> live.settledReplies.change { it - reply.chatId }
       is GenerationEnd.Saved -> saveAndShow(reply, end)
     }
   }
@@ -54,7 +54,7 @@ internal class ReplyRun(
     if (saving is Saving.FailedSwipeSaved) {
       live.heldFailures.remember(reply.chatId, reply.draft.messageId, reply.draft.id, saving.failure)
     }
-    live.changeSettled { shown -> shownAfter(shown, reply, end, saving) }
+    live.settledReplies.change { shown -> shownAfter(shown, reply, end, saving) }
     val savedMessage = saving is Saving.Done &&
       (saving.settled == DraftSettled.SwipeAdded || saving.settled == DraftSettled.SwipeExtended)
     val canSchedule = end is GenerationEnd.Completed ||
