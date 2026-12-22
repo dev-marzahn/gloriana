@@ -445,7 +445,7 @@ class TavoBackupImporterTest {
       val imports = TavoBackupImports(
         importer = importer(),
         runner = runner,
-        log = ProblemLog { message, cause -> problemLogs += "$message ${cause.message.orEmpty()}" },
+        log = ProblemLog { message, cause -> problemLogs += "$message ${cause.stackTraceToString()}" },
       )
       assertNotNull(imports.start(tbk)).join()
 

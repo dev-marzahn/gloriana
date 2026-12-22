@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.logic.app.ChoosesFallbackLog
 import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
@@ -51,7 +52,7 @@ class AndroidCardFilesTest {
 @OptIn(ChoosesFallbackLog::class)
 private fun onlyEntryLeftBy(work: () -> Unit): String {
   val entries = mutableListOf<String>()
-  val replaced = FallbackLog.replaceLog { _, cause -> entries += cause.stackTraceToString() }
+  val replaced = FallbackLog.replaceLog(ProblemLog { _, cause -> entries += cause.stackTraceToString() })
   try {
     work()
   } finally {

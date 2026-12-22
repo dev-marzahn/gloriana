@@ -268,7 +268,7 @@ class TopLevelScreenTest {
     val createFace = onNodeWithContentDescription(createLabel, useUnmergedTree = true).getBoundsInRoot()
     assertEquals(32.dp, createFace.left - folderCenter)
     assertEquals(24.dp, initialCreate.left - folderCenter)
-    assertTrue(folderBar.top >= initialPicker.bottom + KIND_PICKER_BOTTOM_GAP, "folder bar below kind picker")
+    assertTrue(folderBar.top >= initialPicker.bottom + FIRST_ELEMENT_GAP, "folder bar below kind picker")
     assertTrue(firstRow.top >= folderBar.bottom, "first row sits below folder bar")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
@@ -318,7 +318,7 @@ class TopLevelScreenTest {
     val listTop = onNode(verticalScrollable).getBoundsInRoot().top
     val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
 
-    assertEquals(REORDER_HINT_BOTTOM_GAP, listTop - initialHint.bottom, "list top gap below reorder hint")
+    assertEquals(FIRST_ELEMENT_GAP, listTop - initialHint.bottom, "list top gap below reorder hint")
     assertTrue(firstRow.top >= listTop, "first row sits inside list below reorder hint: $firstRow vs $listTop")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
@@ -350,11 +350,7 @@ class TopLevelScreenTest {
     val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstTile = onNodeWithText("Character 1").getBoundsInRoot()
 
-    assertEquals(
-      KIND_PICKER_BOTTOM_GAP + GRID_TOP_GAP,
-      searchField.top - initialPicker.bottom,
-      "search field gap below kind picker",
-    )
+    assertEquals(FIRST_ELEMENT_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertTrue(firstTile.top > searchField.bottom, "first tile sits below search field")
 
@@ -401,7 +397,7 @@ class TopLevelScreenTest {
     val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstRow = onNodeWithText("Persona 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
+    assertEquals(FIRST_ELEMENT_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
     assertTrue(firstRow.top > searchField.bottom, "first persona sits below search field")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
@@ -446,7 +442,7 @@ class TopLevelScreenTest {
     val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstRow = onNodeWithText("Lorebook 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
+    assertEquals(FIRST_ELEMENT_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
     assertTrue(firstRow.top > searchField.bottom, "first lorebook sits below search field")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
@@ -485,7 +481,7 @@ class TopLevelScreenTest {
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val firstRow = onNodeWithText("Regex set 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first regex set below kind picker")
+    assertEquals(FIRST_ELEMENT_GAP, firstRow.top - initialPicker.bottom, "first regex set below kind picker")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText("Regex set $ITEM_COUNT"))
@@ -501,7 +497,7 @@ class TopLevelScreenTest {
     waitForIdle()
 
     val firstRowBack = onNodeWithText("Regex set 1").assertIsDisplayed().getBoundsInRoot()
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first regex set back below picker")
+    assertEquals(FIRST_ELEMENT_GAP, firstRowBack.top - initialPicker.bottom, "first regex set back below picker")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
@@ -543,6 +539,37 @@ class TopLevelScreenTest {
 
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
+
+  @Test
+  fun compactChatsStartRightUnderThePinnedTitle() = runComposeUiTest {
+    show(WidthClass.Compact, PHONE_WIDTH) { ChatsIn(ChatsState.Loaded(chatRows(1))) }
+    val list = onNode(verticalScrollable).getBoundsInRoot()
+    assertEquals(TITLE_ROW_HEIGHT + TITLE_ROW_BOTTOM_GAP, list.top)
+    assertEquals(list.top, onNode(hasSetTextAction()).getBoundsInRoot().top)
+  }
+
+  @Test
+  fun paneChatsStartAtOneGapUnderThePaneTopWhetherLoadedOrLoading() = runComposeUiTest {
+    var state by mutableStateOf<ChatsState>(ChatsState.Loading)
+    show(WidthClass.Expanded, WORKBENCH_WIDTH, panes = WorkbenchPanes(detailStack = emptyList())) { ChatsIn(state) }
+    mainClock.advanceTimeBy(SkeletonWait.inWholeMilliseconds + 1)
+    waitForIdle()
+    val paneTop = onNode(verticalScrollable).getBoundsInRoot().top
+    val skeleton = onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).getBoundsInRoot()
+    assertEquals(FIRST_ELEMENT_GAP, skeleton.top - paneTop, "skeleton")
+
+    state = ChatsState.Loaded(chatRows(1))
+    waitForIdle()
+    assertEquals(FIRST_ELEMENT_GAP, onNode(hasSetTextAction()).getBoundsInRoot().top - paneTop, "search field")
+  }
+
+  @Composable
+  private fun ChatsIn(state: ChatsState) = ChatsContent(
+    state = state,
+    actions = ChatsActions({}, {}, {}, {}, {}, {}, {}),
+    selected = null,
+    times = rememberChatTimes(),
+  )
 
   @Test
   fun compactKeepsTitlePinnedWhileSettingsListScrolls() = runComposeUiTest {
@@ -603,7 +630,18 @@ class TopLevelScreenTest {
       .assert(hasUnheardCopy(string(Res.string.create)))
     onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
     val skeleton = onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertIsDisplayed().getBoundsInRoot()
-    assertEquals(KIND_PICKER_BOTTOM_GAP, skeleton.top - picker.bottom, "skeleton gap below kind picker")
+    assertEquals(FIRST_ELEMENT_GAP, skeleton.top - picker.bottom, "skeleton gap below kind picker")
+  }
+
+  @Test
+  fun loadingCharactersStartTheirSkeletonsAtTheSharedGapUnderTheTabs() = runComposeUiTest {
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      LibraryContent(LibraryState.Loading, kindPicker = { TaggedKindPicker(LibraryKind.Characters, it) })
+    }
+
+    val picker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val firstSkeleton = onAllNodes(SemanticsMatcher.keyIsDefined(IsSkeleton)).onFirst().getBoundsInRoot()
+    assertEquals(FIRST_ELEMENT_GAP, firstSkeleton.top - picker.bottom)
   }
 
   @Test
@@ -753,9 +791,9 @@ class TopLevelScreenTest {
     val WORKBENCH_WIDTH = 1000.dp
     val WIDE_WORKBENCH_WIDTH = 1331.dp
     val WORKBENCH_TOP_BAR_MAX = 48.dp
-    val KIND_PICKER_BOTTOM_GAP = 12.dp
-    val REORDER_HINT_BOTTOM_GAP = 8.dp
-    val GRID_TOP_GAP = 8.dp
+    val FIRST_ELEMENT_GAP = 12.dp
+    val TITLE_ROW_HEIGHT = 48.dp
+    val TITLE_ROW_BOTTOM_GAP = 8.dp
     const val ITEM_COUNT = 30
     const val CHAT_EPOCH_MILLIS = 1_700_000_000_000L
   }

@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit
 
 private const val PROCESS_DESTROY_WAIT_MS = 1_500L
 
+private class SignInHelperFailure : Exception()
+
 internal fun interface DesktopJanitorSignInRunner {
   suspend fun run(loginUrl: String, apiBaseUrl: String): JanitorSignInResult
 }
@@ -92,8 +94,11 @@ internal class DesktopJanitorSignInProcessRunner(
       }
       try {
         val output = readUntilExit(process)
-        DesktopJanitorSignInProtocol.decodeProblems(output).forEach { failure ->
-          problemLog.record("A failure in the sign-in window was replaced by a fallback", failure)
+        DesktopJanitorSignInProtocol.decodeProblemStacks(output).forEach { stack ->
+          problemLog.record(
+            "A failure in the sign-in window was replaced by a fallback: $stack",
+            SignInHelperFailure(),
+          )
         }
         DesktopJanitorSignInProtocol.decode(output) ?: JanitorSignInResult.Failed(JanitorFailure.Offline)
       } catch (failure: IOException) {

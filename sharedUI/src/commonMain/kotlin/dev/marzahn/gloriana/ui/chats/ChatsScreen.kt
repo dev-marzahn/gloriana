@@ -35,18 +35,18 @@ import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.LineTone
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.folders.SearchFailedNote
+import dev.marzahn.gloriana.ui.folders.listHeader
 import dev.marzahn.gloriana.ui.lists.KeyHints
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -186,13 +186,12 @@ private fun ChatRows(
   LazyColumn(
     listModifier,
     state = listState,
-    contentPadding = topLevelListPadding(inPane),
+    contentPadding = if (inPane) topLevelListPadding(top = GlorianaTheme.spacing.s12) else topLevelListPadding(),
   ) {
     when (state) {
-      ChatsState.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      ChatsState.CouldNotLoad -> item(key = "error") {
-        RetryNote(stringResource(Res.string.chats_error), Res.string.chats_error_detail, onRetry = actions.onRetry)
-      }
+      ChatsState.Loading -> loadingRows()
+      ChatsState.CouldNotLoad ->
+        couldNotLoadNote(Res.string.chats_error, Res.string.chats_error_detail, density, actions.onRetry)
       is ChatsState.Loaded -> loadedChatRows(state, actions, selected, times, density, searchFocus)
     }
   }
@@ -206,9 +205,7 @@ private fun LazyListScope.loadedChatRows(
   density: ListDensity,
   searchFocus: FocusRequester,
 ) {
-  item(key = "chat-search-header") {
-    ChatSearchHeader(state, density, actions, searchFocus)
-  }
+  listHeader(density) { gutter -> ChatSearchParts(state, density, gutter, actions, searchFocus) }
   if (state.searchFailed) {
     item(key = "chat-search-failed") {
       SearchFailedNote(

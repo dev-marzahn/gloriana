@@ -169,7 +169,7 @@ private fun PersonaRows(
   val loadedListing = listing as? Listing.Loaded
   val defaultId = loadedListing?.defaultId
   val markedDefaultId = loadedListing?.items?.markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
-  ReorderableColumn(list, personas, StoredPersonas.identity, topLevelListPadding(inPane), listModifier) {
+  ReorderableColumn(list, personas, StoredPersonas.identity, topLevelListPadding(), listModifier) {
     val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier, showAddRow = !reordering)
     libraryListBody(
       listing = listing,

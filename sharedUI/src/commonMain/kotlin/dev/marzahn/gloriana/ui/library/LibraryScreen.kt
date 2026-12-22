@@ -49,9 +49,9 @@ import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.FolderPicker
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.folders.FolderDialog
-import dev.marzahn.gloriana.ui.folders.FolderNavigationActions
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseActions
 import dev.marzahn.gloriana.ui.folders.emptyLibraryContent
-import dev.marzahn.gloriana.ui.folders.folderNavigationActions
+import dev.marzahn.gloriana.ui.folders.libraryBrowseActions
 import dev.marzahn.gloriana.ui.folders.libraryListKeys
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.janitor.openJanitorBrowse
@@ -101,20 +101,12 @@ internal val CardFiles = FileChoice.byExtension(listOf("png", "json", "charx"), 
 
 class LibraryActions(
   val onCreate: () -> Unit = {},
-  val folders: FolderNavigationActions = FolderNavigationActions(),
+  val browse: LibraryBrowseActions<CharacterSort> = LibraryBrowseActions(),
   val onTile: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onChooseFiles: () -> Unit = {},
   val onDismissNote: () -> Unit = {},
   val onAnswerNow: () -> Unit = {},
-  val onSearchChange: (String) -> Unit = {},
-  val onSort: (CharacterSort) -> Unit = {},
-  val onToggleFavourites: () -> Unit = {},
-  val onOpenTags: () -> Unit = {},
-  val onToggleHasLorebook: () -> Unit = {},
-  val onClearFilters: () -> Unit = {},
-  val onSearchEverywhere: () -> Unit = {},
-  val onRetrySearch: () -> Unit = {},
   val onOpenBulkImport: () -> Unit = {},
   val onDismissBulkNote: () -> Unit = {},
 )
@@ -296,20 +288,19 @@ private fun libraryActions(
   onRetrySearch: () -> Unit,
 ) = LibraryActions(
   onCreate = onCreate,
-  folders = folderNavigationActions(viewModel.folders, openFolder, onOpenFolderDialog),
+  browse = libraryBrowseActions(
+    folders = viewModel.folders,
+    filters = viewModel.filters,
+    openFolder = openFolder,
+    onRetrySearch = onRetrySearch,
+    onOpenTags = onOpenTags,
+    onOpenDialog = onOpenFolderDialog,
+  ),
   onTile = { id -> if (onWorkbench) onPickCharacter(id) else onPreview(id) },
   onRetry = viewModel::retry,
   onChooseFiles = onPickFiles,
   onDismissNote = viewModel::dismissNote,
   onAnswerNow = onAnswerNow,
-  onSearchChange = viewModel.filters::setSearchText,
-  onSort = viewModel.filters::setSort,
-  onToggleFavourites = viewModel.filters::toggleFavourites,
-  onOpenTags = onOpenTags,
-  onToggleHasLorebook = viewModel.lorebookFilter::toggle,
-  onClearFilters = viewModel.filters::clearFilters,
-  onSearchEverywhere = { viewModel.folders.open(null) },
-  onRetrySearch = onRetrySearch,
   onOpenBulkImport = onOpenBulkImport,
   onDismissBulkNote = { viewModel.onBulk(BulkLibraryAction.DismissNote) },
 )
@@ -386,11 +377,11 @@ private fun shownTopLevelContent(
   return TopLevelContent.Items(
     idle = nothingPicked,
     create = create,
-    onNewFolder = actions.folders.onNewFolder.takeIf { !searching },
+    onNewFolder = actions.browse.onNewFolder.takeIf { !searching },
     keyHints = hints,
     scroll = gridState,
   ) {
-    val gridModifier = Modifier.libraryListKeys(state.openFolder != null, searchFocus, actions.folders.onGoUpFolder)
+    val gridModifier = Modifier.libraryListKeys(state.openFolder != null, searchFocus, actions.browse.onGoUpFolder)
     Grid(gridState, gridModifier) { metrics ->
       shownLibraryGrid(state, metrics, actions, selected, searchFocus, searchResults)
     }
@@ -411,12 +402,7 @@ private fun Grid(
     columns = GridCells.Fixed(COLUMNS),
     modifier = modifier.fillMaxSize(),
     state = state,
-    contentPadding = PaddingValues(
-      start = margin,
-      end = margin,
-      bottom = margin,
-      top = if (inPane) margin + spacing.s8 else spacing.s8,
-    ),
+    contentPadding = PaddingValues(start = margin, end = margin, bottom = margin),
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {

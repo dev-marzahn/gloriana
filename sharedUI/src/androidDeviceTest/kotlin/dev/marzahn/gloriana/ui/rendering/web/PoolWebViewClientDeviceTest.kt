@@ -2,16 +2,12 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import android.net.Uri
 import android.webkit.WebResourceRequest
-import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -73,18 +69,6 @@ class PoolWebViewClientDeviceTest {
       client.onPageStarted(webView, WebDocument.DOCUMENT_URL, null)
       client.onPageFinished(webView, WebDocument.DOCUMENT_URL)
       assertEquals(listOf<String?>(WebDocument.DOCUMENT_URL), finishedUrls)
-    }
-  }
-
-  private suspend fun withWebView(block: (WebView) -> Unit) {
-    val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-    withContext(Dispatchers.Main.immediate) {
-      val webView = WebView(context)
-      try {
-        block(webView)
-      } finally {
-        webView.destroy()
-      }
     }
   }
 

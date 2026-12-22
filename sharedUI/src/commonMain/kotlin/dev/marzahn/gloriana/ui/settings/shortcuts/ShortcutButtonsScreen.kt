@@ -203,7 +203,7 @@ private fun ListHeader(
       )
     }
     Text(stringResource(Res.string.shortcut_buttons_intro), style = type.bodyMedium, color = colors.textMuted)
-    if (reorder?.active == true) ReorderHint(withKeys = onWorkbench, inset = 0.dp)
+    if (reorder?.active == true) ReorderHint(withKeys = onWorkbench, inset = 0.dp, gapBelow = spacing.s8)
   }
 }
 

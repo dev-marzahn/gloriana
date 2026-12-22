@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.desktop.janitor
 
+import dev.marzahn.gloriana.logic.app.MessagelessFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
@@ -17,8 +18,6 @@ internal fun parsedJsonObject(text: String): JsonObject? = try {
 } catch (_: SerializationException) {
   null
 }
-
-internal class SignInHelperFailure(stackTrace: String) : Exception(stackTrace)
 
 internal object DesktopJanitorSignInProtocol {
   const val LINE_PREFIX: String = "GLORIANA_JANITOR_SIGNIN:"
@@ -56,15 +55,14 @@ internal object DesktopJanitorSignInProtocol {
     return "$LINE_PREFIX$payload"
   }
 
-  fun encodeProblem(messagelessCause: Throwable): String =
-    PROBLEM_LINE_PREFIX + buildJsonObject { put("stack", messagelessCause.stackTraceToString()) }
+  fun encodeProblem(cause: MessagelessFailure): String =
+    PROBLEM_LINE_PREFIX + buildJsonObject { put("stack", cause.stackTraceToString()) }
 
-  fun decodeProblems(output: String): List<SignInHelperFailure> = output.lineSequence()
+  fun decodeProblemStacks(output: String): List<String> = output.lineSequence()
     .map(String::trim)
     .filter { it.startsWith(PROBLEM_LINE_PREFIX) }
     .mapNotNull { parsedJsonObject(it.removePrefix(PROBLEM_LINE_PREFIX)) }
     .mapNotNull { (it["stack"] as? JsonPrimitive)?.contentOrNull }
-    .map(::SignInHelperFailure)
     .toList()
 
   fun decode(output: String): JanitorSignInResult? {

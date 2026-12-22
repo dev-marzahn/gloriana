@@ -199,7 +199,7 @@ private fun LorebookRows(
     .libraryListKeys(browse.openFolder != null, searchFocus, actions.browse.onGoUpFolder)
   val context = LibraryListContext(browse, LorebooksListSpec, density, actions.browse, searchFocus, searchResults)
   val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier)
-  KeyedColumn(list, topLevelListPadding(inPane), listModifier) {
+  KeyedColumn(list, topLevelListPadding(), listModifier) {
     libraryListBody(
       listing = listing,
       context = context,
