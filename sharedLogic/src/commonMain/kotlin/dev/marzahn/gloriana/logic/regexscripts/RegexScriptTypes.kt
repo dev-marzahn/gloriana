@@ -102,7 +102,7 @@ enum class RegexRunMode {
 sealed interface RegexFailureReason {
   val fixedWords: String
 
-  data class InvalidPattern(val message: String = ""): RegexFailureReason {
+  data class InvalidPattern(val message: String = "") : RegexFailureReason {
     override val fixedWords = "Invalid regular expression"
   }
 
