@@ -80,11 +80,9 @@ class FocusParkDeviceTest {
   @Test
   fun searchFieldEscapeInNonTouchModeLeavesNoFieldFocused() {
     var query by mutableStateOf("")
-    var hostView: View? = null
     var imeVisible by mutableStateOf(false)
     val focusRequester = FocusRequester()
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
         WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
           Column(hostModifier.fillMaxSize()) {
@@ -106,7 +104,7 @@ class FocusParkDeviceTest {
     val search = compose.onNodeWithTag(SEARCH_FIELD_TEST_TAG)
     search.assertIsFocused()
 
-    enterNonTouchMode(hostView, search)
+    enterNonTouchModeKeepingFocus(search)
 
     sendKey(KeyEvent.KEYCODE_ESCAPE)
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
@@ -121,12 +119,10 @@ class FocusParkDeviceTest {
 
   @Test
   fun chatComposerEscapeInNonTouchModeLeavesNoFieldFocused() {
-    var hostView: View? = null
     var imeVisible by mutableStateOf(false)
     var park: FocusPark? = null
     val draft = TextFieldState()
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
         WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
           park = LocalFocusPresses.current?.park
@@ -156,7 +152,7 @@ class FocusParkDeviceTest {
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     composer.assertIsFocused()
 
-    enterNonTouchMode(hostView, composer)
+    enterNonTouchModeKeepingFocus(composer)
 
     sendKey(KeyEvent.KEYCODE_ESCAPE)
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
@@ -173,13 +169,11 @@ class FocusParkDeviceTest {
 
   @Test
   fun openingMessageRowMenuInNonTouchModeParksFocusAndClosesKeyboard() {
-    var hostView: View? = null
     var imeVisible by mutableStateOf(false)
     var park: FocusPark? = null
     val message = testShownMessage()
     val context = testBubbleContext(message)
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
         WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
           park = LocalFocusPresses.current?.park
@@ -201,7 +195,7 @@ class FocusParkDeviceTest {
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     field.assertIsFocused()
 
-    enterNonTouchMode(hostView, field)
+    enterNonTouchModeKeepingFocus(field)
 
     compose
       .onNode(hasContentDescription(message.text, substring = true))
@@ -251,7 +245,7 @@ class FocusParkDeviceTest {
       priorHighlight = parent.defaultFocusHighlightEnabled
     }
 
-    enterNonTouchMode(hostView, field)
+    enterNonTouchModeKeepingFocus(field)
     compose.runOnUiThread {
       requireNotNull(clearFocus).invoke()
     }
@@ -268,12 +262,10 @@ class FocusParkDeviceTest {
 
   @Test
   fun escapeAndComposeShortcutStillArriveRightAfterBackClosesKeyboardInNonTouchMode() {
-    var hostView: View? = null
     var imeVisible by mutableStateOf(false)
     var shortcutReceived by mutableStateOf(false)
     var dismissed by mutableStateOf(false)
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
         DialogFocusHost(
           onDismiss = { dismissed = true },
@@ -308,7 +300,7 @@ class FocusParkDeviceTest {
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     field.assertIsFocused()
 
-    enterNonTouchMode(hostView, field)
+    enterNonTouchModeKeepingFocus(field)
     sendKey(KeyEvent.KEYCODE_BACK)
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
     compose.waitForIdle()
@@ -325,17 +317,9 @@ class FocusParkDeviceTest {
     assertTrue("DialogFocusHost dismissOnEscape must fire while focus is parked", dismissed)
   }
 
-  private fun enterNonTouchMode(hostView: View?, focusedField: SemanticsNodeInteraction) {
-    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-    compose.waitForIdle()
-    if (compose.runOnUiThread { requireNotNull(hostView).isInTouchMode }) {
-      sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
-      compose.waitForIdle()
-    }
-    compose.runOnUiThread {
-      assertFalse("Must be in non-touch mode", requireNotNull(hostView).isInTouchMode)
-    }
-    focusedField.assertIsFocused()
+  private fun enterNonTouchModeKeepingFocus(field: SemanticsNodeInteraction) {
+    compose.enterNonTouchMode()
+    field.assertIsFocused()
   }
 
   private fun sendKey(keyCode: Int) = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(keyCode)
