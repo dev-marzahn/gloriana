@@ -2,64 +2,10 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>FallbackWithoutCause:App.kt:catch { emit(Appearance.Default) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(ChatPageState.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(JavaScriptLevel.Off) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(KeptLogs.Unknown) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(emptyMap()) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(false) }</ID>
-    <ID>FallbackWithoutCause:ChatPageSource.kt:ChatPageSource$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:ChatRegexSetsPanel.kt:ChatRegexSetsSlot$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:ChatScreen.kt:catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:ChatsViewModel.kt:ChatsViewModel$catch { emit(ChatSearchOutcome.Failed) }</ID>
-    <ID>FallbackWithoutCause:ChatsViewModel.kt:ChatsViewModel$catch { emit(ChatsState.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:FileChoosers.android.kt:getOrNull()</ID>
-    <ID>FallbackWithoutCause:FilterCharactersViewModel.kt:FilterCharactersViewModel$catch { emit(FilterCharacters.CouldNotRead) }</ID>
     <ID>FallbackWithoutCause:ItemFolderMover.kt:ItemFolderMover$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:LibraryBrowseState.kt:catch { emit(0) }</ID>
-    <ID>FallbackWithoutCause:LibraryBrowseState.kt:catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:LibraryBrowseState.kt:catch { emit(emptyMap()) }</ID>
-    <ID>FallbackWithoutCause:LibraryBrowseState.kt:catch { emit(emptySet()) }</ID>
     <ID>FallbackWithoutCause:LibraryFolderController.kt:LibraryFolderController$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:LibraryListViewModel.kt:LibraryListViewModel$catch { emit(0) }</ID>
-    <ID>FallbackWithoutCause:LibraryListViewModel.kt:LibraryListViewModel$catch { emit(PagingData.empty()) }</ID>
-    <ID>FallbackWithoutCause:LibraryListViewModel.kt:LibraryListViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:LibraryListViewModel.kt:LibraryListViewModel$catch { emit(emptySet()) }</ID>
-    <ID>FallbackWithoutCause:LibraryListViewModel.kt:LibraryListViewModel$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:LibraryViewModel.kt:LibraryViewModel$catch { emit(0) }</ID>
-    <ID>FallbackWithoutCause:LibraryViewModel.kt:LibraryViewModel$catch { emit(BrowseListing.Failed) }</ID>
-    <ID>FallbackWithoutCause:LibraryViewModel.kt:LibraryViewModel$catch { emit(PagingData.empty()) }</ID>
-    <ID>FallbackWithoutCause:LibraryViewModel.kt:LibraryViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:LibraryViewModel.kt:LibraryViewModel$catch { emit(emptySet()) }</ID>
-    <ID>FallbackWithoutCause:Listing.kt:catch { emit(Listing.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:LogFailureWords.kt:HeldOrRestartWords$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:LorebookViewModel.kt:LorebookViewModel$catch { emit(KnownTags.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:LorebookViewModel.kt:LorebookViewModel$catch { emit(PlacesRead.Failed) }</ID>
-    <ID>FallbackWithoutCause:LorebookViewModel.kt:LorebookViewModel$catch { emit(false) }</ID>
-    <ID>FallbackWithoutCause:LorebookViewModel.kt:LorebookViewModel$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:LorebooksViewModel.kt:LorebooksViewModel$catch { emit(Listing.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:LorebooksViewModel.kt:LorebooksViewModel$catch { emit(emptyMap()) }</ID>
-    <ID>FallbackWithoutCause:PersonaViewModel.kt:PersonaViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:PersonaViewModel.kt:PersonaViewModel$catch { emit(false) }</ID>
-    <ID>FallbackWithoutCause:PersonaViewModel.kt:PersonaViewModel$catch { emit(null) }</ID>
     <ID>FallbackWithoutCause:PresetImports.kt:OfferChoiceReads$catch { emit(OfferChoices.Unreadable) }</ID>
     <ID>FallbackWithoutCause:PresetImports.kt:OfferChoiceReads$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:PresetViewModel.kt:PresetViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:PresetViewModel.kt:PresetViewModel$catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:PresetsViewModel.kt:PresetsViewModel$catch { emit(0) }</ID>
-    <ID>FallbackWithoutCause:PresetsViewModel.kt:PresetsViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:PresetsViewModel.kt:PresetsViewModel$catch { emit(emptyMap()) }</ID>
-    <ID>FallbackWithoutCause:RegexSetViewModel.kt:RegexSetViewModel$catch { emit(0) }</ID>
-    <ID>FallbackWithoutCause:RegexSetsViewModel.kt:RegexSetsViewModel$catch { emit(Listing.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:SettingsViewModel.kt:SettingsViewModel$catch { emit(Appearance.Default) }</ID>
-    <ID>FallbackWithoutCause:SettingsViewModel.kt:SettingsViewModel$catch { emit(JavaScriptLevel.Off) }</ID>
-    <ID>FallbackWithoutCause:SettingsViewModel.kt:SettingsViewModel$catch { emit(StartTab.Default) }</ID>
-    <ID>FallbackWithoutCause:SettingsViewModel.kt:SettingsViewModel$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:SettingsViewModel.kt:catch { emit(null) }</ID>
-    <ID>FallbackWithoutCause:StoredRow.kt:StoredReads$catch { emit(failed) }</ID>
-    <ID>FallbackWithoutCause:SummaryPageSource.kt:SummaryPageSource$catch { emit(SummaryLoad.CouldNotLoad) }</ID>
-    <ID>FallbackWithoutCause:SummaryPageSource.kt:SummaryPageSource$catch { emit(emptySet()) }</ID>
     <ID>FreshRememberKey:ChatScreen.kt:panel</ID>
     <ID>RunBlockingOutsideMain:AndroidWebViewPool.kt:PoolWebViewClient$runBlocking { WebAssetResponder.respond( url = request.url.toString(), method = request.method.orEmpty(), page = activePage, fetchImage = fetchImage, ) }</ID>
     <ID>StateWrittenDuringLayout:Folding.kt:overflows = fullHeight &gt; limit</ID>

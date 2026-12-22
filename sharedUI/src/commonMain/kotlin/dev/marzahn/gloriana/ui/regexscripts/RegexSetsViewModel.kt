@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.regexscripts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetReads
@@ -14,7 +15,6 @@ import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onStart
@@ -37,7 +37,7 @@ class RegexSetsViewModel(
       Listing.Loaded(sets, defaultId = null, work)
     }
       .onStart<Listing<ListedRegexSet>> { emit(Listing.Loading) }
-      .catch { emit(Listing.CouldNotLoad) }
+      .fallingBackTo(Listing.CouldNotLoad)
   }.stateIn(viewModelScope, WhileCollected, Listing.Loading)
 
   val importState: StateFlow<RegexSetImportState> = imports.state

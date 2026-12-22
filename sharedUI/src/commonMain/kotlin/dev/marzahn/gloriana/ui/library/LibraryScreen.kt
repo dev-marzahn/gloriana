@@ -117,6 +117,7 @@ class LibraryActions(
   val onToggleHasLorebook: () -> Unit = {},
   val onClearFilters: () -> Unit = {},
   val onSearchEverywhere: () -> Unit = {},
+  val onRetrySearch: () -> Unit = {},
   val onOpenFolder: (Uuid?) -> Unit = {},
   val onRenameFolder: (Folder) -> Unit = {},
   val onMoveFolder: (Folder) -> Unit = {},
@@ -210,6 +211,7 @@ private fun CharactersLibrary(
     onOpenTags = { tagsPickerOpen = true }, onOpenFolderDialog = { folderDialog = it },
     onAnswerNow = { creating = false; previewing = null; viewModel.showQuestion() },
     onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
+    onRetrySearch = { viewModel.searchCount.retryWith(searchResults) },
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker, searchResults)
@@ -301,6 +303,7 @@ private fun libraryActions(
   onOpenFolderDialog: (FolderDialog) -> Unit,
   onAnswerNow: () -> Unit,
   onOpenBulkImport: () -> Unit,
+  onRetrySearch: () -> Unit,
 ) = LibraryActions(
   onCreate = onCreate,
   onNewFolder = {
@@ -319,6 +322,7 @@ private fun libraryActions(
   onToggleHasLorebook = viewModel.lorebookFilter::toggle,
   onClearFilters = viewModel.filters::clearFilters,
   onSearchEverywhere = { viewModel.folders.open(null) },
+  onRetrySearch = onRetrySearch,
   onOpenFolder = viewModel.folders::open,
   onRenameFolder = { folder ->
     viewModel.folders.clearError()

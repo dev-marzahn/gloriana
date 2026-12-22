@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.reorder_move_row
+import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.awaitCancellation
@@ -195,7 +196,8 @@ class ReorderableListTest {
         CompositionLocalProvider(LocalHapticFeedback provides haptics) {
           val scope = rememberCoroutineScope()
           val moves = remember { UserOrderMoves(scope, reordering, stored) { it } }
-          val arranged by moves.arranged.collectAsStateWithLifecycle(many)
+          val stored by moves.arranged.collectAsStateWithLifecycle(StoredValue.Loading)
+          val arranged = (stored as? StoredValue.Found)?.value ?: many
           val shown = rememberReorderableList(moves) { it }
           list = shown
           control = shown.control(KIND, arranged.size)

@@ -131,7 +131,7 @@ class RegexSetExportAndValidationTest {
       val listed = reads.observeNewestFirst().first()
       assertEquals(listOf("Newer", "Older"), listed.map { it.set.name })
       assertEquals(listOf(0, 2), listed.map { it.chatCount })
-      assertEquals(2, reads.observeChatCount(older.id).first())
+      assertEquals(2, reads.observeListed(older.id).first()?.chatCount)
       assertEquals(0, reads.chatCount(newer.id))
     }
   }

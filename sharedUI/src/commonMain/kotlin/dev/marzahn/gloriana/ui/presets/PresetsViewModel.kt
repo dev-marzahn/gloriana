@@ -12,6 +12,8 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.ui.folders.FolderRow
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
+import dev.marzahn.gloriana.ui.folders.LibraryFolderReads
+import dev.marzahn.gloriana.ui.folders.LibraryFolders
 import dev.marzahn.gloriana.ui.folders.childFolderRows
 import dev.marzahn.gloriana.ui.folders.folderPathOf
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
@@ -24,7 +26,6 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -49,9 +50,7 @@ data class PresetsState(
 
 private data class PresetFolderSnapshot(
   val openFolderId: Uuid?,
-  val allFolders: List<Folder>,
-  val directItemCounts: Map<Uuid, Int>,
-  val totalPresets: Int,
+  val folders: LibraryFolders,
   val deleteFailed: Folder?,
 )
 
@@ -84,32 +83,30 @@ class PresetsViewModel(
 
   fun focused(delete: Deleted) = commands.deletions.handled(delete)
 
-  private val folderSnapshot = combine(
-    folders.openFolderId,
-    folderRepository.folders(LibraryItemKind.Preset).catch { emit(emptyList()) },
-    folderRepository.directItemCounts(LibraryItemKind.Preset).catch { emit(emptyMap()) },
-    repository.presetCount().catch { emit(0) },
-    folders.deleteFailed,
-    ::PresetFolderSnapshot,
-  )
+  private val folderReads =
+    LibraryFolderReads(LibraryItemKind.Preset, folderRepository, repository.presetCount(), viewModelScope)
+
+  private val folderSnapshot =
+    combine(folders.openFolderId, folderReads.folders, folders.deleteFailed, ::PresetFolderSnapshot)
 
   val state: StateFlow<PresetsState> = combine(
-    source.listing,
+    folderReads.loadedWith(source.listing),
     imports.state,
     imports.otherImportRunning,
     folderSnapshot,
   ) { listing, importState, otherRunning, snapshot ->
-    val path = folderPathOf(snapshot.openFolderId, snapshot.allFolders)
+    val allFolders = snapshot.folders.all
+    val path = folderPathOf(snapshot.openFolderId, allFolders)
     val effectiveFolderId = path.lastOrNull()?.id
-    val childFolders = childFolderRows(effectiveFolderId, snapshot.allFolders, snapshot.directItemCounts)
+    val childFolders = childFolderRows(effectiveFolderId, allFolders, snapshot.folders.directItemCounts)
     PresetsState(
       listing = listing,
       imports = importState,
       otherImportRunning = otherRunning,
       folders = childFolders,
       folderPath = path,
-      totalPresets = snapshot.totalPresets,
-      allFoldersEmpty = snapshot.allFolders.isEmpty(),
+      totalPresets = snapshot.folders.totalItems,
+      allFoldersEmpty = allFolders.isEmpty(),
       deleteFailedFolder = snapshot.deleteFailed,
     )
   }.stateIn(
@@ -120,7 +117,10 @@ class PresetsViewModel(
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = imports.openPagesWhileShown(open)
 
-  fun retry() = source.retry()
+  fun retry() {
+    folderReads.retry()
+    source.retry()
+  }
 
   fun import(file: PickedFile) = imports.start(file, folders.openFolderId.value)
 
