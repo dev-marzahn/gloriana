@@ -100,13 +100,23 @@ enum class RegexRunMode {
 }
 
 sealed interface RegexFailureReason {
-  data class InvalidPattern(val message: String) : RegexFailureReason
+  val fixedWords: String
 
-  data object OutOfTime : RegexFailureReason
+  data class InvalidPattern(val message: String = ""): RegexFailureReason {
+    override val fixedWords = "Invalid regular expression"
+  }
 
-  data object OutOfMemory : RegexFailureReason
+  data object OutOfTime : RegexFailureReason {
+    override val fixedWords = "Timed out"
+  }
 
-  data class Failed(val message: String) : RegexFailureReason
+  data object OutOfMemory : RegexFailureReason {
+    override val fixedWords = "Ran out of memory"
+  }
+
+  data class Failed(val message: String) : RegexFailureReason {
+    override val fixedWords = "Failed"
+  }
 }
 
 internal const val UNNAMED_REGEX_SCRIPT = "Unnamed regex script"
@@ -119,10 +129,9 @@ data class RegexScriptError(
   fun describe(): String {
     val label = scriptName.ifBlank { UNNAMED_REGEX_SCRIPT }
     val detail = when (reason) {
-      is RegexFailureReason.InvalidPattern -> reason.message.ifBlank { "Invalid regular expression" }
-      RegexFailureReason.OutOfTime -> "Timed out"
-      RegexFailureReason.OutOfMemory -> "Ran out of memory"
-      is RegexFailureReason.Failed -> reason.message.ifBlank { "Failed" }
+      is RegexFailureReason.InvalidPattern -> reason.message.ifBlank { reason.fixedWords }
+      is RegexFailureReason.Failed -> reason.message.ifBlank { reason.fixedWords }
+      RegexFailureReason.OutOfTime, RegexFailureReason.OutOfMemory -> reason.fixedWords
     }
     return "$label: $detail"
   }

@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.desktop.janitor
 
 import dev.marzahn.gloriana.logic.app.ChoosesFallbackLog
 import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
@@ -66,7 +67,7 @@ fun main(args: Array<String>) {
 
 @OptIn(ChoosesFallbackLog::class)
 internal fun sendFallbacksToTheApp() {
-  FallbackLog.replaceLog { _, cause -> println(DesktopJanitorSignInProtocol.encodeProblem(cause)) }
+  FallbackLog.replaceLog(ProblemLog { _, cause -> println(DesktopJanitorSignInProtocol.encodeProblem(cause)) })
 }
 
 private fun runJcefSignInWindow(loginUrl: String, apiBaseUrl: String): JanitorSignInResult {

@@ -66,7 +66,7 @@ class ChatLibrary(
   private val scopeFailures: MutableList<Throwable> = CopyOnWriteArrayList()
   val problems = mutableListOf<String>()
   val contextLogDatabase = guardedContextLogDatabase(directory)
-  val contextLogs = ContextLogs(contextLogDatabase, { message, _ -> problems += message }, UuidV7IdFactory)
+  val contextLogs = ContextLogs(contextLogDatabase, ProblemLog { message, _ -> problems += message }, UuidV7IdFactory)
   val characters = CharacterLibrary(directory, faults = faults, database = database, logs = contextLogs)
   val personas = PersonaLibrary(directory, database, faults)
   val presets = PresetLibrary(directory, database, faults)
@@ -92,9 +92,8 @@ class ChatLibrary(
     MessageReceiveTransform { chatId, prefix, added -> receiveTransform.transformReply(chatId, prefix, added) },
     regexErrors,
   )
-  internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
-    problems += message
-  }
+  internal val leftoverDrafts =
+    LeftoverDrafts(database, database.swipeDraftDao(), settling, ProblemLog { message, _ -> problems += message })
   internal val assemblyWrites = database.assemblyWritesCommit(updatedAt)
   internal val replyRows = ReplyRows(
     database,

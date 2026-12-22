@@ -102,7 +102,7 @@ object RegexScriptRunner {
     if (!script.isRunnable || rawText.isEmpty()) return unchanged
     val parsed = FindRegexParser.parse(substitutedFindRegex(script, macros))
     return if (parsed == null) {
-      failed(RegexFailureReason.InvalidPattern("Invalid regular expression"))
+      failed(RegexFailureReason.InvalidPattern())
     } else {
       when (val result = matcher.match(parsed.pattern, parsed.flags, rawText, perScriptTimeout)) {
         is ScriptResult.Value -> when (val value = result.value) {
