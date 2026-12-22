@@ -20,5 +20,5 @@ class ImpersonationWriter internal constructor(
     ) { run.writeAndSettle(impersonation) }
   }
 
-  fun forget(chatId: Uuid) = live.changeImpersonations { it - chatId }
+  fun forget(chatId: Uuid) = live.settledImpersonations.change { it - chatId }
 }

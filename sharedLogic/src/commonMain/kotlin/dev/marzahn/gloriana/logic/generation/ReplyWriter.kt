@@ -120,7 +120,7 @@ class ReplyWriter internal constructor(
 
   private suspend fun retryRows(chatId: Uuid, speakingCharacterId: Uuid): ReplyDraft? {
     val draft = rows.startRetry(chatId, speakingCharacterId)
-    if (draft == null) live.changeSettled { it - chatId }
+    if (draft == null) live.settledReplies.change { it - chatId }
     return draft
   }
 }
