@@ -140,15 +140,8 @@ internal fun ImpersonateFailedNote(
 }
 
 @Composable
-internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+private fun UndoInfoBox(headline: String, detail: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
-  val headline = pluralStringResource(Res.plurals.messages_recalled, box.count, box.count)
-  val undoLine = pluralStringResource(Res.plurals.recall_undo_detail, box.count)
-  val detail = if (box.tookReply) {
-    stringResource(Res.string.two_sentences, undoLine, stringResource(Res.string.recall_took_reply))
-  } else {
-    undoLine
-  }
   InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
     Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
     GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
@@ -156,14 +149,25 @@ internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifie
 }
 
 @Composable
-internal fun ImproveWritingUndoBox(onUndo: () -> Unit, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  val headline = stringResource(Res.string.improve_writing_done)
-  val detail = stringResource(Res.string.improve_writing_undo_detail)
-  InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-    Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
-    GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
+internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+  val headline = pluralStringResource(Res.plurals.messages_recalled, box.count, box.count)
+  val undoLine = pluralStringResource(Res.plurals.recall_undo_detail, box.count)
+  val detail = if (box.tookReply) {
+    stringResource(Res.string.two_sentences, undoLine, stringResource(Res.string.recall_took_reply))
+  } else {
+    undoLine
   }
+  UndoInfoBox(headline, detail, onUndo, modifier)
+}
+
+@Composable
+internal fun ImproveWritingUndoBox(onUndo: () -> Unit, modifier: Modifier = Modifier) {
+  UndoInfoBox(
+    stringResource(Res.string.improve_writing_done),
+    stringResource(Res.string.improve_writing_undo_detail),
+    onUndo,
+    modifier,
+  )
 }
 
 @Composable

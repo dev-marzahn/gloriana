@@ -34,8 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.folders.FolderMoveTarget
 import dev.marzahn.gloriana.logic.folders.MoveTargetDisabled
-import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
@@ -52,7 +50,6 @@ import dev.marzahn.gloriana.ui.resources.move_to_folder_no_match
 import dev.marzahn.gloriana.ui.resources.move_to_folder_search
 import dev.marzahn.gloriana.ui.resources.move_to_folder_title
 import dev.marzahn.gloriana.ui.resources.move_to_folder_top_level
-import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
@@ -137,7 +134,9 @@ private fun LazyListScope.folderDestinations(
   onClearQuery: () -> Unit,
 ) {
   if (visibleFolders.isEmpty() && needle.isNotEmpty()) {
-    item(key = "no-match") { FolderNoMatch(needle, onClearQuery) }
+    item(key = "no-match") {
+      PickerNoMatch(stringResource(Res.string.move_to_folder_no_match, needle), onClearQuery)
+    }
     return
   }
   items(visibleFolders, key = { checkNotNull(it.folder).id.toString() }) { target ->
@@ -159,22 +158,6 @@ private fun LazyListScope.folderDestinations(
       ),
       onClick = { onPickFolder(target) },
     )
-  }
-}
-
-@Composable
-private fun FolderNoMatch(needle: String, onClearQuery: () -> Unit) {
-  Column(
-    Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s24),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    Text(
-      stringResource(Res.string.move_to_folder_no_match, needle),
-      style = GlorianaTheme.type.material.bodyMedium,
-      color = GlorianaTheme.colors.textMuted,
-    )
-    GlorianaButton(label = stringResource(Res.string.search_clear), onClick = onClearQuery, kind = ButtonKind.Ghost)
   }
 }
 

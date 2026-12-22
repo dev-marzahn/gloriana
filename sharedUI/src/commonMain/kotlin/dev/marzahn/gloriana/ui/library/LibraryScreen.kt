@@ -21,11 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -43,7 +38,6 @@ import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.pickCharacter
 import dev.marzahn.gloriana.ui.characters.writeCharacter
-import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.ErrorNote
 import dev.marzahn.gloriana.ui.components.Segment
@@ -55,6 +49,10 @@ import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.FolderPicker
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.folders.FolderDialog
+import dev.marzahn.gloriana.ui.folders.FolderNavigationActions
+import dev.marzahn.gloriana.ui.folders.emptyLibraryContent
+import dev.marzahn.gloriana.ui.folders.folderNavigationActions
+import dev.marzahn.gloriana.ui.folders.libraryListKeys
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.janitor.openJanitorBrowse
 import dev.marzahn.gloriana.ui.lists.KeyHints
@@ -78,7 +76,6 @@ import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked_text
 import dev.marzahn.gloriana.ui.resources.create_title
-import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_stories
 import dev.marzahn.gloriana.ui.resources.ic_person_add
 import dev.marzahn.gloriana.ui.resources.library_empty
@@ -104,7 +101,7 @@ internal val CardFiles = FileChoice.byExtension(listOf("png", "json", "charx"), 
 
 class LibraryActions(
   val onCreate: () -> Unit = {},
-  val onNewFolder: () -> Unit = {},
+  val folders: FolderNavigationActions = FolderNavigationActions(),
   val onTile: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onChooseFiles: () -> Unit = {},
@@ -117,12 +114,6 @@ class LibraryActions(
   val onToggleHasLorebook: () -> Unit = {},
   val onClearFilters: () -> Unit = {},
   val onSearchEverywhere: () -> Unit = {},
-  val onOpenFolder: (Uuid?) -> Unit = {},
-  val onRenameFolder: (Folder) -> Unit = {},
-  val onMoveFolder: (Folder) -> Unit = {},
-  val onDeleteFolder: (Folder) -> Unit = {},
-  val onRetryDeleteFolder: (Folder) -> Unit = {},
-  val onGoUpFolder: () -> Unit = {},
   val onOpenBulkImport: () -> Unit = {},
   val onDismissBulkNote: () -> Unit = {},
 )
@@ -221,8 +212,7 @@ private fun CharactersLibrary(
     onFromJanitor = { creating = false; navigator.openJanitorBrowse() },
   )
   val folderCallbacks = FolderOverlayCallbacks(
-    onOpenDialog = { folderDialog = it },
-    onDismissDialog = { folderDialog = null },
+    onDialogChange = { folderDialog = it },
     onDismissTags = { tagsPickerOpen = false },
   )
   CharactersLibrarySheets(
@@ -303,10 +293,7 @@ private fun libraryActions(
   onOpenBulkImport: () -> Unit,
 ) = LibraryActions(
   onCreate = onCreate,
-  onNewFolder = {
-    viewModel.folders.clearError()
-    onOpenFolderDialog(FolderDialog.New(parent = openFolder))
-  },
+  folders = folderNavigationActions(viewModel.folders, openFolder, onOpenFolderDialog),
   onTile = { id -> if (onWorkbench) onPickCharacter(id) else onPreview(id) },
   onRetry = viewModel::retry,
   onChooseFiles = onPickFiles,
@@ -319,15 +306,6 @@ private fun libraryActions(
   onToggleHasLorebook = viewModel.lorebookFilter::toggle,
   onClearFilters = viewModel.filters::clearFilters,
   onSearchEverywhere = { viewModel.folders.open(null) },
-  onOpenFolder = viewModel.folders::open,
-  onRenameFolder = { folder ->
-    viewModel.folders.clearError()
-    onOpenFolderDialog(FolderDialog.Rename(folder))
-  },
-  onMoveFolder = { folder -> onOpenFolderDialog(FolderDialog.MoveFolder(folder)) },
-  onDeleteFolder = viewModel.folders::requestDelete,
-  onRetryDeleteFolder = viewModel.folders::requestDelete,
-  onGoUpFolder = { viewModel.folders.goUp() },
   onOpenBulkImport = onOpenBulkImport,
   onDismissBulkNote = { viewModel.onBulk(BulkLibraryAction.DismissNote) },
 )
@@ -350,18 +328,11 @@ internal fun LibraryContent(
   val addCharacter = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_title)
   val gridState = rememberLazyGridState()
   val content = when (state) {
-    LibraryState.Empty -> TopLevelContent.Empty(
-      EmptyBlock(
-        icon = Res.drawable.ic_person_add,
-        heading = stringResource(Res.string.library_empty),
-        text = stringResource(Res.string.library_empty_text),
-        action = EmptyAction(
-          stringResource(Res.string.add),
-          Res.drawable.ic_add_20,
-          actions.onCreate,
-          enabled = true,
-        ),
-      ),
+    LibraryState.Empty -> emptyLibraryContent(
+      icon = Res.drawable.ic_person_add,
+      heading = Res.string.library_empty,
+      text = Res.string.library_empty_text,
+      onCreate = actions.onCreate,
     )
     LibraryState.Loading -> TopLevelContent.Items(
       nothingPicked,
@@ -411,18 +382,11 @@ private fun shownTopLevelContent(
   return TopLevelContent.Items(
     idle = nothingPicked,
     create = create,
-    onNewFolder = actions.onNewFolder.takeIf { !searching },
+    onNewFolder = actions.folders.onNewFolder.takeIf { !searching },
     keyHints = hints,
     scroll = gridState,
   ) {
-    val gridModifier = Modifier.onKeyEvent { event ->
-      if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-      when (event.key) {
-        Key.Slash -> true.also { searchFocus.requestFocus() }
-        Key.Backspace -> (state.openFolder != null).also { if (it) actions.onGoUpFolder() }
-        else -> false
-      }
-    }
+    val gridModifier = Modifier.libraryListKeys(state.openFolder != null, searchFocus, actions.folders.onGoUpFolder)
     Grid(gridState, gridModifier) { metrics ->
       shownLibraryGrid(state, metrics, actions, selected, searchFocus, searchResults)
     }

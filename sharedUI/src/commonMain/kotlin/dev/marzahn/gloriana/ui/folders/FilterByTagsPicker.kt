@@ -51,7 +51,6 @@ import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_check_box_filled
 import dev.marzahn.gloriana.ui.resources.ic_check_box_outline_blank
 import dev.marzahn.gloriana.ui.resources.ic_disabled_by_default_filled
-import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
@@ -160,7 +159,7 @@ private fun FilterByTagsList(
   LazyColumn(modifier) {
     if (setRows.isEmpty() && otherRows.isEmpty() && query.isNotBlank()) {
       item(key = "no-match") {
-        TagNoMatch(query.trim(), onClearQuery)
+        PickerNoMatch(stringResource(Res.string.filter_by_tags_no_match, query.trim()), onClearQuery)
       }
     } else {
       if (setRows.isNotEmpty()) {
@@ -176,22 +175,6 @@ private fun FilterByTagsList(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun TagNoMatch(query: String, onClearQuery: () -> Unit) {
-  Column(
-    Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s24),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    Text(
-      stringResource(Res.string.filter_by_tags_no_match, query),
-      style = GlorianaTheme.type.material.bodyMedium,
-      color = GlorianaTheme.colors.textMuted,
-    )
-    GlorianaButton(label = stringResource(Res.string.search_clear), onClick = onClearQuery, kind = ButtonKind.Ghost)
   }
 }
 

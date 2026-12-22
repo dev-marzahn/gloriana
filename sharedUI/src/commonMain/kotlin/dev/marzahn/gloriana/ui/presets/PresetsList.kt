@@ -2,11 +2,9 @@ package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +19,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -34,7 +31,6 @@ import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.DefaultMark
-import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
@@ -52,12 +48,15 @@ import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.GatedImportButton
-import dev.marzahn.gloriana.ui.folders.FolderBar
+import dev.marzahn.gloriana.ui.folders.EmptyFolderText
 import dev.marzahn.gloriana.ui.folders.FolderDialog
-import dev.marzahn.gloriana.ui.folders.FolderDialogCallbacks
 import dev.marzahn.gloriana.ui.folders.FolderListRow
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.FolderNavigationActions
 import dev.marzahn.gloriana.ui.folders.FolderOverlays
+import dev.marzahn.gloriana.ui.folders.emptyLibraryContent
+import dev.marzahn.gloriana.ui.folders.folderBarAndDeleteError
+import dev.marzahn.gloriana.ui.folders.folderNavigationActions
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.KeyHints
@@ -95,11 +94,8 @@ import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.choose_another_file
 import dev.marzahn.gloriana.ui.resources.create_preset
 import dev.marzahn.gloriana.ui.resources.folder_all_presets
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_headline
 import dev.marzahn.gloriana.ui.resources.folder_empty_presets
 import dev.marzahn.gloriana.ui.resources.folder_move_to
-import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_file_open
@@ -138,19 +134,13 @@ private val PresetFiles = FileChoice.byExtension(listOf("json"), several = false
 
 class PresetsActions(
   val onCreate: () -> Unit = {},
-  val onNewFolder: () -> Unit = {},
+  val folders: FolderNavigationActions = FolderNavigationActions(),
   val onImport: () -> Unit = {},
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onDismissFailure: (ImportFailureNote) -> Unit = {},
   val onRow: (RowAction) -> Unit = {},
   val onMovePreset: (PresetSummary) -> Unit = {},
-  val onOpenFolder: (Uuid?) -> Unit = {},
-  val onRenameFolder: (Folder) -> Unit = {},
-  val onMoveFolder: (Folder) -> Unit = {},
-  val onDeleteFolder: (Folder) -> Unit = {},
-  val onRetryDeleteFolder: (Folder) -> Unit = {},
-  val onGoUpFolder: () -> Unit = {},
 )
 
 @Composable
@@ -194,18 +184,7 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
       importDisabled = state.otherImportRunning,
     )
   }
-  FolderOverlays(
-    folders = viewModel.folders,
-    dialog = folderDialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = { viewModel.folders.clearError(); folderDialog = FolderDialog.New(null, it) },
-      onOpenNewFromMoveItem = {
-        viewModel.folders.clearError()
-        folderDialog = FolderDialog.New(null, thenMoveItem = it)
-      },
-      onDismiss = { folderDialog = null },
-    ),
-  )
+  FolderOverlays(viewModel.folders, folderDialog) { folderDialog = it }
   RowDeleteQuestions(state.listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
   state.imports.offer?.let { offer ->
     SamplerOfferSheet(offer, onPick = viewModel::pick, onCopy = viewModel::copy, onDecline = viewModel::decline)
@@ -221,25 +200,13 @@ private fun presetsActions(
   onDialog: (FolderDialog) -> Unit,
 ) = PresetsActions(
   onCreate = onCreate,
-  onNewFolder = {
-    viewModel.folders.clearError()
-    onDialog(FolderDialog.New(parent = openFolder))
-  },
+  folders = folderNavigationActions(viewModel.folders, openFolder, onDialog),
   onImport = onImport,
   onOpen = onOpen,
   onRetry = viewModel::retry,
   onDismissFailure = viewModel::dismissFailure,
   onRow = viewModel.onStored::on,
   onMovePreset = { onDialog(FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id)) },
-  onOpenFolder = viewModel.folders::open,
-  onRenameFolder = { folder ->
-    viewModel.folders.clearError()
-    onDialog(FolderDialog.Rename(folder))
-  },
-  onMoveFolder = { folder -> onDialog(FolderDialog.MoveFolder(folder)) },
-  onDeleteFolder = viewModel.folders::requestDelete,
-  onRetryDeleteFolder = viewModel.folders::requestDelete,
-  onGoUpFolder = { viewModel.folders.goUp() },
 )
 
 @Composable
@@ -254,18 +221,11 @@ internal fun PresetsContent(
 ) {
   val list = rememberReorderableList(moves, Uuid::toString)
   val content = if (state.isEmpty) {
-    TopLevelContent.Empty(
-      EmptyBlock(
-        icon = Res.drawable.ic_view_list,
-        heading = stringResource(Res.string.presets_empty),
-        text = stringResource(Res.string.presets_empty_text),
-        action = EmptyAction(
-          stringResource(Res.string.add),
-          Res.drawable.ic_add_20,
-          actions.onCreate,
-          enabled = true,
-        ),
-      ),
+    emptyLibraryContent(
+      icon = Res.drawable.ic_view_list,
+      heading = Res.string.presets_empty,
+      text = Res.string.presets_empty_text,
+      onCreate = actions.onCreate,
     )
   } else {
     val nothingPicked = EmptyBlock(
@@ -283,7 +243,7 @@ internal fun PresetsContent(
     TopLevelContent.Items(
       nothingPicked,
       create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_preset),
-      onNewFolder = actions.onNewFolder.takeIf { !list.active },
+      onNewFolder = actions.folders.onNewFolder.takeIf { !list.active },
       reorder = reorder,
       keyHints = keyHints,
       scroll = list.listState,
@@ -341,31 +301,16 @@ private fun PresetRows(
   val listModifier = Modifier.fillMaxSize().onKeyEvent { event ->
     val goUp = event.type == KeyEventType.KeyDown && event.key == Key.Backspace &&
       state.openFolder != null && !list.active
-    goUp.also { if (it) actions.onGoUpFolder() }
+    goUp.also { if (it) actions.folders.onGoUpFolder() }
   }
   ReorderableColumn(list, presets, StoredPresets.identity, topLevelListPadding(inPane), listModifier) {
-    item(key = "folder-bar") {
-      FolderBar(
-        rootLabel = stringResource(Res.string.folder_all_presets),
-        path = state.folderPath,
-        density = density,
-        onSelectFolder = actions.onOpenFolder,
-        onRenameFolder = actions.onRenameFolder,
-        onMoveFolder = actions.onMoveFolder,
-        onDeleteFolder = actions.onDeleteFolder,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-      )
-    }
-    state.deleteFailedFolder?.let { failed ->
-      item(key = "folder-delete-failed") {
-        RetryNote(
-          headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
-          detail = Res.string.folder_delete_failed_detail,
-          modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-          onRetry = { actions.onRetryDeleteFolder(failed) },
-        )
-      }
-    }
+    folderBarAndDeleteError(
+      rootLabel = Res.string.folder_all_presets,
+      folderPath = state.folderPath,
+      deleteFailedFolder = state.deleteFailedFolder,
+      density = density,
+      actions = actions.folders,
+    )
     importRows(state.imports, state.otherImportRunning, actions, density)
     when (val listing = state.listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
@@ -399,10 +344,10 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
         item = folderRow,
         kind = LibraryItemKind.Preset,
         density = density,
-        onOpen = actions.onOpenFolder,
-        onRename = actions.onRenameFolder,
-        onMove = actions.onMoveFolder,
-        onDelete = actions.onDeleteFolder,
+        onOpen = actions.folders.onOpenFolder,
+        onRename = actions.folders.onRenameFolder,
+        onMove = actions.folders.onMoveFolder,
+        onDelete = actions.folders.onDeleteFolder,
         modifier = Modifier.listMotion(this),
       )
     }
@@ -422,14 +367,10 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
   val folderEmpty = openFolder != null && state.folders.isEmpty() && presets.isEmpty()
   if (folderEmpty && idleImports) {
     item(key = "folder-empty") {
-      Text(
-        text = stringResource(Res.string.folder_empty_presets, openFolder.name),
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = drawnBoxInset(density), vertical = GlorianaTheme.spacing.s24),
-        style = GlorianaTheme.type.material.bodyMedium,
-        color = GlorianaTheme.colors.textMuted,
-        textAlign = TextAlign.Center,
+      EmptyFolderText(
+        Res.string.folder_empty_presets,
+        openFolder.name,
+        Modifier.padding(horizontal = drawnBoxInset(density)),
       )
     }
   }

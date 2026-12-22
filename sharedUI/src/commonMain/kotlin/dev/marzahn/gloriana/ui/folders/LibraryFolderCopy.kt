@@ -23,12 +23,9 @@ import androidx.compose.ui.text.style.TextAlign
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_headline
 import dev.marzahn.gloriana.ui.resources.search_folder_placeholder
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -37,7 +34,6 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private const val SLOW_SEARCH_MS = 300L
 
@@ -93,11 +89,7 @@ class LibraryHeaderActions<Sort>(
   val onOpenTags: () -> Unit = {},
   val onToggleHasLorebook: (() -> Unit)? = null,
   val onClearFilters: () -> Unit = {},
-  val onOpenFolder: (Uuid?) -> Unit = {},
-  val onRenameFolder: (Folder) -> Unit = {},
-  val onMoveFolder: (Folder) -> Unit = {},
-  val onDeleteFolder: (Folder) -> Unit = {},
-  val onRetryDeleteFolder: (Folder) -> Unit = {},
+  val folders: FolderNavigationActions = FolderNavigationActions(),
 )
 
 fun <Sort> LazyListScope.librarySearchAndFolderHeader(
@@ -144,28 +136,13 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
       modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s8),
     )
   }
-  item(key = "folder-bar") {
-    FolderBar(
-      rootLabel = stringResource(copy.allLabel),
-      path = browse.folderPath,
-      density = density,
-      onSelectFolder = actions.onOpenFolder,
-      onRenameFolder = actions.onRenameFolder,
-      onMoveFolder = actions.onMoveFolder,
-      onDeleteFolder = actions.onDeleteFolder,
-      modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-    )
-  }
-  browse.deleteFailedFolder?.let { failed ->
-    item(key = "folder-delete-failed") {
-      RetryNote(
-        headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
-        detail = Res.string.folder_delete_failed_detail,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-        onRetry = { actions.onRetryDeleteFolder(failed) },
-      )
-    }
-  }
+  folderBarAndDeleteError(
+    rootLabel = copy.allLabel,
+    folderPath = browse.folderPath,
+    deleteFailedFolder = browse.deleteFailedFolder,
+    density = density,
+    actions = actions.folders,
+  )
 }
 
 @Composable
@@ -256,21 +233,7 @@ fun <Sort> LibraryListOverlays(
   onDialogChange: (FolderDialog?) -> Unit,
   onDismissTags: () -> Unit,
 ) {
-  FolderOverlays(
-    folders = folders,
-    dialog = dialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = { folder ->
-        folders.clearError()
-        onDialogChange(FolderDialog.New(parent = null, thenMoveFolder = folder))
-      },
-      onOpenNewFromMoveItem = { item ->
-        folders.clearError()
-        onDialogChange(FolderDialog.New(parent = null, thenMoveItem = item))
-      },
-      onDismiss = { onDialogChange(null) },
-    ),
-  )
+  FolderOverlays(folders, dialog, onDialogChange)
   if (tagsPickerOpen) {
     FilterByTagsPicker(
       tags = tags,

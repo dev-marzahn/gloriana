@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
+import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
@@ -36,57 +37,65 @@ internal class ChatOpenings(
   private val moments: MacroMoments,
   private val ejs: EjsRenderer,
 ) {
-  suspend fun refusal(chat: NewChat): StartChatResult? {
-    val stored = characters.character(chat.characterId)
-    val character = (stored as? StoredCharacter.Readable)?.character
-    val persona = personas.persona(chat.personaId)
-    val greeting = character?.greeting(chat.greeting)
-    return when {
-      stored == null -> StartChatResult.CharacterGone
-      character == null -> StartChatResult.CharacterUnreadable
-      persona == null -> StartChatResult.PersonaGone
-      greeting == null -> StartChatResult.GreetingGone
-      !presets.exists(chat.presetId) -> StartChatResult.PresetGone
-      chat.connectionId != null && !connections.exists(chat.connectionId) -> StartChatResult.ConnectionGone
-      else -> null
+  suspend fun refusal(chat: NewChat): StartChatResult? = (validate(chat) as? ValidatedOpening.Refused)?.result
+
+  suspend fun opening(chat: NewChat, chatId: Uuid): ChatOpening = when (val validated = validate(chat)) {
+    is ValidatedOpening.Refused -> ChatOpening.Refused(validated.result)
+    is ValidatedOpening.Valid -> {
+      val moment = moments.now()
+      val variables = VariableSession(storedVariables.inChat(chatId))
+      val macros = MacroContext.inChat(
+        validated.character.fields,
+        validated.character.pronouns,
+        validated.persona,
+        moment,
+        chatId,
+        variables,
+      )
+      val ejsContext =
+        EjsContext(validated.character.fields, validated.persona, chatId, emptyList(), emptyList(), moment)
+      val rendered = ejs.forGeneration(ejsContext).use { it.render(validated.greeting, variables.current()) }
+      val greetingText = when (rendered) {
+        is EjsResult.Rendered -> {
+          rendered.writes.forEach { variables[it.scope].applied(it) }
+          rendered.text.expandMacros(macros).ifBlank { null }
+        }
+        is EjsResult.Failed -> validated.greeting.ifBlank { null }
+      }
+      ChatOpening.Ready(
+        title = validated.character.fields.name,
+        greeting = greetingText,
+        variableChanges = variables.changes(),
+      )
     }
   }
 
-  suspend fun opening(chat: NewChat, chatId: Uuid): ChatOpening {
+  private suspend fun validate(chat: NewChat): ValidatedOpening {
     val stored = characters.character(chat.characterId)
     val character = (stored as? StoredCharacter.Readable)?.character
     val persona = personas.persona(chat.personaId)
     val greeting = character?.greeting(chat.greeting)
     return when {
-      stored == null -> ChatOpening.Refused(StartChatResult.CharacterGone)
-      character == null -> ChatOpening.Refused(StartChatResult.CharacterUnreadable)
-      persona == null -> ChatOpening.Refused(StartChatResult.PersonaGone)
-      greeting == null -> ChatOpening.Refused(StartChatResult.GreetingGone)
-      !presets.exists(chat.presetId) -> ChatOpening.Refused(StartChatResult.PresetGone)
+      stored == null -> ValidatedOpening.Refused(StartChatResult.CharacterGone)
+      character == null -> ValidatedOpening.Refused(StartChatResult.CharacterUnreadable)
+      persona == null -> ValidatedOpening.Refused(StartChatResult.PersonaGone)
+      greeting == null -> ValidatedOpening.Refused(StartChatResult.GreetingGone)
+      !presets.exists(chat.presetId) -> ValidatedOpening.Refused(StartChatResult.PresetGone)
       chat.connectionId != null && !connections.exists(chat.connectionId) ->
-        ChatOpening.Refused(StartChatResult.ConnectionGone)
-      else -> {
-        val moment = moments.now()
-        val variables = VariableSession(storedVariables.inChat(chatId))
-        val macros =
-          MacroContext.inChat(character.fields, character.pronouns, persona, moment, chatId, variables)
-        val ejsContext = EjsContext(character.fields, persona, chatId, emptyList(), emptyList(), moment)
-        val rendered = ejs.forGeneration(ejsContext).use { it.render(greeting, variables.current()) }
-        val greetingText = when (rendered) {
-          is EjsResult.Rendered -> {
-            rendered.writes.forEach { variables[it.scope].applied(it) }
-            rendered.text.expandMacros(macros).ifBlank { null }
-          }
-          is EjsResult.Failed -> greeting.ifBlank { null }
-        }
-        ChatOpening.Ready(
-          title = character.fields.name,
-          greeting = greetingText,
-          variableChanges = variables.changes(),
-        )
-      }
+        ValidatedOpening.Refused(StartChatResult.ConnectionGone)
+      else -> ValidatedOpening.Valid(character, persona, greeting)
     }
   }
+}
+
+private sealed interface ValidatedOpening {
+  data class Refused(val result: StartChatResult) : ValidatedOpening
+
+  data class Valid(
+    val character: Character,
+    val persona: PersonaInPrompt,
+    val greeting: String,
+  ) : ValidatedOpening
 }
 
 private fun Character.greeting(greeting: Greeting): String? = when (greeting) {

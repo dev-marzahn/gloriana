@@ -1,15 +1,10 @@
 package dev.marzahn.gloriana.ui.settings
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.marzahn.gloriana.logic.settings.Appearance
 import dev.marzahn.gloriana.logic.settings.AppearanceFailure
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.NoteCard
-import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
-import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.appearance
 import dev.marzahn.gloriana.ui.resources.appearance_choice_text
@@ -26,7 +21,6 @@ import dev.marzahn.gloriana.ui.resources.appearance_row_description
 import dev.marzahn.gloriana.ui.resources.appearance_system
 import dev.marzahn.gloriana.ui.resources.appearance_system_line
 import dev.marzahn.gloriana.ui.resources.ic_contrast_20
-import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -75,6 +69,16 @@ internal fun AppearanceRow(
   )
 }
 
+private val AppearanceChoiceCopy = SettingChoiceCopy<Appearance, AppearanceFailure>(
+  title = Res.string.appearance,
+  subtitle = Res.string.appearance_choice_text,
+  options = Appearance.entries,
+  labelOf = { it.label },
+  lineOf = { it.line },
+  failureHeadline = { it.headline },
+  failureDetail = { it.detail },
+)
+
 @Composable
 internal fun AppearanceChoiceSheet(
   current: Appearance,
@@ -82,24 +86,4 @@ internal fun AppearanceChoiceSheet(
   onPick: (Appearance) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
-) {
-  val spacing = GlorianaTheme.spacing
-  SingleChoiceSheet(
-    title = stringResource(Res.string.appearance),
-    subtitle = stringResource(Res.string.appearance_choice_text),
-    options = Appearance.entries,
-    current = current,
-    labelOf = { stringResource(it.label) },
-    lineOf = { stringResource(it.line) },
-    onPick = onPick,
-    onDismiss = onDismiss,
-    modifier = modifier,
-    notice = choice.failure?.let { failure ->
-      {
-        NoteCard(Modifier.padding(bottom = spacing.s16)) {
-          NoteLine(boldThenPlain(stringResource(failure.headline), stringResource(failure.detail)))
-        }
-      }
-    },
-  )
-}
+) = SettingChoiceSheet(AppearanceChoiceCopy, current, choice, onPick, onDismiss, modifier)
