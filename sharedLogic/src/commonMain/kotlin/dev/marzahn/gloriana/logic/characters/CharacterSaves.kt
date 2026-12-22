@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.characters
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.storage.CharacterContent
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEdit
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEditContent
@@ -64,6 +63,6 @@ class CharacterSaves internal constructor(
     if (draft.nameMissing) {
       CharacterSaveResult.NameMissing
     } else {
-      failingAs({ if (it.isStorageFull()) CharacterSaveResult.StorageFull else CharacterSaveResult.Failed }, write)
+      failingAs(CharacterSaveResult.Failed, storageFull = CharacterSaveResult.StorageFull, write)
     }
 }

@@ -26,7 +26,7 @@ data class JanitorSignInRetryPolicy(
 @OptIn(ExperimentalAtomicApi::class)
 class JanitorSignInSessionTracker(
   private val apiBaseUrl: String,
-  private val readCookieSession: () -> JanitorSession?,
+  readCookieSession: () -> JanitorSession?,
   private val readScriptSession: ((JanitorSession?) -> Unit) -> Unit,
   private val scheduleRetry: (delayMs: Long, action: () -> Unit) -> Unit,
   private val onTerminal: (JanitorSignInResult) -> Unit,
@@ -38,6 +38,7 @@ class JanitorSignInSessionTracker(
     data object Done : State
   }
 
+  private val cookieSession = RetriedRead(readCookieSession)
   private val state = AtomicReference<State>(State.Idle)
   private val nextGeneration = AtomicInt(1)
 
@@ -114,7 +115,7 @@ class JanitorSignInSessionTracker(
 
   private fun readSession(probing: State.Probing, onMiss: () -> Unit) {
     if (state.load() != probing) return
-    val fromCookies = runCatching(readCookieSession).getOrNull()
+    val fromCookies = cookieSession.orNull()
     if (fromCookies != null) {
       emit(JanitorSignInResult.SignedIn(fromCookies), expected = probing)
       return

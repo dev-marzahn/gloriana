@@ -8,10 +8,13 @@ import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.ImporterCorpus
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.files.FailingToReadFile
 import dev.marzahn.gloriana.logic.files.InMemoryPickedFile
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
+import dev.marzahn.gloriana.logic.files.ZipFixtures
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -20,6 +23,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -144,6 +148,52 @@ class BulkImportCorpusTest {
   }
 
   @Test
+  fun aFileThatFailsWhileReadCantBeOpenedAndLeavesOneEntry() = runTest {
+    BulkImportHarness(Files.createTempDirectory(tempDir, "db-unplugged")).use { harness ->
+      val folder = object : PickedFolder {
+        override val name = "unplugged"
+
+        override fun listFiles() =
+          ListedFolder.Listed(listOf(FolderFile("mara.png", FailingToReadFile("mara.png"))))
+      }
+
+      val (outcome, fallbacks) = importRecordingFallbacks(harness, BulkImportSource.Folder(folder))
+
+      val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(outcome)
+      assertEquals(BulkFileFailure.CantBeOpened, completed.report.failed.single().reason)
+      assertContains(fallbacks.single(), "java.io.IOException\n")
+    }
+  }
+
+  @Test
+  fun damagedAndUnsafeZipEntriesAreNamedAndLeaveNoEntry() = runTest {
+    val zip = CardFixtures.zip(
+      "damaged.json" to BulkTestFixtures.lorebookJson,
+      "unsafe.json" to BulkTestFixtures.lorebookJson,
+    )
+    val archive = ZipFixtures.declareSizes(
+      ZipFixtures.corruptCentralCrc(zip, "damaged.json"),
+      entryName = "unsafe.json",
+      size = 10,
+    )
+    BulkImportHarness(Files.createTempDirectory(tempDir, "db-zip-entries")).use { harness ->
+      val source = BulkImportSource.Zip(InMemoryPickedFile("entries.zip", archive))
+
+      val (outcome, fallbacks) = importRecordingFallbacks(harness, source)
+
+      val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(outcome)
+      assertEquals(
+        mapOf(
+          "damaged.json" to BulkFileFailure.Damaged(DamagedAs.Zip),
+          "unsafe.json" to BulkFileFailure.Unsafe,
+        ),
+        completed.report.failed.associate { it.path to it.reason },
+      )
+      assertEquals(emptyList(), fallbacks)
+    }
+  }
+
+  @Test
   fun wholeSourceFailuresStoreNothing() = runTest {
     BulkImportHarness(Files.createTempDirectory(tempDir, "db-whole")).use { harness ->
       val emptyDir = Files.createTempDirectory(tempDir, "empty-folder")
@@ -252,12 +302,10 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val outcome = harness.importer.import(
-        BulkImportSource.Folder(folder),
-        alwaysAnswer(AlreadyInLibraryChoice.Copy),
-      )
+      val (outcome, fallbacks) = importRecordingFallbacks(harness, BulkImportSource.Folder(folder))
 
       val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(outcome)
+      assertOneEntryPerFullStorage(fallbacks, times = 2)
       assertEquals(1, harness.characters.list().size)
       assertEquals(1, completed.report.imported.size)
       assertEquals(2, completed.report.failed.size)
@@ -293,13 +341,11 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val outcome = harness.importer.import(
-        BulkImportSource.Folder(folder),
-        alwaysAnswer(AlreadyInLibraryChoice.Copy),
-      )
+      val (outcome, fallbacks) = importRecordingFallbacks(harness, BulkImportSource.Folder(folder))
 
       val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(outcome)
-      val storedIds = harness.characters.list().map { it.id }.toSet()
+      assertOneEntryPerFullStorage(fallbacks, times = 2)
+      val storedIds =harness.characters.list().map { it.id }.toSet()
       assertEquals(2, storedIds.size)
       assertEquals(storedIds, completed.report.imported.map { it.id }.toSet())
       assertEquals(
@@ -497,7 +543,18 @@ class BulkImportCorpusTest {
     }
   }
 
-  private fun mixedCorpusFiles(): Map<String, ByteArray> = mapOf(
+  private suspend fun importRecordingFallbacks(harness: BulkImportHarness, source: BulkImportSource) =
+    RecordedFallbacks().use { fallbacks ->
+      val outcome = harness.importer.import(source, alwaysAnswer(AlreadyInLibraryChoice.Copy))
+      outcome to fallbacks.entries
+    }
+
+  private fun assertOneEntryPerFullStorage(fallbacks: List<String>, times: Int) {
+    assertEquals(times, fallbacks.size)
+    fallbacks.forEach { assertContains(it, "java.io.IOException\n") }
+  }
+
+  private fun mixedCorpusFiles():Map<String, ByteArray> = mapOf(
     "characters/mara.png" to ImporterCorpus.ccv3PngFile.bytes,
     "characters/bram.json" to ImporterCorpus.ccv1Json.bytes,
     "characters/tamsin.charx" to ImporterCorpus.charx.bytes,

@@ -54,12 +54,16 @@ import dev.marzahn.gloriana.ui.resources.folder_delete_title
 import dev.marzahn.gloriana.ui.resources.folder_make
 import dev.marzahn.gloriana.ui.resources.folder_more_for
 import dev.marzahn.gloriana.ui.resources.folder_new
+import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.resources.search_count_characters
+import dev.marzahn.gloriana.ui.resources.search_failed_headline
 import dev.marzahn.gloriana.ui.resources.search_no_match_text_filters
 import dev.marzahn.gloriana.ui.resources.sort_name
 import dev.marzahn.gloriana.ui.resources.sort_newest_first
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -216,7 +220,25 @@ class CharactersLibrarySearchAndFoldersTest {
   }
 
   @Test
-  fun cuj7Step6_filtersIncludeExcludeTagsFolderFavouritesLorebookAndSorts() = LiveLibrary.use { library ->
+  fun aSearchThatCantBeReadSaysSoAndRetryFindsAndCountsTheTiles() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      runBlocking { library.saveCharacter("Captain Oren") }
+      showWorkbench(library)
+      waitUntilShown("Captain Oren")
+
+      library.hideColumnsOf("characters_fts")
+      onAllNodes(hasSetTextAction()).onFirst().performTextInput("Oren")
+      waitUntilShown(getString(Res.string.search_failed_headline))
+
+      library.showColumnsAgain("characters_fts")
+      onNodeWithText(getString(Res.string.retry)).performClick()
+      waitUntilShown("Captain Oren")
+      waitUntilShown(getPluralString(Res.plurals.search_count_characters, 1, 1))
+    }
+  }
+
+  @Test
+  fun cuj7Step6_filtersIncludeExcludeTagsFolderFavouritesLorebookAndSorts() =LiveLibrary.use { library ->
     runComposeUiTest {
       val folders = library.koin.get<FolderRepository>()
       val favourites = library.koin.get<FavouriteRepository>()

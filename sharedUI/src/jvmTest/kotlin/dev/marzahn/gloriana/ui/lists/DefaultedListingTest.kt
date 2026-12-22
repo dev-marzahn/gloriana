@@ -2,12 +2,15 @@ package dev.marzahn.gloriana.ui.lists
 
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Reordering
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.runCurrent
@@ -55,6 +58,15 @@ class DefaultedListingTest {
     source.retry()
     runCurrent()
     assertEquals(Listing.Loaded(listOf(a, b), a), shown.value)
+  }
+
+  @Test
+  fun aFailedReadIsLoggedOnceHoweverOftenTheListIsShownAgain() = runTest {
+    RecordedFallbacks().use { fallbacks ->
+      val source = backgroundScope.listing(flow { throw IOException("unreadable") })
+      repeat(2) { source.listing.first { it == Listing.CouldNotLoad } }
+      assertEquals(1, fallbacks.entries.size)
+    }
   }
 
   @Test

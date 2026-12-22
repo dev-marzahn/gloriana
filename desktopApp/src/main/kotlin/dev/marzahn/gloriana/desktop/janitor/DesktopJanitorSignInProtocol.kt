@@ -3,20 +3,27 @@ package dev.marzahn.gloriana.desktop.janitor
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-private val protocolJson = Json { ignoreUnknownKeys = true }
+internal fun parsedJsonObject(text: String): JsonObject? = try {
+  Json.parseToJsonElement(text) as? JsonObject
+} catch (_: SerializationException) {
+  null
+}
+
+internal class SignInHelperFailure(stackTrace: String) : Exception(stackTrace)
 
 internal object DesktopJanitorSignInProtocol {
   const val LINE_PREFIX: String = "GLORIANA_JANITOR_SIGNIN:"
 
+  private const val PROBLEM_LINE_PREFIX = "GLORIANA_JANITOR_PROBLEM:"
   private const val STATUS_SIGNED_IN = "signed_in"
   private const val STATUS_CANCELLED = "cancelled"
   private const val STATUS_FAILED = "failed"
@@ -49,12 +56,23 @@ internal object DesktopJanitorSignInProtocol {
     return "$LINE_PREFIX$payload"
   }
 
+  fun encodeProblem(messagelessCause: Throwable): String =
+    PROBLEM_LINE_PREFIX + buildJsonObject { put("stack", messagelessCause.stackTraceToString()) }
+
+  fun decodeProblems(output: String): List<SignInHelperFailure> = output.lineSequence()
+    .map(String::trim)
+    .filter { it.startsWith(PROBLEM_LINE_PREFIX) }
+    .mapNotNull { parsedJsonObject(it.removePrefix(PROBLEM_LINE_PREFIX)) }
+    .mapNotNull { (it["stack"] as? JsonPrimitive)?.contentOrNull }
+    .map(::SignInHelperFailure)
+    .toList()
+
   fun decode(output: String): JanitorSignInResult? {
     val root = output.lineSequence()
       .map(String::trim)
       .lastOrNull { it.startsWith(LINE_PREFIX) }
       ?.removePrefix(LINE_PREFIX)
-      ?.let { runCatching { protocolJson.parseToJsonElement(it).jsonObject }.getOrNull() }
+      ?.let(::parsedJsonObject)
     return when ((root?.get("status") as? JsonPrimitive)?.contentOrNull) {
       STATUS_SIGNED_IN -> decodeSignedIn(root)
       STATUS_CANCELLED -> JanitorSignInResult.Cancelled

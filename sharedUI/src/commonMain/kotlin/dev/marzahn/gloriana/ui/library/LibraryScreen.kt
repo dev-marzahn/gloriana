@@ -194,6 +194,7 @@ private fun CharactersLibrary(
     onOpenTags = { tagsPickerOpen = true }, onOpenFolderDialog = { folderDialog = it },
     onAnswerNow = { creating = false; previewing = null; viewModel.showQuestion() },
     onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
+    onRetrySearch = { viewModel.searchCount.retryWith(searchResults) },
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker, searchResults)
@@ -284,9 +285,17 @@ private fun libraryActions(
   onOpenFolderDialog: (FolderDialog) -> Unit,
   onAnswerNow: () -> Unit,
   onOpenBulkImport: () -> Unit,
+  onRetrySearch: () -> Unit,
 ) = LibraryActions(
   onCreate = onCreate,
-  browse = libraryBrowseActions(viewModel.folders, viewModel.filters, openFolder, onOpenTags, onOpenFolderDialog),
+  browse = libraryBrowseActions(
+    folders = viewModel.folders,
+    filters = viewModel.filters,
+    openFolder = openFolder,
+    onRetrySearch = onRetrySearch,
+    onOpenTags = onOpenTags,
+    onOpenDialog = onOpenFolderDialog,
+  ),
   onTile = { id -> if (onWorkbench) onPickCharacter(id) else onPreview(id) },
   onRetry = viewModel::retry,
   onChooseFiles = onPickFiles,

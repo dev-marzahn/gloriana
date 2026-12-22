@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
@@ -15,7 +14,7 @@ internal class ChatImport(
   private val regexSetLinks: RegexSetLinkSaves,
 ) {
   suspend fun import(chat: ImportedChat): ImportChatResult =
-    failingAs({ if (it.isStorageFull()) ImportChatResult.StorageFull else ImportChatResult.Failed }) {
+    failingAs(ImportChatResult.Failed, storageFull = ImportChatResult.StorageFull) {
       val afterInsert = SaveStep { chatId ->
         lorebookLinks.ofChat(chat.lorebookIds).inSaveOf(chatId)
         regexSetLinks.ofChat(chat.regexSetIds).inSaveOf(chatId)

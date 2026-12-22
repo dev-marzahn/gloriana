@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import kotlin.uuid.Uuid
 
 sealed interface SummaryFailure {
@@ -15,13 +15,11 @@ sealed interface SummaryFailure {
 
   data object Interrupted : Live
 
-  data object Refused : Live
-
   data object StorageFull : Live
 
   data object Failed : Live
 
-  data class Host(val error: ModelApiError, val connection: Connection, val logId: Uuid?) : Live
+  data class RequestFailed(val why: ReplyFailure, val connection: Connection, val logId: Uuid) : Live
 
   data object Restored : SummaryFailure
 }

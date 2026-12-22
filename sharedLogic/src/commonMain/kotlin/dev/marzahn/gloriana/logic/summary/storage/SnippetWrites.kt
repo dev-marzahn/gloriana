@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.summary.storage
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.storage.CoveredMessageSnapshot
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -151,7 +150,7 @@ internal class SnippetWrites(
   }
 
   private suspend fun <T> runWrite(storageFull: T, failed: T, block: suspend () -> T): T =
-    failingAs({ if (it.isStorageFull()) storageFull else failed }) {
+    failingAs(failed, storageFull = storageFull) {
       database.writeTransaction(block)
     }
 

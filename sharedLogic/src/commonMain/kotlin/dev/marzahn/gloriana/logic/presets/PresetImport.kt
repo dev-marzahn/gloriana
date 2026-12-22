@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.presets
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
 import dev.marzahn.gloriana.logic.files.LimitedRead
 import dev.marzahn.gloriana.logic.files.OpenedFile
@@ -59,16 +58,13 @@ class PresetImport internal constructor(private val writes: PresetWrites, privat
   }
 
   private suspend fun stored(name: String, read: PresetFileRead.Read, folderId: Uuid? = null): PresetImportResult =
-    failingAs(::saveFailure) {
+    failingAs(failed(PresetImportFailure.CouldNotSave), storageFull = failed(PresetImportFailure.StorageFull)) {
       PresetImportResult.Imported(
         writes.insert(name, read.content, read.source, folderId),
         read.samplers,
         read.credentialsSkipped,
       )
     }
-
-  private fun saveFailure(error: Exception) =
-    failed(if (error.isStorageFull()) PresetImportFailure.StorageFull else PresetImportFailure.CouldNotSave)
 
   private fun failed(reason: PresetImportFailure) = PresetImportResult.Failed(reason)
 }

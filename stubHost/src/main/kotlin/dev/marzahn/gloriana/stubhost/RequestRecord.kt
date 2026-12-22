@@ -56,7 +56,7 @@ internal class RequestRecord private constructor(
 
     private fun bodyJson(body: String): JsonElement = when {
       body.isEmpty() -> JsonNull
-      else -> runCatching { Json.parseToJsonElement(body) }.getOrElse { JsonPrimitive(body) }
+      else -> parsedElement(body) ?: JsonPrimitive(body)
     }
   }
 }

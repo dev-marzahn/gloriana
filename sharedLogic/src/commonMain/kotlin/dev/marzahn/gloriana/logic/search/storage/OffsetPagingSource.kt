@@ -6,10 +6,16 @@ import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.room.InvalidationTracker
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.recordingCause
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 
 private class ActiveSource<T : Any> {
@@ -17,16 +23,45 @@ private class ActiveSource<T : Any> {
   var current: OffsetPagingSource<T>? = null
 }
 
+private class TableWatch(
+  private val scope: CoroutineScope,
+  private val changes: Flow<*>,
+  private val onChange: () -> Unit,
+) {
+  private val starting = Mutex()
+  private var watching = false
+
+  suspend fun ensureStarted() = starting.withLock {
+    if (!watching) {
+      start()
+      watching = true
+    }
+  }
+
+  private suspend fun start() {
+    val subscribed = CompletableDeferred<Unit>()
+    scope.launch {
+      changes
+        .catch { cause -> if (!subscribed.completeExceptionally(cause)) throw cause }
+        .collect { if (!subscribed.complete(Unit)) onChange() }
+    }
+    subscribed.await()
+  }
+}
+
 internal class OffsetPagingSource<T : Any>(
   private val loadPage: suspend (limit: Int, offset: Int) -> List<T>,
 ) : PagingSource<Int, T>() {
-  override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> = when (params) {
-    is LoadParams.Prepend -> loadPrepend(params.key, params.loadSize)
-    is LoadParams.Refresh, is LoadParams.Append -> loadForward(
-      offset = (params.key ?: 0).coerceAtLeast(0),
-      requested = params.loadSize,
-    )
-  }
+  override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> =
+    failingAs(recordingCause { LoadResult.Error(it) }) {
+      when (params) {
+        is LoadParams.Prepend -> loadPrepend(params.key, params.loadSize)
+        is LoadParams.Refresh, is LoadParams.Append -> loadForward(
+          offset = (params.key ?: 0).coerceAtLeast(0),
+          requested = params.loadSize,
+        )
+      }
+    }
 
   private suspend fun loadForward(offset: Int, requested: Int): LoadResult.Page<Int, T> {
     val fetched = loadPage(requested + 1, offset)
@@ -62,18 +97,16 @@ internal fun <T : Any> pagedQuery(
   loadPage: suspend (limit: Int, offset: Int) -> List<T>,
 ): Flow<PagingData<T>> = channelFlow {
   val active = ActiveSource<T>()
-  val subscribed = CompletableDeferred<Unit>()
-  launch {
-    invalidationTracker.createFlow(*tables, emitInitialState = true).collect {
-      if (subscribed.complete(Unit)) return@collect
-      active.current?.invalidate()
-    }
+  val watch = TableWatch(this, invalidationTracker.createFlow(*tables, emitInitialState = true)) {
+    active.current?.invalidate()
   }
-  subscribed.await()
   val pager = Pager(
     config = PagingConfig(pageSize = pageSize, enablePlaceholders = false),
     pagingSourceFactory = {
-      OffsetPagingSource(loadPage).also { active.current = it }
+      OffsetPagingSource { limit, offset ->
+        watch.ensureStarted()
+        loadPage(limit, offset)
+      }.also { active.current = it }
     },
   )
   pager.flow.collect { send(it) }

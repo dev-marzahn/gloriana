@@ -41,6 +41,7 @@ import kotlin.uuid.Uuid
 class LibraryBrowseActions<Sort>(
   val header: LibraryHeaderActions<Sort> = LibraryHeaderActions(),
   val onSearchEverywhere: () -> Unit = {},
+  val onRetrySearch: () -> Unit = {},
 ) {
   val onNewFolder: () -> Unit get() = header.folders.onNewFolder
   val onGoUpFolder: () -> Unit get() = header.folders.onGoUpFolder
@@ -112,6 +113,7 @@ fun <Item : Any, Sort> LibraryListHost(
     folders = viewModel.folders,
     filters = viewModel.filters,
     openFolder = openFolder,
+    onRetrySearch = { viewModel.searchCount.retryWith(searchResults) },
     onOpenTags = { tagsPickerOpen = true },
     onOpenDialog = { folderDialog = it },
   )
@@ -137,6 +139,7 @@ internal fun <Sort> libraryBrowseActions(
   folders: LibraryFolderController,
   filters: LibraryFilterController<Sort>,
   openFolder: Folder?,
+  onRetrySearch: () -> Unit,
   onOpenTags: () -> Unit,
   onOpenDialog: (FolderDialog) -> Unit,
 ) = LibraryBrowseActions(
@@ -150,6 +153,7 @@ internal fun <Sort> libraryBrowseActions(
     folders = folderNavigationActions(folders, openFolder, onOpenDialog),
   ),
   onSearchEverywhere = { folders.open(null) },
+  onRetrySearch = onRetrySearch,
 )
 
 fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
@@ -243,9 +247,8 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
 ) {
   val browse = context.browse
   val copy = context.spec.copy
-  val refreshState = searchResults.loadState.refresh
-  val isLoading = refreshState is LoadState.Loading
-  val isError = refreshState is LoadState.Error
+  val isLoading = searchResults.loadState.refresh is LoadState.Loading
+  val isError = searchResults.failedBeforeItsRows
   item(key = "search-count") {
     LibrarySearchCountBanner(
       strings = copy.searchCount,
@@ -256,9 +259,7 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
       modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
     )
   }
-  if (isError) item(key = "search-error") {
-    SearchFailedNote(searchResults::retry, Modifier.padding(horizontal = drawnBoxInset(context.density)))
-  }
+  if (isError) searchFailedRow(context, key = "search-error")
   if (!isLoading && !isError && searchResults.itemCount == 0) {
     item(key = "search-no-match") {
       SearchNoMatchBlock(
@@ -284,4 +285,12 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
       if (item != null) searchRow(item)
     }
   }
+  if (searchResults.failedAfterItsRows) searchFailedRow(context, key = "search-more-error")
+}
+
+private fun LazyListScope.searchFailedRow(context: LibraryListContext<*, *>, key: String) = item(key = key) {
+  SearchFailedNote(
+    onRetry = context.browseActions.onRetrySearch,
+    modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
+  )
 }

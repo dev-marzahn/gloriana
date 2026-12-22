@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
@@ -61,7 +62,6 @@ import dev.marzahn.gloriana.ui.state.updateAndClaim
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -273,16 +273,16 @@ class SettingsViewModel(
         javaScriptGateBlocked = current.javaScriptGateBlocked,
       )
     }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
-      .combine(appearances.choice.catch { emit(Appearance.Default) }) { shown, choice ->
+      .combine(appearances.choice.fallingBackTo(Appearance.Default)) { shown, choice ->
         shown.copy(appearance = choice)
       }
       .combine(appearanceController.sheet) { shown, sheet -> shown.copy(appearanceChoice = sheet) }
-      .combine(javaScriptLevels.level.catch { emit(JavaScriptLevel.Off) }) { shown, level ->
+      .combine(javaScriptLevels.level.fallingBackTo(JavaScriptLevel.Off)) { shown, level ->
         shown.copy(javaScriptLevel = level)
       }
       .combine(javaScriptController.sheet) { shown, sheet -> shown.copy(javaScriptChoice = sheet) }
       .combine(shortcuts.count()) { shown, count -> shown.copy(shortcutButtons = count) }
-      .combine(startTabs.choice.catch { emit(StartTab.Default) }) { shown, choice -> shown.copy(startTab = choice) }
+      .combine(startTabs.choice.fallingBackTo(StartTab.Default)) { shown, choice -> shown.copy(startTab = choice) }
       .combine(startTabController.sheet) { shown, sheet -> shown.copy(startTabChoice = sheet) }
       .combine(tavoImport.rowState()) { shown, row -> shown.copy(tavoImport = row) }
       .combine(bulkImport.sillyTavernRowState()) { shown, row -> shown.copy(sillyTavernImport = row) }
@@ -308,7 +308,7 @@ class SettingsViewModel(
     viewModelScope.launch {
       state.collect { shown -> if (shown.connections !is ConnectionsList.Loaded) closeStartOverQuestion() }
     }
-    viewModelScope.launch { vault.secretChecks(repository.connections().catch { emit(emptyList()) }).collect() }
+    viewModelScope.launch { vault.secretChecks(repository.connections().fallingBackTo(emptyList())).collect() }
   }
 
   fun on(intent: SettingsIntent) {
@@ -377,7 +377,7 @@ class SettingsViewModel(
 }
 
 private fun ShortcutButtons.count(): Flow<Int?> =
-  buttons.map<List<ShortcutButton>, Int?> { it.size }.onStart { emit(null) }.catch { emit(null) }
+  buttons.map<List<ShortcutButton>, Int?> { it.size }.onStart { emit(null) }.fallingBackTo(null)
 
 private fun TavoImportCoordinator.rowState(): Flow<ImportRowState> =
   combine(state, otherImportRunning) { current, otherRunning ->

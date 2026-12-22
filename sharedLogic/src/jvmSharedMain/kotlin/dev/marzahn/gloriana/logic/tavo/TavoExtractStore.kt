@@ -1,8 +1,12 @@
 package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.assets.isStorageFull
+import dev.marzahn.gloriana.logic.characters.files.DamagedFile
 import dev.marzahn.gloriana.logic.characters.files.SourceReadException
 import dev.marzahn.gloriana.logic.characters.files.asSourceStream
 import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
@@ -12,10 +16,12 @@ import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbReader
 import dev.marzahn.gloriana.logic.tavo.objectbox.ObjectBoxDatabase
 import dev.marzahn.gloriana.logic.tavo.objectbox.readObjectBoxSchema
 import kotlinx.coroutines.launch
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipException
 import kotlin.io.path.listDirectoryEntries
 
 private const val EXTRACT_SUBDIR = "tavo-import"
@@ -39,21 +45,19 @@ internal class TavoExtractStore(private val cache: CacheDirectory) {
   }
 
   fun deleteQuietly(file: Path) {
-    runCatching { Files.deleteIfExists(file) }
+    fallingBackTo(false) { Files.deleteIfExists(file) }
   }
 
   fun sweepStale() {
     val dir = directory
     if (!Files.isDirectory(dir)) return
-    dir.listDirectoryEntries().forEach { entry ->
-      runCatching { Files.deleteIfExists(entry) }
-    }
+    dir.listDirectoryEntries().forEach(::deleteQuietly)
   }
 }
 
 internal class TavoExtractsSweptAtStart(extracts: TavoExtractStore, scope: ApplicationScope) {
   init {
-    scope.launch { runCatching { extracts.sweepStale() } }
+    scope.launch { failingAs(Unit) { extracts.sweepStale() } }
   }
 }
 
@@ -64,7 +68,7 @@ internal sealed interface UsableSpace {
 }
 
 internal fun usableSpaceFrom(readBytes: () -> Long): () -> UsableSpace = {
-  val bytes = runCatching { readBytes() }.getOrNull()
+  val bytes = fallingBackTo(null, readBytes)
   if (bytes != null && bytes >= 0L) UsableSpace.Known(bytes) else UsableSpace.Unknown
 }
 
@@ -105,17 +109,15 @@ internal class JvmTavoDatabaseOpener(
       else -> try {
         extracts.reclaimClearableCache(neededBytes)
         null
-      } catch (_: IOException) {
+      } catch (error: IOException) {
+        FallbackLog.record(error)
         TavoBackupProblem.NotEnoughStorage(neededBytes)
       }
     }
   }
 
-  private fun ensureExtractDirectory(neededBytes: Long): TavoBackupProblem? = try {
+  private fun ensureExtractDirectory(neededBytes: Long): TavoBackupProblem? = extractProblem(neededBytes) {
     Files.createDirectories(extracts.directory)
-    null
-  } catch (error: IOException) {
-    if (error.isStorageFull()) TavoBackupProblem.NotEnoughStorage(neededBytes) else TavoBackupProblem.Damaged
   }
 
   private fun extractAndOpen(
@@ -126,12 +128,7 @@ internal class JvmTavoDatabaseOpener(
     val extracted = try {
       extracts.createTempFile()
     } catch (error: IOException) {
-      val problem = if (error.isStorageFull()) {
-        TavoBackupProblem.NotEnoughStorage(neededBytes)
-      } else {
-        TavoBackupProblem.Damaged
-      }
-      return TavoDatabaseOpenResult.Failed(problem)
+      return TavoDatabaseOpenResult.Failed(recordedExtractProblem(error, neededBytes))
     }
     var keepFile = false
     return try {
@@ -155,18 +152,21 @@ internal class JvmTavoDatabaseOpener(
   }
 
   private fun copyStream(input: InputStream, target: Path, neededBytes: Long): TavoBackupProblem? = try {
-    input.use { source ->
-      Files.newOutputStream(target).use { output ->
-        source.copyTo(output, COPY_BUFFER_BYTES)
+    extractProblem(neededBytes) {
+      input.use { source ->
+        Files.newOutputStream(target).use { output ->
+          source.copyTo(output, COPY_BUFFER_BYTES)
+        }
       }
     }
-    null
   } catch (_: EntryLargerThanDeclared) {
     TavoBackupProblem.Unsafe
-  } catch (_: SourceReadException) {
+  } catch (error: SourceReadException) {
+    recordUnlessDamagedZip(error.cause)
     TavoBackupProblem.CantBeOpened
-  } catch (error: IOException) {
-    if (error.isStorageFull()) TavoBackupProblem.NotEnoughStorage(neededBytes) else TavoBackupProblem.Damaged
+  } catch (damaged: DamagedFile) {
+    recordUnlessDamagedZip(damaged.cause)
+    TavoBackupProblem.Damaged
   }
 
   private fun openObjectBox(file: Path): TavoDatabaseOpenResult = when (val lmdb = LmdbReader.open(file)) {
@@ -179,13 +179,35 @@ internal class JvmTavoDatabaseOpener(
   private fun readSchemaOrClose(lmdb: LmdbReader, file: Path): TavoDatabaseOpenResult = try {
     val schema = readObjectBoxSchema(lmdb)
     TavoDatabaseOpenResult.Opened(ObjectBoxDatabase(lmdb, schema) { extracts.deleteQuietly(file) })
-  } catch (_: CorruptObjectBoxException) {
-    runCatching { lmdb.close() }
-    TavoDatabaseOpenResult.Failed(TavoBackupProblem.Damaged)
-  } catch (_: IOException) {
-    runCatching { lmdb.close() }
-    TavoDatabaseOpenResult.Failed(TavoBackupProblem.Damaged)
+  } catch (corrupt: CorruptObjectBoxException) {
+    corrupt.cause?.let(FallbackLog::record)
+    closedAsDamaged(lmdb)
+  } catch (error: IOException) {
+    FallbackLog.record(error)
+    closedAsDamaged(lmdb)
   }
+
+  private fun closedAsDamaged(lmdb: LmdbReader): TavoDatabaseOpenResult {
+    fallingBackTo(Unit, lmdb::close)
+    return TavoDatabaseOpenResult.Failed(TavoBackupProblem.Damaged)
+  }
+}
+
+private fun extractProblem(neededBytes: Long, write: () -> Unit): TavoBackupProblem? = try {
+  write()
+  null
+} catch (error: IOException) {
+  recordedExtractProblem(error, neededBytes)
+}
+
+private fun recordedExtractProblem(error: IOException, neededBytes: Long): TavoBackupProblem {
+  FallbackLog.record(error)
+  return if (error.isStorageFull()) TavoBackupProblem.NotEnoughStorage(neededBytes) else TavoBackupProblem.Damaged
+}
+
+private fun recordUnlessDamagedZip(cause: Throwable?) {
+  val damagedZip = cause == null || cause is ZipException || cause is EOFException
+  if (!damagedZip) FallbackLog.record(cause)
 }
 
 internal fun expectedDatabaseBytes(entrySize: Long, maxDatabaseBytes: Long): Long =

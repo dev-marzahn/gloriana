@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.storage
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import dev.marzahn.gloriana.logic.debug.Faults
 import kotlin.uuid.Uuid
@@ -23,6 +22,9 @@ fun interface Reordering {
   suspend fun move(id: Uuid, to: Place): MoveResult
 }
 
+internal suspend fun savingMove(save: suspend () -> MoveResult): MoveResult =
+  failingAs(MoveResult.Failed, storageFull = MoveResult.StorageFull, save)
+
 internal data class PlacedRow(val id: Uuid, val position: Long, val updatedAt: Long)
 
 internal class OrderColumn(
@@ -37,10 +39,9 @@ internal class UserOrder(
   private val faults: Faults,
   private val column: OrderColumn,
 ) : Reordering {
-  override suspend fun move(id: Uuid, to: Place): MoveResult =
-    failingAs({ if (it.isStorageFull()) MoveResult.StorageFull else MoveResult.Failed }) {
-      database.writeTransaction { moveInTransaction(id, to) }
-    }
+  override suspend fun move(id: Uuid, to: Place): MoveResult = savingMove {
+    database.writeTransaction { moveInTransaction(id, to) }
+  }
 
   private suspend fun moveInTransaction(id: Uuid, to: Place): MoveResult {
     val stored = column.placedRows()

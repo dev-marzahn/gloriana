@@ -126,5 +126,8 @@
     <string name="summary_not_saved_gone_detail">Your text is still here if you want to copy it before closing.</string>
     <string name="summary_reason_connection_unreadable">the Connection's key couldn't be read</string>
     <string name="summary_reason_background_timeout">background time ran out</string>
-    <string name="summary_reason_refused">the host refused the request</string>
+    <string name="summary_reason_refused">the host refused to summarise this</string>
+    <string name="summary_step_refused">Pick another Connection or change the prompt in Summary settings, then retry.</string>
+    <string name="summary_reason_too_long">the summary was too long for its token limit</string>
+    <string name="summary_step_too_long">Ask for a shorter summary in Summary settings, or set a higher token limit in %1$s's custom body, then retry.</string>
 </resources>

@@ -2,11 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>FallbackWithoutCause:DesktopJanitorSignInHelperMain.kt:getOrElse { JanitorSignInResult.Failed(JanitorFailure.Offline) }</ID>
-    <ID>FallbackWithoutCause:DesktopJanitorSignInHelperMain.kt:getOrNull()</ID>
-    <ID>FallbackWithoutCause:DesktopJanitorSignInProtocol.kt:DesktopJanitorSignInProtocol$getOrNull()</ID>
-    <ID>FallbackWithoutCause:DesktopJanitorSignInRunner.kt:DesktopJanitorSignInProcessRunner$getOrNull()</ID>
-    <ID>FallbackWithoutCause:DesktopJanitorSignInSession.kt:DesktopJanitorSignInSession$getOrNull()</ID>
     <ID>RunBlockingOutsideMain:Main.kt:runBlocking { jcefLifecycle.closeIfInitialized() }</ID>
   </CurrentIssues>
 </SmellBaseline>

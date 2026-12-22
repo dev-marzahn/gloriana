@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.summary
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
@@ -20,7 +21,6 @@ import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -86,7 +86,7 @@ class SummaryPageSource(
   internal fun observe(chatId: Uuid): Flow<SummaryLoad> = chats.chat(chatId)
     .flatMapLatest { chat -> if (chat == null) flowOf(SummaryLoad.Gone) else observeReady(chat) }
     .onStart { emit(SummaryLoad.Loading) }
-    .catch { emit(SummaryLoad.CouldNotLoad) }
+    .fallingBackTo(SummaryLoad.CouldNotLoad)
 
   private fun observeReady(chat: Chat): Flow<SummaryLoad> {
     val meta = combine(readOnlyOf(chat), presetOf(chat), settings.observe(), ::ChatMeta)
@@ -136,5 +136,5 @@ class SummaryPageSource(
   private fun keptLogsOf(chatId: Uuid): Flow<Set<Uuid>> =
     contextLogs.logs(chatId)
       .map<List<ContextLogSummary>, Set<Uuid>> { logs -> logs.mapTo(mutableSetOf()) { it.id } }
-      .catch { emit(emptySet()) }
+      .fallingBackTo(emptySet())
 }

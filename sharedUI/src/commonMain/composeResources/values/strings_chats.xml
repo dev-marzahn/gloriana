@@ -102,6 +102,8 @@
     <string name="reply_stopped">The reply stopped.</string>
     <string name="reply_step_after_restart">Retry, or check %1$s if it keeps happening.</string>
     <string name="reply_step_pick_connection">Pick a Connection in chat settings, then retry.</string>
+    <string name="reply_reason_ended_early">the host's reply ended early</string>
+    <string name="reply_step_ended_early">Retry, or check your internet and %1$s if it keeps happening.</string>
     <string name="reply_reason_key_rejected">the host rejected %1$s's key (%2$d)</string>
     <string name="reply_reason_not_saved">Gloriana couldn't save the reply</string>
     <string name="reply_reason_storage_full">there isn't enough storage</string>

@@ -129,6 +129,23 @@ class LibraryKindPickerTest {
   }
 
   @Test
+  fun turningAFilterOnLeavesTheHeaderWhereItWasOnEverySearchableTab() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val kinds = listOf(LibraryItemKind.Character, LibraryItemKind.Persona, LibraryItemKind.Lorebook)
+      for (kind in kinds) library.koin.get<FolderRepository>().create(kind, "Stories$kind")
+      showLibrary(library, PhoneWidth)
+      for (kind in kinds) {
+        tap(tab("${kind}s"))
+        awaitNode(hasText("Stories$kind"))
+        val unfiltered = headerBounds()
+        tap(hasText("Favourites"))
+        awaitNode(hasText("Clear filters"))
+        assertEquals(unfiltered, headerBounds(), "$kind")
+      }
+    }
+  }
+
+  @Test
   fun presetsAndRegexSetsStartAtTheSharedGapUnderTheTabs() {
     for (width in listOf(PhoneWidth, ExpandedWidth)) {
       runComposeUiTest {

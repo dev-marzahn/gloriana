@@ -20,6 +20,8 @@ import dev.marzahn.gloriana.ui.folders.LibrarySearchCountBanner
 import dev.marzahn.gloriana.ui.folders.LibrarySearchState
 import dev.marzahn.gloriana.ui.folders.SearchFailedNote
 import dev.marzahn.gloriana.ui.folders.SearchNoMatchBlock
+import dev.marzahn.gloriana.ui.folders.failedAfterItsRows
+import dev.marzahn.gloriana.ui.folders.failedBeforeItsRows
 import dev.marzahn.gloriana.ui.folders.gridHeader
 import dev.marzahn.gloriana.ui.folders.libraryNoMatchMessage
 import dev.marzahn.gloriana.ui.resources.Res
@@ -74,9 +76,8 @@ private fun LazyGridScope.searchGridContent(
   selected: Uuid?,
   searchResults: LazyPagingItems<CharacterTile>,
 ) {
-  val refreshState = searchResults.loadState.refresh
-  val isLoading = refreshState is LoadState.Loading
-  val isError = refreshState is LoadState.Error
+  val isLoading = searchResults.loadState.refresh is LoadState.Loading
+  val isError = searchResults.failedBeforeItsRows
   wide("search-count") {
     LibrarySearchCountBanner(
       strings = CharactersFolderCopy.searchCount,
@@ -86,7 +87,7 @@ private fun LazyGridScope.searchGridContent(
       isLoading = isLoading,
     )
   }
-  if (isError) wide("search-error") { SearchFailedNote(onRetry = searchResults::retry) }
+  if (isError) wide("search-error") { SearchFailedNote(actions.browse.onRetrySearch) }
   if (!isLoading && !isError && searchResults.itemCount == 0) {
     wide("search-no-match") {
       SearchNoMatchBlock(
@@ -122,6 +123,7 @@ private fun LazyGridScope.searchGridContent(
       }
     }
   }
+  if (searchResults.failedAfterItsRows) wide("search-more-error") { SearchFailedNote(actions.browse.onRetrySearch) }
 }
 
 private fun LazyGridScope.browseGridContent(

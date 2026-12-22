@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
@@ -81,7 +82,6 @@ import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
 import dev.marzahn.gloriana.ui.settings.writing.openWritingSettingsFromChat
 import dev.marzahn.gloriana.ui.summary.openSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -271,7 +271,7 @@ private fun GuardOpenEdit(id: Uuid, editing: MessageEdit?, discard: () -> Unit) 
 @Composable
 private fun rememberShortcutButtons(): State<List<ShortcutButton>> {
   val buttons: ShortcutButtons = koinInject()
-  val shown = remember(buttons) { buttons.buttons.catch { emit(emptyList()) } }
+  val shown = remember(buttons) { buttons.buttons.fallingBackTo(emptyList()) }
   return shown.collectAsStateWithLifecycle(emptyList())
 }
 

@@ -29,7 +29,7 @@ internal class AvatarPicker(
   private val assetLock: AssetWriteLock,
 ) {
   suspend fun pick(file: PickedFile): AvatarPick =
-    failingAs({ if (it.isStorageFull()) AvatarPick.StorageFull else AvatarPick.Failed }) {
+    failingAs(AvatarPick.Failed, storageFull = AvatarPick.StorageFull) {
       assetLock.whileStoringFile { withContext(Dispatchers.IO) { avatars.store(file) } }
     }
 }

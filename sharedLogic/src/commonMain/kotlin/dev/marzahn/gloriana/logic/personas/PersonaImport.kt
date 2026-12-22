@@ -4,7 +4,6 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachChanges
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
@@ -69,7 +68,7 @@ internal class PersonaImport(
   }
 
   private suspend fun saveAttachedAvatar(id: Uuid, avatar: AssetHash): PersonaImportResult =
-    failingAs(::saveFailure) {
+    failingAs(PersonaImportResult.Failed, storageFull = PersonaImportResult.StorageFull) {
       when (writes.attachAvatarIfMissing(id, avatar)) {
         AvatarAttachResult.Attached -> PersonaImportResult.Updated(id)
         AvatarAttachResult.AlreadyHasAvatar -> PersonaImportResult.AlreadyInLibrary(id)
@@ -86,7 +85,7 @@ internal class PersonaImport(
 
   private suspend fun saveNewPersona(name: String, description: String, avatar: AssetHash?): PersonaImportResult {
     val fields = PersonaFields(name = name, description = description, avatar = avatar)
-    return failingAs(::saveFailure) {
+    return failingAs(PersonaImportResult.Failed, storageFull = PersonaImportResult.StorageFull) {
       val saved = writes.insert(ids.newId(), fields, lorebookLinks.ofPersona(AttachChanges.None), folderId = null)
       when (saved) {
         is PersonaSaveResult.Saved -> PersonaImportResult.Imported(saved.id)
@@ -96,7 +95,4 @@ internal class PersonaImport(
       }
     }
   }
-
-  private fun saveFailure(error: Exception): PersonaImportResult =
-    if (error.isStorageFull()) PersonaImportResult.StorageFull else PersonaImportResult.Failed
 }

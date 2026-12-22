@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.lorebooks
 
-import androidx.lifecycle.viewModelScope
 import androidx.paging.map
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.folders.FolderRepository
@@ -26,17 +26,14 @@ import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
@@ -79,7 +76,7 @@ class LorebooksViewModel(
     searchPage = librarySearch::lorebooks,
     count = librarySearch::lorebookCount,
     enrich = { pages, _ ->
-      pages.combine(places.placesByLorebook().catch { emit(emptyMap()) }) { pagingData, byLorebook ->
+      pages.combine(places.placesByLorebook().fallingBackTo(emptyMap())) { pagingData, byLorebook ->
         pagingData.map { item -> ListedLorebook(item, byLorebook[item.id] ?: LorebookPlaces.Nowhere) }
       }
     },
@@ -91,8 +88,8 @@ class LorebooksViewModel(
     inCurrentFolder(places::inFolder)
       .combine(sessions.storedWork.rowWork) { lorebooks, work -> Listing.Loaded(lorebooks, defaultId = null, work) }
       .onStart<Listing<ListedLorebook>> { emit(Listing.Loading) }
-      .catch { emit(Listing.CouldNotLoad) }
-  }.stateIn(viewModelScope, WhileCollected, Listing.Loading)
+      .fallingBackTo(Listing.CouldNotLoad)
+  }.withFolders()
 
   override val lastDeleted: StateFlow<Deleted?> = commands.deletions.latest
 
@@ -100,7 +97,7 @@ class LorebooksViewModel(
 
   override fun focused(delete: Deleted) = commands.deletions.handled(delete)
 
-  override fun retry() = reads.update { it + 1 }
+  override fun retryItems() = reads.update { it + 1 }
 
   fun on(action: RowAction.Delete) = commands.deletes.on(action)
 

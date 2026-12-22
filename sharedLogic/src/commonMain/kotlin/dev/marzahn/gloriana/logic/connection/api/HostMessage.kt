@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.logic.connection.api
 
-import kotlinx.serialization.json.Json
+import dev.marzahn.gloriana.logic.json.parsedElement
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -13,7 +13,7 @@ private val MessagePaths = listOf(listOf("error", "message"), listOf("message"),
 
 internal fun hostMessageOf(body: String): String? {
   val trimmed = body.trim()
-  val json = jsonOrNull(trimmed)
+  val json = parsedElement(trimmed)?.takeUnless { it is JsonPrimitive }
   val words = when {
     json != null -> (json as? JsonObject)?.firstMessage()
     trimmed.startsWith('<') || trimmed.length > PLAIN_HOST_MESSAGE_MAX_CHARACTERS -> null
@@ -21,9 +21,6 @@ internal fun hostMessageOf(body: String): String? {
   }
   return words?.replace(WhiteSpaceRun, " ")?.trim()?.takeIf { it.isNotEmpty() }
 }
-
-private fun jsonOrNull(text: String): JsonElement? =
-  runCatching { Json.parseToJsonElement(text) }.getOrNull()?.takeUnless { it is JsonPrimitive }
 
 private fun JsonObject.firstMessage(): String? = MessagePaths.firstNotNullOfOrNull { path -> stringAt(path) }
 

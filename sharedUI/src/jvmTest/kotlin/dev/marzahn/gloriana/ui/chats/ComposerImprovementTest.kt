@@ -107,6 +107,11 @@ class ComposerImprovementTest {
 
     suspend fun awaitUi(until: (ChatUi) -> Boolean): ChatUi = chat.ui.first(until)
 
+    suspend fun awaitChatReleased() {
+      library.koin.get<ReplyWriter>().replies.first { id !in it }
+      improver.improvements.first { id !in it }
+    }
+
     suspend fun assertSavedDraftBecomes(expected: String) {
       withContext(Dispatchers.Main) { Snapshot.sendApplyNotifications() }
       val flow = saved.getStateFlow<String?>(savedDraftKey(id), null)
@@ -196,7 +201,9 @@ class ComposerImprovementTest {
     api.enqueueReply("Nice pace!")
 
     opened.act(MessageIntent.ImproveWriting)
-    opened.awaitUi { it.work.improved && it.state.page?.generating == false }
+    opened.awaitUi { it.work.improved }
+    opened.awaitChatReleased()
+    opened.awaitUi { it.state.page?.generating == false }
 
     opened.act(ChatIntent.Send)
 
@@ -213,15 +220,19 @@ class ComposerImprovementTest {
     opened.type("First message")
     opened.act(ChatIntent.Send)
     val userMessage = opened.stored { it.size >= 3 }.first { it.role == MessageRole.User }
-    opened.awaitUi { it.state.page?.generating == false }
+    opened.awaitChatReleased()
+    opened.awaitUi { ui ->
+      ui.state.page?.let { !it.generating && it.messages.last().text == "First reply." } == true
+    }
 
     opened.type("helo i ran fast")
     api.enqueueReply("Hello, I ran quickly.")
     opened.act(MessageIntent.ImproveWriting)
     opened.awaitUi { it.work.improved }
+    opened.awaitChatReleased()
 
     opened.act(MessageIntent.Recall(userMessage.id))
-    opened.awaitUi { !it.work.improved && it.work.recalled != null }
+    opened.awaitUi { !it.work.improved && it.work.recalled != null && it.state.page?.generating == false }
     assertEquals("First message", opened.draft)
 
     api.enqueueReply("First message, polished.")
@@ -358,8 +369,10 @@ class ComposerImprovementTest {
     opened.act(MessageIntent.ImproveWriting)
 
     val note = assertIs<ChatNote.ImproveWritingFailed>(
-      opened.awaitUi { it.note is ChatNote.ImproveWritingFailed && it.state.page?.generating == false }.note,
+      opened.awaitUi { it.note is ChatNote.ImproveWritingFailed }.note,
     )
+    opened.awaitChatReleased()
+    opened.awaitUi { it.state.page?.generating == false }
     assertNotNull(note.logId)
     assertEquals("fix this draft", opened.draft)
     assertFalse(opened.chat.ui.value.work.improved)

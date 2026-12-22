@@ -35,7 +35,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.Character
@@ -48,11 +53,14 @@ import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.PanelAudience
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseActions
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.library.CharacterTile
 import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
@@ -118,6 +126,7 @@ import dev.marzahn.gloriana.ui.resources.reason_not_a_card
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.save_changes_first
+import dev.marzahn.gloriana.ui.resources.search_failed_headline
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.setup.CharacterStep
 import dev.marzahn.gloriana.ui.setup.CharacterStepActions
@@ -127,15 +136,18 @@ import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
 import dev.marzahn.gloriana.ui.setup.SetupStep
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.awaitNode
 import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -175,6 +187,49 @@ class CharacterScreensTest {
     var retried = false
     show(phone) { LibraryContent(LibraryState.CouldNotLoad, actions = LibraryActions(onRetry = { retried = true })) }
     onNodeWithText(getString(Res.string.characters_error)).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.retry)).performClick()
+    assertTrue(retried)
+  }
+
+  private val idle = LoadState.NotLoading(endOfPaginationReached = false)
+  private val unreadable = LoadState.Error(IOException("unreadable"))
+
+  private fun ComposeUiTest.showSearchFindingAda(pages: LoadStates, onRetrySearch: () -> Unit) {
+    val found = flowOf(PagingData.from(tiles("Ada"), pages))
+    val searching = LibraryFilterState(CharacterSort.NewestFirst, searchText = "a")
+    show(phone) {
+      LibraryContent(
+        LibraryState.Shown(tiles("Ada"), ImportState(), otherImportRunning = false, filters = searching),
+        actions = LibraryActions(browse = LibraryBrowseActions(onRetrySearch = onRetrySearch)),
+        searchResults = found.collectAsLazyPagingItems(),
+      )
+    }
+  }
+
+  private suspend fun ComposeUiTest.searchFailureBounds(): DpRect {
+    val failure = hasText(getString(Res.string.search_failed_headline), substring = true)
+    awaitNode(failure)
+    return onNode(failure).getBoundsInRoot()
+  }
+
+  @HeavyUi
+  @Test
+  fun `a search whose next page can't be read says so below its tiles with Retry`() = runComposeUiTest {
+    var retried = false
+    showSearchFindingAda(LoadStates(refresh = idle, prepend = idle, append = unreadable)) { retried = true }
+    val note = searchFailureBounds()
+    assertTrue(note.top >= onNodeWithText("Ada").getBoundsInRoot().bottom, "the note comes after the tiles")
+    onNodeWithText(getString(Res.string.retry)).performClick()
+    assertTrue(retried)
+  }
+
+  @HeavyUi
+  @Test
+  fun `a search whose previous page can't be read says so above its tiles with Retry`() = runComposeUiTest {
+    var retried = false
+    showSearchFindingAda(LoadStates(refresh = idle, prepend = unreadable, append = idle)) { retried = true }
+    val note = searchFailureBounds()
+    assertTrue(note.bottom <= onNodeWithText("Ada").getBoundsInRoot().top, "the note comes before the tiles")
     onNodeWithText(getString(Res.string.retry)).performClick()
     assertTrue(retried)
   }

@@ -22,6 +22,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.settings.Appearance
 import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.logic.settings.StartTabs
@@ -45,7 +46,6 @@ import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import dev.marzahn.gloriana.ui.tasks.OpenNoticeTaps
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.flow.catch
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -62,7 +62,7 @@ fun App(
   val appearances: Appearances = koinInject()
   var start by rememberSaveable { mutableStateOf<Destination?>(null) }
   val appearance by remember(appearances) {
-    appearances.choice.catch { emit(Appearance.Default) }
+    appearances.choice.fallingBackTo(Appearance.Default)
   }.collectAsStateWithLifecycle(initialValue = initialAppearance)
   LaunchedEffect(startTabs) {
     if (start == null) start = Destination.of(startTabs.opening())
