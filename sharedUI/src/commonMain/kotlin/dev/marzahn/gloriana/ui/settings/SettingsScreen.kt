@@ -329,7 +329,7 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
         actions.onOpen(ShortcutButtonsRoute)
       }
     SettingsItem.Row.SummarySettings -> RouteDestinationRow(
-      SummarySettingsRoute, Res.string.summary_settings,
+      SummarySettingsRoute(), Res.string.summary_settings,
       Res.string.summary_settings_row, Res.string.summary_settings_row_short, Res.drawable.ic_summarize_20,
     )
     SettingsItem.Row.WritingSettings -> RouteDestinationRow(
