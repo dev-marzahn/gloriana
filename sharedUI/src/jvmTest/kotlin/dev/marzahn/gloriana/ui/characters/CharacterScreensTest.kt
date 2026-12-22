@@ -59,6 +59,7 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.PanelAudience
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseActions
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.library.CharacterTile
 import dev.marzahn.gloriana.ui.library.LibraryActions
@@ -199,7 +200,7 @@ class CharacterScreensTest {
     show(phone) {
       LibraryContent(
         LibraryState.Shown(tiles("Ada"), ImportState(), otherImportRunning = false, filters = searching),
-        actions = LibraryActions(onRetrySearch = onRetrySearch),
+        actions = LibraryActions(browse = LibraryBrowseActions(onRetrySearch = onRetrySearch)),
         searchResults = found.collectAsLazyPagingItems(),
       )
     }

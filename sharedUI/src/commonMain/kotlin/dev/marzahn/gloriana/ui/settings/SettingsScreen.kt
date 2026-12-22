@@ -255,7 +255,7 @@ private fun SettingsList(
     list,
     rows.connections,
     StoredConnections.identity,
-    topLevelListPadding(inPane),
+    if (inPane) topLevelListPadding(top = spacing.s8) else topLevelListPadding(),
     Modifier.fillMaxSize(),
   ) {
     items(rows.before, key = { it.key }) { item -> Item(scope, item) }
