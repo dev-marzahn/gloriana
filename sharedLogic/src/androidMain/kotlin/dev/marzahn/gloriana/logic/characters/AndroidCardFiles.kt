@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.characters.files.asByteSink
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.files.ByteSink
@@ -29,24 +30,12 @@ class AndroidPickedFile(private val resolver: ContentResolver, private val uri: 
   override val name: String by lazy { displayName() ?: uri.lastPathSegment.orEmpty() }
 
   override fun open(): OpenedFile {
-    val input = try {
-      resolver.openInputStream(uri)
-    } catch (_: FileNotFoundException) {
-      null
-    } catch (_: SecurityException) {
-      null
-    }
+    val input = fallingBackTo(null) { resolver.openInputStream(uri) }
     return input?.let { OpenedFile.Opened(it.asByteSource()) } ?: OpenedFile.Unavailable
   }
 
   override fun openSeekable(): OpenedSeekableFile {
-    val descriptor = try {
-      resolver.openFileDescriptor(uri, "r")
-    } catch (_: FileNotFoundException) {
-      null
-    } catch (_: SecurityException) {
-      null
-    }
+    val descriptor = fallingBackTo(null) { resolver.openFileDescriptor(uri, "r") }
     return descriptor?.let(::openSeekableChannel) ?: OpenedSeekableFile.Unavailable
   }
 
@@ -69,11 +58,11 @@ class AndroidPickedFile(private val resolver: ContentResolver, private val uri: 
     false
   }
 
-  private fun displayName(): String? = runCatching {
+  private fun displayName(): String? = fallingBackTo(null) {
     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
       if (cursor.moveToFirst()) cursor.getString(0) else null
     }
-  }.getOrNull()
+  }
 }
 
 private fun closeQuietly(stream: FileInputStream, descriptor: ParcelFileDescriptor) {
@@ -98,5 +87,5 @@ class AndroidExportDestination(private val resolver: ContentResolver, private va
     ExportWrite.Failed(ExportProblem(reason, incompleteFileLeft = !deleteIncompleteFile()))
 
   private fun deleteIncompleteFile(): Boolean =
-    runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false)
+    fallingBackTo(false) { DocumentsContract.deleteDocument(resolver, uri) }
 }

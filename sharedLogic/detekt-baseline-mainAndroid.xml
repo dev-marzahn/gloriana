@@ -2,9 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>FallbackWithoutCause:AndroidCardFiles.kt:AndroidExportDestination$getOrDefault(false)</ID>
-    <ID>FallbackWithoutCause:AndroidCardFiles.kt:AndroidPickedFile$getOrNull()</ID>
-    <ID>FallbackWithoutCause:ConnectionRepository.kt:ConnectionRepository$catch { emit(SummaryConnectionUse.Unknown) }</ID>
     <ID>ForbiddenMethodCall:HostCalls.kt:readRawBytes()</ID>
     <ID>ForbiddenMethodCall:JanitorHttp.kt:JanitorHttp$bodyAsBytes()</ID>
     <ID>ForbiddenMethodCall:JanitorHttp.kt:JanitorHttp$bodyAsText()</ID>

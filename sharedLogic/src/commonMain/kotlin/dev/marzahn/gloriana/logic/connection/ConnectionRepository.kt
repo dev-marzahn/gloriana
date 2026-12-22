@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.connection
 
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
+import dev.marzahn.gloriana.logic.app.recordingCause
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionDao
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionWrites
@@ -19,7 +21,6 @@ import dev.marzahn.gloriana.logic.storage.Reordering
 import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -74,7 +75,7 @@ class ConnectionRepository internal constructor(
     }
     return combine(summaries.observeChosen(), namedDefault) { chosen, named ->
       SummaryConnectionUse.Known(chosen, named) as SummaryConnectionUse
-    }.catch { emit(SummaryConnectionUse.Unknown) }.distinctUntilChanged()
+    }.fallingBackTo(SummaryConnectionUse.Unknown).distinctUntilChanged()
   }
 
   suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
@@ -99,7 +100,7 @@ class ConnectionRepository internal constructor(
 
   suspend fun updateSamplers(id: Uuid, change: (ConnectionFields) -> Samplers): SamplersUpdateResult =
     rowAndDataKeyWrites.withLock {
-      failingAs({ if (it.isStorageFull()) SamplersUpdateResult.StorageFull else SamplersUpdateResult.Failed }) {
+      failingAs(SamplersUpdateResult.Failed, storageFull = SamplersUpdateResult.StorageFull) {
         writes.updateSamplers(id, change)
       }
     }
@@ -119,9 +120,9 @@ class ConnectionRepository internal constructor(
   }
 
   private suspend fun save(prepare: suspend () -> Prepared): ConnectionSaveResult = rowAndDataKeyWrites.withLock {
-    when (val prepared = failingAs({ Prepared.Stop(saveFailure(it)) }) { prepare() }) {
+    when (val prepared = failingAs(recordingCause { Prepared.Stop(saveFailure(it)) }) { prepare() }) {
       is Prepared.Stop -> prepared.result
-      is Prepared.Ready -> failingAs(::saveFailure) { writes.sealAndWrite(secrets, prepared) }.also {
+      is Prepared.Ready -> failingAs(recordingCause(::saveFailure)) { writes.sealAndWrite(secrets, prepared) }.also {
         if (prepared.mayHaveMadeOrLeftADataKey) erasure.eraseUnlessStoredValuesNeedIt(prepared.target.id)
       }
     }

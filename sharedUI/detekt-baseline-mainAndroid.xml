@@ -2,10 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>FallbackWithoutCause:ItemFolderMover.kt:ItemFolderMover$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:LibraryFolderController.kt:LibraryFolderController$catch { emit(emptyList()) }</ID>
-    <ID>FallbackWithoutCause:PresetImports.kt:OfferChoiceReads$catch { emit(OfferChoices.Unreadable) }</ID>
-    <ID>FallbackWithoutCause:PresetImports.kt:OfferChoiceReads$catch { emit(null) }</ID>
     <ID>FreshRememberKey:ChatScreen.kt:panel</ID>
     <ID>RunBlockingOutsideMain:AndroidWebViewPool.kt:PoolWebViewClient$runBlocking { WebAssetResponder.respond( url = request.url.toString(), method = request.method.orEmpty(), page = activePage, fetchImage = fetchImage, ) }</ID>
     <ID>StateWrittenDuringLayout:Folding.kt:overflows = fullHeight &gt; limit</ID>
