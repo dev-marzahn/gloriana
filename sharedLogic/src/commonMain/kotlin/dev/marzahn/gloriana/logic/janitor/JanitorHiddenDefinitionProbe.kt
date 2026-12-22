@@ -317,7 +317,7 @@ private fun verifyCleanupGuards(
 
 private fun parseCreatedAtEpochSeconds(chat: JsonObject): Long? {
   val raw = (chat["created_at"] as? JsonPrimitive)?.contentOrNull ?: return null
-  return runCatching { Instant.parse(raw).epochSeconds }.getOrNull()
+  return Instant.parseOrNull(raw)?.epochSeconds
 }
 
 private fun matchesTokenCounts(definition: ExtractedDefinition, counts: JanitorTokenCountsDto?): Boolean =

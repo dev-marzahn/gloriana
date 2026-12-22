@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
 import dev.marzahn.gloriana.stubhost.startStubHost
 import io.ktor.http.Url
@@ -36,6 +37,7 @@ import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -357,6 +359,24 @@ class JanitorClientTest {
       assertEquals(JanitorFailure.NeedsSignIn, unauth)
 
       assertEquals(emptyList(), lorebooks.chats.characters.repository.characters().first())
+    }
+  }
+
+  @Test
+  fun onlyARequestThatFailsForAnotherReasonThanTheNetworkIsRecordedAndNeverItsToken() = runTest {
+    val closedPort = ServerSocket(0).use { it.localPort }
+    val deadUrl = "http://127.0.0.1:$closedPort"
+    val unsendableToken = "super-secret-jwt-999\n"
+    RecordedFallbacks().use { fallbacks ->
+      val offline = newClient(deadUrl, deadUrl, signedInProvider("jwt")).list(JanitorList.Popular)
+      assertEquals(JanitorOutcome.Failed(JanitorFailure.Offline), offline)
+      assertEquals(emptyList(), fallbacks.entries)
+
+      val rejected = newClient(deadUrl, deadUrl, signedInProvider(unsendableToken)).list(JanitorList.Popular)
+      assertEquals(JanitorOutcome.Failed(JanitorFailure.Offline), rejected)
+      val entry = fallbacks.entries.single()
+      assertContains(entry, "io.ktor.http.IllegalHeaderValueException")
+      assertFalse(unsendableToken.trim() in entry)
     }
   }
 

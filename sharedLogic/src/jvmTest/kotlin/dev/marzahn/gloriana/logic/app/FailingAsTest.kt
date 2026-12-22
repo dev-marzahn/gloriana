@@ -71,6 +71,7 @@ class FailingAsTest {
       assertFailsWith<CancellationException> {
         failingRead(CancellationException("left")).fallingBackTo("fallback").toList()
       }
+      assertFailsWith<CancellationException> { fallingBackTo("fallback") { throw CancellationException("left") } }
 
       assertEquals(emptyList(), fallbacks.entries)
     }

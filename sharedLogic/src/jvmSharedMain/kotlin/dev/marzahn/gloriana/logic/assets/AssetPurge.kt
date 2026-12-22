@@ -3,11 +3,13 @@ package dev.marzahn.gloriana.logic.assets
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.debug.DebugSwitch
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import kotlinx.coroutines.launch
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import kotlin.time.Duration.Companion.hours
 
 private val UNUSED_FOR = 24.hours
@@ -56,9 +58,14 @@ internal class AssetPurge(
   } ?: PurgeOutcome.SkippedImportInProgress
 
   fun isDue(): Boolean {
-    val last = library.path().resolve(LAST_PURGE_FILE)
-    val lastRun = runCatching { String(Files.readAllBytes(last)).trim().toLong() }.getOrNull()
+    val lastRun = fallingBackTo(null, ::readLastRun)
     return lastRun == null || clock.now() - lastRun >= PURGE_EVERY.inWholeMilliseconds
+  }
+
+  private fun readLastRun(): Long? = try {
+    String(Files.readAllBytes(library.path().resolve(LAST_PURGE_FILE))).trim().toLongOrNull()
+  } catch (_: NoSuchFileException) {
+    null
   }
 }
 

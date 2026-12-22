@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.janitor
 
+import dev.marzahn.gloriana.logic.json.parsedElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -63,8 +64,7 @@ private fun parseScriptEntries(element: JsonElement?): List<JsonObject> =
 
 private fun unwrapJsonString(element: JsonElement?): JsonElement? = when {
   element == null -> null
-  element is JsonPrimitive && element.isString ->
-    runCatching { janitorJson.parseToJsonElement(element.content) }.getOrNull()
+  element is JsonPrimitive && element.isString -> parsedElement(element.content)
   else -> element
 }
 
