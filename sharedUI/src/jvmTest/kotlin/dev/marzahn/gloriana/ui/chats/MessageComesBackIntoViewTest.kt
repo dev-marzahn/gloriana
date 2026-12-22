@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class MessageComesBackIntoViewTest {
   @Test
   fun `a message shown before has its render in the first frame it comes back in`() = runComposeUiTest {

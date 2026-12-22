@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.KeepHeaderWhileSectionsMove
 import dev.marzahn.gloriana.ui.chats.SectionMoves
 import dev.marzahn.gloriana.ui.chats.rememberChatListState
@@ -27,6 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class DesktopSectionTapMovesTest {
   private class VirtualTime {
     private val now = MutableStateFlow(Duration.ZERO)
