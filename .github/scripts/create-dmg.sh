@@ -21,7 +21,7 @@ trap cleanup EXIT
 attempt=1
 while [ "${attempt}" -le "${max_attempts}" ]; do
   status=0
-  hdiutil create -volname "${volname}" -srcfolder "${srcfolder}" -ov -format UDZO "${output_path}" \
+  hdiutil create -volname "${volname}" -srcfolder "${srcfolder}" -ov -format ULMO "${output_path}" \
     >"${output_file}" 2>&1 || status=$?
   if [ "${status}" -eq 0 ]; then
     cat "${output_file}"
