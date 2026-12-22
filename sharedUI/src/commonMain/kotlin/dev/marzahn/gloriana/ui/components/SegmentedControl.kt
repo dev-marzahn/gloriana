@@ -64,13 +64,12 @@ fun <T> SegmentedControl(
     return
   }
   val scroll = scrollState ?: rememberScrollState()
+  val reveal = rememberChoiceReveal<T>(scroll)
   Box(
-    modifier.fillMaxWidth().horizontalScroll(scroll),
+    with(reveal) { modifier.fillMaxWidth().horizontalScroll(scroll).revealing(segments, chosenIndex) },
     propagateMinConstraints = width == SegmentWidth.FillingWhereItFits,
   ) {
-    val reveal = rememberChoiceReveal<T>(scroll)
-    val track = with(reveal) { Modifier.revealing(segments, chosenIndex) }.padding(horizontal = edgePadding)
-    SegmentedTrack(segments, chosenIndex, enabled, onSelect, width, track)
+    SegmentedTrack(segments, chosenIndex, enabled, onSelect, width, Modifier.padding(horizontal = edgePadding))
   }
 }
 

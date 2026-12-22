@@ -544,7 +544,7 @@ class SegmentedControlTest {
     runSkikoComposeUiTest(Size(600f, 120f), Density(1f)) {
       val strip = KindsStrip(kinds)
       setContent {
-        GlorianaTheme(WidthClass.of(600.dp), dark = true) {
+        GlorianaTheme(WidthClass.of(600.dp), dark = false) {
           strip.colors = GlorianaTheme.colors
           Box(Modifier.width(600.dp)) { SegmentedControl(strip.shown, strip.selected, { strip.selected = it }) }
         }
