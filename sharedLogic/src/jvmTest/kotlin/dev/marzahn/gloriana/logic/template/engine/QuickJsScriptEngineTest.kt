@@ -199,6 +199,14 @@ class QuickJsScriptEngineTest {
     }
 
   @Test
+  fun startingASessionNeverUsesUpACallsTime() = withSession(perCall = Duration.ZERO) { session ->
+    assertEquals(
+      ScriptResult.Value(RegexOutcome.Match(0, listOf("a"))),
+      session.regex("a", "", "a", limit = generousPerCall),
+    )
+  }
+
+  @Test
   fun regexMatchesFindsGlobalAndNamedGroupsAndStopsOnTimeout() = withSession { session ->
     assertEquals(
       ScriptResult.Value(
