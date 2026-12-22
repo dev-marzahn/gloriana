@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.connection.api
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import okhttp3.Dns
@@ -25,16 +26,14 @@ internal class OkHttpModelClients(localNetwork: LocalNetworkAccess, resolver: Dn
       }
     },
   )
-  private val plain = modelHttpClient(
-    OkHttp.create {
-      config {
-        proxy(Proxy.NO_PROXY)
-        socketFactory(localNetworkCheckedSockets(localNetwork))
-        dns(PrivateAddressesOnly(names))
-        addInterceptor(PrivateAddressLiteralsOnly)
-      }
-    },
-  )
+  private val plain = modelHttpClient(OkHttp.create { allowOnlyPrivateHosts(localNetwork, names) })
 
   override fun forUrl(url: Url): HttpClient = if (url.protocol == URLProtocol.HTTP) plain else secure
+}
+
+internal fun OkHttpConfig.allowOnlyPrivateHosts(localNetwork: LocalNetworkAccess, names: LocalNamesChecked) = config {
+  proxy(Proxy.NO_PROXY)
+  socketFactory(localNetworkCheckedSockets(localNetwork))
+  dns(PrivateAddressesOnly(names))
+  addInterceptor(PrivateAddressLiteralsOnly)
 }
