@@ -20,12 +20,15 @@ import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
+import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.uuid.Uuid
 
 private fun entry(content: String, fields: LorebookEntryFields = LorebookEntryFields()) =
@@ -52,12 +55,17 @@ private fun message(role: MessageRole, hidden: Boolean = false) = ChatMessage(
 
 private val scripts = QuickJsScriptEngine(Dispatchers.Default)
 
+private val limitNoKeyReaches = 1.hours
+
+private fun untimedRegex(session: ScriptSession) =
+  KeyRegex { pattern, flags, text, _ -> session.regex(pattern, flags, text, limitNoKeyReaches) }
+
 private class Lore(
   val budget: Int = Int.MAX_VALUE,
   val expand: (String) -> String = { it },
   val seed: Long = 0,
   val timedState: List<LorebookTimedState> = emptyList(),
-  val regex: KeyRegex? = null,
+  val regexIn: (ScriptSession) -> KeyRegex = ::untimedRegex,
   val chatLength: Int = 1,
   val generationType: GenerationType = GenerationType.Normal,
   val cast: ChatCast = ChatCast.Empty,
@@ -68,12 +76,11 @@ private class Lore(
 
 private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: Lore = Lore()): Activation =
   runBlocking {
-    scripts.open(EjsRenderer.limits).use { session ->
-      val regex = lore.regex ?: KeyRegex { pattern, flags, text, limit -> session.regex(pattern, flags, text, limit) }
+    scripts.open(EjsRenderer.limits.copy(perCall = limitNoKeyReaches)).use { session ->
       val render = EntryRendering { content, fits ->
         RenderedText(lore.expand(content), emptyList(), placesSummary = false).takeIf { fits(it) }
       }
-      LorebookActivation(lore.expand, regex, render)
+      LorebookActivation(lore.expand, lore.regexIn(session), render)
         .activate(scan, lorebooks.toList(), LoreBudget(lore.budget) { it.length }, lore.turn)
     }
   }
@@ -168,12 +175,22 @@ class LorebookActivationTest {
   @Test
   fun aRegexKeyOverItsTimeLimitDoesNotFireAndIsReported() {
     val chat = scan("Sam: " + "a".repeat(22) + "!")
-    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/(a+)+\$/"), comment = "Slow one"))
+    val slowPattern = "(a+)+\$"
+    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/$slowPattern/"), comment = "Slow one"))
+    val limitsSet = mutableMapOf<String, Duration>()
+    val onlySlowIsTimed = { session: ScriptSession ->
+      KeyRegex { pattern, flags, text, limit ->
+        limitsSet[pattern] = limit
+        session.regex(pattern, flags, text, if (pattern == slowPattern) limit else limitNoKeyReaches)
+      }
+    }
 
-    val activation = activation(chat, book("Book", slow, keyed("Fast", "/a{3}/")))
+    val activation =
+      activation(chat, book("Book", slow, keyed("Fast", "/a{3}/")), lore = Lore(regexIn = onlySlowIsTimed))
 
     assertEquals(listOf("Fast"), activation.fired.map { it.content })
-    assertEquals(listOf(FailedKey("Slow one", "Book", "/(a+)+\$/", KeyFailure.OutOfTime)), activation.failedKeys)
+    assertEquals(listOf(FailedKey("Slow one", "Book", "/$slowPattern/", KeyFailure.OutOfTime)), activation.failedKeys)
+    assertEquals(mapOf(slowPattern to KEY_REGEX_LIMIT, "a{3}" to KEY_REGEX_LIMIT), limitsSet)
   }
 
   @Test
@@ -181,7 +198,7 @@ class LorebookActivationTest {
     val throwing = KeyRegex { _, _, _, _ -> ScriptResult.Failed("InternalError: stack overflow\n    at <eval>") }
     val entries = book("Book", keyed("Thrown", "/x/", "/y/"))
 
-    val activation = activation(scan("Sam: x"), entries, lore = Lore(regex = throwing))
+    val activation = activation(scan("Sam: x"), entries, lore = Lore(regexIn = { throwing }))
 
     assertEquals(emptyList(), activation.fired)
     assertEquals(
