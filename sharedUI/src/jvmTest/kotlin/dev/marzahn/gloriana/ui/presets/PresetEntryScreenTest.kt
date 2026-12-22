@@ -28,12 +28,12 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -169,7 +169,7 @@ class PresetEntryScreenTest {
       val reloaded = library.storedPreset(stored.id)
       val saved = reloaded.content.entries.first { it.id == entry.id }
       assertFalse(saved.enabled)
-      assertEquals(EntryRole.User, saved.role)
+      assertEquals(PromptRole.User, saved.role)
       assertEquals(EntryPlacement.InChat(EDITED_DEPTH), saved.placement)
       assertEquals("Roleplay Rules", saved.name)
       assertEquals("Write slowly and stay in character.", saved.text)

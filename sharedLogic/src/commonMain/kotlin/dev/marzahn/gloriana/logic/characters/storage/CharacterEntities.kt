@@ -10,8 +10,9 @@ import androidx.room.Relation
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.characters.noteRoleOf
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.nameSortKey
 import kotlin.uuid.Uuid
@@ -138,8 +139,8 @@ internal data class CharacterLastChattedSummaryRow(
 
 internal object NoteRoleConverters {
   @TypeConverter
-  fun noteRoleToText(role: NoteRole): String = role.cardValue
+  fun noteRoleToText(role: PromptRole): String = role.key
 
   @TypeConverter
-  fun textToNoteRole(text: String): NoteRole = NoteRole.fromCard(text)
+  fun textToNoteRole(text: String): PromptRole = noteRoleOf(text)
 }

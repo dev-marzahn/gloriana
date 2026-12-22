@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -81,7 +82,7 @@ fun lorebook(name: String = "Harbor town", global: Boolean = false) = Lorebook(
         content = "Fog rolls over the docks.",
         keyLogic = KeyLogic.NotAny,
         position = EntryPosition.AtDepth,
-        role = DepthRole.Assistant,
+        role = PromptRole.Assistant,
         alsoScans = setOf(ScanSource.PersonaDescription),
         sticky = 2,
         caseSensitive = true,

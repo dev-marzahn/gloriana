@@ -8,7 +8,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
@@ -19,6 +18,7 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.presets.file.continuePostfix
 import dev.marzahn.gloriana.logic.presets.file.withContinuePostfix
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import kotlinx.serialization.json.JsonObject
@@ -31,13 +31,6 @@ internal const val PRESET_GROUPS_TABLE = "preset_groups"
 internal val PresetsEntityType = EntityType(PRESETS_TABLE)
 internal val PresetEntriesEntityType = EntityType(PRESET_ENTRIES_TABLE)
 internal val PresetGroupsEntityType = EntityType(PRESET_GROUPS_TABLE)
-
-private val EntryRole.storedValue: String
-  get() = when (this) {
-    EntryRole.System -> "system"
-    EntryRole.User -> "user"
-    EntryRole.Assistant -> "assistant"
-  }
 
 @Entity(tableName = PRESETS_TABLE, indices = [Index("folderId")])
 internal data class PresetEntity(
@@ -156,7 +149,7 @@ private fun decodedWrappers(stored: String): WrapperPrompts? {
 }
 
 private fun PresetEntryEntity.toEntry(): PresetEntry? =
-  EntryRole.entries.firstOrNull { it.storedValue == role }?.let { entryRole ->
+  PromptRole.of(role)?.let { entryRole ->
     PresetEntry(
       id = id,
       identifier = identifier,
@@ -179,7 +172,7 @@ internal fun PresetRow.toEntity(presetId: Uuid, position: Int, updatedAt: Long):
     text = text,
     filledByApp = filledByApp,
     enabled = enabled,
-    role = role.storedValue,
+    role = role.key,
     inChatDepth = when (placement) {
       EntryPlacement.Relative -> null
       is EntryPlacement.InChat -> placement.depth

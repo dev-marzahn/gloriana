@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.OpenResult
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.keys.SecretSlot
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.stubhost.RunningStubHost
 import dev.marzahn.gloriana.stubhost.startStubHost
 import kotlinx.coroutines.flow.toList
@@ -25,8 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 internal const val TEST_KEY = "sk-stub/MARKER-1"
 
 internal val greeting = listOf(
-  TextSection(SectionRole.System, "You are Wren."),
-  TextSection(SectionRole.User, "Hello"),
+  TextSection(PromptRole.System, "You are Wren."),
+  TextSection(PromptRole.User, "Hello"),
 )
 
 internal fun header(name: String, value: String) = HostHeader(HeaderName.of(name), value)

@@ -45,6 +45,9 @@ import kotlin.test.assertTrue
 private val PhoneColumn = 379.dp
 private const val MID_SLIDE_MILLIS = 60L
 private const val SETTLE_MILLIS = 1_000L
+private const val PAST_SECOND_SEGMENT_MILLIS = 96L
+private const val SLIDE_FRAMES = 40
+private const val ARRIVED_PX = 4
 
 @OptIn(ExperimentalTestApi::class)
 class SegmentedControlTest {
@@ -185,6 +188,38 @@ class SegmentedControlTest {
 
   @HeavyUi
   @Test
+  fun aThirdChoiceMidSlideNeverSendsThePillFurtherAway() = runOnKindsStrip { strip ->
+    val target = tabBounds("Personas").left.value.roundToInt()
+    strip.selected = "Presets"
+    mainClock.advanceTimeBy(PAST_SECOND_SEGMENT_MILLIS)
+    val turningPoint = pillStart(strip)
+    assertTrue(turningPoint > target + ARRIVED_PX, "Expected the pill past $target, got $turningPoint")
+
+    strip.selected = "Personas"
+    val distances = pillStartsPerFrame(strip).map { abs(it - target) }
+    val approach = distances.takeWhile { it > ARRIVED_PX }
+    assertTrue(approach.size < distances.size, "Expected the pill to arrive, distances were $distances")
+    assertEquals(approach.sortedDescending(), approach)
+  }
+
+  @HeavyUi
+  @Test
+  fun thePillSlidesFromAChosenSegmentThatIsRemoved() = runOnKindsStrip { strip ->
+    val target = tabBounds("Characters").left.value.roundToInt()
+    strip.selected = "Presets"
+    mainClock.advanceTimeBy(SETTLE_MILLIS)
+    val removed = pillStart(strip)
+
+    strip.shown = kinds.dropLast(1)
+    strip.selected = "Characters"
+    val starts = pillStartsPerFrame(strip)
+    assertEquals(removed, starts.first())
+    assertTrue(starts.any { it > target + ARRIVED_PX && it < removed - ARRIVED_PX }, "Expected a slide, got $starts")
+    assertTrue(abs(starts.last() - target) <= ARRIVED_PX, "Expected the pill on $target, got $starts")
+  }
+
+  @HeavyUi
+  @Test
   fun scrollingSwitchMovesStripAndRetargetsMidSlide() = runComposeUiTest {
     val scroll = ScrollState(0)
     var selected by mutableIntStateOf(1)
@@ -247,15 +282,6 @@ class SegmentedControlTest {
         assertEquals(0, scroll.value)
         assertTrue(scroll.maxValue > 0)
 
-        fun pillSpanOn(label: String): IntRange {
-          val bounds = tabBounds(label)
-          val scanY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
-          val pixels = onRoot().captureToImage().toPixelMap()
-          val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].isCloseTo(colors.raised) }
-          assertTrue(raisedXs.isNotEmpty(), "Expected raised pill on $label")
-          return raisedXs.first()..raisedXs.last()
-        }
-
         mainClock.autoAdvance = false
         selected = 8
         if (reducedMotion) {
@@ -265,7 +291,7 @@ class SegmentedControlTest {
           mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
         val scrollAfterLast = scroll.value
-        val spanAfterLast = pillSpanOn("Segment number 8")
+        val spanAfterLast = pillSpanBeside("Segment number 8", colors.raised)
 
         selected = 7
         if (reducedMotion) {
@@ -274,7 +300,8 @@ class SegmentedControlTest {
         } else {
           mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
-        result = SwitchResult(scrollAfterLast, spanAfterLast, scroll.value, pillSpanOn("Segment number 7"))
+        val spanAfterPrev = pillSpanBeside("Segment number 7", colors.raised)
+        result = SwitchResult(scrollAfterLast, spanAfterLast, scroll.value, spanAfterPrev)
       }
       return result
     }
@@ -497,6 +524,43 @@ class SegmentedControlTest {
 
   private fun ComposeUiTest.tabBounds(label: String) =
     onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).getBoundsInRoot()
+
+  private fun ComposeUiTest.pillSpanBeside(label: String, raised: Color): IntRange {
+    val bounds = tabBounds(label)
+    val scanY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
+    val pixels = onRoot().captureToImage().toPixelMap()
+    val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].isCloseTo(raised) }
+    assertTrue(raisedXs.isNotEmpty(), "Expected a raised pill in the row of $label")
+    return raisedXs.first()..raisedXs.last()
+  }
+
+  private class KindsStrip(shown: List<Segment<String>>) {
+    var shown by mutableStateOf(shown)
+    var selected by mutableStateOf(shown.first().value)
+    lateinit var colors: LookColors
+  }
+
+  private fun runOnKindsStrip(test: ComposeUiTest.(KindsStrip) -> Unit) =
+    runSkikoComposeUiTest(Size(600f, 120f), Density(1f)) {
+      val strip = KindsStrip(kinds)
+      setContent {
+        GlorianaTheme(WidthClass.of(600.dp), dark = true) {
+          strip.colors = GlorianaTheme.colors
+          Box(Modifier.width(600.dp)) { SegmentedControl(strip.shown, strip.selected, { strip.selected = it }) }
+        }
+      }
+      waitForIdle()
+      mainClock.autoAdvance = false
+      test(strip)
+    }
+
+  private fun ComposeUiTest.pillStart(strip: KindsStrip): Int =
+    pillSpanBeside(strip.shown.first().label, strip.colors.raised).first
+
+  private fun ComposeUiTest.pillStartsPerFrame(strip: KindsStrip): List<Int> = List(SLIDE_FRAMES) {
+    mainClock.advanceTimeByFrame()
+    pillStart(strip)
+  }
 
   private fun Color.isCloseTo(other: Color): Boolean =
     abs(red - other.red) < 0.04f &&

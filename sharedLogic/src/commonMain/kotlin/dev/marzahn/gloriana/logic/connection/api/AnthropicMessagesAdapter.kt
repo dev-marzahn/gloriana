@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.json.objects
 import dev.marzahn.gloriana.logic.json.parsedObject
 import dev.marzahn.gloriana.logic.json.string
 import dev.marzahn.gloriana.logic.keys.HeaderName
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -41,7 +42,7 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
   override fun sent(section: PromptSection) = TextSection(section.role, section.spoken)
 
   override fun openingTurn(sections: List<PromptSection>) =
-    TextSection(SectionRole.User, OPENING_USER_TURN).takeIf { sections.all { it.role == SectionRole.System } }
+    TextSection(PromptRole.User, OPENING_USER_TURN).takeIf { sections.all { it.role == PromptRole.System } }
 
   override fun streamReader(scrubber: Scrubber): StreamReader = AnthropicStream(scrubber)
 
@@ -62,7 +63,7 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
 
   private fun turns(sections: List<PromptSection>): List<PromptSection> = buildList {
     afterLeadingSystem(sections).forEach { section ->
-      val role = if (section.role == SectionRole.Assistant) SectionRole.Assistant else SectionRole.User
+      val role = if (section.role == PromptRole.Assistant) PromptRole.Assistant else PromptRole.User
       val last = lastOrNull()
       if (last?.role == role) {
         set(lastIndex, TextSection(role, last.text + SECTION_JOIN + section.text))

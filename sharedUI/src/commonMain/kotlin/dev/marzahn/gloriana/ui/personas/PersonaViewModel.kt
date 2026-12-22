@@ -22,7 +22,6 @@ import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagsWithCounts
-import dev.marzahn.gloriana.ui.components.PronounEdit
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
@@ -90,11 +89,9 @@ sealed interface PersonaIntent {
   }
 
   data class SetPronoun(val form: PronounForm, val text: String) : FieldEdit {
-    private val edit = PronounEdit(form, text)
+    override fun replaces(earlier: DraftEdit<PersonaCopy>) = earlier is SetPronoun && earlier.form == form
 
-    override fun appliedTo(fields: PersonaFields) = fields.copy(pronouns = edit.applied(fields.pronouns))
-
-    override fun replaces(earlier: DraftEdit<PersonaCopy>) = earlier is SetPronoun && edit.replaces(earlier.edit)
+    override fun appliedTo(fields: PersonaFields) = fields.copy(pronouns = form.setIn(fields.pronouns, text))
   }
 
   data class SetAvatar(val avatar: AssetHash?) : FieldEdit {

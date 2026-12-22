@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.MoveDirection
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -24,6 +23,7 @@ import dev.marzahn.gloriana.logic.presets.withGroupAdded
 import dev.marzahn.gloriana.logic.presets.withGroupRenamed
 import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagsWithCounts
@@ -80,7 +80,7 @@ sealed interface PresetIntent {
     override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(enabled = on) } }
   }
 
-  data class SetRole(val entryId: Uuid, val role: EntryRole) : Edit {
+  data class SetRole(val entryId: Uuid, val role: PromptRole) : Edit {
     override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(role = role) } }
   }
 

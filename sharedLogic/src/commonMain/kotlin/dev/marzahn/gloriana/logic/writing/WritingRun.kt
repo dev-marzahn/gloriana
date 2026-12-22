@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.writing
 
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
@@ -16,6 +15,7 @@ import dev.marzahn.gloriana.logic.generation.RunFailure
 import dev.marzahn.gloriana.logic.generation.RunOutcomes
 import dev.marzahn.gloriana.logic.generation.StreamEnd
 import dev.marzahn.gloriana.logic.generation.TrackedGeneration
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
@@ -90,8 +90,8 @@ internal class WritingRun(
     )
     run.sentAs(capture.id)
     val sections = listOf(
-      TextSection(SectionRole.System, ready.prompt),
-      TextSection(SectionRole.User, run.originalDraft),
+      TextSection(PromptRole.System, ready.prompt),
+      TextSection(PromptRole.User, run.originalDraft),
     )
     val sentTokens = listOf(promptTokens, draftTokens).summed()
     val end = collector.collect(ReplyRequest(sections, ready.connection, ready.factor, sentTokens), run.arrived)

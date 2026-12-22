@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,9 +27,9 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
+import dev.marzahn.gloriana.ui.components.AskToFix
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
@@ -42,7 +43,6 @@ import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.ReadField
-import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SettingRow
@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
+import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.components.rememberTypedField
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -85,6 +86,29 @@ private val DepthFieldWidth = 120.dp
 private val RadioIndent = 56.dp
 private val FilledIconSize = 20.dp
 private val SkeletonLine = 180.dp
+
+@Stable
+private class PresetEntryFields(
+  val depth: TypedField<Int>,
+  val name: TypedField<String>,
+) {
+  fun anyBad(entry: PresetEntry): Boolean = depthBad(entry) || nameBad(entry)
+
+  fun title(entry: PresetEntry, storedName: String): String =
+    if (entry.filledByApp) entry.name else name.text.trim().ifEmpty { storedName }
+
+  fun check(entry: PresetEntry): Boolean {
+    val badDepth = depthBad(entry)
+    val badName = nameBad(entry)
+    if (badDepth) depth.askToFix(AskToFix.TakeFocus)
+    if (badName) name.askToFix(if (badDepth) AskToFix.KeepFocus else AskToFix.TakeFocus)
+    return !badDepth && !badName
+  }
+
+  private fun depthBad(entry: PresetEntry): Boolean = entry.placement is EntryPlacement.InChat && depth.isBad
+
+  private fun nameBad(entry: PresetEntry): Boolean = !entry.filledByApp && name.isBad
+}
 
 private fun PresetContent.inChatDepth(entryId: Uuid): Int? =
   when (val placement = entries.firstOrNull { it.id == entryId }?.placement) {
@@ -207,7 +231,6 @@ private fun HowItsSent(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val placeable = !entry.filledByApp
-  val roles = EntryRole.entries.map { Segment(it, stringResource(it.label)) }
   Panel(
     Res.drawable.ic_send_20,
     stringResource(Res.string.entry_how_sent),
@@ -222,7 +245,7 @@ private fun HowItsSent(
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
           Text(stringResource(Res.string.entry_role), style = type.bodyLarge, color = colors.text)
           SegmentedControl(
-            roles,
+            promptRoleSegments(),
             entry.role,
             { onIntent(PresetIntent.SetRole(entry.id, it)) },
             width = SegmentWidth.Filling,
