@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.debug.DebugSignal
 import dev.marzahn.gloriana.logic.debug.DebugSwitch
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -24,6 +25,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -187,5 +189,17 @@ class AssetPurgeTest {
     purge.run(PurgeRule.Scheduled)
 
     assertFalse(purge.isDue())
+  }
+
+  @Test
+  fun aPurgeIsDueAndTheFailureRecordedWhenTheLastRunCantBeRead() {
+    RecordedFallbacks().use { fallbacks ->
+      assertTrue(purge.isDue())
+      assertEquals(emptyList(), fallbacks.entries)
+
+      Files.createDirectories(directory.resolve("last-purge"))
+      assertTrue(purge.isDue())
+      assertContains(fallbacks.entries.single(), "java.io.IOException")
+    }
   }
 }

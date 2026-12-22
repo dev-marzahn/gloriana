@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
+import io.ktor.http.parseUrl
 import kotlinx.serialization.json.JsonObject
 
 private const val MILLIS_PER_SECOND = 1000L
@@ -33,7 +34,7 @@ class JanitorClient internal constructor(
   }
 
   suspend fun fetchAvatar(url: String): ByteArray? =
-    runCatching { Url(url) }.getOrNull()?.takeIf(hosts::isAllowedHost)?.let { parsed ->
+    parseUrl(url)?.takeIf(hosts::isAllowedHost)?.let { parsed ->
       (http.bytes(parsed) as? JanitorHttpBytes.Ok)?.bytes
     }
 

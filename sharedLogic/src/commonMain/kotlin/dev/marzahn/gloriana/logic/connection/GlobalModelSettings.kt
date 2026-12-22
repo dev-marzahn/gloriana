@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.connection
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.storage.GlobalSamplersSetting
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +24,7 @@ class GlobalModelSettings(private val settings: LibrarySettings) {
   suspend fun setSamplers(samplers: Samplers): GlobalSamplersSave {
     val outside = samplers.outsideEveryFormat()
     if (outside.isNotEmpty()) return GlobalSamplersSave.Refused(outside)
-    return failingAs({ if (it.isStorageFull()) GlobalSamplersSave.StorageFull else GlobalSamplersSave.Failed }) {
+    return failingAs(GlobalSamplersSave.Failed, storageFull = GlobalSamplersSave.StorageFull) {
       settings.write(GlobalSamplersSetting, samplers)
       GlobalSamplersSave.Saved
     }

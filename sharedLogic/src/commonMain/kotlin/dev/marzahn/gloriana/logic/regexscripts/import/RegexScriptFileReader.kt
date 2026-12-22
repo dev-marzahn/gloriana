@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.regexscripts.import
 
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
 import dev.marzahn.gloriana.logic.files.LimitedRead
 import dev.marzahn.gloriana.logic.files.OpenedFile
@@ -24,8 +25,7 @@ class RegexScriptFileReader internal constructor(
   private val ids: IdFactory,
 ) {
   suspend fun read(file: PickedFile): RegexScriptFileRead = withContext(Dispatchers.IO) {
-    val opened = runCatching { file.open() }.getOrElse { OpenedFile.Unavailable }
-    when (opened) {
+    when (val opened = failingAs<OpenedFile>(OpenedFile.Unavailable) { file.open() }) {
       OpenedFile.Unavailable -> RegexScriptFileRead.NotRegexScripts
       is OpenedFile.Opened -> opened.source.use { source ->
         when (val bytes = readWithin(JSON_FILE_LIMIT_BYTES, source::read)) {

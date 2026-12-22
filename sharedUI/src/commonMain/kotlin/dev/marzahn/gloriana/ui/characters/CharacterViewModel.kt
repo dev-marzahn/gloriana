@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.characters
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -135,14 +134,14 @@ class CharacterViewModel(
   val focus: Flow<FocusTarget> = focusRequests.receiveAsFlow()
 
   val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .catch { emit(emptyList()) }
+    .fallingBackTo(emptyList())
     .stateIn(viewModelScope, WhileCollected, emptyList())
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val isFavourite: StateFlow<Boolean> = edited
     .flatMapLatest { current ->
       val id = (current as? EditedCharacter.Stored)?.id
-      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Character, id).catch { emit(false) }
+      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Character, id).fallingBackTo(false)
     }
     .stateIn(viewModelScope, WhileCollected, false)
 
@@ -150,7 +149,7 @@ class CharacterViewModel(
   val currentFolderId: StateFlow<Uuid?> = edited
     .flatMapLatest { current ->
       val id = (current as? EditedCharacter.Stored)?.id
-      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Character, id).catch { emit(null) }
+      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Character, id).fallingBackTo(null)
     }
     .stateIn(viewModelScope, WhileCollected, null)
 

@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.PronounForm
@@ -40,7 +41,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -188,7 +188,7 @@ class PersonaViewModel(
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
 
   val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .catch { emit(emptyList()) }
+    .fallingBackTo(emptyList())
     .stateIn(viewModelScope, WhileCollected, emptyList())
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -201,7 +201,7 @@ class PersonaViewModel(
     .map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
     .distinctUntilChanged()
     .flatMapLatest { id ->
-      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Persona, id).catch { emit(false) }
+      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Persona, id).fallingBackTo(false)
     }
     .stateIn(viewModelScope, WhileCollected, false)
 
@@ -210,7 +210,7 @@ class PersonaViewModel(
     .map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
     .distinctUntilChanged()
     .flatMapLatest { id ->
-      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Persona, id).catch { emit(null) }
+      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Persona, id).fallingBackTo(null)
     }
     .stateIn(viewModelScope, WhileCollected, null)
 

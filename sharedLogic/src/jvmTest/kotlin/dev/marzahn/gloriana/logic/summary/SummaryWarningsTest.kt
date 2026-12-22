@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.SettingChange
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -46,7 +47,8 @@ class SummaryWarningsTest {
     val hostChat = UuidV7IdFactory.newId()
     val failedChat = UuidV7IdFactory.newId()
 
-    warnings.markFailed(hostChat, SummaryFailure.Host(ModelApiError.Unreachable, connection(), logId = null))
+    val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
+    warnings.markFailed(hostChat, SummaryFailure.RequestFailed(unreachable, connection(), UuidV7IdFactory.newId()))
     warnings.markFailed(failedChat, SummaryFailure.Failed)
 
     val restored = warnings.observe().first()

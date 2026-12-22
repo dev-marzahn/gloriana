@@ -6,12 +6,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInRetryPolicy
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefConfig
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefProfile
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +31,7 @@ import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -281,6 +285,7 @@ class DesktopJanitorSignInSessionTest {
     var commandBuilt = false
     val runner = DesktopJanitorSignInProcessRunner(
       processes = DesktopJanitorSignInProcesses(),
+      problemLog = NoProblemExpected,
       commandBuilder = { _, _ ->
         commandBuilt = true
         emptyList()
@@ -345,6 +350,7 @@ class DesktopJanitorSignInSessionTest {
     val processes = DesktopJanitorSignInProcesses()
     val runner = DesktopJanitorSignInProcessRunner(
       processes = processes,
+      problemLog = NoProblemExpected,
       commandBuilder = { _, _ -> fakeHelperCommand("success") },
     )
 
@@ -360,12 +366,65 @@ class DesktopJanitorSignInSessionTest {
   }
 
   @Test
+  fun aFailureInTheHelperReachesTheProblemLogWithoutItsMessage() = runBlocking {
+    val problems = mutableListOf<String>()
+    val runner = DesktopJanitorSignInProcessRunner(
+      processes = DesktopJanitorSignInProcesses(),
+      problemLog = { _, cause -> problems += cause.stackTraceToString() },
+      commandBuilder = { _, _ -> fakeHelperCommand("failure") },
+    )
+
+    val result = withTimeout(10.seconds) {
+      runner.run(LOGIN_URL, API_BASE_URL)
+    }
+
+    assertEquals(JanitorSignInResult.Failed(JanitorFailure.Offline), result)
+    assertContains(problems.single(), "java.lang.UnsatisfiedLinkError")
+    assertFalse(SYNTHETIC_TOKEN in problems.single())
+  }
+
+  @Test
+  fun aHelperThatCantBeStartedFailsAsOfflineAndLeavesItsCause() = runBlocking {
+    val runner = DesktopJanitorSignInProcessRunner(
+      processes = DesktopJanitorSignInProcesses(),
+      problemLog = NoProblemExpected,
+      commandBuilder = { _, _ -> listOf("/no/such/java") },
+    )
+
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(JanitorSignInResult.Failed(JanitorFailure.Offline), runner.run(LOGIN_URL, API_BASE_URL))
+      assertContains(fallbacks.entries.single(), "java.io.IOException")
+    }
+  }
+
+  @Test
+  fun aFailingScriptReadIsRecordedOnceForAllRetriesOfASignIn() {
+    val results = mutableListOf<JanitorSignInResult>()
+    val session = DesktopJanitorSignInSession(
+      apiBaseUrl = API_BASE_URL,
+      readCookies = { emptyMap() },
+      evaluateScript = { throw IllegalStateException("devtools closed") },
+      scheduleRetry = { _, action -> action() },
+      onTerminal = results::add,
+      retryPolicy = JanitorSignInRetryPolicy(maxAttempts = 3, retryDelayMs = 0L),
+    )
+
+    RecordedFallbacks().use { fallbacks ->
+      session.onMainFrameLoadEnd("$API_BASE_URL/explore")
+
+      assertEquals(listOf<JanitorSignInResult>(JanitorSignInResult.Failed(JanitorFailure.Unreadable)), results)
+      assertContains(fallbacks.entries.single(), "java.lang.IllegalStateException")
+    }
+  }
+
+  @Test
   fun processRunnerDestroysAndUntracksChildProcessOnCoroutineCancel() = runBlocking {
     val processes = DesktopJanitorSignInProcesses()
     ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
       server.soTimeout = 10_000
       val runner = DesktopJanitorSignInProcessRunner(
         processes = processes,
+        problemLog = NoProblemExpected,
         commandBuilder = { _, _ -> fakeHelperCommand("hang", server.localPort.toString()) },
       )
 
@@ -435,6 +494,8 @@ class DesktopJanitorSignInSessionTest {
   }
 }
 
+private val NoProblemExpected = ProblemLog { message, cause -> throw AssertionError(message, cause) }
+
 private fun fakeHelperCommand(vararg args: String): List<String> {
   val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("win")
   val javaBin = File(File(System.getProperty("java.home"), "bin"), if (isWindows) "java.exe" else "java").path
@@ -459,6 +520,13 @@ internal object FakeDesktopJanitorSignInHelper {
           ),
         )
         System.out.flush()
+      }
+      "failure" -> {
+        sendFallbacksToTheApp()
+        val result = fallingBackTo(JanitorSignInResult.Failed(JanitorFailure.Offline)) {
+          throw UnsatisfiedLinkError(SYNTHETIC_TOKEN)
+        }
+        println(DesktopJanitorSignInProtocol.encode(result))
       }
       "hang" -> {
         Socket(InetAddress.getLoopbackAddress(), args[1].toInt()).use { socket ->

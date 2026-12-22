@@ -145,5 +145,4 @@ private suspend fun ApplicationCall.deleteStubChat(chatId: String, state: Janito
   }
 }
 
-private fun parseJsonObject(body: String): JsonObject? =
-  runCatching { wireJson.parseToJsonElement(body) as? JsonObject }.getOrNull()
+private fun parseJsonObject(body: String): JsonObject? = parsedElement(body) as? JsonObject

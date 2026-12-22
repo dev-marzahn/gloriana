@@ -1,9 +1,9 @@
 package dev.marzahn.gloriana.ui.state
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -41,7 +41,7 @@ class StoredReads<T, R : Any> private constructor(
     read()
       .map(found)
       .onStart { emit(seen.value?.takeIf { it.key == key && it.attempt == attempt }?.row ?: loading) }
-      .catch { emit(failed) }
+      .fallingBackTo(failed)
       .onEach { row -> seen.value = Seen(key, attempt, row) }
   }
 

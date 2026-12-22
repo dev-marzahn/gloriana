@@ -24,6 +24,8 @@ import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.generation.ReplyCollector
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
@@ -149,7 +151,7 @@ class SummaryEngineTest {
       harness.awaitIdle(chat.id)
 
       val failure = harness.scheduler.observeFailure(chat.id).first()
-      assertIs<SummaryFailure.Host>(failure)
+      assertIs<ReplyFailure.Host>(assertIs<SummaryFailure.RequestFailed>(failure).why)
       assertTrue(harness.snippets.layers(chat.id).isEmpty())
       assertEquals(8, harness.snippets.observeVerbatimWindow(chat.id).first().countedSize)
 
@@ -399,7 +401,7 @@ class SummaryEngineTest {
       assertNull(harness.scheduler.observeRegeneratingSnippet(chat.id).first())
       assertNull(harness.scheduler.observeFailure(chat.id).first())
       val regenFailures = harness.scheduler.observeRegenerationFailures(chat.id).first()
-      assertIs<SummaryFailure.Host>(regenFailures[snippet.id])
+      assertIs<ReplyFailure.Host>(assertIs<SummaryFailure.RequestFailed>(regenFailures[snippet.id]).why)
 
       assertEquals(
         SummarySettingsSave.Saved,
@@ -808,7 +810,7 @@ private class SummaryHarness(
         personas = library.personas.prompts,
         connections = connections.repository,
         tokenFactors = connections.tokenFactors,
-        api = api,
+        collector = ReplyCollector(api, connections.tokenFactors, log),
         tokens = tokens,
         windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens),
         contextLogs = library.contextLogs,

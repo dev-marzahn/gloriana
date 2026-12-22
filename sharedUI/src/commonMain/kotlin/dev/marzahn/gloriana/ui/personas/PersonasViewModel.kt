@@ -29,13 +29,11 @@ import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
 data class PersonaItem(
@@ -113,12 +111,11 @@ class PersonasViewModel(
 
   override val lastDeleted: StateFlow<Deleted?> = commands.deletions.latest
 
-  override val listing: StateFlow<Listing<PersonaItem>> =
-    source.listing.stateIn(viewModelScope, WhileCollected, Listing.Loading)
+  override val listing: StateFlow<Listing<PersonaItem>> = source.listing.withFolders()
 
   override fun focused(delete: Deleted) = commands.deletions.handled(delete)
 
-  override fun retry() = source.retry()
+  override fun retryItems() = source.retry()
 }
 
 private fun personaItemOf(persona: Persona, assets: AssetFiles, favourite: Boolean) = PersonaItem(

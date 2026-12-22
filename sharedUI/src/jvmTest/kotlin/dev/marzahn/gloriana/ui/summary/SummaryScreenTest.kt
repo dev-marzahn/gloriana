@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
@@ -292,7 +293,7 @@ class SummaryScreenTest {
     val failed = runBlocking { getString(Res.string.summary_warning_failed_detail) }
     val noConnection = runBlocking { getString(Res.string.summary_warning_no_connection_detail) }
     val forms = listOf(
-      SummaryFailure.Host(ModelApiError.Unreachable, conn, null) to failed,
+      SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Unreachable), conn, Uuid.random()) to failed,
       SummaryFailure.NoConnection to noConnection,
       SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,
@@ -621,7 +622,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
   return samplePage(
     chatId = UuidV7IdFactory.newId(),
     layers = listOf(SummaryLayer(1, listOf(parent))),
-    chatFailure = SummaryFailure.Host(ModelApiError.Unreachable, conn, logId),
+    chatFailure = SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Unreachable), conn, logId),
     presetLeftOut = PresetLeftOut(presetId, "Storyteller", snippetCount = 1),
     keptLogs = setOf(logId),
   )

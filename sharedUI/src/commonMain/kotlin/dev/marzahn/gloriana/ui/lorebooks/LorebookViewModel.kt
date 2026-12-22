@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.favourites.FavouriteToggleResult
@@ -36,7 +37,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -153,7 +153,7 @@ class LorebookViewModel(
 
   val knownTags: StateFlow<KnownTags> = tags.tagsWithCounts()
     .map<List<TagWithCount>, KnownTags>(KnownTags::Loaded)
-    .catch { emit(KnownTags.CouldNotLoad) }
+    .fallingBackTo(KnownTags.CouldNotLoad)
     .stateIn(viewModelScope, WhileCollected, KnownTags.Loading)
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -165,7 +165,7 @@ class LorebookViewModel(
   val isFavourite: StateFlow<Boolean> = state
     .map { (it as? LorebookPageState.Shown)?.stored?.id }
     .flatMapLatest { id ->
-      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Lorebook, id).catch { emit(false) }
+      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Lorebook, id).fallingBackTo(false)
     }
     .stateIn(viewModelScope, WhileCollected, false)
 
@@ -173,7 +173,7 @@ class LorebookViewModel(
   val currentFolderId: StateFlow<Uuid?> = state
     .map { (it as? LorebookPageState.Shown)?.stored?.id }
     .flatMapLatest { id ->
-      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Lorebook, id).catch { emit(null) }
+      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Lorebook, id).fallingBackTo(null)
     }
     .stateIn(viewModelScope, WhileCollected, null)
 
@@ -265,7 +265,7 @@ class LorebookViewModel(
     places.of(id)
       .map<LorebookPlaces, PlacesRead>(PlacesRead::Read)
       .onStart { emit(PlacesRead.Reading) }
-      .catch { emit(PlacesRead.Failed) }
+      .fallingBackTo(PlacesRead.Failed)
   }
 
   private fun follow(route: LorebookRoute): Flow<StoredRow<LorebookCopy>> =

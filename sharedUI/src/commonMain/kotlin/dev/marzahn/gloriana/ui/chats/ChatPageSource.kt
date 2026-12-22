@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
@@ -83,7 +84,7 @@ class ChatPageSource(
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
     .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
     .onStart { emit(ChatPageState.Loading()) }
-    .catch { emit(ChatPageState.CouldNotLoad) }
+    .fallingBackTo(ChatPageState.CouldNotLoad)
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
     val live = combine(
@@ -143,25 +144,25 @@ class ChatPageSource(
       emit(javaScriptGate.isAllowedOrFalse())
     }
     val policy = combine(
-      javaScriptLevels.level.catch { emit(JavaScriptLevel.Off) },
-      chatScriptsAllowed.observe(chatId).catch { emit(false) },
+      javaScriptLevels.level.fallingBackTo(JavaScriptLevel.Off),
+      chatScriptsAllowed.observe(chatId).fallingBackTo(false),
       gate,
       ::JavaScriptPolicy,
     )
     val attachedRegexSets = regexSets.observeForChat(chatId)
-      .catch { emit(emptyList()) }
+      .fallingBackTo(emptyList())
       .distinctUntilChanged()
     val overrides = combine(
-      tierOverrides.observeChatOverride(chatId).catch { emit(null) },
-      tierOverrides.observeMessageOverrides(chatId).catch { emit(emptyMap()) },
+      tierOverrides.observeChatOverride(chatId).fallingBackTo(null),
+      tierOverrides.observeMessageOverrides(chatId).fallingBackTo(emptyMap()),
       ::Pair,
     )
     return combine(
       overrides,
       policy,
-      blockStates.observeStored(chatId).catch { emit(emptyMap()) },
+      blockStates.observeStored(chatId).fallingBackTo(emptyMap()),
       attachedRegexSets,
-      imageLoading.allowed.catch { emit(false) },
+      imageLoading.allowed.fallingBackTo(false),
     ) { (chatOverride, messageOverrides), jsPolicy, blocks, sets, loadsImages ->
       ChatDisplayState(
         chatOverride, messageOverrides, jsPolicy, blocks.mapValues { it.value.open }, sets, loadsImages,
@@ -232,7 +233,7 @@ class ChatPageSource(
 
   private fun keptLogsOf(chatId: Uuid): Flow<KeptLogs> =
     contextLogs.logs(chatId).map<List<ContextLogSummary>, KeptLogs> { logs -> KeptLogs.Known(logs.ids()) }
-      .catch { emit(KeptLogs.Unknown) }
+      .fallingBackTo(KeptLogs.Unknown)
 
   private fun speakerOf(chat: Chat): Flow<ChatSpeaker> {
     val id = chat.characterIds.firstOrNull() ?: return flowOf(ChatSpeaker.Deleted)

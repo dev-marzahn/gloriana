@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.recordingCause
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.ContentHeight
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotHeightSettler
@@ -22,7 +23,7 @@ class DesktopSnapshotRenderer(
   private val pool: WebRendererPool<DesktopWebRenderer>,
 ) : SnapshotRenderer {
   override suspend fun render(request: SnapshotRequest): SnapshotResult = withContext(Dispatchers.IO) {
-    failingAs(SnapshotResult.Failed::from) {
+    failingAs(recordingCause(SnapshotResult.Failed::from)) {
       val renderer = pool.acquire()
       try {
         renderOnRenderer(renderer, request)

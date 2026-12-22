@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.desktop.janitor
 
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
@@ -41,7 +44,7 @@ internal class DesktopJanitorSignInProcesses {
   fun terminateAll() {
     val snapshot = active.toList()
     active.removeAll(snapshot.toSet())
-    snapshot.forEach { process -> runCatching { process.destroy() } }
+    snapshot.forEach { process -> fallingBackTo(Unit, process::destroy) }
   }
 }
 
@@ -57,6 +60,7 @@ internal class DesktopJanitorWebStorage(
 
 internal class DesktopJanitorSignInProcessRunner(
   private val processes: DesktopJanitorSignInProcesses,
+  private val problemLog: ProblemLog,
   private val commandBuilder: (loginUrl: String, apiBaseUrl: String) -> List<String> = { loginUrl, apiBaseUrl ->
     DesktopJanitorSignInLaunch.buildHelperCommand(loginUrl, apiBaseUrl)
   },
@@ -67,11 +71,11 @@ internal class DesktopJanitorSignInProcessRunner(
     }
     return withContext(Dispatchers.IO) {
       val command = commandBuilder(loginUrl, apiBaseUrl)
-      val process = runCatching {
+      val process = failingAs<Process?>(null) {
         ProcessBuilder(command)
           .redirectError(ProcessBuilder.Redirect.DISCARD)
           .start()
-      }.getOrNull() ?: return@withContext JanitorSignInResult.Failed(JanitorFailure.Offline)
+      } ?: return@withContext JanitorSignInResult.Failed(JanitorFailure.Offline)
 
       val handle = object : ManagedSignInProcess {
         override fun destroy() {
@@ -88,6 +92,9 @@ internal class DesktopJanitorSignInProcessRunner(
       }
       try {
         val output = readUntilExit(process)
+        DesktopJanitorSignInProtocol.decodeProblems(output).forEach { failure ->
+          problemLog.record("A failure in the sign-in window was replaced by a fallback", failure)
+        }
         DesktopJanitorSignInProtocol.decode(output) ?: JanitorSignInResult.Failed(JanitorFailure.Offline)
       } catch (failure: IOException) {
         currentCoroutineContext().ensureActive()

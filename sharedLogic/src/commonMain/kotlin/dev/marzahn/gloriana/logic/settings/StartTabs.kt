@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.settings
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -46,7 +45,7 @@ class StartTabs(
   }
 
   suspend fun choose(choice: StartTab): StartTabFailure? =
-    failingAs({ if (it.isStorageFull()) StartTabFailure.NoStorage else StartTabFailure.NotChanged }) {
+    failingAs(StartTabFailure.NotChanged, storageFull = StartTabFailure.NoStorage) {
       settings.write(FixedStartTabSetting, (choice as? StartTab.Fixed)?.tab)
       null
     }

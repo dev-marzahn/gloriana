@@ -3,11 +3,7 @@ package dev.marzahn.gloriana.logic.summary
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
-import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
-import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
-import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyHarness
@@ -224,19 +220,4 @@ class SummaryBlockersTest {
       assertEquals(1, harness.snippets.summary(chat.id).size)
     }
   }
-}
-
-private suspend fun ChatLibrary.insertMessage(chatId: Uuid, position: Long, text: String, clock: UpdatedAtClock) {
-  val id = UuidV7IdFactory.newId()
-  val now = clock.now()
-  database.chatDao().insert(
-    MessageEntity(id, chatId, position, MessageRole.User, null, shownSwipe = 0, hidden = false, updatedAt = now),
-  )
-  database.chatDao().insert(
-    SwipeEntity(UuidV7IdFactory.newId(), id, 0, text, "", SwipeState.Complete, now, failedLogId = null),
-  )
-}
-
-private suspend fun ReplyHarness.insertMessage(chatId: Uuid, position: Long, text: String) {
-  library.insertMessage(chatId, position, text, UpdatedAtClock())
 }

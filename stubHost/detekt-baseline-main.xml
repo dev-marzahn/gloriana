@@ -2,8 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>FallbackWithoutCause:JanitorChatStub.kt:getOrNull()</ID>
-    <ID>FallbackWithoutCause:RequestRecord.kt:RequestRecord.Companion$getOrElse { JsonPrimitive(body) }</ID>
     <ID>RunBlockingOutsideMain:Main.kt:runBlocking { val endpoints = Endpoints(Modes(launch.options.delay, launch.options.slowPause)) val host = startStubHost(launch.record, launch.options.port, endpoints) println("Stub host on ${host.address}") println("Recording requests to ${launch.record.file.toAbsolutePath()} (also at ${host.address}$RECORD_PATH)") println(endpoints.howToCall) awaitCancellation() }</ID>
   </CurrentIssues>
 </SmellBaseline>

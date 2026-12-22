@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.writing
 
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
@@ -10,8 +9,9 @@ import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.SentWritingRequest
 import dev.marzahn.gloriana.logic.generation.ChatRequestRun
 import dev.marzahn.gloriana.logic.generation.Interruption
+import dev.marzahn.gloriana.logic.generation.ReplyCollector
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
-import dev.marzahn.gloriana.logic.generation.ReplyStream
+import dev.marzahn.gloriana.logic.generation.ReplyRequest
 import dev.marzahn.gloriana.logic.generation.RunFailure
 import dev.marzahn.gloriana.logic.generation.RunOutcomes
 import dev.marzahn.gloriana.logic.generation.StreamEnd
@@ -58,7 +58,7 @@ private object WritingOutcomes : RunOutcomes<WritingEnd> {
 
 internal class WritingRun(
   private val runner: ChatRequestRun,
-  private val stream: ReplyStream,
+  private val collector: ReplyCollector,
   private val tokens: TokenCounter,
   private val clock: UpdatedAtClock,
 ) {
@@ -93,11 +93,9 @@ internal class WritingRun(
       TextSection(SectionRole.System, ready.prompt),
       TextSection(SectionRole.User, run.originalDraft),
     )
-    val streamed = stream.read(sections, ready.connection, run.arrived)
-    streamed.reportedPromptTokens?.let {
-      runner.calibrate(ready.connection.id, ready.factor, listOf(promptTokens, draftTokens).summed(), it)
-    }
-    return outcome(streamed.end, run.arrived.value.text, capture.id)
+    val sentTokens = listOf(promptTokens, draftTokens).summed()
+    val end = collector.collect(ReplyRequest(sections, ready.connection, ready.factor, sentTokens), run.arrived)
+    return outcome(end, run.arrived.value.text, capture.id)
   }
 }
 
@@ -105,7 +103,7 @@ private fun outcome(end: StreamEnd, text: String, logId: Uuid): WritingEnd = whe
   is StreamEnd.Failed -> WritingEnd.Failed(ReplyFailure.Host(end.error), logId)
   is StreamEnd.Finished -> when (end.reason) {
     FinishReason.Refused -> WritingEnd.Failed(ReplyFailure.Refused, logId)
-    FinishReason.Unfinished -> WritingEnd.Failed(ReplyFailure.Host(ModelApiError.Unexpected), logId)
+    FinishReason.Unfinished -> WritingEnd.Failed(ReplyFailure.EndedEarly, logId)
     FinishReason.Completed, FinishReason.MaxTokens ->
       if (text.isBlank()) WritingEnd.Failed(ReplyFailure.GlorianaProblem, logId) else WritingEnd.Improved(text)
   }

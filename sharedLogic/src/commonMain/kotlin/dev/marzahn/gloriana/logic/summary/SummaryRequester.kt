@@ -8,36 +8,34 @@ import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRead
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
-import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.ModelApi
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
-import dev.marzahn.gloriana.logic.connection.api.ModelEvent
-import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
-import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.SentSummaryRequest
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
+import dev.marzahn.gloriana.logic.generation.ReplyCollector
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
-import dev.marzahn.gloriana.logic.generation.toRequestFailure
+import dev.marzahn.gloriana.logic.generation.ReplyRequest
+import dev.marzahn.gloriana.logic.generation.StreamEnd
+import dev.marzahn.gloriana.logic.generation.markFailed
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import dev.marzahn.gloriana.logic.tokens.summed
 import dev.marzahn.gloriana.logic.variables.VariableRepository
 import dev.marzahn.gloriana.logic.variables.VariableSession
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -61,7 +59,7 @@ internal class SummaryRequester(
   private val personas: PersonaPrompts,
   private val connections: ConnectionRepository,
   private val tokenFactors: ConnectionTokenFactors,
-  private val api: ModelApi,
+  private val collector: ReplyCollector,
   private val tokens: TokenCounter,
   private val windowTokens: WindowTokenCounter,
   private val contextLogs: ContextLogs,
@@ -125,8 +123,8 @@ internal class SummaryRequester(
     chosen: ResolvedConnection,
   ): SummaryReply {
     val capture = contextLogs.capture()
-    var sent = false
-    val result = failingAs({ Result.failure(it) }) {
+    val arrived = MutableStateFlow(ReplyText.Empty)
+    val failure = failingAs({ failedByGloriana(it) }) {
       val promptText = expandPrompt(chat.id, speakers, rawPrompt)
       val transformed = transform.transform(rawSource, chat.id)
       val sourceText = transformed.text
@@ -147,61 +145,23 @@ internal class SummaryRequester(
           failedRegexScripts = transformed.failedRegexScripts,
         ),
       )
-      sent = true
       val sections = listOf(
         TextSection(SectionRole.System, promptText),
         TextSection(SectionRole.User, sourceText),
       )
-      Result.success(collectReply(sections, chosen, listOf(promptTokens, sourceTokens).summed(), capture))
+      val sentTokens = listOf(promptTokens, sourceTokens).summed()
+      collector.collect(ReplyRequest(sections, chosen.connection, chosen.factor, sentTokens), arrived)
+        .failureToSummarise(arrived.value.text)
     }
-    return result.getOrElse { cause ->
-      problems.record("A summarisation request failed", cause)
-      if (sent) markLogFailed(capture, RequestOutcomeFailure.Failed, chosen.connection)
-      SummaryReply.Failed(SummaryFailure.Failed)
-    }
+    val text = arrived.value.text
+    if (failure == null) return SummaryReply.Text(text.trim())
+    capture.markFailed(LoggedFailure(failure, chosen.connection, hadText = text.isNotEmpty()))
+    return SummaryReply.Failed(SummaryFailure.RequestFailed(failure, chosen.connection, capture.id))
   }
 
-  private suspend fun collectReply(
-    sections: List<PromptSection>,
-    chosen: ResolvedConnection,
-    sentTokens: TokenCount,
-    capture: ContextLogs.RequestCapture,
-  ): SummaryReply {
-    val arrived = StringBuilder()
-    var reportedPromptTokens: Long? = null
-    var finish: FinishReason? = null
-    var error: ModelApiError? = null
-    api.reply(sections, chosen.connection).collect { event ->
-      when (event) {
-        is ModelEvent.TextDelta -> arrived.append(event.text)
-        is ModelEvent.ReasoningDelta -> Unit
-        is ModelEvent.Usage -> reportedPromptTokens = event.promptTokens ?: reportedPromptTokens
-        is ModelEvent.Finish -> finish = event.reason
-        is ModelEvent.Failed -> error = event.error
-      }
-    }
-    reportedPromptTokens?.let { calibrate(chosen, sentTokens, it) }
-    val text = arrived.toString().trim()
-    val failure = requestOutcomeFailure(error, finish, text.isEmpty(), chosen.connection, capture.id)
-    return if (failure != null) {
-      markLogFailed(capture, failure, chosen.connection)
-      SummaryReply.Failed(failure.summaryFailure)
-    } else {
-      SummaryReply.Text(text)
-    }
-  }
-
-  private suspend fun markLogFailed(
-    capture: ContextLogs.RequestCapture,
-    failure: RequestOutcomeFailure,
-    connection: Connection,
-  ) {
-    capture.failed(failure.requestFailure, LoggedFailure(failure.replyFailure, connection, hadText = false))
-  }
-
-  private suspend fun calibrate(chosen: ResolvedConnection, sent: TokenCount, reported: Long) {
-    val update = tokenFactors.calibrate(chosen.connection.id, chosen.factor, sent, reported)
-    if (update is TokenFactorUpdate.Failed) problems.record("The token factor could not be calibrated", update.cause)
+  private fun failedByGloriana(cause: Exception): ReplyFailure {
+    problems.record("A summarisation request failed", cause)
+    return ReplyFailure.GlorianaProblem
   }
 
   private suspend fun expandPrompt(chatId: Uuid, speakers: SummarySpeakers, rawPrompt: String): String {
@@ -220,41 +180,12 @@ internal class SummaryRequester(
     (characters.character(id) as? StoredCharacter.Readable)?.character
 }
 
-private sealed interface RequestOutcomeFailure {
-  val summaryFailure: SummaryFailure.Live
-  val requestFailure: RequestFailure
-  val replyFailure: ReplyFailure
-
-  class Host(val error: ModelApiError, val connection: Connection, val logId: Uuid) : RequestOutcomeFailure {
-    override val summaryFailure: SummaryFailure.Live get() = SummaryFailure.Host(error, connection, logId)
-    override val requestFailure: RequestFailure get() = error.toRequestFailure()
-    override val replyFailure: ReplyFailure get() = ReplyFailure.Host(error)
+private fun StreamEnd.failureToSummarise(text: String): ReplyFailure? = when (this) {
+  is StreamEnd.Failed -> ReplyFailure.Host(error)
+  is StreamEnd.Finished -> when (reason) {
+    FinishReason.Refused -> ReplyFailure.Refused
+    FinishReason.MaxTokens -> ReplyFailure.SummaryTooLong
+    FinishReason.Unfinished -> ReplyFailure.EndedEarly
+    FinishReason.Completed -> ReplyFailure.GlorianaProblem.takeIf { text.isBlank() }
   }
-
-  data object Refused : RequestOutcomeFailure {
-    override val summaryFailure: SummaryFailure.Live = SummaryFailure.Refused
-    override val requestFailure: RequestFailure = RequestFailure.Refused
-    override val replyFailure: ReplyFailure = ReplyFailure.Refused
-  }
-
-  data object Failed : RequestOutcomeFailure {
-    override val summaryFailure: SummaryFailure.Live = SummaryFailure.Failed
-    override val requestFailure: RequestFailure = RequestFailure.GlorianaProblem
-    override val replyFailure: ReplyFailure = ReplyFailure.GlorianaProblem
-  }
-}
-
-private fun requestOutcomeFailure(
-  error: ModelApiError?,
-  finish: FinishReason?,
-  emptyText: Boolean,
-  connection: Connection,
-  logId: Uuid,
-): RequestOutcomeFailure? = when {
-  error != null -> RequestOutcomeFailure.Host(error, connection, logId)
-  finish == FinishReason.Unfinished || finish == null ->
-    RequestOutcomeFailure.Host(ModelApiError.Unexpected, connection, logId)
-  finish == FinishReason.Refused && emptyText -> RequestOutcomeFailure.Refused
-  emptyText -> RequestOutcomeFailure.Failed
-  else -> null
 }

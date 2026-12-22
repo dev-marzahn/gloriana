@@ -442,6 +442,16 @@ class LiveLibrary private constructor(
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")
 
+  fun hideColumnsOf(table: String) {
+    makeUnreadable(table)
+    onDatabase("CREATE TABLE $table (hidden)")
+  }
+
+  fun showColumnsAgain(table: String) {
+    onDatabase("DROP TABLE $table")
+    makeReadableAgain(table)
+  }
+
   fun refuseChangesTo(table: String, because: String = "refused") = listOf("INSERT", "UPDATE").forEach { change ->
     onDatabase("CREATE TRIGGER refuse_$change BEFORE $change ON $table BEGIN SELECT RAISE(ABORT, '$because'); END")
   }

@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
@@ -272,7 +273,11 @@ class FailureWordsAtFailureTimeTest {
           countdown = SummaryCountdownState.Overdue,
           shownFailure = SummaryFailureOccurrence(
             id = 1L,
-            failure = SummaryFailure.Host(ModelApiError.KeyRejected(401, ""), atFailure, logId = null),
+            failure = SummaryFailure.RequestFailed(
+              ReplyFailure.Host(ModelApiError.KeyRejected(401, "")),
+              atFailure,
+              Uuid.random(),
+            ),
           ),
           presetLeftOut = null,
         ),

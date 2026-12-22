@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>FallbackWithoutCause:StartTabTest.kt:StartTabTest$getOrNull()</ID>
     <ID>RestatedDesignValue:CharacterTileSearchTest.kt:CharacterTileSearchTest$Color.Unspecified</ID>
     <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$0.dp</ID>
     <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$14.dp</ID>

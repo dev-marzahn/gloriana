@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
@@ -71,6 +72,9 @@ class ChatSummaryUiTest {
   private val characterId = Uuid.random()
   private val connectionId = Uuid.random()
   private val presetId = Uuid.random()
+
+  private fun timedOut(logId: Uuid) =
+    SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Timeout), connection(), logId)
 
   private fun connection() = Connection(
     id = connectionId,
@@ -320,7 +324,7 @@ class ChatSummaryUiTest {
           snippetCount = 2,
           lastCoveredPosition = 1L,
           countdown = SummaryCountdownState.Overdue,
-          shownFailure = SummaryFailureOccurrence(1L, SummaryFailure.Host(ModelApiError.Timeout, connection(), logId)),
+          shownFailure = SummaryFailureOccurrence(1L, timedOut(logId)),
           presetLeftOut = PresetLeftOutWarning(
             occurrenceId = 1L,
             presetId = presetId,
@@ -403,7 +407,7 @@ class ChatSummaryUiTest {
         replies.send(chatId, "First message")
         withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
         withTimeout(15_000L) {
-          library.koin.get<SummaryScheduler>().observeFailure(chatId).first { it is SummaryFailure.Host }
+          library.koin.get<SummaryScheduler>().observeFailure(chatId).first { it is SummaryFailure.RequestFailed }
         }
       }
       library.restart()
@@ -455,7 +459,7 @@ class ChatSummaryUiTest {
   fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
     val failed = "Your messages stay word for word. Gloriana tries again after your next message."
     val forms = listOf(
-      SummaryFailure.Host(ModelApiError.Timeout, connection(), null) to failed,
+      timedOut(Uuid.random()) to failed,
       SummaryFailure.NoConnection to "Pick one in Summary settings.",
       SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,

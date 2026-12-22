@@ -4,9 +4,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -17,7 +20,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -86,6 +96,7 @@ fun <S> LibraryFilterRow(
     modifier
       .fillMaxWidth()
       .horizontalScroll(rememberScrollState())
+      .height(IntrinsicSize.Min)
       .padding(contentPadding),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
@@ -118,14 +129,27 @@ fun <S> LibraryFilterRow(
       )
     }
     if (state.hasAnyFilter) {
-      GlorianaButton(
-        label = stringResource(Res.string.filter_clear),
-        onClick = actions.onClearFilters,
-        kind = ButtonKind.Ghost,
-        icon = Res.drawable.ic_filter_alt_off,
-      )
+      ClearFiltersButton(actions.onClearFilters, Modifier.then(LeavesRowHeightToSiblings).fillMaxHeight())
     }
   }
+}
+
+private object LeavesRowHeightToSiblings : LayoutModifier {
+  override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = 0
+
+  override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult =
+    measurable.measure(constraints).run { layout(width, height) { placeRelative(0, 0) } }
+}
+
+@Composable
+private fun ClearFiltersButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+  GlorianaButton(
+    label = stringResource(Res.string.filter_clear),
+    onClick = onClick,
+    modifier = modifier,
+    kind = ButtonKind.Ghost,
+    icon = Res.drawable.ic_filter_alt_off,
+  )
 }
 
 @Composable
@@ -208,14 +232,7 @@ fun SearchNoMatchBlock(
       horizontalArrangement = Arrangement.spacedBy(spacing.s8),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      if (hasFilters) {
-        GlorianaButton(
-          label = stringResource(Res.string.filter_clear),
-          onClick = onClearFilters,
-          kind = ButtonKind.Ghost,
-          icon = Res.drawable.ic_filter_alt_off,
-        )
-      }
+      if (hasFilters) ClearFiltersButton(onClearFilters)
       if (inFolder) {
         GlorianaButton(
           label = stringResource(Res.string.search_everywhere),

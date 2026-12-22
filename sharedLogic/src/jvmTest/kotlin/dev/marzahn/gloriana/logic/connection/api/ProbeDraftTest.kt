@@ -10,12 +10,14 @@ import dev.marzahn.gloriana.logic.connection.asDraft
 import dev.marzahn.gloriana.logic.connection.entered
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.keys.OpenResult
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,8 +50,12 @@ class ProbeDraftTest {
     val stored = stored()
     val probe = harness.probe(ThrowingVault(harness.library.vault))
 
-    assertEquals(ProbeResult.Failed(ModelApiError.Unexpected), probe.test(stored.asDraft(), stored))
-    assertEquals(ProbeResult.Failed(ModelApiError.Unexpected), probe.models(stored.asDraft(), stored))
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(ProbeResult.Failed(ModelApiError.Unexpected), probe.test(stored.asDraft(), stored))
+      assertContains(fallbacks.entries.single(), "java.lang.IllegalStateException\n")
+      assertEquals(ProbeResult.Failed(ModelApiError.Unexpected), probe.models(stored.asDraft(), stored))
+      assertEquals(2, fallbacks.entries.size)
+    }
     assertEquals(emptyList(), harness.stub.recordedRequests())
   }
 

@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.keys.KeyFileResult
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.keys.OpenResult
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -99,9 +100,12 @@ class VaultModelApiTest {
   fun aBugWhileOpeningTheKeyIsAnUnexpectedFailureNotAnUnreachableHostOrAThrow() = runBlocking {
     val connection = stored(KeyInput.Entered("sk-vault-bug"))
 
-    val events = api(ThrowingVault(library.vault)).reply(greeting, connection).toList()
+    RecordedFallbacks().use { fallbacks ->
+      val events = api(ThrowingVault(library.vault)).reply(greeting, connection).toList()
 
-    assertEquals(listOf<ModelEvent>(ModelEvent.Failed(ModelApiError.Unexpected)), events)
+      assertEquals(listOf<ModelEvent>(ModelEvent.Failed(ModelApiError.Unexpected)), events)
+      assertContains(fallbacks.entries.single(), "java.lang.IllegalStateException\n")
+    }
     assertEquals(emptyList(), stub.recordedRequests())
   }
 

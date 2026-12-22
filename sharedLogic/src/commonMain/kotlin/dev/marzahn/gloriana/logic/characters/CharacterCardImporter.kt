@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.app.FallbackLog
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
@@ -160,16 +161,8 @@ internal class CharacterCardImporter(
 
   private suspend fun savingRows(write: suspend () -> FileImportResult): FileImportResult =
     failingAs({ error ->
-      val failure = if (error.isStorageFull()) {
-        ImportFailure.StorageFull
-      } else {
-        problemLog.record("character import save failed", error)
-        ImportFailure.CouldNotSave
-      }
-      FileImportResult.Failed(failure)
-    }) {
-      write()
-    }
+      FileImportResult.Failed(recordedSaveFailure(problemLog, "character import save failed", error))
+    }, write)
 }
 
 private fun CharacterContent.withExtraTags(extraTags: List<String>): CharacterContent {
@@ -184,16 +177,20 @@ private fun CharacterContent.withExtraTags(extraTags: List<String>): CharacterCo
 private class CardImportEntry(val name: String, val read: () -> CardFileRead)
 
 internal suspend fun commitAssets(card: ImportedCard, problemLog: ProblemLog): ImportFailure? = failingAs({ error ->
-  if (error.isStorageFull()) {
-    ImportFailure.StorageFull
-  } else {
-    problemLog.record("character import asset commit failed", error)
-    ImportFailure.CouldNotSave
-  }
+  recordedSaveFailure(problemLog, "character import asset commit failed", error)
 }) {
   withContext(Dispatchers.IO) { card.commit() }
   null
 }
+
+private fun recordedSaveFailure(problemLog: ProblemLog, problem: String, error: Exception): ImportFailure =
+  if (error.isStorageFull()) {
+    FallbackLog.record(error)
+    ImportFailure.StorageFull
+  } else {
+    problemLog.record(problem, error)
+    ImportFailure.CouldNotSave
+  }
 
 private suspend fun readClosingOnCancel(read: () -> CardFileRead): CardFileRead {
   var fileRead: CardFileRead? = null
