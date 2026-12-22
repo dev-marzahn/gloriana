@@ -215,14 +215,19 @@ every file the app writes, with the database open, in UTF-8 and UTF-16, and the 
 `KeysAtRestDeviceTest` does the same in the Android app's data directory and its logcat; it repeats the JVM test's
 small search helpers, since an Android test can't use the JVM test sources.
 
-When a failure becomes a fallback, keep its cause with a helper from `logic.app`. The helper records the failure in the
-problem log (logcat on Android, standard error on desktop), so don't log it again at the call site:
+When an unexpected failure becomes a fallback, keep its cause with a helper from `logic.app`. The helper records the
+failure in the problem log (logcat on Android, standard error on desktop), so don't log it again at the call site:
 
 - For a suspending call, use `failingAs(fallback) { … }`. Pass `storageFull = …` too if a full storage needs its own
   result.
+- For a call that doesn't suspend, use `fallingBackTo(fallback) { … }`. Unlike the other helpers, it also catches an
+  `Error`, such as a missing native library.
 - For a flow, use `.fallingBackTo(fallback)` instead of `.catch { emit(fallback) }`.
 - If the result depends on the exception, use `failingAs(recordingCause { cause -> … }) { … }`. `failingAs` records
-  nothing for a handler passed without `recordingCause`: that handler must record the cause or pass it on.
+  nothing for a handler passed without `recordingCause`: that handler must record an unexpected cause or pass it on.
+
+An expected failure, such as text that doesn't parse or a host that can't be reached, is an answer: handle it by its
+exception type or with a parser that returns null, and record nothing.
 
 The entry holds the type and stack trace of the exception and its causes, but not their messages, which can quote chat
 text or a key. Where no helper fits, call `FallbackLog.record(cause)`, which strips the messages the same way.
