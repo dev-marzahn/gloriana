@@ -238,7 +238,7 @@ class CharactersLibrarySearchAndFoldersTest {
   }
 
   @Test
-  fun cuj7Step6_filtersIncludeExcludeTagsFolderFavouritesLorebookAndSorts() =LiveLibrary.use { library ->
+  fun cuj7Step6_filtersIncludeExcludeTagsFolderFavouritesLorebookAndSorts() = LiveLibrary.use { library ->
     runComposeUiTest {
       val folders = library.koin.get<FolderRepository>()
       val favourites = library.koin.get<FavouriteRepository>()
