@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -76,33 +78,27 @@ private sealed interface CharacterFilterOption {
 }
 
 @Composable
-internal fun ChatSearchHeader(
+internal fun ColumnScope.ChatSearchParts(
   state: ChatsState.Loaded,
   density: ListDensity,
+  gutter: Dp,
   actions: ChatsActions,
   searchFocus: FocusRequester,
-  modifier: Modifier = Modifier,
 ) {
-  val spacing = GlorianaTheme.spacing
-  val inset = drawnBoxInset(density)
-  Column(
-    modifier.fillMaxWidth().padding(horizontal = inset, vertical = spacing.s6),
-    verticalArrangement = Arrangement.spacedBy(spacing.s8),
-  ) {
-    SearchField(
-      query = state.searchText,
-      onQueryChange = actions.onSearchChange,
-      placeholder = pluralStringResource(Res.plurals.chats_search_placeholder, state.totalChats, state.totalChats),
-      modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-      density = density,
-      onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.onSelectCharacter(null) } },
-    )
-    CharacterFilterChip(
-      selected = state.filterCharacter,
-      onOpen = actions.onOpenCharacterFilter,
-      onClear = { actions.onSelectCharacter(null) },
-    )
-  }
+  SearchField(
+    query = state.searchText,
+    onQueryChange = actions.onSearchChange,
+    placeholder = pluralStringResource(Res.plurals.chats_search_placeholder, state.totalChats, state.totalChats),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).focusRequester(searchFocus),
+    density = density,
+    onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.onSelectCharacter(null) } },
+  )
+  CharacterFilterChip(
+    selected = state.filterCharacter,
+    onOpen = actions.onOpenCharacterFilter,
+    onClear = { actions.onSelectCharacter(null) },
+    modifier = Modifier.padding(horizontal = gutter),
+  )
 }
 
 @Composable
@@ -110,12 +106,14 @@ private fun CharacterFilterChip(
   selected: ChatFilterCharacter?,
   onOpen: () -> Unit,
   onClear: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val clearDescription = stringResource(Res.string.chats_filter_clear_character)
   GlorianaFilterChip(
     label = selected?.name ?: stringResource(Res.string.chats_filter_any_character),
     selected = selected != null,
     onClick = onOpen,
+    modifier = modifier,
     leadingIcon = Res.drawable.ic_person,
     trailingIcon = Res.drawable.ic_arrow_drop_down.takeIf { selected == null },
     clear = if (selected != null) FilterChipClear(clearDescription, onClear) else null,

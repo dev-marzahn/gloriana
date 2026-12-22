@@ -168,11 +168,10 @@ class LibraryViewModel(
   private val attempt = MutableStateFlow(0)
 
   val folders = LibraryFolderController(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
-  val lorebookFilter = HasLorebookFilter()
   val filters = LibraryFilterController(
     sort = sorts.sorts.map { it.characters }.distinctUntilChanged(),
     onSetSort = sorts::setCharacterSort,
-    lorebookFilter = lorebookFilter,
+    lorebookFilter = HasLorebookFilter(),
   )
 
   private val searchQuery = filters.searchQuery(folders.openFolderId) { filter, folderId ->

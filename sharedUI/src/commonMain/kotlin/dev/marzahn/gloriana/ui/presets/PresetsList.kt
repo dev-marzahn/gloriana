@@ -38,10 +38,8 @@ import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.markedDefaultId
@@ -49,14 +47,16 @@ import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.folders.EmptyFolderText
+import dev.marzahn.gloriana.ui.folders.FolderBarParts
+import dev.marzahn.gloriana.ui.folders.FolderBarState
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderListRow
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.FolderNavigationActions
 import dev.marzahn.gloriana.ui.folders.FolderOverlays
 import dev.marzahn.gloriana.ui.folders.emptyLibraryContent
-import dev.marzahn.gloriana.ui.folders.folderBarAndDeleteError
 import dev.marzahn.gloriana.ui.folders.folderNavigationActions
+import dev.marzahn.gloriana.ui.folders.listHeader
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.KeyHints
@@ -68,14 +68,15 @@ import dev.marzahn.gloriana.ui.lists.ReorderableListScope
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.RowState
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
+import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.loaded
+import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
@@ -303,25 +304,18 @@ private fun PresetRows(
       state.openFolder != null && !list.active
     goUp.also { if (it) actions.folders.onGoUpFolder() }
   }
-  ReorderableColumn(list, presets, StoredPresets.identity, topLevelListPadding(inPane), listModifier) {
-    folderBarAndDeleteError(
-      rootLabel = Res.string.folder_all_presets,
-      folderPath = state.folderPath,
-      deleteFailedFolder = state.deleteFailedFolder,
-      density = density,
-      actions = actions.folders,
-    )
+  ReorderableColumn(list, presets, StoredPresets.identity, topLevelListPadding(), listModifier) {
+    if (state.listing is Listing.Loaded) {
+      listHeader(density) { gutter ->
+        val folderBar = FolderBarState(Res.string.folder_all_presets, state.folderPath, state.deleteFailedFolder)
+        FolderBarParts(folderBar, density, gutter, actions.folders)
+      }
+    }
     importRows(state.imports, state.otherImportRunning, actions, density)
     when (val listing = state.listing) {
-      Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      Listing.CouldNotLoad -> item(key = "error") {
-        RetryNote(
-          stringResource(Res.string.presets_error),
-          Res.string.presets_error_detail,
-          modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-          onRetry = actions.onRetry,
-        )
-      }
+      Listing.Loading -> loadingRows()
+      Listing.CouldNotLoad ->
+        couldNotLoadNote(Res.string.presets_error, Res.string.presets_error_detail, density, actions.onRetry)
       is Listing.Loaded -> loadedPresetRows(state, listing, presets, shown, density, actions, focusModifier)
     }
   }

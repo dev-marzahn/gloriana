@@ -93,7 +93,7 @@ fun TopLevelScreen(
         TitleRow(destination, content, gutter)
         Spacer(Modifier.height(GlorianaTheme.spacing.s8))
         kindPicker?.let { KindPickerRow(gutter, it) }
-        if (activeReorder != null) ReorderHint(withKeys = false, gutter)
+        if (activeReorder != null) ReorderHint(withKeys = false, gutter, destination.gapBelowReorderHint)
       }
       when (content) {
         is TopLevelContent.Empty -> EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
@@ -129,6 +129,12 @@ private fun KindPickerRow(edgePadding: Dp, kindPicker: @Composable (edgePadding:
   }
 }
 
+private val Destination.gapBelowReorderHint: Dp
+  @Composable get() = when (this) {
+    Destination.Library -> GlorianaTheme.spacing.s12
+    Destination.Chats, Destination.Settings -> GlorianaTheme.spacing.s8
+  }
+
 @Composable
 private fun Workbench(
   destination: Destination,
@@ -148,10 +154,12 @@ private fun Workbench(
         if (activeReorder != null || kindPicker != null) {
           PinnedTopHeader(content, activeReorder) {
             kindPicker?.let {
-              Spacer(Modifier.height(GlorianaTheme.spacing.s8))
+              Spacer(Modifier.height(listPaneEdgePadding))
               KindPickerRow(listPaneEdgePadding, it)
             }
-            if (activeReorder != null) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
+            if (activeReorder != null) {
+              ReorderHint(withKeys = true, GlorianaTheme.spacing.s16, destination.gapBelowReorderHint)
+            }
           }
         }
         if (content is TopLevelContent.Items) {

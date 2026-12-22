@@ -21,12 +21,10 @@ import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.RunningLine
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.FileChoice
@@ -41,12 +39,13 @@ import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lists.StoredRows
+import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.loaded
+import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberKeyedList
 import dev.marzahn.gloriana.ui.lists.rowDeleteNotes
@@ -201,17 +200,12 @@ private fun RegexSetRows(
   val atWork = listing.rowsAtWork(StoredRegexSetRows, shown.pageInDetail)
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.set.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredRegexSetRows.identity, focus, list)
-  KeyedColumn(list, topLevelListPadding(inPane), Modifier.fillMaxSize()) {
+  KeyedColumn(list, topLevelListPadding(), Modifier.fillMaxSize()) {
     importStatusItems(importState, density, actions.onDismissImportFailure)
     when (listing) {
-      Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      Listing.CouldNotLoad -> item(key = "error") {
-        RetryNote(
-          stringResource(Res.string.regex_sets_error),
-          Res.string.regex_sets_error_detail,
-          onRetry = actions.onRetry,
-        )
-      }
+      Listing.Loading -> loadingRows()
+      Listing.CouldNotLoad ->
+        couldNotLoadNote(Res.string.regex_sets_error, Res.string.regex_sets_error_detail, density, actions.onRetry)
       is Listing.Loaded -> {
         rowDeleteNotes(atWork, StoredRegexSetRows, actions.onRow)
         loadedRegexSetItems(listing.items, exported, shown.selected, density, actions, exports, focusModifier)
