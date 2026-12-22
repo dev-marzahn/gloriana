@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.contextlog.logged
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
+import dev.marzahn.gloriana.logic.generation.ReplyCollector
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -245,7 +246,7 @@ class RegexScriptIntegrationTest {
       personas = chats.personas.prompts,
       connections = connections.repository,
       tokenFactors = connections.tokenFactors,
-      api = stubApi,
+      collector = ReplyCollector(stubApi, connections.tokenFactors, ProblemLog { _, _ -> }),
       tokens = counter,
       windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, counter),
       contextLogs = chats.contextLogs,

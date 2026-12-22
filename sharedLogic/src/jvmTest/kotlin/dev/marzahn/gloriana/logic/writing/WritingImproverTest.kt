@@ -166,6 +166,22 @@ class WritingImproverTest {
   }
 
   @Test
+  fun aStreamThatEndsEarlyFailsAsTheHostsAndNotAsGlorianas() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat("cut-off")
+
+      assertEquals(WritingStartResult.Started, harness.writingImprover.improve(chat.id, "draft kept"))
+      val ended = withTimeout(5.seconds) {
+        harness.writingImprover.improvements.first { it[chat.id] is LiveWritingImprovement.Failed }
+          .getValue(chat.id)
+      }
+
+      assertEquals(ReplyFailure.EndedEarly, assertIs<LiveWritingImprovement.Failed>(ended).failure)
+      assertEquals(RequestFailure.EndedEarly, harness.library.contextLogs.logs(chat.id).first().single().failure)
+    }
+  }
+
+  @Test
   fun oneGenerationPerChatBlocksOverlapWithRepliesAndImpersonation() = runBlocking {
     ReplyHarness(directory).use { harness ->
       val chat = harness.chat()

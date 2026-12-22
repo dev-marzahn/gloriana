@@ -61,6 +61,7 @@ private object GenerationOutcomes : RunOutcomes<GenerationEnd> {
 internal class GenerationRun(
   private val runner: ChatRequestRun,
   private val assembly: PromptAssembly,
+  private val collector: ReplyCollector,
   private val stream: ReplyStream,
   private val moments: MacroMoments,
   private val contextLogs: ContextLogs,
@@ -94,15 +95,12 @@ internal class GenerationRun(
     capture.sent(generation.sent(source, moment, history.greetingId(), prompt))
     if (generation is RunningReply) contextLogs.recordRegexRewrite(capture.id, generation.sentRewrites)
     generation.sentAs(capture.id)
-    val sections = prompt.promptSections
-    val streamed = when (generation) {
-      is RunningReply -> stream.stream(sections, material.connection, generation.draft, generation.arrived)
-      is RunningImpersonation -> stream.read(sections, material.connection, generation.arrived)
+    val request = ReplyRequest(prompt.promptSections, material.connection, material.target.factor, prompt.total)
+    val end = when (generation) {
+      is RunningReply -> stream.collectSavingDraft(request, generation.draft, generation.arrived)
+      is RunningImpersonation -> collector.collect(request, generation.arrived)
     }
-    streamed.reportedPromptTokens?.let {
-      runner.calibrate(material.connection.id, material.target.factor, prompt.total, it)
-    }
-    return when (val end = streamed.end) {
+    return when (end) {
       is StreamEnd.Failed -> GenerationEnd.Failed(ReplyFailure.Host(end.error), capture.id)
       is StreamEnd.Finished -> finishedBy(end.reason, prompt.writes, capture.id)
     }

@@ -153,8 +153,9 @@ internal class ReplyHarness(
   val tokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100)))
   val assembly = PromptAssembly(tokenCounter, ejsInTests)
   private val tasks = TaskRunner(scope, keepAlive)
-  private val replyStream = ReplyStream(api, library.replyRows, log, saveInterval)
-  private val requestRun = ChatRequestRun(library.repository, tokenFactors, library.contextLogs, log)
+  private val collector = ReplyCollector(api, tokenFactors, log)
+  private val replyStream = ReplyStream(collector, library.replyRows, log, saveInterval)
+  private val requestRun = ChatRequestRun(library.repository, library.contextLogs, log)
   private val taskLauncher = ChatTaskLauncher(tasks, live)
   private val summaryLibrarySettings = LibrarySettings(library.database, UpdatedAtClock(library.clock))
   val summarySettings = SummarySettingsStore(
@@ -171,7 +172,7 @@ internal class ReplyHarness(
     secrets = SecretsCheck(connections.vault),
     run = WritingRun(
       runner = requestRun,
-      stream = replyStream,
+      collector = collector,
       tokens = tokenCounter,
       clock = UpdatedAtClock(library.clock),
     ),
@@ -205,7 +206,7 @@ internal class ReplyHarness(
         personas = library.personas.prompts,
         connections = connections.repository,
         tokenFactors = tokenFactors,
-        api = api,
+        collector = collector,
         tokens = summaryTokens ?: tokenCounter,
         windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter),
         contextLogs = library.contextLogs,
@@ -273,6 +274,7 @@ internal class ReplyHarness(
   val generations = GenerationRun(
     requestRun,
     assembly,
+    collector,
     replyStream,
     fixedMoments,
     library.contextLogs,
