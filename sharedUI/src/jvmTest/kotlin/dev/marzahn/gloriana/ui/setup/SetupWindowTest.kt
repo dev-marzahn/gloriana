@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -30,6 +31,7 @@ private val WorkbenchWindow = DpSize(1024.dp, 768.dp)
 private const val A_TEMPLATE = "OpenRouter"
 
 @OptIn(KoinExperimentalAPI::class)
+@HeavyUi
 class SetupWindowTest {
   private class Opened(val library: LiveLibrary, val navigator: ShellNavigator)
 

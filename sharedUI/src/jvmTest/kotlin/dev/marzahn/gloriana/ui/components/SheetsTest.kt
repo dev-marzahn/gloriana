@@ -111,6 +111,7 @@ class SheetsTest {
       assertTrue(dismissed, "Dragging down from partial should dismiss")
     }
 
+  @HeavyUi
   @Test
   fun partiallyExpandedSheetNeverOpensLargerThanRestingHeightWhenContentGrows() =
     assertPartiallyExpandedOpeningHeight {
@@ -122,6 +123,7 @@ class SheetsTest {
       if (loaded) TallBodyHeight else 120.dp
     }
 
+  @HeavyUi
   @Test
   fun partiallyExpandedSheetNeverOpensLargerThanRestingHeightWhenAlreadyTall() =
     assertPartiallyExpandedOpeningHeight { TallBodyHeight }
