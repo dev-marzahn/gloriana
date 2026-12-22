@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetRepository
@@ -147,7 +148,8 @@ class ChatSummaryAndForkViewModelTest {
           val summaryNow = it.state.page?.summary
           summaryNow?.shownFailure != null && !summaryNow.writing
         }
-        assertIs<SummaryFailure.Host>(failedUi.state.page?.summary?.shownFailure?.failure)
+        val failure = assertIs<SummaryFailure.RequestFailed>(failedUi.state.page?.summary?.shownFailure?.failure)
+        assertIs<ReplyFailure.Host>(failure.why)
 
         vm.on(ChatIntent.DismissSummaryFailure)
         val dismissedUi = vm.awaitUi { it.state.page?.summary?.shownFailure == null }

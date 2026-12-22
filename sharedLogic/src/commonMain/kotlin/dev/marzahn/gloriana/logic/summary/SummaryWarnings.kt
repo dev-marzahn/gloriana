@@ -82,10 +82,9 @@ private fun SummaryFailure.Live.persisted(): WrittenSummaryWarning = when (this)
   SummaryFailure.Interrupted -> WrittenSummaryWarning.Interrupted
   SummaryFailure.ConnectionUnreadable,
   SummaryFailure.BackgroundTimeRanOut,
-  SummaryFailure.Refused,
   SummaryFailure.StorageFull,
   SummaryFailure.Failed,
-  is SummaryFailure.Host,
+  is SummaryFailure.RequestFailed,
   -> WrittenSummaryWarning.Failed
 }
 

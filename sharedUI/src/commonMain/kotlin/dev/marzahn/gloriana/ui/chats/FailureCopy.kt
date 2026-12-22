@@ -27,11 +27,13 @@ import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
 import dev.marzahn.gloriana.ui.resources.reason_unexpected
 import dev.marzahn.gloriana.ui.resources.reply_failed
 import dev.marzahn.gloriana.ui.resources.reply_failed_because
+import dev.marzahn.gloriana.ui.resources.reply_reason_ended_early
 import dev.marzahn.gloriana.ui.resources.reply_reason_key_rejected
 import dev.marzahn.gloriana.ui.resources.reply_reason_not_saved
 import dev.marzahn.gloriana.ui.resources.reply_reason_storage_full
 import dev.marzahn.gloriana.ui.resources.reply_step_after_restart
 import dev.marzahn.gloriana.ui.resources.reply_step_bad_address
+import dev.marzahn.gloriana.ui.resources.reply_step_ended_early
 import dev.marzahn.gloriana.ui.resources.reply_step_gloriana
 import dev.marzahn.gloriana.ui.resources.reply_step_headers
 import dev.marzahn.gloriana.ui.resources.reply_step_host_error
@@ -52,6 +54,9 @@ import dev.marzahn.gloriana.ui.resources.summary_failed_because
 import dev.marzahn.gloriana.ui.resources.summary_reason_background_timeout
 import dev.marzahn.gloriana.ui.resources.summary_reason_connection_unreadable
 import dev.marzahn.gloriana.ui.resources.summary_reason_refused
+import dev.marzahn.gloriana.ui.resources.summary_reason_too_long
+import dev.marzahn.gloriana.ui.resources.summary_step_refused
+import dev.marzahn.gloriana.ui.resources.summary_step_too_long
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
@@ -63,13 +68,28 @@ class FailureCopy(
   val opensConnection: Boolean,
 )
 
-enum class FailedRequest(internal val failed: StringResource, internal val failedBecause: StringResource) {
+internal class FixedWords(val reason: StringResource, val step: StringResource)
+
+private val HostErrorWords = FixedWords(Res.string.reason_host_error_unknown, Res.string.reply_step_host_error)
+private val GlorianaProblemWords = FixedWords(Res.string.reason_unexpected, Res.string.reply_step_gloriana)
+
+enum class FailedRequest(
+  internal val failed: StringResource,
+  internal val failedBecause: StringResource,
+  internal val refused: FixedWords = HostErrorWords,
+  internal val keysNotOpened: FixedWords = GlorianaProblemWords,
+) {
   Reply(Res.string.reply_failed, Res.string.reply_failed_because),
   NewSwipe(Res.string.new_swipe_failed, Res.string.new_swipe_failed_because),
   Continue(Res.string.continue_failed, Res.string.continue_failed_because),
   Impersonate(Res.string.impersonate_failed, Res.string.impersonate_failed_because),
   ImproveWriting(Res.string.improve_writing_failed, Res.string.improve_writing_failed_because),
-  Summarisation(Res.string.summary_failed, Res.string.summary_failed_because),
+  Summarisation(
+    Res.string.summary_failed,
+    Res.string.summary_failed_because,
+    refused = FixedWords(Res.string.summary_reason_refused, Res.string.summary_step_refused),
+    keysNotOpened = FixedWords(Res.string.summary_reason_connection_unreadable, Res.string.reply_step_gloriana),
+  ),
 }
 
 private class Cause(
@@ -88,7 +108,7 @@ fun failureCopy(
 ): FailureCopy {
   val stopped = hadText && request == FailedRequest.Reply
   val name = connection.fields.name
-  val cause = causeOf(failure, connection)
+  val cause = causeOf(failure, connection, request)
   val because = if (stopped) Res.string.reply_stopped_because else request.failedBecause
   val said = cause.said?.let { hostSaid(it) }
   return FailureCopy(textWith(because, cause.reason), said, stringResource(cause.step, name), cause.opensConnection)
@@ -118,15 +138,17 @@ internal fun FailureReason.copy(hadText: Boolean, currentConnection: Connection?
   }
 
 @Composable
-private fun causeOf(failure: ReplyFailure, connection: Connection): Cause = when (failure) {
+private fun causeOf(failure: ReplyFailure, connection: Connection, request: FailedRequest): Cause = when (failure) {
   is ReplyFailure.Host -> when (val refused = failure.error.refusal(connection.probed())) {
     is Refusal.Host -> with(refused.failure) {
       Cause(chatReason(connection.fields.name), chatStep(), problem.said, keyToReplace)
     }
-    is Refusal.Keys, Refusal.Locked -> glorianaCause()
+    is Refusal.Keys, Refusal.Locked -> fixedCause(request.keysNotOpened)
   }
-  ReplyFailure.Refused -> plainCause(Res.string.reason_host_error_unknown, Res.string.reply_step_host_error)
-  ReplyFailure.GlorianaProblem -> glorianaCause()
+  ReplyFailure.Refused -> fixedCause(request.refused)
+  ReplyFailure.SummaryTooLong -> plainCause(Res.string.summary_reason_too_long, Res.string.summary_step_too_long)
+  ReplyFailure.EndedEarly -> plainCause(Res.string.reply_reason_ended_early, Res.string.reply_step_ended_early)
+  ReplyFailure.GlorianaProblem -> fixedCause(GlorianaProblemWords)
   ReplyFailure.NotSaved -> plainCause(Res.string.reply_reason_not_saved, Res.string.reply_step_gloriana)
   ReplyFailure.NotSavedStorageFull ->
     plainCause(Res.string.reply_reason_storage_full, Res.string.reply_step_storage_full)
@@ -137,7 +159,7 @@ private fun plainCause(reason: StringResource, step: StringResource) =
   Cause(AnnotatedString(stringResource(reason)), step)
 
 @Composable
-private fun glorianaCause(): Cause = plainCause(Res.string.reason_unexpected, Res.string.reply_step_gloriana)
+private fun fixedCause(words: FixedWords) = plainCause(words.reason, words.step)
 
 @Composable
 internal fun HostFailure.chatReason(connectionName: String): AnnotatedString {
@@ -173,7 +195,7 @@ private fun KeyContext.rejectedChatStep(): StringResource = when (this) {
 }
 
 internal val SummaryFailure.logId: Uuid?
-  get() = (this as? SummaryFailure.Host)?.logId
+  get() = (this as? SummaryFailure.RequestFailed)?.logId
 
 @Composable
 internal fun summaryFailureReason(failure: SummaryFailure): AnnotatedString? = when (failure) {
@@ -181,13 +203,9 @@ internal fun summaryFailureReason(failure: SummaryFailure): AnnotatedString? = w
   SummaryFailure.ConnectionUnreadable ->
     AnnotatedString(stringResource(Res.string.summary_reason_connection_unreadable))
   SummaryFailure.BackgroundTimeRanOut -> AnnotatedString(stringResource(Res.string.summary_reason_background_timeout))
-  SummaryFailure.Refused -> AnnotatedString(stringResource(Res.string.summary_reason_refused))
   SummaryFailure.StorageFull -> AnnotatedString(stringResource(Res.string.reply_reason_storage_full))
   SummaryFailure.Failed -> AnnotatedString(stringResource(Res.string.reason_unexpected))
-  is SummaryFailure.Host -> when (val refused = failure.error.refusal(failure.connection.probed())) {
-    is Refusal.Host -> refused.failure.chatReason(failure.connection.fields.name)
-    is Refusal.Keys, Refusal.Locked -> AnnotatedString(stringResource(Res.string.summary_reason_connection_unreadable))
-  }
+  is SummaryFailure.RequestFailed -> causeOf(failure.why, failure.connection, FailedRequest.Summarisation).reason
 }
 
 internal fun Connection.probed(): Probed {

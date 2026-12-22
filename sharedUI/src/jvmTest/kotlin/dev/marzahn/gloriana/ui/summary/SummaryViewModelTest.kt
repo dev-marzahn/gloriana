@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.chat.StartChatResult
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.MessageRange
@@ -277,7 +278,8 @@ class SummaryViewModelTest {
 
         vm.on(SummaryIntent.ConfirmRegenerate)
         val failed = vm.shownWhen { !it.running && snippetId in it.regenerationFailures }
-        assertIs<SummaryFailure.Host>(failed.regenerationFailures[snippetId])
+        val failure = assertIs<SummaryFailure.RequestFailed>(failed.regenerationFailures[snippetId])
+        assertIs<ReplyFailure.Host>(failure.why)
         assertNull(failed.chatFailure)
       }
     }
