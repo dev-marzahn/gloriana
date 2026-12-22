@@ -2,11 +2,11 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
@@ -28,6 +28,6 @@ internal class FilterCharactersViewModel(repository: CharacterRepository, assets
         summaries.map { FilterCharacter(it.id, it.name, it.creator, it.avatar?.let(assets::pathOf)) },
       )
     }
-    .catch { emit(FilterCharacters.CouldNotRead) }
+    .fallingBackTo(FilterCharacters.CouldNotRead)
     .stateIn(viewModelScope, WhileCollected, FilterCharacters.Reading)
 }

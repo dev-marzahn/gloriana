@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.regexscripts
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
@@ -99,7 +98,7 @@ class RegexSetCommands(
         onRefused(RegexSetSaveRefusal.InvalidReplacement(firstBad.id))
         return@launch
       }
-      val failure = failingAs({ error -> if (error.isStorageFull()) SaveFailure.Storage else SaveFailure.Other }) {
+      val failure = failingAs(SaveFailure.Other, storageFull = SaveFailure.Storage) {
         repository.save(set)
         null
       }

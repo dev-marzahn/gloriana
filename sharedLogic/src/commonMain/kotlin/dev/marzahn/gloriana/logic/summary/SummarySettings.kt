@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
@@ -132,7 +131,7 @@ class SummarySettingsStore(
   suspend fun save(value: SummarySettings): SummarySettingsSave {
     val problems = value.problems()
     if (problems.isNotEmpty()) return SummarySettingsSave.Refused(problems)
-    return failingAs({ if (it.isStorageFull()) SummarySettingsSave.StorageFull else SummarySettingsSave.Failed }) {
+    return failingAs(SummarySettingsSave.Failed, storageFull = SummarySettingsSave.StorageFull) {
       database.writeTransaction {
         val chosenId = value.summaryConnection.chosenId
         if (chosenId != null && !connections.exists(chosenId)) {

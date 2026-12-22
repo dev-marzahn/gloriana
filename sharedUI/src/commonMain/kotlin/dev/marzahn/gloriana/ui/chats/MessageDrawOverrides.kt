@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
@@ -45,7 +44,7 @@ internal class MessageDrawOverrides(
     runWrite { chatScriptsAllowed.setAllowed(chatId, allowed) }
 
   private suspend inline fun runWrite(crossinline write: suspend () -> Unit): MessageActionResult =
-    failingAs({ if (it.isStorageFull()) MessageActionResult.StorageFull else MessageActionResult.Failed }) {
+    failingAs(MessageActionResult.Failed, storageFull = MessageActionResult.StorageFull) {
       write()
       MessageActionResult.Done
     }

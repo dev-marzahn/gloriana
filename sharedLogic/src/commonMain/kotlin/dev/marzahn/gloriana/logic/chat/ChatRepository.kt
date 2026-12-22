@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
@@ -41,7 +40,7 @@ class ChatRepository internal constructor(
     }
 
   suspend fun rename(chatId: Uuid, title: ChatTitle): ChatRenameResult =
-    failingAs({ if (it.isStorageFull()) ChatRenameResult.StorageFull else ChatRenameResult.Failed }) {
+    failingAs(ChatRenameResult.Failed, storageFull = ChatRenameResult.StorageFull) {
       writes.rename(chatId, title)
     }
 
@@ -57,7 +56,7 @@ class ChatRepository internal constructor(
   }
 
   suspend fun start(chat: NewChat): StartChatResult =
-    failingAs({ if (it.isStorageFull()) StartChatResult.StorageFull else StartChatResult.Failed }) {
+    failingAs(StartChatResult.Failed, storageFull = StartChatResult.StorageFull) {
       writes.start(chat, openings::opening, openings::refusal)
     }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.folders.FolderRepository
@@ -18,7 +19,6 @@ import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -67,37 +67,35 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
     lorebookFilter = sort.lorebookFilter,
   )
 
-  protected val favouriteIds: Flow<Set<Uuid>> =
-    stores.favourites.favouriteIds(target.favouriteKind).catch { emit(emptySet()) }
+  private val folderReads =
+    LibraryFolderReads(target.kind, stores.folders, target.totalItems, viewModelScope)
+
+  private val favouriteReads = FavouriteReads(target.favouriteKind, stores.favourites, viewModelScope)
+
+  protected val favouriteIds: Flow<Set<Uuid>> = favouriteReads.ids
 
   private val searchQuery: Flow<Query?> = filters.searchQuery(folders.openFolderId, search.buildQuery)
 
   val searchResults: Flow<PagingData<Item>> = search.enrich(
     searchQuery
       .flatMapLatest { query ->
-        if (query == null) flowOf(PagingData.empty()) else search.searchPage(query).catch { emit(PagingData.empty()) }
+        if (query == null) flowOf(PagingData.empty()) else search.searchPage(query).fallingBackTo(PagingData.empty())
       }
-      .catch { emit(PagingData.empty()) }
       .cachedIn(viewModelScope),
     favouriteIds,
   )
 
-  val searchCount: StateFlow<Int> = searchQuery
-    .flatMapLatest { query -> if (query == null) flowOf(0) else search.count(query) }
-    .catch { emit(0) }
-    .stateIn(viewModelScope, WhileCollected, 0)
+  val searchCount = SearchCount(searchQuery, viewModelScope, search.count)
 
   val listTags: StateFlow<List<TagWithCount>> = stores.tags.tagsWithCounts(target.kind)
-    .catch { emit(emptyList()) }
+    .fallingBackTo(emptyList())
     .stateIn(viewModelScope, WhileCollected, emptyList())
 
   val browseState: StateFlow<LibraryBrowseState<Sort>> = libraryBrowseState(
-    kind = target.kind,
-    folders = folders,
-    folderRepository = stores.folders,
+    controller = folders,
+    storedFolders = folderReads.folders,
     filters = filters,
-    totalItems = target.totalItems,
-    searchCount = searchCount,
+    searchCount = searchCount.matches,
     favouriteIds = if (target.exposeBrowseFavourites) favouriteIds else flowOf(emptySet()),
   ).stateIn(
     viewModelScope,
@@ -109,10 +107,19 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
   abstract val lastDeleted: StateFlow<Deleted?>
 
   abstract fun focused(delete: Deleted)
-  abstract fun retry()
+  protected abstract fun retryItems()
+
+  fun retry() {
+    folderReads.retry()
+    favouriteReads.retry()
+    retryItems()
+  }
+
+  protected fun Flow<Listing<Item>>.withFolders(): StateFlow<Listing<Item>> =
+    folderReads.loadedWith(this).stateIn(viewModelScope, WhileCollected, Listing.Loading)
 
   fun folderOf(itemId: Uuid): Flow<Uuid?> =
-    stores.folders.folderOf(target.kind, itemId).catch { emit(null) }
+    stores.folders.folderOf(target.kind, itemId).fallingBackTo(null)
 
   fun resetOnReselect() {
     folders.open(null)

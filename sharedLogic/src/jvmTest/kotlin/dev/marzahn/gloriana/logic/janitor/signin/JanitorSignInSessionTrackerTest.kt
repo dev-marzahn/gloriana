@@ -2,10 +2,14 @@ package dev.marzahn.gloriana.logic.janitor.signin
 
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -140,6 +144,38 @@ class JanitorSignInSessionTrackerTest {
     pendingRetries.removeFirst().invoke()
     assertEquals(listOf<JanitorSignInResult>(JanitorSignInResult.Failed(JanitorFailure.Unreadable)), results)
     assertTrue(pendingRetries.isEmpty())
+  }
+
+  @Test
+  fun aFailingCookieReadIsRecordedOnceForAllRetriesOfASignIn() {
+    val results = mutableListOf<JanitorSignInResult>()
+    val tracker = JanitorSignInSessionTracker(
+      apiBaseUrl = TRACKER_BASE_URL,
+      readCookieSession = { error("cookie $TRACKER_TOKEN") },
+      readScriptSession = { deliver -> deliver(null) },
+      scheduleRetry = { _, action -> action() },
+      onTerminal = results::add,
+      retryPolicy = JanitorSignInRetryPolicy(maxAttempts = 3, retryDelayMs = 0L),
+    )
+
+    RecordedFallbacks().use { fallbacks ->
+      tracker.onUrlChanged("$TRACKER_BASE_URL/")
+
+      assertEquals(listOf<JanitorSignInResult>(JanitorSignInResult.Failed(JanitorFailure.Unreadable)), results)
+      assertContains(fallbacks.entries.single(), "java.lang.IllegalStateException")
+      assertFalse(TRACKER_TOKEN in fallbacks.entries.single())
+    }
+  }
+
+  @Test
+  fun aCancelledReadIsThrownOnAndLeavesNoEntry() {
+    val read = RetriedRead<JanitorSession> { throw CancellationException("left") }
+
+    RecordedFallbacks().use { fallbacks ->
+      assertFailsWith<CancellationException> { read.orNull() }
+
+      assertEquals(emptyList(), fallbacks.entries)
+    }
   }
 
   @Test

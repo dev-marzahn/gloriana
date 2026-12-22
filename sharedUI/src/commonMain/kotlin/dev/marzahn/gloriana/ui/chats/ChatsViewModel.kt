@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.chat.ChatSummary
@@ -19,7 +20,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -231,7 +231,7 @@ class ChatsViewModel(
       source.search(query)
         .map<List<ChatSearchHit>, ChatSearchOutcome> { ChatSearchOutcome.Results(query.text, it) }
         .onStart { emit(ChatSearchOutcome.Searching) }
-        .catch { emit(ChatSearchOutcome.Failed) }
+        .fallingBackTo(ChatSearchOutcome.Failed)
     }
   }
 
@@ -247,7 +247,7 @@ class ChatsViewModel(
         val previousRows = (prev as? ChatsState.Loaded)?.rows.orEmpty()
         buildLoadedState(next.first, next.second, next.third, previousRows)
       }
-      .catch { emit(ChatsState.CouldNotLoad) }
+      .fallingBackTo(ChatsState.CouldNotLoad)
   }.stateIn(viewModelScope, WhileCollected, ChatsState.Loading)
 
   fun retry() {

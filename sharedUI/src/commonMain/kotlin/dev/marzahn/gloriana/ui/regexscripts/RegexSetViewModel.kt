@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexScriptFileRead
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexScriptFileReader
+import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetReads
@@ -29,7 +30,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import kotlin.uuid.Uuid
@@ -122,8 +121,7 @@ class RegexSetViewModel(
   private val ids: IdFactory,
 ) : ViewModel() {
   private val route = MutableStateFlow<RegexSetPageRoute?>(null)
-  private val reads = StoredReads.rows<RegexSet>()
-  private val countReads = MutableStateFlow(0)
+  private val reads = StoredReads.rows<ListedRegexSet>()
   private val refusals = Channel<RegexSetSaveRefusal>(Channel.CONFLATED)
 
   val saveRefused: Flow<RegexSetSaveRefusal> = refusals.receiveAsFlow()
@@ -150,10 +148,7 @@ class RegexSetViewModel(
 
   fun on(intent: RegexSetIntent) {
     when (intent) {
-      RegexSetIntent.Retry -> {
-        reads.retry()
-        countReads.update { it + 1 }
-      }
+      RegexSetIntent.Retry -> reads.retry()
       is RegexSetIntent.OnPage -> (state.value as? RegexSetPageState.Shown)?.let { onPage(it, intent) }
     }
   }
@@ -174,7 +169,7 @@ class RegexSetViewModel(
   }
 
   private fun latestStored(page: RegexSetPageState.Shown): RegexSet? =
-    (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.stored
+    (reads.latest(page.route) as? StoredValue.Found)?.value?.set ?: page.stored
 
   private fun onStored(stored: RegexSet, hasChanges: Boolean, intent: RegexSetIntent.OnStored) {
     when (intent) {
@@ -208,20 +203,15 @@ class RegexSetViewModel(
       newPage = { session -> RegexSetPageState.Shown(route, stored = null, chatCount = 0, session = session) },
     )
     is RegexSetRoute -> {
-      val stored = reads.follow(route) { setReads.observe(route.id) }
-        .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value) }
-      val chatCount = countReads.flatMapLatest { setReads.observeChatCount(route.id).catch { emit(0) } }
-      combine(
-        stored,
-        chatCount,
-        sessions.session(route.edited),
-        exports.runs.state(route.id),
-      ) { row, count, session, export ->
+      val stored = reads.follow(route) { setReads.observeListed(route.id) }
+        .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value.set) }
+      combine(stored, sessions.session(route.edited), exports.runs.state(route.id)) { row, session, export ->
         when (row) {
           StoredValue.Loading -> RegexSetPageState.Loading
           StoredValue.CouldNotLoad -> RegexSetPageState.CouldNotLoad
           StoredRow.Gone -> RegexSetPageState.Gone
-          is StoredValue.Found -> RegexSetPageState.Shown(route, row.value, count, session, export = export)
+          is StoredValue.Found ->
+            RegexSetPageState.Shown(route, row.value.set, row.value.chatCount, session, export = export)
         }
       }
     }

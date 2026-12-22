@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -42,6 +43,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.listDirectoryEntries
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -345,10 +347,13 @@ class TavoObjectBoxImportTest {
       "corrupt.tbk",
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to ByteArray(8192)),
     )
-    assertEquals(
-      ImportOutcome.Failed(TavoBackupProblem.Damaged),
-      harness.importer().import(corruptTbk, { error("unexpected duplicate") }),
-    )
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(
+        ImportOutcome.Failed(TavoBackupProblem.Damaged),
+        harness.importer().import(corruptTbk, { error("unexpected duplicate") }),
+      )
+      assertEquals(emptyList(), fallbacks.entries)
+    }
 
     assertEquals(emptyList(), harness.chats.characters.list())
     assertEquals(emptyList(), harness.chats.repository.chats().first())
@@ -394,8 +399,13 @@ class TavoObjectBoxImportTest {
   fun usableSpaceFromMapsNonNegativeToKnownAndNegativeOrThrowToUnknown() {
     assertEquals(UsableSpace.Known(4096L), usableSpaceFrom { 4096L }())
     assertEquals(UsableSpace.Known(0L), usableSpaceFrom { 0L }())
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }())
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }())
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }())
+      assertEquals(emptyList(), fallbacks.entries)
+
+      assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }())
+      assertContains(fallbacks.entries.single(), "java.lang.SecurityException")
+    }
   }
 
   @Test
@@ -410,11 +420,14 @@ class TavoObjectBoxImportTest {
     val blockingFile = Files.writeString(directory.resolve("blocked-cache"), "not a directory")
     val blockedExtracts = TavoExtractStore(CacheDirectory { blockingFile })
     val blockedOpener = JvmTavoDatabaseOpener(blockedExtracts)
-    val outcome = harness.importer(dbOpener = blockedOpener).import(
-      tbk,
-      { error("unexpected duplicate") },
-    )
-    assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+    RecordedFallbacks().use { fallbacks ->
+      val outcome = harness.importer(dbOpener = blockedOpener).import(
+        tbk,
+        { error("unexpected duplicate") },
+      )
+      assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+      assertContains(fallbacks.entries.single(), "java.nio.file.FileSystemException")
+    }
   }
 
   private suspend fun assertUnknownSpaceStillImports(

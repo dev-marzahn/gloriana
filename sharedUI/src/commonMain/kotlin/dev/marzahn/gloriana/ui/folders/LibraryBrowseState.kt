@@ -1,10 +1,7 @@
 package dev.marzahn.gloriana.ui.folders
 
 import dev.marzahn.gloriana.logic.folders.Folder
-import dev.marzahn.gloriana.logic.folders.FolderRepository
-import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlin.uuid.Uuid
@@ -27,32 +24,24 @@ data class LibraryBrowseState<Sort>(
 }
 
 fun <Sort> libraryBrowseState(
-  kind: LibraryItemKind,
-  folders: LibraryFolderController,
-  folderRepository: FolderRepository,
+  controller: LibraryFolderController,
+  storedFolders: Flow<LibraryFolders>,
   filters: LibraryFilterController<Sort>,
-  totalItems: Flow<Int>,
   searchCount: Flow<Int>,
   favouriteIds: Flow<Set<Uuid>> = flowOf(emptySet()),
 ): Flow<LibraryBrowseState<Sort>> {
-  val snapshot = combine(
-    folders.openFolderId,
-    folderRepository.folders(kind).catch { emit(emptyList()) },
-    folderRepository.directItemCounts(kind).catch { emit(emptyMap()) },
-    totalItems.catch { emit(0) },
-    favouriteIds.catch { emit(emptySet()) },
-    ::FolderSnapshot,
-  )
-  return combine(snapshot, filters.state, searchCount, folders.deleteFailed) { snap, filterState, count, failed ->
-    val path = folderPathOf(snap.openFolderId, snap.allFolders)
+  val snapshot = combine(controller.openFolderId, storedFolders, favouriteIds, ::FolderSnapshot)
+  return combine(snapshot, filters.state, searchCount, controller.deleteFailed) { snap, filterState, count, failed ->
+    val allFolders = snap.folders.all
+    val path = folderPathOf(snap.openFolderId, allFolders)
     val effectiveId = path.lastOrNull()?.id
-    val childCounts = snap.allFolders.groupingBy { it.parentId }.eachCount()
+    val childCounts = allFolders.groupingBy { it.parentId }.eachCount()
     LibraryBrowseState(
       filters = filterState,
-      folders = childFolderRows(effectiveId, snap.allFolders, snap.directCounts),
+      folders = childFolderRows(effectiveId, allFolders, snap.folders.directItemCounts),
       folderPath = path,
-      totalItems = snap.totalItems,
-      hasAnyFolders = snap.allFolders.isNotEmpty(),
+      totalItems = snap.folders.totalItems,
+      hasAnyFolders = allFolders.isNotEmpty(),
       searchCount = count,
       openFolderHasSubFolders = effectiveId != null && (childCounts[effectiveId] ?: 0) > 0,
       deleteFailedFolder = failed,
@@ -69,8 +58,6 @@ internal fun tagsFilterResultCount(
 
 private data class FolderSnapshot(
   val openFolderId: Uuid?,
-  val allFolders: List<Folder>,
-  val directCounts: Map<Uuid, Int>,
-  val totalItems: Int,
+  val folders: LibraryFolders,
   val favouriteIds: Set<Uuid>,
 )

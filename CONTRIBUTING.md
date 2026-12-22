@@ -59,7 +59,7 @@ Each module's code lives under its own package root, so a test can tell the modu
   of an app. Its [README](stubHost/README.md) says how to run it.
 - `detektRules` (`dev.marzahn.gloriana.detekt`): the project's own detekt rules, run on every other module.
 
-The scripts in `tools/` make test fixtures; each folder's README says how to run it:
+The scripts in these `tools/` folders make test fixtures; each one's README says how to run it:
 
 - [`tools/import-search-fixtures`](tools/import-search-fixtures/README.md): synthetic fixtures for the import and
   search tests.
@@ -205,7 +205,7 @@ how `ui/theme/` maps it.
 
 ## Logs, keys and chats
 
-No API key, custom header value or message text is ever logged, put in an error message, or sent anywhere but the
+Never log an API key, custom header value or message text, put one in an error message, or send one anywhere but the
 host the user set up for it. A log line can't be taken back once it is in a crash report or a shared bug report.
 The `checkNoHttpLogging` task (part of `check`, from `gloriana.no-http-logging`) refuses Ktor's and OkHttp's HTTP
 loggers on each app's shipped runtime classpath, and `NoHttpLoggingTest` refuses their imports in production sources.
@@ -214,6 +214,25 @@ every file the app writes, with the database open, in UTF-8 and UTF-16, and the 
 `java.util.logging` output for the markers, then deletes the Connection and checks that no ciphertext of it opens.
 `KeysAtRestDeviceTest` does the same in the Android app's data directory and its logcat; it repeats the JVM test's
 small search helpers, since an Android test can't use the JVM test sources.
+
+When an unexpected failure becomes a fallback, keep its cause with a helper from `logic.app`. The helper records the
+failure in the problem log (logcat on Android, standard error on desktop), so don't log it again at the call site:
+
+- For a suspending call, use `failingAs(fallback) { … }`. Pass `storageFull = …` too if a full storage needs its own
+  result.
+- For a call that doesn't suspend, use `fallingBackTo(fallback) { … }`. Unlike the other helpers, it also catches an
+  `Error`, such as a missing native library.
+- For a flow, use `.fallingBackTo(fallback)` instead of `.catch { emit(fallback) }`.
+- If the result depends on the exception, use `failingAs(recordingCause { cause -> … }) { … }`. `failingAs` records
+  nothing for a handler passed without `recordingCause`: that handler must record an unexpected cause or pass it on.
+
+An expected failure, such as text that doesn't parse or a host that can't be reached, is an answer: handle it by its
+exception type or with a parser that returns null, and record nothing.
+
+The entry holds the type and stack trace of the exception and its causes, but not their messages, which can quote chat
+text or a key. Where no helper fits, call `FallbackLog.record(cause)`, which strips the messages the same way.
+`ProblemLog.record` writes the exception it is given with its message and its causes' messages, so don't pass it one
+where any of them could quote either.
 
 Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing else:
 
@@ -239,10 +258,11 @@ Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing e
   Janitor session key. If either exists or the check fails, the vault tries to open the stored keyset.
 - At start (`DataKeysSweptAtStart`, through `prepare(KeysOpening.IfPassphraseProtected)`) the vault removes every data key whose
   Connection `StoredConnections` (bound in
-  `connectionsModule`) doesn't list, so a crash between a delete and its `erase` still erases the key. If the ids or
-  the file can't be read or written, the sweep fails nothing and runs again at the vault's next call, until the first
-  `seal` of the run, after which it waits for the next start. Neither `erase` nor the sweep opens the keyset; `erase`
-  answers `KeyFileResult.Unavailable` when the file can't be written. Distinguish `OpenResult.Missing` from
+  `connectionsModule`) doesn't list, so a crash between a delete and its `erase` still erases the key. The same sweep
+  deletes a stored JanitorAI session whose key file is gone. If the ids or the files can't be read or written, the
+  sweep fails nothing and runs again at the vault's next call, until the first `seal` or JanitorAI session save of the
+  run, after which it waits for the next start. Neither `erase` nor the sweep opens the keyset; `erase` answers
+  `KeyFileResult.Unavailable` when the file can't be written. Distinguish `OpenResult.Missing` from
   `OpenResult.Blocked` and check `why` for `Locked`, `Unreadable` or `Unavailable`.
 - One app instance per library. A second desktop instance on the same library can sweep the data key of a Connection
   the first is still saving, so that value reads as missing.

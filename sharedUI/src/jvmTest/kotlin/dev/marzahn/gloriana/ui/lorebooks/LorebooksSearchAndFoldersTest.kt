@@ -7,8 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -38,6 +41,7 @@ import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.search.DEFAULT_SEARCH_PAGE_SIZE
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -65,8 +69,11 @@ import dev.marzahn.gloriana.ui.resources.folder_more_for
 import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.folder_new
 import dev.marzahn.gloriana.ui.resources.more_for
+import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.search_count_lorebooks
 import dev.marzahn.gloriana.ui.resources.search_everywhere
+import dev.marzahn.gloriana.ui.resources.search_failed_headline
 import dev.marzahn.gloriana.ui.resources.search_no_match_lorebooks_text_filters
 import dev.marzahn.gloriana.ui.resources.sort_last_chatted
 import dev.marzahn.gloriana.ui.resources.sort_name
@@ -375,6 +382,51 @@ class LorebooksSearchAndFoldersTest {
       waitUntilOrder("Zephyr Codex", "Amber Tome")
       assertTrue(rowTop("Zephyr Codex") < rowTop("Amber Tome"))
       assertTrue(rowTop("Amber Tome") < rowTop("Maritime Lore"))
+    }
+  }
+
+  @Test
+  fun aSearchThatCantBeReadSaysSoAndRetryFindsAndCountsTheRows() {
+    runSearchTest { library ->
+      runBlocking { library.saveLorebook("Old Harbor") }
+      showLorebooksWorkbench(library)
+      waitUntilShown("Old Harbor")
+
+      library.hideColumnsOf("lorebooks_fts")
+      onNodeWithTag(SEARCH_FIELD_TEST_TAG).performTextInput("Harb")
+      waitUntilShown(getString(Res.string.search_failed_headline))
+
+      library.showColumnsAgain("lorebooks_fts")
+      onNodeWithText(getString(Res.string.retry)).performClick()
+      awaitNode(hasText("Old Harbor") and hasClickAction())
+      awaitNode(hasText(getPluralString(Res.plurals.search_count_lorebooks, 1, 1)))
+    }
+  }
+
+  @Test
+  fun aSearchWhoseNextPageCantBeReadSaysSoAfterItsRowsAndRetryFindsTheRest() {
+    runSearchTest { library ->
+      val matches = 3 * DEFAULT_SEARCH_PAGE_SIZE + 1
+      runBlocking { repeat(matches) { library.saveLorebook("Harbor $it") } }
+      showLorebooksWorkbench(library)
+      waitUntilShown("Harbor")
+      onNodeWithTag(SEARCH_FIELD_TEST_TAG).performTextInput("Harb")
+      awaitNode(hasText(getPluralString(Res.plurals.search_count_lorebooks, matches, matches)))
+      val rows = onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Harbor ", substring = true)))
+
+      library.hideColumnsOf("lorebooks_fts")
+      rows.performScrollToIndex(matches - 1)
+      val failure = getString(Res.string.search_failed_headline)
+      waitUntilShown(failure)
+
+      library.showColumnsAgain("lorebooks_fts")
+      onNodeWithText(getString(Res.string.retry)).performScrollTo().performClick()
+      val oldest = onAllNodes(hasText("Harbor 0") and hasClickAction())
+      awaitOnFrames("the row of the next page") {
+        rows.performScrollToIndex(matches - 1)
+        oldest.fetchSemanticsNodes().isNotEmpty()
+      }
+      onNodeWithText(failure, substring = true).assertDoesNotExist()
     }
   }
 

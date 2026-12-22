@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.importing
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
@@ -69,9 +68,7 @@ internal suspend fun saveKeyedPresetRead(
 }
 
 internal suspend fun saveKeyedRegexSet(regexSets: RegexSetRepository, set: RegexSet): KeyedSaveOutcome =
-  failingAs({ error ->
-    if (error.isStorageFull()) KeyedSaveOutcome.StorageFull else KeyedSaveOutcome.CouldNotSave
-  }) {
+  failingAs(KeyedSaveOutcome.CouldNotSave, storageFull = KeyedSaveOutcome.StorageFull) {
     regexSets.save(set)
     KeyedSaveOutcome.Saved(set.id)
   }

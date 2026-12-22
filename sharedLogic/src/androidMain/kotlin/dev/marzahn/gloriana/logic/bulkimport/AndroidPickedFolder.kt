@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.bulkimport
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.characters.AndroidPickedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import java.io.FileNotFoundException
@@ -103,10 +104,10 @@ private fun queryChildren(resolver: ContentResolver, childrenUri: Uri): List<Chi
   null
 }
 
-private fun resolveDisplayName(resolver: ContentResolver, treeUri: Uri): String? = runCatching {
+private fun resolveDisplayName(resolver: ContentResolver, treeUri: Uri): String? = fallingBackTo(null) {
   val rootId = DocumentsContract.getTreeDocumentId(treeUri)
   val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
   resolver.query(rootUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cursor ->
     if (cursor.moveToFirst()) cursor.getString(0) else null
   }
-}.getOrNull()
+}

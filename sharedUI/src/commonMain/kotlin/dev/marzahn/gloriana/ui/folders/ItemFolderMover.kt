@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.folders
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.folders.FolderMoveTarget
 import dev.marzahn.gloriana.logic.folders.FolderRepository
@@ -9,7 +10,6 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlin.uuid.Uuid
 
 class ItemFolderMover(
@@ -24,7 +24,7 @@ class ItemFolderMover(
   val dialogBusy: StateFlow<Boolean> = submission.busy
 
   fun moveTargets(currentFolderId: Uuid?): Flow<List<FolderMoveTarget>> =
-    folders.moveTargets(kind, currentFolderId).catch { emit(emptyList()) }
+    folders.moveTargets(kind, currentFolderId).fallingBackTo(emptyList())
 
   fun clearError() = submission.clearError()
 

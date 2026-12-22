@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.folders
 
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.folders.DeletedFolder
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.folders.FolderDeletePreview
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -59,7 +59,7 @@ class LibraryFolderController(
   val dialogBusy: StateFlow<Boolean> = submission.busy
 
   fun moveTargets(currentFolderId: Uuid?, movingFolderId: Uuid? = null): Flow<List<FolderMoveTarget>> =
-    folders.moveTargets(kind, currentFolderId, movingFolderId).catch { emit(emptyList()) }
+    folders.moveTargets(kind, currentFolderId, movingFolderId).fallingBackTo(emptyList())
 
   fun open(folderId: Uuid?) {
     openIdState.value = folderId

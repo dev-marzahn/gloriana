@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.presets
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
@@ -46,7 +47,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
@@ -223,14 +223,14 @@ class PresetViewModel(
   val folders = ItemFolderMover(LibraryItemKind.Preset, folderRepository, messages, viewModelScope)
 
   val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .catch { emit(emptyList()) }
+    .fallingBackTo(emptyList())
     .stateIn(viewModelScope, WhileCollected, emptyList())
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderId: StateFlow<Uuid?> = route
     .flatMapLatest { current ->
       when (current) {
-        is PresetRoute -> folderRepository.folderOf(LibraryItemKind.Preset, current.presetId).catch { emit(null) }
+        is PresetRoute -> folderRepository.folderOf(LibraryItemKind.Preset, current.presetId).fallingBackTo(null)
         is NewPresetRoute -> flowOf(current.targetFolderId)
         null -> flowOf(null)
       }
@@ -240,7 +240,7 @@ class PresetViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderName: StateFlow<String?> = currentFolderId
     .flatMapLatest { folderId ->
-      if (folderId == null) flowOf(null) else folderRepository.folder(folderId).map { it?.name }.catch { emit(null) }
+      if (folderId == null) flowOf(null) else folderRepository.folder(folderId).map { it?.name }.fallingBackTo(null)
     }
     .stateIn(viewModelScope, WhileCollected, null)
 

@@ -40,6 +40,7 @@ import org.koin.dsl.module
 import java.io.Closeable
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -301,12 +302,15 @@ internal fun decodeJsString(raw: String?): String? {
 internal class LoopbackConnectionTrap : Closeable {
   private val server = ServerSocket(0, TRAP_BACKLOG, InetAddress.getLoopbackAddress())
   private val accepted = AtomicInteger(0)
-  @Volatile private var running = true
   private val listener = thread(isDaemon = true, name = "loopback-trap") {
-    while (running) {
-      val socket = runCatching { server.accept() }.getOrNull() ?: break
-      accepted.incrementAndGet()
-      runCatching { socket.close() }
+    try {
+      while (true) {
+        val socket = server.accept()
+        accepted.incrementAndGet()
+        runCatching { socket.close() }
+      }
+    } catch (cause: SocketException) {
+      if (!server.isClosed) throw cause
     }
   }
 
@@ -314,7 +318,6 @@ internal class LoopbackConnectionTrap : Closeable {
   val connectionCount: Int get() = accepted.get()
 
   override fun close() {
-    running = false
     runCatching { server.close() }
     listener.join(TRAP_JOIN_TIMEOUT_MS)
   }

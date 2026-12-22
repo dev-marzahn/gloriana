@@ -1,12 +1,14 @@
 package dev.marzahn.gloriana.desktop.janitor
 
+import dev.marzahn.gloriana.logic.app.ChoosesFallbackLog
+import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefApp
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefProfile
 import dev.marzahn.gloriana.ui.rendering.web.DesktopSandboxPolicy
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JFrame
@@ -43,9 +46,9 @@ import kotlin.system.exitProcess
 private const val COOKIE_READ_TIMEOUT_MS = 500L
 private const val DEVTOOLS_EVAL_TIMEOUT_MS = 5_000L
 private const val SIGN_IN_WINDOW_TITLE = "janitorai.com"
-private val devToolsJson = Json { ignoreUnknownKeys = true }
 
 fun main(args: Array<String>) {
+  sendFallbacksToTheApp()
   if (args.size < 2) {
     emitProtocolAndExit(JanitorSignInResult.Failed(JanitorFailure.Offline))
   }
@@ -55,9 +58,15 @@ fun main(args: Array<String>) {
     emitProtocolAndExit(JanitorSignInResult.Failed(JanitorFailure.DisallowedHost))
   }
 
-  val result = runCatching { runJcefSignInWindow(loginUrl, apiBaseUrl) }
-    .getOrElse { JanitorSignInResult.Failed(JanitorFailure.Offline) }
+  val result = fallingBackTo(JanitorSignInResult.Failed(JanitorFailure.Offline)) {
+    runJcefSignInWindow(loginUrl, apiBaseUrl)
+  }
   emitProtocolAndExit(result)
+}
+
+@OptIn(ChoosesFallbackLog::class)
+internal fun sendFallbacksToTheApp() {
+  FallbackLog.replaceLog { _, cause -> println(DesktopJanitorSignInProtocol.encodeProblem(cause)) }
 }
 
 private fun runJcefSignInWindow(loginUrl: String, apiBaseUrl: String): JanitorSignInResult {
@@ -169,7 +178,11 @@ private fun showSignInFrame(
       addWindowListener(
         object : WindowAdapter() {
           override fun windowClosing(event: WindowEvent?) {
-            runCatching { worker.execute { session.onWindowClosed() } }
+            try {
+              worker.execute { session.onWindowClosed() }
+            } catch (_: RejectedExecutionException) {
+              return
+            }
           }
         },
       )
@@ -206,35 +219,33 @@ private fun readCookiesForOrigin(apiBaseUrl: String): Map<String, String> {
   return collected.toMap()
 }
 
-private fun evaluateReadOnlyScript(browser: CefBrowser, script: String): String? = runCatching {
+private fun evaluateReadOnlyScript(browser: CefBrowser, script: String): String? {
   val params = buildJsonObject {
     put("expression", script)
     put("returnByValue", true)
   }.toString()
   val devTools = browser.devToolsClient
-  try {
+  return try {
     val raw = devTools.executeDevToolsMethod("Runtime.evaluate", params)
       .get(DEVTOOLS_EVAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     extractDevToolsStringResult(raw)
   } finally {
     devTools.close()
   }
-}.getOrNull()
+}
 
 internal fun extractDevToolsStringResult(rawDevToolsJson: String?): String? {
   val root = rawDevToolsJson
     ?.trim()
     ?.takeIf(String::isNotEmpty)
-    ?.let { runCatching { devToolsJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+    ?.let(::parsedJsonObject)
   val result = root?.takeIf { it["exceptionDetails"] == null }?.get("result") as? JsonObject
   val isString = (result?.get("type") as? JsonPrimitive)?.contentOrNull == "string"
   return if (isString) (result["value"] as? JsonPrimitive)?.contentOrNull else null
 }
 
 private fun clearGlobalCefCookies() {
-  runCatching {
-    CefCookieManager.getGlobalManager()?.deleteCookies("", "")
-  }
+  fallingBackTo(null) { CefCookieManager.getGlobalManager()?.deleteCookies("", "") }
 }
 
 private fun closeUiAndBrowser(
@@ -243,15 +254,15 @@ private fun closeUiAndBrowser(
   client: CefClient,
   app: CefApp,
 ) {
-  runCatching {
+  fallingBackTo(Unit) {
     SwingUtilities.invokeAndWait {
       frame.isVisible = false
       frame.dispose()
     }
   }
-  runCatching { browser.close(true) }
-  runCatching { client.dispose() }
-  runCatching { app.dispose() }
+  fallingBackTo(Unit) { browser.close(true) }
+  fallingBackTo(Unit) { client.dispose() }
+  fallingBackTo(Unit) { app.dispose() }
 }
 
 private fun emitProtocolAndExit(result: JanitorSignInResult): Nothing {

@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.bulkimport
 
+import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.causeChain
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.CardFileRead
@@ -204,23 +206,20 @@ internal class BulkFileClassifier(
     }
 }
 
-private fun classifyReadException(path: String, error: Exception): BulkReadItem {
-  val reason = when {
-    error.isStorageFull() -> BulkFileFailure.StorageFull
-    error.hasCause<BulkZipEntryUnsafeException>() -> BulkFileFailure.Unsafe
-    error.hasCause<BulkZipEntryDamagedException>() -> BulkFileFailure.Damaged(DamagedAs.Zip)
-    else -> BulkFileFailure.CantBeOpened
+private fun classifyReadException(path: String, error: Exception): BulkReadItem =
+  BulkReadItem.Failed(path, kind = null, reason = zipEntryProblem(error) ?: recordedReadFailure(error))
+
+private fun zipEntryProblem(error: Exception): BulkFileFailure? = error.causeChain().firstNotNullOfOrNull { cause ->
+  when (cause) {
+    is BulkZipEntryUnsafeException -> BulkFileFailure.Unsafe
+    is BulkZipEntryDamagedException -> BulkFileFailure.Damaged(DamagedAs.Zip)
+    else -> null
   }
-  return BulkReadItem.Failed(path, kind = null, reason)
 }
 
-private inline fun <reified T : Throwable> Throwable.hasCause(): Boolean {
-  var current: Throwable? = this
-  while (current != null) {
-    if (current is T) return true
-    current = current.cause
-  }
-  return false
+private fun recordedReadFailure(error: Exception): BulkFileFailure {
+  FallbackLog.record(error)
+  return if (error.isStorageFull()) BulkFileFailure.StorageFull else BulkFileFailure.CantBeOpened
 }
 
 internal fun SizeLimit.toBulkSizeLimit(): BulkSizeLimit = when (this) {

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.bulkimport
 
+import dev.marzahn.gloriana.logic.app.FallbackLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.FileImportResult
@@ -100,7 +101,9 @@ internal class BatchTransactionRunner(
 
   private suspend fun runStorageCheckedTransaction(block: suspend () -> Unit): Boolean = try {
     failingAs({ error ->
-      if (error.isStorageFull()) true else throw error
+      if (!error.isStorageFull()) throw error
+      FallbackLog.record(error)
+      true
     }) {
       stores.database.writeTransaction { block() }
       false

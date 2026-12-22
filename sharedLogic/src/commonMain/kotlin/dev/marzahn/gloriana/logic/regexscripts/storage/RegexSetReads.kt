@@ -18,7 +18,8 @@ class RegexSetReads internal constructor(
 
   fun observe(id: Uuid): Flow<RegexSet?> = dao.observe(id).map { it?.toRegexSet() }
 
-  fun observeChatCount(id: Uuid): Flow<Int> = dao.observeChatCount(id)
+  fun observeListed(id: Uuid): Flow<ListedRegexSet?> =
+    combine(observe(id), dao.observeChatCount(id)) { set, chatCount -> set?.let { ListedRegexSet(it, chatCount) } }
 
   suspend fun chatCount(id: Uuid): Int = dao.chatCount(id)
 }

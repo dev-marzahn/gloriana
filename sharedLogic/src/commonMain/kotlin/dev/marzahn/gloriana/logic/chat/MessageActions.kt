@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.MessageWithSwipes
 import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.storage.RecalledRenderingUndo
@@ -22,13 +21,13 @@ class MessageActions internal constructor(private val writes: MessageWrites) {
     mappingStorageFailures { writes.delete(chatId, messageIds) }
 
   suspend fun recall(chatId: Uuid, messageId: Uuid): RecallResult =
-    failingAs({ if (it.isStorageFull()) RecallResult.StorageFull else RecallResult.Failed }) {
+    failingAs(RecallResult.Failed, storageFull = RecallResult.StorageFull) {
       writes.recall(chatId, messageId)
     }
   suspend fun undoRecall(undo: RecallUndo): MessageActionResult = mappingStorageFailures { writes.restore(undo) }
 
   private suspend fun mappingStorageFailures(write: suspend () -> MessageActionResult): MessageActionResult =
-    failingAs({ if (it.isStorageFull()) MessageActionResult.StorageFull else MessageActionResult.Failed }, write)
+    failingAs(MessageActionResult.Failed, storageFull = MessageActionResult.StorageFull, write)
 }
 
 enum class MessageActionResult { Done, Gone, BeingWritten, StorageFull, Failed }

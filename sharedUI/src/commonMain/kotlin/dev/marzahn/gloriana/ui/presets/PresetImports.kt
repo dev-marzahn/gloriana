@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.presets
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.connection.ApiFormat
-import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SamplersUpdateResult
@@ -32,9 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -283,11 +280,9 @@ private fun SamplerOfferState.notes(copyFailed: CopyFailed? = null) =
 
 internal class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
   suspend fun read(): OfferChoices {
-    val default = lookup.default().catch { emit(null) }.first()
-    val read = connections.connections().map<List<Connection>, OfferChoices> { stored ->
-      OfferChoices.Read(stored.map { OfferChoice(it.id, it.fields.name, it.fields.format, it.id == default) })
-    }
-    return read.catch { emit(OfferChoices.Unreadable) }.first()
+    val stored = failingAs(null) { connections.connections().first() } ?: return OfferChoices.Unreadable
+    val default = failingAs(null) { lookup.default().first() }
+    return OfferChoices.Read(stored.map { OfferChoice(it.id, it.fields.name, it.fields.format, it.id == default) })
   }
 }
 
