@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.RegexOutcome
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import kotlinx.coroutines.Dispatchers
@@ -27,8 +28,9 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 private fun entry(content: String, fields: LorebookEntryFields = LorebookEntryFields()) =
@@ -57,6 +59,11 @@ private val scripts = QuickJsScriptEngine(Dispatchers.Default)
 
 private val limitNoKeyReaches = 1.hours
 
+private const val ENDLESS_PATTERN = "(a+)+\$"
+private val TEXT_WITH_ENDLESS_MATCH = "a".repeat(40) + "!"
+
+private fun slowKeys(count: Int) = book("Slow", *Array(count) { keyed("Slow $it", "/slow$it/") })
+
 private fun untimedRegex(session: ScriptSession) =
   KeyRegex { pattern, flags, text, _ -> session.regex(pattern, flags, text, limitNoKeyReaches) }
 
@@ -69,6 +76,7 @@ private class Lore(
   val chatLength: Int = 1,
   val generationType: GenerationType = GenerationType.Normal,
   val cast: ChatCast = ChatCast.Empty,
+  val clock: TimeSource = TimeSource.Monotonic,
 ) {
   val turn: LoreTurn
     get() = LoreTurn(generationType, chatLength, seed, timedState, cast)
@@ -76,11 +84,11 @@ private class Lore(
 
 private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: Lore = Lore()): Activation =
   runBlocking {
-    scripts.open(EjsRenderer.limits.copy(perCall = limitNoKeyReaches)).use { session ->
+    scripts.open(EjsRenderer.limits).use { session ->
       val render = EntryRendering { content, fits ->
         RenderedText(lore.expand(content), emptyList(), placesSummary = false).takeIf { fits(it) }
       }
-      LorebookActivation(lore.expand, lore.regexIn(session), render)
+      LorebookActivation(lore.expand, lore.regexIn(session), render, lore.clock)
         .activate(scan, lorebooks.toList(), LoreBudget(lore.budget) { it.length }, lore.turn)
     }
   }
@@ -174,14 +182,11 @@ class LorebookActivationTest {
 
   @Test
   fun aRegexKeyOverItsTimeLimitDoesNotFireAndIsReported() {
-    val chat = scan("Sam: " + "a".repeat(22) + "!")
-    val slowPattern = "(a+)+\$"
-    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/$slowPattern/"), comment = "Slow one"))
-    val limitsSet = mutableMapOf<String, Duration>()
+    val chat = scan("Sam: $TEXT_WITH_ENDLESS_MATCH")
+    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/$ENDLESS_PATTERN/"), comment = "Slow one"))
     val onlySlowIsTimed = { session: ScriptSession ->
       KeyRegex { pattern, flags, text, limit ->
-        limitsSet[pattern] = limit
-        session.regex(pattern, flags, text, if (pattern == slowPattern) limit else limitNoKeyReaches)
+        session.regex(pattern, flags, text, if (pattern == ENDLESS_PATTERN) limit else limitNoKeyReaches)
       }
     }
 
@@ -189,8 +194,76 @@ class LorebookActivationTest {
       activation(chat, book("Book", slow, keyed("Fast", "/a{3}/")), lore = Lore(regexIn = onlySlowIsTimed))
 
     assertEquals(listOf("Fast"), activation.fired.map { it.content })
-    assertEquals(listOf(FailedKey("Slow one", "Book", "/$slowPattern/", KeyFailure.OutOfTime)), activation.failedKeys)
-    assertEquals(mapOf(slowPattern to KEY_REGEX_LIMIT, "a{3}" to KEY_REGEX_LIMIT), limitsSet)
+    assertEquals(
+      listOf(FailedKey("Slow one", "Book", "/$ENDLESS_PATTERN/", KeyFailure.OutOfTime)),
+      activation.failedKeys,
+    )
+  }
+
+  @Test
+  fun aRegexKeyPausedPastEveryLimitStillFiresAndSoDoTheKeysAfterIt() {
+    val clock = TestTimeSource()
+    var paused = false
+    val pausedDuringTheFirstKey = { session: ScriptSession ->
+      KeyRegex { pattern, flags, text, limit ->
+        if (paused) {
+          session.regex(pattern, flags, text, limitNoKeyReaches)
+        } else {
+          paused = true
+          clock += ALL_KEY_REGEXES_LIMIT * 2
+          session.regex(ENDLESS_PATTERN, "", TEXT_WITH_ENDLESS_MATCH, limit)
+        }
+      }
+    }
+    val entries = book("Book", keyed("Cat", "/c.t/"), keyed("Dog", "/d.g/"))
+
+    val activation =
+      activation(scan("Sam: a cat, a dog"), entries, lore = Lore(regexIn = pausedDuringTheFirstKey, clock = clock))
+
+    assertEquals(listOf("Cat", "Dog"), activation.fired.map { it.content })
+    assertEquals(emptyList(), activation.failedKeys)
+  }
+
+  @Test
+  fun manySlowRegexKeysStayWithinTheLimitOfOneReply() {
+    listOf(ScriptResult.OutOfTime, ScriptResult.Value(RegexOutcome.NoMatch)).forEach { result ->
+      val clock = TestTimeSource()
+      val started = clock.markNow()
+      val usingItsWholeLimit = KeyRegex { _, _, _, limit ->
+        clock += limit
+        result
+      }
+
+      val activation =
+        activation(scan("Sam: hello"), slowKeys(1_000), lore = Lore(regexIn = { usingItsWholeLimit }, clock = clock))
+
+      assertEquals(ALL_KEY_REGEXES_LIMIT, started.elapsedNow())
+      assertEquals(KeyFailure.OutOfTime, activation.failedKeys.last().failure)
+      assertEquals("/slow999/", activation.failedKeys.last().key)
+    }
+  }
+
+  @Test
+  fun retryingSlowRegexKeysLeavesTimeForAnOrdinaryKeyAfterThem() {
+    val clock = TestTimeSource()
+    val onlyOrdinaryFinishes = KeyRegex { pattern, _, _, limit ->
+      if (pattern == "ordinary") {
+        ScriptResult.Value(RegexOutcome.Match(0, listOf("ordinary")))
+      } else {
+        clock += limit
+        ScriptResult.OutOfTime
+      }
+    }
+    val ordinary = book("Last", keyed("Ordinary", "/ordinary/"))
+
+    val activation = activation(
+      scan("ordinary"),
+      slowKeys(60),
+      ordinary,
+      lore = Lore(regexIn = { onlyOrdinaryFinishes }, clock = clock),
+    )
+
+    assertEquals(listOf("Ordinary"), activation.fired.map { it.content })
   }
 
   @Test

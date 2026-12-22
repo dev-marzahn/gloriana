@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.lorebook.sentOn
 import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 private const val BUDGET_PERCENT = 25
@@ -56,6 +57,7 @@ class LorebookActivation(
   private val expandKey: (String) -> String,
   private val regex: KeyRegex,
   private val render: EntryRendering,
+  private val clock: TimeSource = TimeSource.Monotonic,
 ) {
   suspend fun activate(
     scan: LoreScan,
@@ -66,7 +68,7 @@ class LorebookActivation(
     val scanned = lorebooks.sortedBy { it.scope }
     val candidates = candidatesOf(scanned)
     val timed = TimedEffects(turn.timedState, candidates.associate { it.id to it.fields }, turn.chatLength)
-    val reading = KeyReading(expandKey, regex)
+    val reading = KeyReading(expandKey, regex, clock)
     val run = ActivationRun(scan, turn, candidates, budget, timed, reading, render)
     val fired = run.fired()
     return Activation(scanned, fired, timed.writesAfter(fired.map { it.entry }), run.failedKeys)
