@@ -14,8 +14,8 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -255,9 +255,9 @@ class LorebooksSearchAndFoldersTest {
 
       val favourite = favourites.isFavourite(FavouriteKind.Lorebook, harborId)
       awaitSignal("Old Harbor saved as favourite", { favourite.first() }) { it }
-      val mark = onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true)
-      awaitOnFrames("Old Harbor favourite mark displayed") { mark.isDisplayed() }
-      mark.assertIsDisplayed()
+      val marks = onAllNodesWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true)
+      awaitOnFrames("Old Harbor favourite mark in the list") { marks.fetchSemanticsNodes().isNotEmpty() }
+      onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true).assertIsDisplayed()
     }
   }
 

@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
@@ -110,6 +112,18 @@ internal fun GlorianaNavigationBar(
       }
     }
   }
+}
+
+@Composable
+internal fun NavigationBarSpace(modifier: Modifier = Modifier) {
+  GlorianaNavigationBar(
+    current = Destination.Home,
+    onSelect = {},
+    modifier = modifier.clearAndSetSemantics {}.layout { bar, constraints ->
+      val measured = bar.measure(constraints)
+      layout(measured.width, measured.height) {}
+    },
+  )
 }
 
 @Composable

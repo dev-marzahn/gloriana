@@ -122,7 +122,7 @@ internal fun ShortcutButtonsContent(
   focus: DeleteFocus = DeleteFocus(null) {},
 ) {
   val buttons = listing.loaded.orEmpty()
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, keyOf = Uuid::toString)
   val reorder = list.control(stringResource(Res.string.shortcut_buttons), buttons.size)
   val focusModifier = rememberFocusAfterDelete(listing, StoredShortcuts.identity, focus, list)
   val spacing = GlorianaTheme.spacing

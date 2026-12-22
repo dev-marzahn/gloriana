@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +147,11 @@ class PresetsActions(
 )
 
 @Composable
-fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun PresetsLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: PresetsViewModel = koinViewModel()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
@@ -174,7 +180,7 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownPreset(), navigator.presetPageInDetail()).onlyOnWorkbench(onWorkbench)
-  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus)
+  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus, listState)
   if (creating) {
     CreatePresetSheet(
       onImport = { creating = false; picker.pick() },
@@ -217,8 +223,9 @@ internal fun PresetsContent(
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
+  listState: LazyListState = rememberLazyListState(),
 ) {
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, listState, Uuid::toString)
   val content = if (state.isEmpty) {
     emptyLibraryContent(
       icon = Res.drawable.ic_view_list,

@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.ui.lorebooks
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -91,7 +93,11 @@ private val StoredLorebookRows = StoredRows(
 }
 
 @Composable
-fun LorebooksLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun LorebooksLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: LorebooksViewModel = koinViewModel()
   val exports by viewModel.exportStates.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
@@ -116,6 +122,7 @@ fun LorebooksLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier
     )
     LorebooksContent(
       host.listing, host.browse, host.searchResults, actions, shown, kindPicker, modifier, host.focus, exports,
+      listState,
     )
     RowDeleteQuestions(
       host.listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail), StoredLorebookRows, actions.onRow,
@@ -134,6 +141,7 @@ internal fun LorebooksContent(
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
   exports: Map<Uuid, ExportState> = emptyMap(),
+  listState: LazyListState = rememberLazyListState(),
 ) {
   val searchFocus = remember { FocusRequester() }
   val emptyLibrary = listing is Listing.Loaded && browse.isLibraryEmpty
@@ -157,7 +165,7 @@ internal fun LorebooksContent(
       heading = stringResource(Res.string.lorebooks_nothing_picked),
       text = stringResource(Res.string.lorebooks_nothing_picked_text),
     )
-    val list = rememberKeyedList()
+    val list = rememberKeyedList(listState)
     val searching = browse.filters.isSearchingOrFiltering
     val hints = when {
       listing !is Listing.Loaded -> null
