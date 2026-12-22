@@ -23,8 +23,6 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -58,9 +56,6 @@ private val VISUAL_STATE_TIMEOUT: Duration = 5.seconds
 private const val VISUAL_STATE_REQUEST_ID = 1L
 private const val LOAD_PROGRESS_COMPLETE = 100
 private const val CARD_SCRIPTS_REQUIRED_API = 36
-private const val TEST_WIDTH_PX = 720
-private const val TEST_FONT_SIZE_CSS_PX = 16f
-private const val TEST_LINK_COLOR_ARGB = 0xFF1A73E8.toInt()
 private const val TRAP_BACKLOG = 8
 private const val TRAP_JOIN_TIMEOUT_MS = 1_000L
 
@@ -206,6 +201,18 @@ internal suspend fun withLiveWebViewEnvironment(
   }
 }
 
+internal suspend fun withWebView(block: suspend (WebView) -> Unit) {
+  val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+  withContext(Dispatchers.Main.immediate) {
+    val webView = WebView(context)
+    try {
+      block(webView)
+    } finally {
+      webView.destroy()
+    }
+  }
+}
+
 internal fun fixtureGreeting(name: String): String {
   val fixture = RenderingFixtures.byName(name)
   val data = fixture.card["data"]?.jsonObject ?: error("Missing data object in fixture $name")
@@ -221,14 +228,6 @@ internal fun buildWebPageFromMarkdown(markdown: String, headStyle: String = ""):
   assertEquals(Tier.Web, rendered.tier)
   return WebDocument.build(rendered.tree, headStyle)
 }
-
-internal fun testSnapshotEnvironment(): SnapshotEnvironment = SnapshotEnvironment(
-  theme = testSnapshotTheme(dark = false, linkColorArgb = TEST_LINK_COLOR_ARGB),
-  fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
-  density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density,
-  widthPx = TEST_WIDTH_PX,
-  loadImages = false,
-)
 
 internal suspend fun WebView.evaluateJs(script: String): String? = withContext(Dispatchers.Main.immediate) {
   withTimeout(VISUAL_STATE_TIMEOUT) {
@@ -257,7 +256,7 @@ internal suspend fun WebView.awaitVisualState() {
   }
 }
 
-internal val WebView.isDocumentLoaded: Boolean
+private val WebView.isDocumentLoaded: Boolean
   get() = url == WebDocument.DOCUMENT_URL && progress == LOAD_PROGRESS_COMPLETE
 
 internal suspend fun WebView.awaitLoadSettled(jsEnabled: Boolean) {
