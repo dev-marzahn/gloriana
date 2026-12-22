@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
@@ -72,7 +71,11 @@ import dev.marzahn.gloriana.ui.resources.improve_writing_label
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.assertInside
+import dev.marzahn.gloriana.ui.testing.assertSideBySide
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -93,9 +96,6 @@ private val FadedRim = 3.dp
 private const val FADED_INK = 0.15f
 private val SharpRim = 28.dp
 private const val SHARP_SHARE = 0.75f
-private val CompactGutter = 16.dp
-private val ExpandedGutter = 20.dp
-private val TouchTargetMin = 48.dp
 private const val SETTLED_MILLIS = 1_000L
 
 @OptIn(ExperimentalTestApi::class)
@@ -195,9 +195,6 @@ class ShortcutBarTest {
     button.assertIsDisplayed()
     button.assertIsEnabled()
     onNode(hasText(label), useUnmergedTree = true).assertDoesNotExist()
-    val bounds = button.getBoundsInRoot()
-    assertEquals(ShortcutControlSize, bounds.right - bounds.left)
-    assertEquals(ShortcutControlSize, bounds.bottom - bounds.top)
 
     button.performClick()
     assertEquals(1, taps.impersonated)
@@ -231,26 +228,22 @@ class ShortcutBarTest {
 
     assertEquals(field.bottom, barBounds.top)
     assertEquals(ViewportHeight - keyboard, barBounds.bottom)
-    assertEquals(48.dp, barBounds.height)
+    assertTrue(barBounds.height >= PlatformMinimumTouchTarget, "the bar $barBounds is too small to touch")
   }
 
   @HeavyUi
   @Test
-  fun onTouchWithKeyHintsTheHintRowSitsFourDpBelowTheFieldAndFourDpAboveTheBar() = runComposeUiTest {
+  fun onTouchWithKeyHintsTheHintsSitBetweenTheFieldAndABarTallEnoughToTouch() = runComposeUiTest {
     show(TextFieldState(), width = Phone, sendOnEnter = true)
-    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
-    val hint = onNode(hasText(runBlocking { getString(Res.string.composer_hint_send) })).getBoundsInRoot()
+    assertHintsBetweenFieldAndBar()
     val barBounds = bar().getBoundsInRoot()
-
-    assertEquals(4.dp, hint.top - field.bottom)
-    assertEquals(4.dp, barBounds.top - hint.bottom)
-    assertEquals(0.dp, ViewportHeight - barBounds.bottom)
-    assertEquals(48.dp, barBounds.height)
+    assertEquals(ViewportHeight, barBounds.bottom)
+    assertTrue(barBounds.height >= PlatformMinimumTouchTarget, "the bar $barBounds is too small to touch")
   }
 
   @HeavyUi
   @Test
-  fun onExpandedWithoutKeyHintsTheBarSitsFourDpBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
+  fun onExpandedWithoutKeyHintsTheIconsSitMidwayBetweenTheFieldAndTheBottomInset() = runComposeUiTest {
     val inset = 24.dp
     show(TextFieldState(), width = Desktop, sendOnEnter = false, bottomInset = inset)
     val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
@@ -258,24 +251,27 @@ class ShortcutBarTest {
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
       .getBoundsInRoot()
 
-    assertEquals(4.dp, barBounds.top - field.bottom)
-    assertEquals(4.dp, ViewportHeight - inset - barBounds.bottom)
-    assertEquals(40.dp, barBounds.height)
-    assertEquals(8.dp, impersonate.top - field.bottom)
-    assertEquals(8.dp, ViewportHeight - inset - impersonate.bottom)
+    assertStacked("the field" to field, "the bar" to barBounds)
+    assertTrue(barBounds.bottom <= ViewportHeight - inset, "the bar $barBounds runs under the bottom inset")
+    assertEquals(impersonate.top - field.bottom, ViewportHeight - inset - impersonate.bottom)
   }
 
   @HeavyUi
   @Test
-  fun withKeyHintsTheHintRowSitsFourDpBelowTheFieldAndFourDpAboveTheBar() = runComposeUiTest {
+  fun onExpandedWithKeyHintsTheHintsSitBetweenTheFieldAndTheBar() = runComposeUiTest {
     show(TextFieldState(), width = Desktop, sendOnEnter = true)
-    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
-    val hint = onNode(hasText(runBlocking { getString(Res.string.composer_hint_send) })).getBoundsInRoot()
+    assertHintsBetweenFieldAndBar()
     val barBounds = bar().getBoundsInRoot()
+    assertTrue(barBounds.bottom <= ViewportHeight, "the bar $barBounds runs out of the window")
+  }
 
-    assertEquals(4.dp, hint.top - field.bottom)
-    assertEquals(4.dp, barBounds.top - hint.bottom)
-    assertEquals(4.dp, ViewportHeight - barBounds.bottom)
+  private fun ComposeUiTest.assertHintsBetweenFieldAndBar() {
+    val hints = onNode(hasText(runBlocking { getString(Res.string.composer_hint_send) }))
+    assertStacked(
+      "the field" to onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot(),
+      "the key hints" to hints.getUnclippedBoundsInRoot(),
+      "the bar" to bar().getUnclippedBoundsInRoot(),
+    )
   }
 
   @HeavyUi
@@ -520,13 +516,13 @@ class ShortcutBarTest {
     last.performSemanticsAction(SemanticsActions.RequestFocus)
     waitForIdle()
 
-    assertEquals(bar().getBoundsInRoot().right - CompactGutter, last.getBoundsInRoot().right)
+    assertEquals(onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot().right, last.getBoundsInRoot().right)
     assertSharp(Edge.End)
   }
 
   @HeavyUi
   @Test
-  fun theBarSpacesIconButtonsDividerAndShortcutsPerSpecWithFullTouchTargetsOnCompact() = runComposeUiTest {
+  fun onCompactTheBarStartsAtTheFieldAndATapNearAButtonReachesTheNearestOne() = runComposeUiTest {
     val second = ShortcutButton(Uuid.random(), ShortcutFields("A", "(whispers) "))
     val third = ShortcutButton(Uuid.random(), ShortcutFields("A label far too long to fit on the bar", "Long"))
     val taps = Taps()
@@ -535,30 +531,19 @@ class ShortcutBarTest {
     val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
     val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_label) }))
-    val chips = listOf(sceneBreak, second, third).map { onNode(spoken(it)) }
-    val (firstChip, secondChip, thirdChip) = chips.map { it.getBoundsInRoot() }
     val impersonateBounds = impersonate.getBoundsInRoot()
     val improveBounds = improve.getBoundsInRoot()
+    val longChip = onNode(spoken(third)).getUnclippedBoundsInRoot()
 
-    assertEquals(CompactGutter, impersonateBounds.left - barBounds.left)
-    assertEquals(ShortcutControlSize, impersonateBounds.width)
-    assertEquals(ShortcutControlSize, improveBounds.width)
-    assertEquals(0.dp, improveBounds.left - impersonateBounds.right)
-    assertEquals(15.dp, firstChip.left - improveBounds.right)
-    assertEquals(4.dp, secondChip.left - firstChip.right)
-    assertEquals(4.dp, thirdChip.left - secondChip.right)
-    assertEquals(24.dp, firstChip.height)
-    assertEquals(48.dp, secondChip.width)
-    assertEquals(120.dp, thirdChip.width)
-
-    (listOf(impersonate, improve) + chips).forEach { node ->
-      val semantics = node.fetchSemanticsNode()
-      val touch = semantics.touchBoundsInRoot
-      with(semantics.layoutInfo.density) {
-        assertTrue(touch.width.toDp() >= TouchTargetMin, "touch width ${touch.width.toDp()} < $TouchTargetMin")
-        assertTrue(touch.height.toDp() >= TouchTargetMin, "touch height ${touch.height.toDp()} < $TouchTargetMin")
-      }
-    }
+    assertEquals(onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot().left, impersonateBounds.left)
+    assertSideBySide(
+      "Impersonate" to impersonateBounds,
+      "Improve writing" to improveBounds,
+      "the first shortcut" to onNode(spoken(sceneBreak)).getUnclippedBoundsInRoot(),
+      "the second shortcut" to onNode(spoken(second)).getUnclippedBoundsInRoot(),
+      "the long shortcut" to longChip,
+    )
+    assertInside(barBounds, longChip, "the long shortcut")
 
     val density = impersonate.fetchSemanticsNode().layoutInfo.density
     bar().performTouchInput {
@@ -583,19 +568,17 @@ class ShortcutBarTest {
 
   @HeavyUi
   @Test
-  fun onExpandedTheBarStartsOnTheExpandedGutterWithSameButtonSpacing() = runComposeUiTest {
+  fun onExpandedTheBarStartsAtTheFieldWithItsButtonsApart() = runComposeUiTest {
     show(TextFieldState(), shortcuts = listOf(sceneBreak), width = Desktop)
 
-    val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
       .getBoundsInRoot()
     val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_empty_reason) }))
       .getBoundsInRoot()
     val firstChip = onNode(spoken(sceneBreak)).getBoundsInRoot()
 
-    assertEquals(ExpandedGutter, impersonate.left - barBounds.left)
-    assertEquals(0.dp, improve.left - impersonate.right)
-    assertEquals(15.dp, firstChip.left - improve.right)
+    assertEquals(onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot().left, impersonate.left)
+    assertSideBySide("Impersonate" to impersonate, "Improve writing" to improve, "the first shortcut" to firstChip)
   }
 
   private fun ComposeUiTest.assertClearOfTheFades(button: SemanticsNodeInteraction) {

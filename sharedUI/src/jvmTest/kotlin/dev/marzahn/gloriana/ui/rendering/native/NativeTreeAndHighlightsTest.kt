@@ -194,9 +194,10 @@ class NativeTreeAndHighlightsTest {
 
   @Test
   fun cssAndHandledAttributesParseCleanly() {
+    val radius = 8
     val blockCss = parseBlockCss(
       "background-color: #1f2937; color: #f9fafb; padding: 12px 8px; margin: 4px; " +
-        "border: 1px solid #4b5563; border-radius: 8px; text-align: center; " +
+        "border: 1px solid #4b5563; border-radius: ${radius}px; text-align: center; " +
         "font-weight: bold; font-style: italic; font-size: 0.95em; text-decoration: underline line-through;",
     )
     assertEquals(Color(0xFF1F2937), blockCss.inline.background)
@@ -204,7 +205,7 @@ class NativeTreeAndHighlightsTest {
     assertEquals(CssEdges(12.dp, 8.dp, 12.dp, 8.dp), blockCss.padding)
     assertEquals(CssEdges(4.dp, 4.dp, 4.dp, 4.dp), blockCss.margin)
     assertEquals(CssBorder(1.dp, Color(0xFF4B5563)), blockCss.border)
-    assertEquals(8.dp, blockCss.borderRadius)
+    assertEquals(radius.dp, blockCss.borderRadius)
     assertEquals(TextAlign.Center, blockCss.textAlign)
     assertEquals(FontWeight.Bold, blockCss.inline.fontWeight)
     assertEquals(FontStyle.Italic, blockCss.inline.fontStyle)

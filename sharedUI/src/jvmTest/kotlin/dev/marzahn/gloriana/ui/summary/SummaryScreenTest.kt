@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -41,7 +42,6 @@ import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.edit
@@ -69,8 +69,10 @@ import dev.marzahn.gloriana.ui.resources.summary_verbatim_count
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
+import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
+import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
@@ -185,7 +187,7 @@ class SummaryScreenTest {
     }
 
     onNode(hasText(runBlocking { getString(Res.string.save) }) and hasClickAction()).assertIsNotEnabled()
-    assertTrue(onNode(hasSetTextAction()).getBoundsInRoot().height >= 72.dp)
+    assertEditorHasRoomForMoreThanOneLineOf("Original summary")
     onNode(hasSetTextAction()).performTextReplacement("Updated summary")
     onNode(hasText(runBlocking { getString(Res.string.save) }) and hasClickAction()).assertIsEnabled()
 
@@ -198,6 +200,12 @@ class SummaryScreenTest {
       confirm = SummaryConfirm.RegenerateEdited(snippetId, DisplayRange(1, 3)),
     )
     onNodeWithText(runBlocking { getString(Res.string.summary_regenerate_confirm_title) }).assertIsDisplayed()
+  }
+
+  private fun ComposeUiTest.assertEditorHasRoomForMoreThanOneLineOf(text: String) {
+    val lineHeight = with(density) { textLayoutOf(text).layoutInput.style.lineHeight.toDp() }
+    val editorHeight = onNode(hasSetTextAction()).getBoundsInRoot().height
+    assertTrue(editorHeight >= lineHeight * 2, "the editor is $editorHeight tall, one line $lineHeight")
   }
 
   @Test
@@ -349,15 +357,13 @@ class SummaryScreenTest {
     }
     val editLabel = runBlocking { getString(Res.string.edit) }
     onNode(hasText(editLabel) and hasClickAction()).performScrollTo()
-    val builtFrom = onNode(hasText("Built from 1 Snippet") and hasClickAction()).getBoundsInRoot()
-    val edit = onNode(hasText(editLabel) and hasClickAction()).getBoundsInRoot()
+    val builtFrom = onNode(hasText("Built from 1 Snippet") and hasClickAction()).touchBounds()
+    val edit = onNode(hasText(editLabel) and hasClickAction()).touchBounds()
     val textLeft = onNodeWithText("Merged overview of the early scenes.", useUnmergedTree = true).getBoundsInRoot().left
     val builtFromLabelLeft = onNodeWithText("Built from 1 Snippet", useUnmergedTree = true).getBoundsInRoot().left
     val editLabelLeft = onNodeWithText(editLabel, useUnmergedTree = true).getBoundsInRoot().left
-    val touchTargetSlack = (48.dp - ButtonSize.Small.minHeight) / 2 + (48.dp - ButtonSize.Regular.minHeight) / 2
 
-    val gap = edit.top - builtFrom.bottom
-    assertTrue(abs((gap - touchTargetSlack).value) <= 1f, "gap $gap, touch-target slack $touchTargetSlack")
+    assertOn(builtFrom.bottom, edit.top, "Edit's touch target, right under that of Built from,")
     assertTrue(abs((editLabelLeft - textLeft).value) <= 1f, "Edit label at $editLabelLeft, text at $textLeft")
     assertTrue(abs((builtFromLabelLeft - textLeft).value) <= 1f, "Built from at $builtFromLabelLeft, text at $textLeft")
   }

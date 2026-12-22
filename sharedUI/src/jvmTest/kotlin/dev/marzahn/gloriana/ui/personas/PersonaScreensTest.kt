@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -87,6 +88,7 @@ import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertEvenGutters
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
@@ -286,14 +288,13 @@ class PersonaScreensTest {
   }
 
   @Test
-  fun theAddRowsDashedBoxSitsOnTheGutter() = runComposeUiTest {
+  fun theAddRowsDashedBoxKeepsTheSameGutterOnBothSides() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPersonas(library, COMPACT_WIDTH)
 
       val box = onNode(hasText(getString(Res.string.create_persona)) and hasClickAction()).getBoundsInRoot()
 
-      assertEquals(16.dp, box.left)
-      assertEquals(COMPACT_WIDTH - 16.dp, box.right)
+      assertEvenGutters(DpRect(0.dp, 0.dp, COMPACT_WIDTH, WINDOW_HEIGHT), box, "the dashed box")
     }
   }
 

@@ -3,70 +3,7 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>RestatedDesignValue:CharacterTileSearchTest.kt:CharacterTileSearchTest$Color.Unspecified</ID>
-    <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$0.dp</ID>
-    <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$14.dp</ID>
-    <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$26.dp</ID>
-    <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$4.dp</ID>
-    <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$40.dp</ID>
-    <ID>RestatedDesignValue:ChatScreenTest.kt:ChatScreenTest$6.dp</ID>
-    <ID>RestatedDesignValue:ChatSettingsPanelTest.kt:ChatSettingsPanelTest$0.dp</ID>
-    <ID>RestatedDesignValue:ChatSettingsPanelTest.kt:ChatSettingsPanelTest$12.dp</ID>
-    <ID>RestatedDesignValue:ChatSettingsPanelTest.kt:ChatSettingsPanelTest$16.dp</ID>
-    <ID>RestatedDesignValue:ChatSettingsPanelTest.kt:ChatSettingsPanelTest$32.dp</ID>
-    <ID>RestatedDesignValue:CodeBlockStyleTest.kt:CodeBlockStyleTest$25.sp</ID>
     <ID>RestatedDesignValue:ControlFrameTest.kt:ControlFrameTest$Color.Transparent</ID>
-    <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$0.dp</ID>
-    <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$104.dp</ID>
-    <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$48.dp</ID>
-    <ID>RestatedDesignValue:DetailPagePinnedTopTest.kt:DetailPagePinnedTopTest$60.dp</ID>
-    <ID>RestatedDesignValue:DetailPageTest.kt:DetailPageTest$16.dp</ID>
-    <ID>RestatedDesignValue:DetailPageTest.kt:DetailPageTest$48.dp</ID>
-    <ID>RestatedDesignValue:GlorianaMenusTest.kt:GlorianaMenusTest$0.dp</ID>
-    <ID>RestatedDesignValue:HeaderRowsTest.kt:HeaderRowsTest$12.dp</ID>
-    <ID>RestatedDesignValue:JanitorPinnedTopTest.kt:JanitorPinnedTopTest$0.dp</ID>
-    <ID>RestatedDesignValue:JumpToLatestTest.kt:JumpToLatestTest$40.dp</ID>
-    <ID>RestatedDesignValue:JumpToLatestTest.kt:JumpToLatestTest$8.dp</ID>
-    <ID>RestatedDesignValue:LibraryKindPickerTest.kt:LibraryKindPickerTest$12.dp</ID>
-    <ID>RestatedDesignValue:LibraryKindPickerTest.kt:LibraryKindPickerTest$16.dp</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.avatarDense</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.avatarTouch</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.choiceDot</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.choiceRadio</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.choiceSize</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.elevationElev</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.iconStroke</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.imageTile</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.listPane</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.listRowDense</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.listRowTouch</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.motionSnackbarTimeout</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.radiusMedium</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.radiusSmall</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderGrooveDense</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderGrooveTouch</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleDense</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleGap</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandlePressedWidth</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleTouch</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderHandleWidth</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.sliderStop</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchHeight</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchThumbOff</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchThumbOn</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchThumbPressed</ID>
-    <ID>RestatedDesignValue:LookTokensTest.kt:LookTokensTest$Tokens.switchWidth</ID>
-    <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$0.dp</ID>
-    <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$12.dp</ID>
-    <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$4.dp</ID>
-    <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$8.dp</ID>
-    <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$Tokens.typeMessageTouchLineHeight</ID>
-    <ID>RestatedDesignValue:LookTypeTest.kt:LookTypeTest$Tokens.typeMessageTouchSize</ID>
-    <ID>RestatedDesignValue:MessageActionsTest.kt:MessageActionsTest$8.dp</ID>
-    <ID>RestatedDesignValue:MessageMenuAndSwipeTest.kt:MessageMenuAndSwipeTest$0.dp</ID>
-    <ID>RestatedDesignValue:MessageMenuAndSwipeTest.kt:MessageMenuAndSwipeTest$40.dp</ID>
-    <ID>RestatedDesignValue:MessageMenuAndSwipeTest.kt:MessageMenuAndSwipeTest$8.dp</ID>
-    <ID>RestatedDesignValue:MessageMenuAndSwipeTest.kt:MessageMenuAndSwipeTest$RowButtonSize</ID>
-    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$8.dp</ID>
     <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFF0B5394)</ID>
     <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFF1F2937)</ID>
     <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFFF9FAFB)</ID>
@@ -74,44 +11,9 @@
     <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color.Black</ID>
     <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color.White</ID>
     <ID>RestatedDesignValue:NavigationMotionTest.kt:NavigationMotionSpecTest$HeaderTile</ID>
-    <ID>RestatedDesignValue:PersonaScreensTest.kt:PersonaScreensTest$16.dp</ID>
     <ID>RestatedDesignValue:SegmentedControlTest.kt:SegmentedControlTest$0.dp</ID>
     <ID>RestatedDesignValue:SegmentedControlTest.kt:SegmentedControlTest$300.dp</ID>
-    <ID>RestatedDesignValue:SetupWithMessagesTest.kt:SetupWithMessagesTest$120.dp</ID>
-    <ID>RestatedDesignValue:SetupWithMessagesTest.kt:SetupWithMessagesTest$520.dp</ID>
-    <ID>RestatedDesignValue:SetupWithMessagesTest.kt:SetupWithMessagesTest$600.dp</ID>
-    <ID>RestatedDesignValue:ShellTest.kt:ShellTest$12.dp</ID>
-    <ID>RestatedDesignValue:ShellTest.kt:ShellTest$14.dp</ID>
-    <ID>RestatedDesignValue:ShellTest.kt:ShellTest$16.dp</ID>
-    <ID>RestatedDesignValue:ShellTest.kt:ShellTest$6.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$0.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$120.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$15.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$24.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$4.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$40.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$48.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$8.dp</ID>
-    <ID>RestatedDesignValue:ShortcutBarTest.kt:ShortcutBarTest$ShortcutControlSize</ID>
-    <ID>RestatedDesignValue:SidePanelTest.kt:SidePanelTest$0.dp</ID>
-    <ID>RestatedDesignValue:SidePanelTest.kt:SidePanelTest$40.dp</ID>
-    <ID>RestatedDesignValue:TavoImportUiTest.kt:TavoImportUiTest$0.dp</ID>
-    <ID>RestatedDesignValue:TavoImportUiTest.kt:TavoImportUiTest$1000.dp</ID>
-    <ID>RestatedDesignValue:TavoImportUiTest.kt:TavoImportUiTest$12.dp</ID>
-    <ID>RestatedDesignValue:TavoImportUiTest.kt:TavoImportUiTest$16.dp</ID>
-    <ID>RestatedDesignValue:TavoImportUiTest.kt:TavoImportUiTest$320.dp</ID>
-    <ID>RestatedDesignValue:TavoImportUiTest.kt:TavoImportUiTest$56.dp</ID>
     <ID>RestatedDesignValue:Tier2SnapshotMessageTest.kt:Tier2SnapshotMessageTest$Color.Blue</ID>
     <ID>RestatedDesignValue:Tier2SnapshotMessageTest.kt:Tier2SnapshotMessageTest$Color.Red</ID>
-    <ID>RestatedDesignValue:TopLevelScreenTest.kt:TopLevelScreenTest$0.dp</ID>
-    <ID>RestatedDesignValue:TopLevelScreenTest.kt:TopLevelScreenTest$24.dp</ID>
-    <ID>RestatedDesignValue:TopLevelScreenTest.kt:TopLevelScreenTest$32.dp</ID>
-    <ID>RestatedDesignValue:TopLevelScreenTest.kt:TopLevelScreenTest$40.dp</ID>
-    <ID>RestatedDesignValue:TopLevelScreenTest.kt:TopLevelScreenTest$DetailMaxWidth</ID>
-    <ID>RestatedDesignValue:TopRowInsetTest.kt:TopRowInsetTest$8.dp</ID>
-    <ID>RestatedDesignValue:WidthClassTest.kt:WidthClassTest$0.dp</ID>
-    <ID>RestatedDesignValue:WidthClassTest.kt:WidthClassTest$32.dp</ID>
-    <ID>RestatedDesignValue:WidthClassTest.kt:WidthClassTest$48.dp</ID>
-    <ID>RestatedDesignValue:WidthClassTest.kt:WidthClassTest$56.dp</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -71,7 +71,6 @@ private const val FLING_SHARE = 0.4f
 private const val DRAG_STEPS = 20
 private val Phone = 400.dp
 private val Tall = 800.dp
-private val PanelWidth = 352.dp
 private val PaneWithFractionalSheet = 391.dp
 
 @OptIn(ExperimentalTestApi::class)
@@ -141,13 +140,15 @@ class SidePanelTest {
   @Test
   fun `the open sheet's surface reaches the top edge while its content starts under the top inset once`() =
     runComposeUiTest {
-      showModal(Panel(), insets = WindowInsets(top = 40.dp, bottom = 24.dp))
+      val topInset = 40.dp
+      showModal(Panel(), insets = WindowInsets(top = topInset, bottom = 24.dp))
 
       val sheet = onNode(sheet()).getUnclippedBoundsInRoot()
-      assertEquals(0.dp, sheet.top, "sheet surface reaches the window's top edge")
+      val window = onRoot().getUnclippedBoundsInRoot()
+      assertEquals(window.top, sheet.top, "sheet surface reaches the window's top edge")
 
       val content = onNodeWithText(CONTENT).getUnclippedBoundsInRoot()
-      assertEquals(40.dp, content.top, "content starts right at the top inset without double top padding")
+      assertEquals(topInset, content.top, "content starts right at the top inset without double top padding")
 
       val pixels = onRoot().captureToImage().toPixelMap()
       val probeX = with(density) { (Phone - 24.dp).roundToPx() }
@@ -158,13 +159,13 @@ class SidePanelTest {
     }
 
   @Test
-  fun `the open sheet sits at the end edge, the panel's width, its content laid out in the app's direction`() =
+  fun `the open sheet sits at the end edge, leaves scrim to tap, its content laid out in the app's direction`() =
     runComposeUiTest {
       showModal(Panel())
 
       val sheet = onNode(sheet()).getUnclippedBoundsInRoot()
       assertEquals(Phone, sheet.right)
-      assertEquals(PanelWidth, sheet.right - sheet.left)
+      assertTrue(sheet.left > 0.dp, "the sheet $sheet covers the whole screen")
       assertEquals(sheet.left, contentLeft())
     }
 
@@ -173,7 +174,7 @@ class SidePanelTest {
     showModal(Panel(), LayoutDirection.Rtl)
 
     val sheet = onNode(sheet()).getUnclippedBoundsInRoot()
-    assertEquals(0.dp, sheet.left)
+    assertEquals(onRoot().getUnclippedBoundsInRoot().left, sheet.left)
     assertEquals(sheet.right, onNodeWithText(CONTENT).getUnclippedBoundsInRoot().right)
   }
 
