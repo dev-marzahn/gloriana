@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
@@ -28,8 +30,11 @@ class DefaultedListingTest {
   private val defaultId = MutableStateFlow<Uuid?>(a)
   private val work = MutableStateFlow<Map<Uuid, ItemWork>>(emptyMap())
 
+  private fun CoroutineScope.moves(rows: Flow<List<Uuid>> = stored) =
+    UserOrderMoves(this, Reordering { _, _ -> MoveResult.Moved }, rows) { it }
+
   private fun CoroutineScope.listing(rows: Flow<List<Uuid>> = stored, ready: suspend () -> Unit = {}) =
-    DefaultedListing(UserOrderMoves(this, Reordering { _, _ -> MoveResult.Moved }, rows) { it }, defaultId, work, ready)
+    DefaultedListing(moves(rows), defaultId, work, ready)
 
   @Test
   fun theListStaysLoadingUntilItIsReadySoAnEmptyListNeverFlashes() = runTest {
@@ -47,17 +52,37 @@ class DefaultedListingTest {
   }
 
   @Test
-  fun retryAfterAFailedReadShowsTheStoredRows() = runTest {
+  fun aListWithoutADefaultGoesFromItsLastRowsToTheNewOnesWhenShownAgain() = runTest {
+    val listing = backgroundScope.moves().listing(work)
+    val first = mutableListOf<Listing<Uuid>>()
+    val firstShowing = backgroundScope.launch { listing.toList(first) }
+    runCurrent()
+    assertEquals(listOf(Listing.Loading, Listing.Loaded(listOf(a, b), defaultId = null)), first)
+    firstShowing.cancel()
+    stored.value = listOf(b)
+    runCurrent()
+
+    val again = mutableListOf<Listing<Uuid>>()
+    backgroundScope.launch { listing.toList(again) }
+    runCurrent()
+
+    assertEquals<List<Listing<Uuid>>>(listOf(listOf(a, b), listOf(b)).map { Listing.Loaded(it, null) }, again)
+  }
+
+  @Test
+  fun retryAfterAFailedReadShowsLoadingAndThenTheStoredRows() = runTest {
     var failing = true
     val source = backgroundScope.listing(stored.onStart { if (failing) throw IOException("unreadable") })
-    val shown = source.listing.stateIn(backgroundScope, SharingStarted.Eagerly, null)
+    val shown = mutableListOf<Listing<Uuid>>()
+    backgroundScope.launch { source.listing.toList(shown) }
     runCurrent()
-    assertEquals(Listing.CouldNotLoad, shown.value)
+    assertEquals<List<Listing<Uuid>>>(listOf(Listing.Loading, Listing.CouldNotLoad), shown)
 
+    shown.clear()
     failing = false
     source.retry()
     runCurrent()
-    assertEquals(Listing.Loaded(listOf(a, b), a), shown.value)
+    assertEquals(listOf(Listing.Loading, Listing.Loaded(listOf(a, b), a)), shown)
   }
 
   @Test

@@ -53,5 +53,7 @@ class StoredReads<T, R : Any> private constructor(
       StoredReads(StoredValue.Loading, StoredValue.CouldNotLoad) { value ->
         value?.let { StoredValue.Found(it) } ?: StoredRow.Gone
       }
+
+    fun <R : Any> states(loading: R, failed: R): StoredReads<R, R> = StoredReads(loading, failed) { it }
   }
 }

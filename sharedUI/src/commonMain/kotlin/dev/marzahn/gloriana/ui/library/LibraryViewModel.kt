@@ -2,8 +2,6 @@ package dev.marzahn.gloriana.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import androidx.paging.map
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
@@ -41,21 +39,19 @@ import dev.marzahn.gloriana.ui.folders.HasLorebookFilter
 import dev.marzahn.gloriana.ui.folders.LibraryFilterController
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
-import dev.marzahn.gloriana.ui.folders.SearchCount
+import dev.marzahn.gloriana.ui.folders.LibrarySearchController
 import dev.marzahn.gloriana.ui.folders.folderPathOf
 import dev.marzahn.gloriana.ui.folders.tagsFilterResultCount
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
@@ -157,7 +153,7 @@ private sealed interface BrowseListing {
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
   private val repository: CharacterRepository,
-  private val search: LibrarySearch,
+  search: LibrarySearch,
   private val folderRepository: FolderRepository,
   tags: TagRepository,
   favourites: FavouriteRepository,
@@ -167,7 +163,7 @@ class LibraryViewModel(
   private val assets: AssetFiles,
   messages: AppMessages,
 ) : ViewModel() {
-  private val attempt = MutableStateFlow(0)
+  private val reads = StoredReads.states<BrowseListing>(BrowseListing.Loading, BrowseListing.Failed)
 
   val folders = LibraryFolderController(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
   val filters = LibraryFilterController(
@@ -189,22 +185,23 @@ class LibraryViewModel(
   }
   private val favouriteReads = FavouriteReads(FavouriteKind.Character, favourites, viewModelScope)
 
-  val searchResults: Flow<PagingData<CharacterTile>> = searchQuery
-    .flatMapLatest { query ->
-      if (query == null) flowOf(PagingData.empty()) else search.characters(query).fallingBackTo(PagingData.empty())
-    }
-    .cachedIn(viewModelScope)
-    .combine(favouriteReads.ids) { pagingData, favIds ->
-      pagingData.map { summary -> tileOf(summary, summary.id in favIds) }
-    }
-
-  val searchCount = SearchCount(searchQuery, viewModelScope, search::characterCount)
+  val searches = LibrarySearchController(
+    queries = searchQuery,
+    scope = viewModelScope,
+    pagesOf = search::characters,
+    countOf = search::characterCount,
+    enrich = { pages ->
+      pages.combine(favouriteReads.ids) { pagingData, favIds ->
+        pagingData.map { summary -> tileOf(summary, summary.id in favIds) }
+      }
+    },
+  )
 
   val characterTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts(LibraryItemKind.Character)
     .fallingBackTo(emptyList())
     .stateIn(viewModelScope, WhileCollected, emptyList())
 
-  private val browseListing: Flow<BrowseListing> = attempt.flatMapLatest {
+  private val browseListing: Flow<BrowseListing> = reads.follow(key = Unit) {
     combine(folders.openFolderId, filters.sort, ::Pair).flatMapLatest { (folderId, currentSort) ->
       combine(
         repository.charactersInFolder(folderId, currentSort),
@@ -212,12 +209,9 @@ class LibraryViewModel(
         folderRepository.folders(LibraryItemKind.Character),
         folderRepository.directItemCounts(LibraryItemKind.Character),
         favouriteReads.ids,
-      ) { chars, total, folderList, counts, favIds ->
-        BrowseListing.Loaded(chars, total, folderList, counts, favIds) as BrowseListing
-      }
+        BrowseListing::Loaded,
+      )
     }
-      .onStart { emit(BrowseListing.Loading) }
-      .fallingBackTo(BrowseListing.Failed)
   }
 
   private val bulkState: Flow<BulkLibraryState> = combine(
@@ -241,7 +235,7 @@ class LibraryViewModel(
     browseListing,
     folders.openFolderId,
     filters.state,
-    searchCount.matches,
+    searches.count,
     importTuple,
   ) { listing, folderId, filterState, matchCount, status ->
     buildLibraryState(listing, folderId, filterState, matchCount, status, ::tileOf)
@@ -265,7 +259,7 @@ class LibraryViewModel(
 
   fun retry() {
     favouriteReads.retry()
-    attempt.value++
+    reads.retry()
   }
 
   fun import(files: List<PickedFile>) {

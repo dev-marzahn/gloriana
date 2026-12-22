@@ -74,6 +74,16 @@ class StoredRowTest {
   }
 
   @Test
+  fun aReadThatFailsWhenCollectedAgainGoesFromTheLastRowToCouldNotLoad() = runTest {
+    val reads = StoredReads.values<String>()
+    seenWhileCollecting(reads.follow("work") { stays("Work") })
+
+    val again = seenWhileCollecting(reads.follow("work") { flow { error("disk unreadable") } })
+
+    assertEquals(listOf(StoredValue.Found("Work"), StoredValue.CouldNotLoad), again)
+  }
+
+  @Test
   fun anotherRowOrARetryStartsFromLoadingAgain() = runTest {
     val reads = StoredReads.values<String>()
     seenWhileCollecting(reads.follow("work") { stays("Work") })

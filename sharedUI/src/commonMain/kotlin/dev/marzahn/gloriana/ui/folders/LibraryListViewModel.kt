@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.folders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
@@ -74,18 +73,13 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
 
   protected val favouriteIds: Flow<Set<Uuid>> = favouriteReads.ids
 
-  private val searchQuery: Flow<Query?> = filters.searchQuery(folders.openFolderId, search.buildQuery)
-
-  val searchResults: Flow<PagingData<Item>> = search.enrich(
-    searchQuery
-      .flatMapLatest { query ->
-        if (query == null) flowOf(PagingData.empty()) else search.searchPage(query).fallingBackTo(PagingData.empty())
-      }
-      .cachedIn(viewModelScope),
-    favouriteIds,
+  val searches = LibrarySearchController(
+    queries = filters.searchQuery(folders.openFolderId, search.buildQuery),
+    scope = viewModelScope,
+    pagesOf = search.searchPage,
+    countOf = search.count,
+    enrich = { pages -> search.enrich(pages, favouriteIds) },
   )
-
-  val searchCount = SearchCount(searchQuery, viewModelScope, search.count)
 
   val listTags: StateFlow<List<TagWithCount>> = stores.tags.tagsWithCounts(target.kind)
     .fallingBackTo(emptyList())
@@ -95,7 +89,7 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
     controller = folders,
     storedFolders = folderReads.folders,
     filters = filters,
-    searchCount = searchCount.matches,
+    searchCount = searches.count,
     favouriteIds = if (target.exposeBrowseFavourites) favouriteIds else flowOf(emptySet()),
   ).stateIn(
     viewModelScope,

@@ -37,7 +37,9 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -112,7 +114,31 @@ class ReorderableListTest {
   }
 
   @Test
-  fun aRowIsFoundAfterEveryItemListedAboveIt() = runComposeUiTest {
+  fun eachTapOnTheShownTabEndsReorderingAndResetsTheListAroundIt() = runComposeUiTest {
+    var resets = 0
+    lateinit var navigator: ShellNavigator
+    lateinit var list: ReorderableList
+    setContent {
+      Shown {
+        navigator = LocalShellNavigator.current
+        OnReselect(Destination.Library) { resets++ }
+        list = rememberReorderableList(rememberMoves()) { it }
+      }
+    }
+
+    repeat(2) { tapsBefore ->
+      runOnIdle { checkNotNull(list.control(KIND, ids.size)).onStart() }
+      runOnIdle { assertTrue(list.active) }
+      runOnIdle { navigator.select(Destination.Library) }
+      runOnIdle {
+        assertFalse(list.active)
+        assertEquals(tapsBefore + 1, resets)
+      }
+    }
+  }
+
+  @Test
+  fun aRowIsFoundAfterEveryItemListedAboveIt()= runComposeUiTest {
     var list: ReorderableList? = null
     setContent {
       Shown {

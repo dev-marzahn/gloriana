@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +60,7 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
@@ -166,7 +166,7 @@ private fun CharactersLibrary(
   val otherImportRunning by viewModel.otherImportRunning.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
   val characterTags by viewModel.characterTags.collectAsStateWithLifecycle()
-  val searchResults = viewModel.searchResults.collectAsLazyPagingItems()
+  val searchResults = viewModel.searches.results.collectAsLazyPagingItems()
   val anyImportRunning by viewModel.anyImportRunning.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -194,7 +194,7 @@ private fun CharactersLibrary(
     onOpenTags = { tagsPickerOpen = true }, onOpenFolderDialog = { folderDialog = it },
     onAnswerNow = { creating = false; previewing = null; viewModel.showQuestion() },
     onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
-    onRetrySearch = { viewModel.searchCount.retryWith(searchResults) },
+    onRetrySearch = { viewModel.searches.retryWith(searchResults) },
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker, searchResults)
@@ -229,7 +229,6 @@ private fun CharactersLibraryEffects(
   openPagesWhileShown: suspend ((Uuid) -> Unit) -> Nothing,
 ) {
   val latestBulkVisibility by rememberUpdatedState(onBulkVisibility)
-  val latestReselect by rememberUpdatedState(onReselect)
   WhileRootShown(Destination.Library) {
     latestBulkVisibility(true)
     try {
@@ -238,9 +237,7 @@ private fun CharactersLibraryEffects(
       latestBulkVisibility(false)
     }
   }
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) latestReselect()
-  }
+  OnReselect(Destination.Library, onReselect)
   NavigationBackHandler(
     rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = openFolder != null && navigator.atRoot && canGoUp,

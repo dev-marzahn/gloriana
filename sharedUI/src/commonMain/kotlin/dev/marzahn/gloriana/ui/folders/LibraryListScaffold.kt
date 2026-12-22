@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +32,7 @@ import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -93,15 +93,13 @@ fun <Item : Any, Sort> LibraryListHost(
   val tags by viewModel.listTags.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
-  val searchResults = viewModel.searchResults.collectAsLazyPagingItems()
+  val searchResults = viewModel.searches.results.collectAsLazyPagingItems()
   val navigator = LocalShellNavigator.current
   var tagsPickerOpen by rememberSaveable { mutableStateOf(false) }
   var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
   val openFolder = browse.openFolder
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Library, viewModel::resetOnReselect)
   val backEnabled = openFolder != null && navigator.atRoot &&
     folderDialog == null && deletePreview == null && !tagsPickerOpen
   NavigationBackHandler(
@@ -113,7 +111,7 @@ fun <Item : Any, Sort> LibraryListHost(
     folders = viewModel.folders,
     filters = viewModel.filters,
     openFolder = openFolder,
-    onRetrySearch = { viewModel.searchCount.retryWith(searchResults) },
+    onRetrySearch = { viewModel.searches.retryWith(searchResults) },
     onOpenTags = { tagsPickerOpen = true },
     onOpenDialog = { folderDialog = it },
   )
