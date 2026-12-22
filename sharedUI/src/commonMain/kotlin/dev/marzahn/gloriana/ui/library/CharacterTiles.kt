@@ -391,7 +391,7 @@ fun SkeletonTile(modifier: Modifier = Modifier) {
       .aspectRatio(TILE_RATIO)
       .background(colors.surface2, GlorianaTheme.shapes.control),
   ) {
-    val bar =Modifier.height(spacing.s10)
+    val bar = Modifier.height(spacing.s10)
     val barShape = GlorianaTheme.shapes.tag
     Column(
       Modifier.align(Alignment.BottomStart).padding(spacing.s8),
