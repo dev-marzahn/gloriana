@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +83,7 @@ import dev.marzahn.gloriana.ui.lists.rowsAtWork
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
@@ -156,9 +156,7 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
   val openFolder = state.openFolder
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Library, viewModel::resetOnReselect)
   val backEnabled = openFolder != null && navigator.atRoot && !creating &&
     folderDialog == null && deletePreview == null
   NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = backEnabled) {

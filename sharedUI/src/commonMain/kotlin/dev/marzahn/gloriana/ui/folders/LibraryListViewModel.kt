@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.folders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.folders.FolderRepository
@@ -70,22 +69,13 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
   protected val favouriteIds: Flow<Set<Uuid>> =
     stores.favourites.favouriteIds(target.favouriteKind).catch { emit(emptySet()) }
 
-  private val searchQuery: Flow<Query?> = filters.searchQuery(folders.openFolderId, search.buildQuery)
-
-  val searchResults: Flow<PagingData<Item>> = search.enrich(
-    searchQuery
-      .flatMapLatest { query ->
-        if (query == null) flowOf(PagingData.empty()) else search.searchPage(query).catch { emit(PagingData.empty()) }
-      }
-      .catch { emit(PagingData.empty()) }
-      .cachedIn(viewModelScope),
-    favouriteIds,
+  val searches = LibrarySearchController(
+    queries = filters.searchQuery(folders.openFolderId, search.buildQuery),
+    scope = viewModelScope,
+    pagesOf = search.searchPage,
+    countOf = search.count,
+    enrich = { pages -> search.enrich(pages, favouriteIds) },
   )
-
-  val searchCount: StateFlow<Int> = searchQuery
-    .flatMapLatest { query -> if (query == null) flowOf(0) else search.count(query) }
-    .catch { emit(0) }
-    .stateIn(viewModelScope, WhileCollected, 0)
 
   val listTags: StateFlow<List<TagWithCount>> = stores.tags.tagsWithCounts(target.kind)
     .catch { emit(emptyList()) }
@@ -97,7 +87,7 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
     folderRepository = stores.folders,
     filters = filters,
     totalItems = target.totalItems,
-    searchCount = searchCount,
+    searchCount = searches.count,
     favouriteIds = if (target.exposeBrowseFavourites) favouriteIds else flowOf(emptySet()),
   ).stateIn(
     viewModelScope,

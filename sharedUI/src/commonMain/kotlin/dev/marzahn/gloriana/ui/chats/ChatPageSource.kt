@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.isAllowedOrFalse
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
+import dev.marzahn.gloriana.ui.state.StoredReads
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -50,7 +51,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
 import kotlin.uuid.Uuid
 
@@ -80,10 +80,10 @@ class ChatPageSource(
   private val imageLoading: ImageLoading,
   private val problems: ProblemLog,
 ) {
+  private val gateReads = StoredReads.states(loading = false, failed = false)
+
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
     .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
-    .onStart { emit(ChatPageState.Loading()) }
-    .catch { emit(ChatPageState.CouldNotLoad) }
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
     val live = combine(
@@ -138,10 +138,7 @@ class ChatPageSource(
   }
 
   private fun displayOf(chatId: Uuid): Flow<ChatDisplayState> {
-    val gate = flow {
-      emit(false)
-      emit(javaScriptGate.isAllowedOrFalse())
-    }
+    val gate = gateReads.follow(key = Unit) { flow { emit(javaScriptGate.isAllowedOrFalse()) } }
     val policy = combine(
       javaScriptLevels.level.catch { emit(JavaScriptLevel.Off) },
       chatScriptsAllowed.observe(chatId).catch { emit(false) },

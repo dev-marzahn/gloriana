@@ -25,22 +25,17 @@ import dev.marzahn.gloriana.ui.folders.LibraryListViewModel
 import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
+import dev.marzahn.gloriana.ui.lists.listingReads
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LorebooksViewModel(
   places: LorebookPlacesReads,
   private val commands: LorebookCommands,
@@ -85,13 +80,11 @@ class LorebooksViewModel(
     },
   ),
 ) {
-  private val reads = MutableStateFlow(0)
+  private val reads = listingReads<ListedLorebook>()
 
-  override val listing: StateFlow<Listing<ListedLorebook>> = reads.flatMapLatest {
+  override val listing: StateFlow<Listing<ListedLorebook>> = reads.follow(key = Unit) {
     inCurrentFolder(places::inFolder)
       .combine(sessions.storedWork.rowWork) { lorebooks, work -> Listing.Loaded(lorebooks, defaultId = null, work) }
-      .onStart<Listing<ListedLorebook>> { emit(Listing.Loading) }
-      .catch { emit(Listing.CouldNotLoad) }
   }.stateIn(viewModelScope, WhileCollected, Listing.Loading)
 
   override val lastDeleted: StateFlow<Deleted?> = commands.deletions.latest
@@ -100,7 +93,7 @@ class LorebooksViewModel(
 
   override fun focused(delete: Deleted) = commands.deletions.handled(delete)
 
-  override fun retry() = reads.update { it + 1 }
+  override fun retry() = reads.retry()
 
   fun on(action: RowAction.Delete) = commands.deletes.on(action)
 

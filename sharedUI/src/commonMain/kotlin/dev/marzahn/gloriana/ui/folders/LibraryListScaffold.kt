@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +33,7 @@ import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -42,6 +42,7 @@ import kotlin.uuid.Uuid
 class LibraryBrowseActions<Sort>(
   val header: LibraryHeaderActions<Sort> = LibraryHeaderActions(),
   val onSearchEverywhere: () -> Unit = {},
+  val onRetrySearch: () -> Unit = {},
 ) {
   val onNewFolder: () -> Unit get() = header.folders.onNewFolder
   val onGoUpFolder: () -> Unit get() = header.folders.onGoUpFolder
@@ -93,15 +94,13 @@ fun <Item : Any, Sort> LibraryListHost(
   val tags by viewModel.listTags.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
-  val searchResults = viewModel.searchResults.collectAsLazyPagingItems()
+  val searchResults = viewModel.searches.results.collectAsLazyPagingItems()
   val navigator = LocalShellNavigator.current
   var tagsPickerOpen by rememberSaveable { mutableStateOf(false) }
   var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
   val openFolder = browse.openFolder
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Library, viewModel::resetOnReselect)
   val backEnabled = openFolder != null && navigator.atRoot &&
     folderDialog == null && deletePreview == null && !tagsPickerOpen
   NavigationBackHandler(
@@ -115,6 +114,7 @@ fun <Item : Any, Sort> LibraryListHost(
     openFolder = openFolder,
     onOpenTags = { tagsPickerOpen = true },
     onOpenDialog = { folderDialog = it },
+    onRetrySearch = viewModel.searches::retry,
   )
   content(
     LibraryListHostState(
@@ -140,6 +140,7 @@ private fun <Sort> libraryBrowseActions(
   openFolder: Folder?,
   onOpenTags: () -> Unit,
   onOpenDialog: (FolderDialog) -> Unit,
+  onRetrySearch: () -> Unit,
 ) = LibraryBrowseActions(
   header = LibraryHeaderActions(
     onSearchChange = filters::setSearchText,
@@ -151,6 +152,7 @@ private fun <Sort> libraryBrowseActions(
     folders = folderNavigationActions(folders, openFolder, onOpenDialog),
   ),
   onSearchEverywhere = { folders.open(null) },
+  onRetrySearch = onRetrySearch,
 )
 
 fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
@@ -260,7 +262,10 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
     )
   }
   if (isError) item(key = "search-error") {
-    SearchFailedNote(searchResults::retry, Modifier.padding(horizontal = drawnBoxInset(context.density)))
+    SearchFailedNote(
+      context.browseActions.onRetrySearch,
+      Modifier.padding(horizontal = drawnBoxInset(context.density)),
+    )
   }
   if (!isLoading && !isError && searchResults.itemCount == 0) {
     item(key = "search-no-match") {

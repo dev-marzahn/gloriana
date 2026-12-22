@@ -150,7 +150,7 @@ private fun LazyGridScope.searchGridContent(
       isLoading = isLoading,
     )
   }
-  if (isError) wide("search-error") { SearchFailedNote(onRetry = searchResults::retry) }
+  if (isError) wide("search-error") { SearchFailedNote(actions.onRetrySearch) }
   if (!isLoading && !isError && searchResults.itemCount == 0) {
     wide("search-no-match") {
       SearchNoMatchBlock(

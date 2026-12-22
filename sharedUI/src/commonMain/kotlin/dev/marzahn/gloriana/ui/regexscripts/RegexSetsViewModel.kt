@@ -10,34 +10,26 @@ import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
+import dev.marzahn.gloriana.ui.lists.listingReads
 import dev.marzahn.gloriana.ui.state.WhileCollected
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
 class RegexSetsViewModel(
-  reads: RegexSetReads,
+  setReads: RegexSetReads,
   private val commands: RegexSetCommands,
   sessions: RegexSetSessions,
   private val exports: RegexSetExports,
   private val imports: RegexSetImports,
 ) : ViewModel() {
-  private val refresh = MutableStateFlow(0)
+  private val reads = listingReads<ListedRegexSet>()
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val listing: StateFlow<Listing<ListedRegexSet>> = refresh.flatMapLatest {
-    combine(reads.observeNewestFirst(), sessions.storedWork.rowWork) { sets, work ->
+  val listing: StateFlow<Listing<ListedRegexSet>> = reads.follow(key = Unit) {
+    combine(setReads.observeNewestFirst(), sessions.storedWork.rowWork) { sets, work ->
       Listing.Loaded(sets, defaultId = null, work)
     }
-      .onStart<Listing<ListedRegexSet>> { emit(Listing.Loading) }
-      .catch { emit(Listing.CouldNotLoad) }
   }.stateIn(viewModelScope, WhileCollected, Listing.Loading)
 
   val importState: StateFlow<RegexSetImportState> = imports.state
@@ -53,7 +45,7 @@ class RegexSetsViewModel(
 
   fun focused(delete: Deleted) = commands.deletions.handled(delete)
 
-  fun retry() = refresh.update { it + 1 }
+  fun retry() = reads.retry()
 
   fun on(action: RowAction.Delete) = commands.deletes.on(action)
 

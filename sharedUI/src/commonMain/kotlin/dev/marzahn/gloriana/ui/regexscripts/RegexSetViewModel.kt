@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.regexscripts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -124,13 +124,14 @@ class RegexSetViewModel(
   private val route = MutableStateFlow<RegexSetPageRoute?>(null)
   private val reads = StoredReads.rows<RegexSet>()
   private val countReads = MutableStateFlow(0)
+  private val findChecks = StoredReads.states<Set<Uuid>>(loading = emptySet(), failed = emptySet())
   private val refusals = Channel<RegexSetSaveRefusal>(Channel.CONFLATED)
 
   val saveRefused: Flow<RegexSetSaveRefusal> = refusals.receiveAsFlow()
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<RegexSetPageState> = route.filterNotNull()
-    .flatMapLatest { pageState(it).withInvalidFinds() }
+    .flatMapLatest { pageState(it).withInvalidFinds(it) }
     .stateIn(viewModelScope, WhileCollected, RegexSetPageState.Loading)
 
   fun show(route: RegexSetPart) {
@@ -228,21 +229,22 @@ class RegexSetViewModel(
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  private fun Flow<RegexSetPageState>.withInvalidFinds(): Flow<RegexSetPageState> = channelFlow {
+  private fun Flow<RegexSetPageState>.withInvalidFinds(route: RegexSetPageRoute) = channelFlow {
     val upstream = MutableSharedFlow<RegexSetPageState>(replay = 1)
     val collector = launch { collect { upstream.emit(it) } }
     try {
-      val invalidFlow = upstream
-        .map { state ->
-          (state as? RegexSetPageState.Shown)?.draft?.scripts.orEmpty().map { it.id to it.findRegex }
-        }
-        .distinctUntilChanged()
-        .mapLatest { pairs ->
-          validator.invalidScriptIds(
-            pairs.map { (id, findRegex) -> blankRegexScript(id).copy(findRegex = findRegex) },
-          )
-        }
-        .onStart { emit(emptySet()) }
+      val invalidFlow = findChecks.follow(route) {
+        upstream
+          .map { state ->
+            (state as? RegexSetPageState.Shown)?.draft?.scripts.orEmpty().map { it.id to it.findRegex }
+          }
+          .distinctUntilChanged()
+          .mapLatest { pairs ->
+            val scripts = pairs.map { (id, findRegex) -> blankRegexScript(id).copy(findRegex = findRegex) }
+            failingAs<Set<Uuid>?>(failed = null) { validator.invalidScriptIds(scripts) }
+          }
+          .filterNotNull()
+      }
       combine(upstream, invalidFlow) { state, invalid ->
         if (state is RegexSetPageState.Shown) state.copy(invalidScriptIds = invalid) else state
       }.collect { send(it) }

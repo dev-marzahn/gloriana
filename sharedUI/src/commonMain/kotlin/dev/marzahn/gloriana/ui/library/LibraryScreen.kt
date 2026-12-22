@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +60,7 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
@@ -114,6 +114,7 @@ class LibraryActions(
   val onToggleHasLorebook: () -> Unit = {},
   val onClearFilters: () -> Unit = {},
   val onSearchEverywhere: () -> Unit = {},
+  val onRetrySearch: () -> Unit = {},
   val onOpenBulkImport: () -> Unit = {},
   val onDismissBulkNote: () -> Unit = {},
 )
@@ -173,7 +174,7 @@ private fun CharactersLibrary(
   val otherImportRunning by viewModel.otherImportRunning.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
   val characterTags by viewModel.characterTags.collectAsStateWithLifecycle()
-  val searchResults = viewModel.searchResults.collectAsLazyPagingItems()
+  val searchResults = viewModel.searches.results.collectAsLazyPagingItems()
   val anyImportRunning by viewModel.anyImportRunning.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -235,7 +236,6 @@ private fun CharactersLibraryEffects(
   openPagesWhileShown: suspend ((Uuid) -> Unit) -> Nothing,
 ) {
   val latestBulkVisibility by rememberUpdatedState(onBulkVisibility)
-  val latestReselect by rememberUpdatedState(onReselect)
   WhileRootShown(Destination.Library) {
     latestBulkVisibility(true)
     try {
@@ -244,9 +244,7 @@ private fun CharactersLibraryEffects(
       latestBulkVisibility(false)
     }
   }
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) latestReselect()
-  }
+  OnReselect(Destination.Library, onReselect)
   NavigationBackHandler(
     rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = openFolder != null && navigator.atRoot && canGoUp,
@@ -306,6 +304,7 @@ private fun libraryActions(
   onToggleHasLorebook = viewModel.lorebookFilter::toggle,
   onClearFilters = viewModel.filters::clearFilters,
   onSearchEverywhere = { viewModel.folders.open(null) },
+  onRetrySearch = viewModel.searches::retry,
   onOpenBulkImport = onOpenBulkImport,
   onDismissBulkNote = { viewModel.onBulk(BulkLibraryAction.DismissNote) },
 )
