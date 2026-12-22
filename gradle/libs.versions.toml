@@ -6,6 +6,7 @@ androidx-test-espresso = "3.7.0"
 androidx-test-orchestrator = "1.6.1"
 androidx-test-services = "1.6.0"
 androidx-webkit = "1.18.0"
+asm = "9.11.1"
 bouncycastle = "1.87"
 jbr = "25.0.5.1-b635.117"
 jbr-sha512-linux-x64 = "b81ea9d7fbccb0c5ad538865cbe104bce4c1657dd8c3014fd4494cfc04f0ca39b1eba9c98367d8f24c8b6d84b558778eb285f64d2dfade7b7d3bdc3a858405ef"
@@ -45,6 +46,7 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.ref = "androidx-test-orchestrator" }
 androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidx-test-services" }
 
+asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 

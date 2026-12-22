@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.components.ModalPanel
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
@@ -25,6 +26,7 @@ import kotlin.test.assertEquals
 private const val PANEL_BESIDE = "Beside the panel"
 private val CompactWindow = DpSize(400.dp, 700.dp)
 
+@HeavyUi
 class EscapeTest {
   private data object Pushed : NavKey
 

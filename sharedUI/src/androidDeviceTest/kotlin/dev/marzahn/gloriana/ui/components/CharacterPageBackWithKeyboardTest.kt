@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
@@ -53,16 +56,11 @@ class CharacterPageBackWithKeyboardTest {
   @Test
   fun backAfterWalkingToDescriptionWithEnterClosesKeyboardAndLeavesNoFieldFocused() {
     compose.setContent { CharacterFormContent() }
+    compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { compose.activity.hasWindowFocus() }
+    compose.enterNonTouchMode()
     focusNameAndOpenKeyboard()
-    repeat(STEPS_TO_DESCRIPTION) { step ->
-      val before = checkNotNull(focusedNodeId()) {
-        "Focus lost before Enter step ${step + 1} of $STEPS_TO_DESCRIPTION"
-      }
-      sendKey(KeyEvent.KEYCODE_ENTER)
-      compose.waitUntil(DEVICE_TIMEOUT_MILLIS) {
-        val current = focusedNodeId()
-        current != null && current != before
-      }
+    repeat(STEPS_TO_DESCRIPTION) {
+      compose.onNode(isFocused()).performKeyInput { pressKey(Key.Enter) }
     }
     assertDescriptionFocusedThenBackClearsKeyboardAndFocus()
   }
@@ -95,7 +93,7 @@ class CharacterPageBackWithKeyboardTest {
     description.assertIsFocused()
     assertTrue("Keyboard must stay open on Description before Back", imeVisible)
 
-    sendKey(KeyEvent.KEYCODE_BACK)
+    pressBackThroughKeyboard()
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
     compose.waitForIdle()
 
@@ -149,8 +147,6 @@ class CharacterPageBackWithKeyboardTest {
     )
   }
 
-  private fun focusedNodeId(): Int? =
-    compose.onAllNodes(isFocused()).fetchSemanticsNodes().singleOrNull()?.id
-
-  private fun sendKey(keyCode: Int) = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(keyCode)
+  private fun pressBackThroughKeyboard() =
+    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 }

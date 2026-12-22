@@ -1,11 +1,13 @@
 package dev.marzahn.gloriana.ui.components
 
 import android.os.ParcelFileDescriptor
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertFalse
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 
@@ -25,6 +27,18 @@ internal fun edgeToEdgeKeyboardRules(
       }
     },
   )
+
+internal fun AndroidComposeTestRule<*, ComponentActivity>.enterNonTouchMode() {
+  val instrumentation = InstrumentationRegistry.getInstrumentation()
+  val inTouchMode = { runOnUiThread { activity.window.decorView.isInTouchMode } }
+  instrumentation.setInTouchMode(false)
+  waitForIdle()
+  if (inTouchMode()) {
+    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+    waitForIdle()
+  }
+  assertFalse("Must be in non-touch mode", inTouchMode())
+}
 
 internal class ShowSoftKeyboard : ExternalResource() {
   private var previous: String? = null
