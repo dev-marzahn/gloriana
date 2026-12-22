@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
 import dev.marzahn.gloriana.ui.components.GlorianaMenu
+import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.markedMatch
 import dev.marzahn.gloriana.ui.components.tappable
@@ -384,7 +385,12 @@ fun CreateTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
 fun SkeletonTile(modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  Box(modifier.aspectRatio(TILE_RATIO).background(colors.surface2, GlorianaTheme.shapes.control)) {
+  Box(
+    modifier
+      .semantics { set(IsSkeleton, Unit) }
+      .aspectRatio(TILE_RATIO)
+      .background(colors.surface2, GlorianaTheme.shapes.control),
+  ) {
     val bar = Modifier.height(spacing.s10)
     val barShape = GlorianaTheme.shapes.tag
     Column(

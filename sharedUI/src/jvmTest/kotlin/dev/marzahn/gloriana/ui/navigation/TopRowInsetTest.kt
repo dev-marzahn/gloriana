@@ -182,7 +182,7 @@ class TopRowInsetTest {
   }
 
   @Test
-  fun topLevelReorderModeKeeps8DpUnderTitleRowWithAndWithoutKindPicker() {
+  fun topLevelReorderModeKeeps8DpUnderTitleRowAnd12DpUnderTheHintBelowAKindPicker() {
     val hintText = runBlocking { getString(Res.string.reorder_hint) }
     val pickerHeight = 36.dp
     runComposeUiTest {
@@ -234,7 +234,7 @@ class TopRowInsetTest {
       val hintBounds = onNodeWithText(hintText).getBoundsInRoot()
       val listTop = onNodeWithTag("list-start").getBoundsInRoot().top
       assertEquals(TopInset + TopRowMinHeight + 8.dp, pickerBounds.top)
-      assertTrue(abs((hintBounds.top + hintBounds.bottom - listTop - (pickerBounds.bottom + 12.dp)).value) <= 1f)
+      assertTrue(abs((listTop - hintBounds.bottom - 12.dp).value) <= 1f, "list under the hint: $listTop, $hintBounds")
     }
   }
 

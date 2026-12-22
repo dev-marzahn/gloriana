@@ -128,11 +128,11 @@ internal fun PinnedReorderHeader(
 }
 
 @Composable
-internal fun ReorderHint(withKeys: Boolean, inset: Dp, modifier: Modifier = Modifier) {
+internal fun ReorderHint(withKeys: Boolean, inset: Dp, gapBelow: Dp, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   Row(
-    modifier.fillMaxWidth().padding(horizontal = inset, vertical = spacing.s8),
+    modifier.fillMaxWidth().padding(start = inset, top = spacing.s8, end = inset, bottom = gapBelow),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s6),
   ) {

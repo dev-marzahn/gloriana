@@ -24,14 +24,13 @@ import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.RetryNote
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.Listing
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -136,7 +135,7 @@ fun <Item : Any, Sort> LibraryListHost(
   )
 }
 
-private fun <Sort> libraryBrowseActions(
+internal fun <Sort> libraryBrowseActions(
   folders: LibraryFolderController,
   filters: LibraryFilterController<Sort>,
   openFolder: Folder?,
@@ -166,27 +165,25 @@ fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
   searchRow: @Composable LazyItemScope.(Item) -> Unit,
 ) {
   when (listing) {
-    Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-    Listing.CouldNotLoad -> item(key = "error") {
-      RetryNote(
-        stringResource(context.spec.errorHeadline),
-        context.spec.errorDetail,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
-        onRetry = callbacks.onRetry,
-      )
-    }
+    Listing.Loading -> loadingRows()
+    Listing.CouldNotLoad ->
+      couldNotLoadNote(context.spec.errorHeadline, context.spec.errorDetail, context.density, callbacks.onRetry)
     is Listing.Loaded -> {
-      librarySearchAndFolderHeader(
-        context.browse,
-        context.spec.copy,
-        context.spec.sortOptions,
-        context.density,
-        context.browseActions.header,
-        context.searchFocus,
-      )
+      val browse = context.browse
+      val copy = context.spec.copy
+      listHeader(context.density) { gutter ->
+        LibraryHeaderParts(
+          LibrarySearchState(browse.filters, browse.totalItems, copy, context.spec.sortOptions),
+          FolderBarState(copy.allLabel, browse.folderPath, browse.deleteFailedFolder),
+          context.density,
+          gutter,
+          context.browseActions.header,
+          context.searchFocus,
+        )
+      }
       notes(listing)
       val searchResults = context.searchResults
-      if (context.browse.filters.isSearchingOrFiltering && searchResults != null) {
+      if (browse.filters.isSearchingOrFiltering && searchResults != null) {
         librarySearchRows(context, searchResults, searchRow)
       } else {
         libraryBrowseFolders(context)

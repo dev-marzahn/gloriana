@@ -1,9 +1,7 @@
 package dev.marzahn.gloriana.ui.folders
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -22,11 +19,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextAlign
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.SearchField
-import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.search_folder_placeholder
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
@@ -81,69 +74,6 @@ data class LibraryFolderCopy(
   val searchCount: SearchCountStrings,
   val noMatch: NoMatchStrings,
 )
-
-class LibraryHeaderActions<Sort>(
-  val onSearchChange: (String) -> Unit = {},
-  val onSort: (Sort) -> Unit = {},
-  val onToggleFavourites: () -> Unit = {},
-  val onOpenTags: () -> Unit = {},
-  val onToggleHasLorebook: (() -> Unit)? = null,
-  val onClearFilters: () -> Unit = {},
-  val folders: FolderNavigationActions = FolderNavigationActions(),
-)
-
-fun <Sort> LazyListScope.librarySearchAndFolderHeader(
-  browse: LibraryBrowseState<Sort>,
-  copy: LibraryFolderCopy,
-  sortOptions: List<Pair<Sort, StringResource>>,
-  density: ListDensity,
-  actions: LibraryHeaderActions<Sort>,
-  searchFocus: FocusRequester,
-) {
-  item(key = "search-field") {
-    val placeholder = browse.openFolder?.let { stringResource(Res.string.search_folder_placeholder, it.name) }
-      ?: pluralStringResource(copy.searchPlaceholder, browse.totalItems, browse.totalItems)
-    SearchField(
-      query = browse.filters.searchText,
-      onQueryChange = actions.onSearchChange,
-      placeholder = placeholder,
-      modifier = Modifier.fillMaxWidth()
-        .padding(horizontal = drawnBoxInset(density))
-        .padding(bottom = GlorianaTheme.spacing.s8)
-        .focusRequester(searchFocus),
-      density = density,
-      onEscapeWhenEmpty = { browse.filters.hasFilters.also { if (it) actions.onClearFilters() } },
-    )
-  }
-  item(key = "filter-row") {
-    LibraryFilterRow(
-      state = FilterRowState(
-        sortHeader = stringResource(copy.sortHeader),
-        currentSort = browse.filters.sort,
-        sortOptions = sortOptions.map { (value, label) -> SortOption(value, stringResource(label)) },
-        favouritesOnly = browse.filters.favouritesOnly,
-        tagFilterCount = browse.filters.tagFilterCount,
-        hasLorebook = browse.filters.hasLorebook,
-      ),
-      actions = FilterRowActions(
-        onSort = actions.onSort,
-        onToggleFavourites = actions.onToggleFavourites,
-        onOpenTags = actions.onOpenTags,
-        onToggleHasLorebook = actions.onToggleHasLorebook,
-        onClearFilters = actions.onClearFilters,
-      ),
-      contentPadding = PaddingValues(horizontal = drawnBoxInset(density)),
-      modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s8),
-    )
-  }
-  folderBarAndDeleteError(
-    rootLabel = copy.allLabel,
-    folderPath = browse.folderPath,
-    deleteFailedFolder = browse.deleteFailedFolder,
-    density = density,
-    actions = actions.folders,
-  )
-}
 
 @Composable
 fun LibrarySearchCountBanner(
