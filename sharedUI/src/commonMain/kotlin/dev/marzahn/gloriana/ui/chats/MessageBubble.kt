@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.navigation.noMotion
+import dev.marzahn.gloriana.ui.rendering.TellOnceLaidOut
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.ReasoningBlock
 import dev.marzahn.gloriana.ui.rendering.native.containsDetails
@@ -251,7 +252,8 @@ private fun MessageText(
   highlights: Highlights,
 ) {
   val streaming = message.look.streaming && !message.reasoningStreaming
-  if (message.text.isEmpty() && !streaming) return
+  val onTextLaidOut = { context.onTextLaidOut(message.id) }
+  if (message.text.isEmpty() && !streaming) return TellOnceLaidOut(onTextLaidOut)
   val display = context.page.display
   val semanticsModifier = Modifier.messageSemantics(message, current, context.speakerName)
   val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = context.webBlockStates)
@@ -281,9 +283,12 @@ private fun MessageText(
             liveCoordinator = context.rendering.liveCoordinator,
             liveOwnerKey = message.liveOwnerKey,
             loadImages = display.loadImages,
+            onLaidOut = onTextLaidOut,
           )
         },
       )
+      val laidOutByWebTier = (current as? RenderedMessage.Rendered)?.shownTier(streaming) == Tier.Web
+      if (!laidOutByWebTier) TellOnceLaidOut(onTextLaidOut)
       if (selecting && current is RenderedMessage.Rendered && current.tier == Tier.Web) {
         val toggle = { context.actions.on(MessageIntent.Toggle(message.id)) }
         Box(
