@@ -14,7 +14,13 @@ dependencyResolutionManagement {
     gradlePluginPortal()
     exclusiveContent {
       forRepository {
-        maven("https://jitpack.io")
+        maven(
+          if (providers.gradleProperty("conventionsRepo").orNull == "jitpack") {
+            "https://jitpack.io"
+          } else {
+            "https://dev-marzahn.github.io/conventions/maven"
+          },
+        )
       }
       filter {
         includeGroup("com.github.dev-marzahn.conventions")
@@ -26,7 +32,7 @@ dependencyResolutionManagement {
       from(files("../gradle/libs.versions.toml"))
     }
     create("conventions") {
-      val catalog = "com.github.dev-marzahn.conventions:catalog:101.0.1"
+      val catalog = "com.github.dev-marzahn.conventions:catalog:102.0.0"
       from(catalog)
       library("shared-plugins", "com.github.dev-marzahn.conventions", "plugins").version(catalog.substringAfterLast(':'))
       plugin("kotlin-allopen", "org.jetbrains.kotlin.plugin.allopen").versionRef("kotlin")
