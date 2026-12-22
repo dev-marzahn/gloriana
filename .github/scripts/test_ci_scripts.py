@@ -154,7 +154,7 @@ class CreateDmgScriptTests(unittest.TestCase):
             str(run.src_dir),
             "-ov",
             "-format",
-            "UDZO",
+            "ULMO",
             str(run.out_dmg),
         ]
 
