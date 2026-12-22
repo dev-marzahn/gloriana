@@ -85,7 +85,8 @@ JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and p
 `~/.gradle/gloriana-jbr/` on first configuration so fresh checkouts build with the configuration cache on),
 `gloriana.detekt` (adds the project's own rules from `detektRules`), `gloriana.no-http-logging` (see
 [Logs, keys and chats](#logs-keys-and-chats)), `gloriana.benchmark` (kotlinx-benchmark, for `sharedLogic`) and
-`gloriana.test-jvm` (sets the test heap and caps parallel test forks using `BUILD_SLOT_CPUS`).
+`gloriana.test-jvm` (sets the test heap, caps parallel test forks using `BUILD_SLOT_CPUS` and adds
+`checkScreenTestsAreHeavy`, see [Test tiers](#test-tiers)).
 
 All targets compile to Java 17 bytecode. In common and Android code, use APIs available on Android 8 (API 26).
 A method can compile against the JDK but fail on an older phone. The shared `NewApi` rule in detekt flags calls
@@ -373,7 +374,8 @@ locally, while CI and fresh checkouts rely on the repo setting.
 
 Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers).
 For the PR checks with just the fast tier, run `./gradlew fastCheck`. Both commands run the shared typed detekt
-rules, `checkNoHttpLogging`, the Konsist architecture tests (`:sharedLogic:archTest`) and `:build-logic:check`.
+rules, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see [Test tiers](#test-tiers)), the Konsist architecture
+tests (`:sharedLogic:archTest`) and `:build-logic:check`.
 Typed detekt needs the Android app's release compilation even in `fastCheck`.
 
 **Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
@@ -428,19 +430,28 @@ JVM tests are split into two tiers:
   Compose UI rendering, an emulator, Docker, a real network or `xvfb`.
 - **Heavy tier** (annotated tests): for end-to-end (live JCEF), Compose UI, screenshot and any other slow test.
 
-No check enforces the split. Mark a heavy test class or function with an annotation from
-`dev.marzahn.gloriana.logic.testing` naming its kind:
+Mark a heavy test class or function with an annotation from `dev.marzahn.gloriana.logic.testing` naming its kind:
 
 - `@HeavyE2e` for end-to-end and live-browser tests (live JCEF tests also carry `@Tag(JCEF_LIVE_TAG)` so they run in
   the isolated `jvmJcefTest` JVM).
-- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`). Tag at method level when a test class
-  mixes pure unit tests and Compose UI tests.
+- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`).
 - `@HeavyScreenshot` for screenshot capture and pixel-comparison tests.
 - `@HeavySlow` for other slow tests.
 
 Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`
 excludes `heavy` and `jcef-live`; `heavyTest` includes `heavy` and runs `:sharedUI:jvmJcefTest`; `check` runs every
 JVM test in both tiers.
+
+`./gradlew checkScreenTestsAreHeavy` (part of `check` and `fastCheck`) fails on a JVM test that draws Compose UI but
+would run in the fast tier. It names each test and the line that draws. Add `@HeavyUi` to the test function, or to its
+class if every test in it draws; any other annotation above also passes. The check follows a test's calls through the
+project's code, set-up functions and shared helpers included, to a Compose entry point such as `runComposeUiTest`,
+`ImageComposeScene` or `ComposeWindow`. `build-logic/src/main/kotlin/DrawingCode.kt` lists the entry points: add any
+missing one there. A call to an interface or an overridable method counts as drawing if any implementation in the
+project draws, so the check can report a test that doesn't draw.
+
+Nothing checks the other marks. Mark end-to-end, live-browser, slow and other heavy tests that don't draw Compose UI
+yourself, and any test that draws only through reflection or a JUnit extension, which the check can't see.
 
 ## CI
 
