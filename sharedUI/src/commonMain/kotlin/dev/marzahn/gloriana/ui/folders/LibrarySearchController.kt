@@ -5,7 +5,7 @@ import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.compose.LazyPagingItems
-import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.recordingCause
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
@@ -50,15 +52,16 @@ class LibrarySearchController<Query : Any, RawItem : Any, Item : Any>(
     if (query == null) flowOf(idle) else search(query).failingUntilRetried(failed)
   }
 
-  private fun <Shown> Flow<Shown>.failingUntilRetried(failed: (Exception) -> Shown): Flow<Shown> =
-    retryWhen { cause, _ ->
+  private fun <Shown> Flow<Shown>.failingUntilRetried(failed: (Exception) -> Shown): Flow<Shown> = flow {
+    var runningAttempt = attempts.value
+    val runs = retryWhen { cause, _ ->
       if (cause !is Exception || cause is CancellationException) return@retryWhen false
-      val failedAttempt = attempts.value
-      FallbackLog.record(cause)
-      emit(failed(cause))
-      attempts.first { it != failedAttempt }
+      emit(recordingCause(failed)(cause))
+      runningAttempt = attempts.first { it != runningAttempt }
       true
     }
+    emitAll(runs)
+  }
 }
 
 private fun <Item : Any> failedPages(cause: Exception): PagingData<Item> {
