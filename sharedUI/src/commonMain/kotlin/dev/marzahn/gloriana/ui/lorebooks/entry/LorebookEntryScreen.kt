@@ -16,12 +16,12 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
-import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName

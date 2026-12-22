@@ -7,21 +7,27 @@ import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.folders.moveTargets
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
 class ItemFolderMover(
   val kind: LibraryItemKind,
   private val folders: FolderRepository,
   messages: AppMessages,
-  scope: CoroutineScope,
+  private val scope: CoroutineScope,
 ) {
   private val submission = FolderDialogSubmission(kind, folders, messages, scope)
 
   val dialogError: StateFlow<FolderNameError?> = submission.error
   val dialogBusy: StateFlow<Boolean> = submission.busy
+
+  fun currentFolderOf(storedItem: Flow<Uuid?>): StateFlow<Uuid?> = storedItem
+    .readOfStoredItem(whenNotStored = null) { id -> folders.folderOf(kind, id) }
+    .stateIn(scope, WhileCollected, null)
 
   fun moveTargets(currentFolderId: Uuid?): Flow<List<FolderMoveTarget>> =
     folders.moveTargets(kind, currentFolderId).fallingBackTo(emptyList())

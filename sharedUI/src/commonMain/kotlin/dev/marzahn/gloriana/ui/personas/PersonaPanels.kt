@@ -12,11 +12,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelRow
@@ -61,7 +61,7 @@ class PersonaFieldEditing(
   val nameFocus: FocusRequester,
   val onIntent: (PersonaIntent) -> Unit,
   val onChooseAvatar: () -> Unit,
-  val knownTags: List<TagWithCount> = emptyList(),
+  val knownTags: KnownTags = KnownTags.Loading,
 )
 
 @Composable
