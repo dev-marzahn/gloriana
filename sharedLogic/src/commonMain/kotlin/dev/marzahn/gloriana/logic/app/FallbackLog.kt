@@ -13,7 +13,7 @@ object FallbackLog {
   @Volatile
   private var log: ProblemLog = platformProblemLog
 
-  fun record(cause: Throwable) = log.record(ENTRY, cause.withoutMessages())
+  fun record(cause: Throwable) = log.record(ENTRY, cause)
 
   @ChoosesFallbackLog
   fun replaceLog(replacement: ProblemLog): ProblemLog {
@@ -33,5 +33,3 @@ internal class GraphFallbackLog(graphLog: ProblemLog) : AutoCloseable {
     FallbackLog.replaceLog(platformProblemLog)
   }
 }
-
-internal expect fun Throwable.withoutMessages(): Throwable

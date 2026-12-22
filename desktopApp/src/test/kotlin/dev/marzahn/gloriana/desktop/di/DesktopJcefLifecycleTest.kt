@@ -105,7 +105,7 @@ class DesktopJcefLifecycleTest {
       IllegalStateException("JCEF native startup failed"),
       UnsatisfiedLinkError("missing libjcef"),
     ).forEach { failure ->
-      val recorded = mutableListOf<Throwable>()
+      val recordedTypes = mutableListOf<String>()
       val events = mutableListOf<String>()
       val lifecycle = DesktopJcefLifecycle(
         runtime = fakeRuntime(
@@ -116,12 +116,12 @@ class DesktopJcefLifecycleTest {
 
       launchDesktopApp(
         jcefLifecycle = lifecycle,
-        problemLog = ProblemLog { _, cause -> recorded += cause },
+        problemLog = ProblemLog { _, cause -> recordedTypes += cause.toString() },
         registerQuitHandler = { events += "quit-handler" },
         runUi = { events += "ui" },
       )
 
-      assertEquals(listOf<Throwable>(failure), recorded)
+      assertEquals(listOf(failure.javaClass.name), recordedTypes)
       assertEquals(listOf("quit-handler", "ui", "jcef-dispose"), events)
     }
   }

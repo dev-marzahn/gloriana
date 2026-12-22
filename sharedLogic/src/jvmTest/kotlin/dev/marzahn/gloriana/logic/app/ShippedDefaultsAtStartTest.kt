@@ -35,7 +35,6 @@ import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -67,13 +66,13 @@ class ShippedDefaultsAtStartTest {
       if (point == PersonaWritePoint.InsertRowWritten) throw FaultInjected(point)
     }
     val logged = mutableListOf<Pair<String, Throwable>>()
-    started(personaWriteFails, { message, cause -> logged += message to cause }).use { app ->
+    started(personaWriteFails, ProblemLog { message, cause -> logged += message to cause }).use { app ->
       app.written()
       assertEquals(
         listOf("The shipped default Persona could not be written; the next start tries again"),
         logged.map { it.first },
       )
-      assertIs<FaultInjected>(logged.single().second)
+      assertEquals(FaultInjected::class.java.name, logged.single().second.toString())
 
       assertNull(app.koin.get<PersonaLookup>().default().first())
       assertEquals(listOf("Default"), app.koin.get<PresetRepository>().presets().first().map { it.name })
