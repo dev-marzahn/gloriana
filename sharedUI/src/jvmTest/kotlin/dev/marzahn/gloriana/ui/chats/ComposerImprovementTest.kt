@@ -26,23 +26,19 @@ import dev.marzahn.gloriana.ui.testing.MemoryKeychain
 import dev.marzahn.gloriana.ui.testing.NoKeychain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,12 +46,16 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 private const val PASSPHRASE = "correct horse"
 private val SAVED_DRAFT_TIMEOUT = 5.seconds
+private val GENERATED_DRAFT_TIMEOUT = 45.seconds
+
+private fun reply(text: String): List<ModelEvent> =
+  listOf(ModelEvent.TextDelta(text), ModelEvent.Finish(FinishReason.Completed))
 
 private class ScriptedModelApi : ModelApi {
   private val handlers = ArrayDeque<(List<PromptSection>, Connection) -> Flow<ModelEvent>>()
@@ -64,29 +64,24 @@ private class ScriptedModelApi : ModelApi {
     handlers.addLast(handler)
   }
 
-  fun enqueueReply(vararg chunks: String) = enqueue { _, _ ->
-    flow {
-      chunks.forEach { emit(ModelEvent.TextDelta(it)) }
-      emit(ModelEvent.Finish(FinishReason.Completed))
-    }
-  }
+  fun enqueueReply(text: String) = enqueue { _, _ -> reply(text).asFlow() }
 
-  fun enqueueFailure(error: ModelApiError) = enqueue { _, _ ->
-    flow { emit(ModelEvent.Failed(error)) }
+  fun enqueueHeld(events: List<ModelEvent>): CompletableDeferred<Unit> {
+    val release = CompletableDeferred<Unit>()
+    enqueue { _, _ ->
+      flow {
+        release.await()
+        events.forEach { emit(it) }
+      }
+    }
+    return release
   }
 
   override fun reply(sections: List<PromptSection>, connection: Connection): Flow<ModelEvent> =
     handlers.removeFirst()(sections, connection)
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ComposerImprovementTest {
-  @BeforeTest
-  fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-  @AfterTest
-  fun reset() = Dispatchers.resetMain()
-
   private class Opened(
     val chat: ChatViewModel,
     val id: Uuid,
@@ -96,34 +91,49 @@ class ComposerImprovementTest {
     val drafts: ChatDrafts get() = library.koin.get()
     val improver: WritingImprover get() = library.koin.get()
 
-    suspend fun act(intent: ChatIntent) = withContext(Dispatchers.Main) { chat.on(intent) }
-
-    suspend fun show(chatId: Uuid) = withContext(Dispatchers.Main) { chat.show(chatId) }
-
-    suspend fun type(text: String, chatId: Uuid = id) = withContext(Dispatchers.Main) {
-      drafts.field(chatId).setTextAndPlaceCursorAtEnd(text)
+    fun type(text: String) {
+      drafts.field(id).setTextAndPlaceCursorAtEnd(text)
       Snapshot.sendApplyNotifications()
     }
 
     suspend fun awaitUi(until: (ChatUi) -> Boolean): ChatUi = chat.ui.first(until)
 
-    suspend fun awaitChatReleased() {
-      library.koin.get<ReplyWriter>().replies.first { id !in it }
-      improver.improvements.first { id !in it }
+    suspend fun awaitGenerating(generating: Boolean) = awaitUi { it.state.page?.generating == generating }
+
+    suspend fun generateUntilPageShowsItEnded(intent: ChatIntent, api: ScriptedModelApi, events: List<ModelEvent>) {
+      val release = api.enqueueHeld(events)
+      chat.on(intent)
+      awaitGenerating(true)
+      release.complete(Unit)
+      awaitGenerating(false)
     }
 
+    suspend fun awaitDraft(expected: String) =
+      assertBecomes("Draft", expected, GENERATED_DRAFT_TIMEOUT) { draft }
+
+    suspend fun awaitUnsent(expected: String) =
+      assertBecomes("Unsent draft", expected, GENERATED_DRAFT_TIMEOUT) { drafts.unsent.first()[id] }
+
     suspend fun assertSavedDraftBecomes(expected: String) {
-      withContext(Dispatchers.Main) { Snapshot.sendApplyNotifications() }
-      val flow = saved.getStateFlow<String?>(savedDraftKey(id), null)
-      val reached = withContext(Dispatchers.Default) {
-        withTimeoutOrNull(SAVED_DRAFT_TIMEOUT) { flow.first { it == expected } }
+      Snapshot.sendApplyNotifications()
+      assertBecomes("Saved draft", expected, SAVED_DRAFT_TIMEOUT) { saved.get<String>(savedDraftKey(id)) }
+    }
+
+    private suspend fun assertBecomes(
+      name: String,
+      expected: String,
+      timeout: Duration,
+      read: suspend () -> String?,
+    ) {
+      var last: String? = null
+      withTimeoutOrNull(timeout) {
+        last = read()
+        while (last != expected) {
+          yield()
+          last = read()
+        }
       }
-      if (reached == null) {
-        fail(
-          "Saved draft did not become <$expected> within $SAVED_DRAFT_TIMEOUT; " +
-            "last saved value was <${flow.value}>",
-        )
-      }
+      assertEquals(expected, last, "$name after waiting up to $timeout")
     }
 
     suspend fun stored(chatId: Uuid = id, until: (List<ChatMessage>) -> Boolean = { true }): List<ChatMessage> =
@@ -139,7 +149,7 @@ class ComposerImprovementTest {
     val api = ScriptedModelApi()
     LiveLibrary.use(keychain = keychain, extraModule = module { single<ModelApi> { api } }) { library ->
       runTest {
-        block(library, api)
+        withContext(Dispatchers.Main) { block(library, api) }
       }
     }
   }
@@ -153,7 +163,7 @@ class ComposerImprovementTest {
     val saved = SavedStateHandle()
     val chat = library.koin.get<ChatViewModel> { parametersOf(saved) }
     backgroundScope.launch(Dispatchers.Main) { chat.ui.collect {} }
-    withContext(Dispatchers.Main) { chat.show(id) }
+    chat.show(id)
     val opened = Opened(chat, id, saved, library)
     opened.awaitUi { it.state.page?.chat?.id == id }
     return opened
@@ -165,13 +175,13 @@ class ComposerImprovementTest {
     opened.type("helo i ran fast")
     api.enqueueReply("Hello, I ran quickly.")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
 
     opened.awaitUi { it.work.improved }
     assertEquals("Hello, I ran quickly.", opened.draft)
     opened.assertSavedDraftBecomes("Hello, I ran quickly.")
 
-    opened.act(MessageIntent.UndoImproveWriting)
+    opened.chat.on(MessageIntent.UndoImproveWriting)
 
     opened.awaitUi { !it.work.improved }
     assertEquals("helo i ran fast", opened.draft)
@@ -184,7 +194,7 @@ class ComposerImprovementTest {
     opened.type("helo i ran fast")
     api.enqueueReply("Hello, I ran quickly.")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     opened.awaitUi { it.work.improved }
 
     opened.type("Hello, I ran quickly!")
@@ -197,46 +207,36 @@ class ComposerImprovementTest {
   fun sendEndsImproveWritingUndo() = withApi { library, api ->
     val opened = openChat(library)
     opened.type("helo i ran fast")
-    api.enqueueReply("Hello, I ran quickly.")
+    opened.generateUntilPageShowsItEnded(MessageIntent.ImproveWriting, api, reply("Hello, I ran quickly."))
+    opened.awaitUi { it.work.improved }
     api.enqueueReply("Nice pace!")
 
-    opened.act(MessageIntent.ImproveWriting)
-    opened.awaitUi { it.work.improved }
-    opened.awaitChatReleased()
-    opened.awaitUi { it.state.page?.generating == false }
-
-    opened.act(ChatIntent.Send)
+    opened.chat.on(ChatIntent.Send)
 
     opened.awaitUi { !it.work.improved }
     assertEquals("", opened.draft)
     opened.stored { it.size >= 3 }
-    opened.awaitUi { it.state.page?.generating == false }
+    opened.awaitGenerating(false)
   }
 
   @Test
   fun recallEndsImproveWritingUndoAndImproveWritingUndoClearsRecallBox() = withApi { library, api ->
     val opened = openChat(library)
-    api.enqueueReply("First reply.")
     opened.type("First message")
-    opened.act(ChatIntent.Send)
+    opened.generateUntilPageShowsItEnded(ChatIntent.Send, api, reply("First reply."))
     val userMessage = opened.stored { it.size >= 3 }.first { it.role == MessageRole.User }
-    opened.awaitChatReleased()
-    opened.awaitUi { ui ->
-      ui.state.page?.let { !it.generating && it.messages.last().text == "First reply." } == true
-    }
+    opened.awaitUi { it.state.page?.messages?.last()?.text == "First reply." }
 
     opened.type("helo i ran fast")
-    api.enqueueReply("Hello, I ran quickly.")
-    opened.act(MessageIntent.ImproveWriting)
+    opened.generateUntilPageShowsItEnded(MessageIntent.ImproveWriting, api, reply("Hello, I ran quickly."))
     opened.awaitUi { it.work.improved }
-    opened.awaitChatReleased()
 
-    opened.act(MessageIntent.Recall(userMessage.id))
+    opened.chat.on(MessageIntent.Recall(userMessage.id))
     opened.awaitUi { !it.work.improved && it.work.recalled != null && it.state.page?.generating == false }
     assertEquals("First message", opened.draft)
 
     api.enqueueReply("First message, polished.")
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     opened.awaitUi { it.work.improved && it.work.recalled == null }
     assertEquals("First message, polished.", opened.draft)
   }
@@ -249,13 +249,13 @@ class ComposerImprovementTest {
     opened.type("helo i ran fast")
     api.enqueueReply("Hello, I ran quickly.")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     opened.awaitUi { it.work.improved }
 
-    opened.show(second)
+    opened.chat.show(second)
     opened.awaitUi { it.state.page?.chat?.id == second && !it.work.improved }
 
-    opened.show(first)
+    opened.chat.show(first)
     opened.awaitUi { it.state.page?.chat?.id == first }
     assertFalse(opened.chat.ui.value.work.improved)
     assertEquals("Hello, I ran quickly.", opened.draft)
@@ -279,17 +279,17 @@ class ComposerImprovementTest {
       }
     }
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     started.await()
 
-    opened.show(second)
+    opened.chat.show(second)
     opened.awaitUi { it.state.page?.chat?.id == second }
 
     finish.complete(Unit)
-    opened.improver.improvements.first { first !in it }
+    opened.awaitUnsent("Hello, I ran quickly.")
     assertFalse(opened.chat.ui.value.work.improved)
 
-    opened.show(first)
+    opened.chat.show(first)
     opened.awaitUi { it.state.page?.chat?.id == first && it.work.improved }
     assertEquals("Hello, I ran quickly.", opened.draft)
   }
@@ -311,17 +311,18 @@ class ComposerImprovementTest {
       }
     }
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     started.await()
+    opened.awaitDraft("Partial")
 
-    opened.show(second)
+    opened.chat.show(second)
     opened.awaitUi { it.state.page?.chat?.id == second }
 
     fail.complete(Unit)
-    opened.improver.improvements.first { first !in it }
+    opened.awaitDraft("keep this draft")
     assertNull(opened.chat.ui.value.note)
 
-    opened.show(first)
+    opened.chat.show(first)
     val note = assertIs<ChatNote.ImproveWritingFailed>(
       opened.awaitUi { it.state.page?.chat?.id == first && it.note is ChatNote.ImproveWritingFailed }.note,
     )
@@ -333,28 +334,26 @@ class ComposerImprovementTest {
   fun stopDuringStreamingRestoresDraftAndKeepsDraftSavedWhileRunning() = withApi { library, api ->
     val opened = openChat(library)
     opened.type("my original draft")
-    val release = CompletableDeferred<Unit>()
     api.enqueue { _, _ ->
       flow {
         emit(ModelEvent.TextDelta("Partial improved "))
-        release.await()
+        awaitCancellation()
       }
     }
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     opened.improver.improvements.first {
       (it[opened.id] as? LiveWritingImprovement.Writing)?.arrived == "Partial improved "
     }
-    opened.awaitUi { it.state.page?.generating == true }
-    while (opened.draft.let { it.isEmpty() || it == "my original draft" }) yield()
-    assertEquals("Partial improved ", opened.draft)
+    opened.awaitGenerating(true)
+    opened.awaitDraft("Partial improved ")
     assertEquals("my original draft", opened.drafts.unsent.first()[opened.id])
     assertEquals("my original draft", opened.saved.get<String>(savedDraftKey(opened.id)))
 
-    opened.act(ChatIntent.Stop)
-    release.complete(Unit)
+    opened.chat.on(ChatIntent.Stop)
 
-    opened.improver.improvements.first { opened.id !in it }
+    opened.awaitDraft("my original draft")
+    opened.awaitGenerating(false)
     assertEquals("my original draft", opened.draft)
     assertFalse(opened.chat.ui.value.work.improved)
     assertNull(opened.chat.ui.value.note)
@@ -364,21 +363,19 @@ class ComposerImprovementTest {
   fun aFailureRestoresTheDraftShowsANoteWithLogAndRetryImprovesIt() = withApi { library, api ->
     val opened = openChat(library)
     opened.type("fix this draft")
-    api.enqueueFailure(ModelApiError.HostError(500, """{"error":{"message":"Host overloaded"}}"""))
+    val overloaded = ModelApiError.HostError(500, """{"error":{"message":"Host overloaded"}}""")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.generateUntilPageShowsItEnded(MessageIntent.ImproveWriting, api, listOf(ModelEvent.Failed(overloaded)))
 
     val note = assertIs<ChatNote.ImproveWritingFailed>(
       opened.awaitUi { it.note is ChatNote.ImproveWritingFailed }.note,
     )
-    opened.awaitChatReleased()
-    opened.awaitUi { it.state.page?.generating == false }
     assertNotNull(note.logId)
     assertEquals("fix this draft", opened.draft)
     assertFalse(opened.chat.ui.value.work.improved)
 
     api.enqueueReply("Fix this draft.")
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
 
     opened.awaitUi { it.work.improved }
     assertNull(opened.chat.ui.value.note)
@@ -389,35 +386,33 @@ class ComposerImprovementTest {
   fun emptyDraftRunningGenerationAndNoConnectionBehaveAsSpecSays() = withApi { library, api ->
     val opened = openChat(library)
     opened.type("   ")
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     assertTrue(opened.improver.improvements.first().isEmpty())
 
-    val releaseReply = CompletableDeferred<Unit>()
     val replyStarted = CompletableDeferred<Unit>()
     api.enqueue { _, _ ->
       flow {
         emit(ModelEvent.TextDelta("Thinking..."))
         replyStarted.complete(Unit)
-        releaseReply.await()
+        awaitCancellation()
       }
     }
     val replies = library.koin.get<ReplyWriter>()
     assertIs<ReplyStartResult.Started>(replies.send(opened.id, "Hello"))
     replyStarted.await()
     replies.replies.first { it[opened.id] is LiveReply.Writing }
-    opened.awaitUi { it.state.page?.generating == true }
+    opened.awaitGenerating(true)
     opened.type("draft while reply runs")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
     assertTrue(opened.improver.improvements.first().isEmpty())
 
     replies.stop(opened.id)
-    releaseReply.complete(Unit)
-    opened.awaitUi { it.state.page?.generating == false }
+    opened.awaitGenerating(false)
 
     val disconnected = openChat(library, connected = false)
     disconnected.type("draft without connection")
-    disconnected.act(MessageIntent.ImproveWriting)
+    disconnected.chat.on(MessageIntent.ImproveWriting)
     disconnected.awaitUi { it.note is ChatNote.ImproveWritingNoConnection }
     assertEquals("draft without connection", disconnected.draft)
   }
@@ -434,11 +429,11 @@ class ComposerImprovementTest {
     opened.type("helo i ran fast")
     api.enqueueReply("Hello, I ran quickly.")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
 
     opened.awaitUi { it.ask is ChatAsk.Unlock }
-    opened.act(ChatIntent.Passphrase(PassphraseIntent.Type(SecretText(PASSPHRASE))))
-    opened.act(ChatIntent.Passphrase(PassphraseIntent.Submit))
+    opened.chat.on(ChatIntent.Passphrase(PassphraseIntent.Type(SecretText(PASSPHRASE))))
+    opened.chat.on(ChatIntent.Passphrase(PassphraseIntent.Submit))
 
     opened.awaitUi { it.ask == null && it.work.improved }
     assertEquals("Hello, I ran quickly.", opened.draft)
@@ -455,7 +450,7 @@ class ComposerImprovementTest {
     val opened = openChat(library, chatId = chatId)
     opened.type("helo i ran fast")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
 
     val note = assertIs<ChatNote.ImproveWritingKeysMissing>(
       opened.awaitUi { it.note is ChatNote.ImproveWritingKeysMissing }.note,
@@ -475,7 +470,7 @@ class ComposerImprovementTest {
     val opened = openChat(library, chatId = chatId)
     opened.type("helo i ran fast")
 
-    opened.act(MessageIntent.ImproveWriting)
+    opened.chat.on(MessageIntent.ImproveWriting)
 
     val note = assertIs<ChatNote.ImproveWritingKeysUnreadable>(
       opened.awaitUi { it.note is ChatNote.ImproveWritingKeysUnreadable }.note,

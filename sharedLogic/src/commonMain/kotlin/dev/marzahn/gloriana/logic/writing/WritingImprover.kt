@@ -9,7 +9,6 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.generation.ChatTaskLauncher
 import dev.marzahn.gloriana.logic.generation.ClaimedStart
 import dev.marzahn.gloriana.logic.generation.LiveReplies
-import dev.marzahn.gloriana.logic.generation.withWriting
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.NonCancellable
@@ -37,9 +36,7 @@ class WritingImprover internal constructor(
   private val settled = live.settledByChat.register<LiveWritingImprovement>()
 
   val improvements: Flow<Map<Uuid, LiveWritingImprovement>> =
-    settled.flow.withWriting(live.running) { running ->
-      running.filterIsInstance<RunningWritingImprovement>().map { it.writing }
-    }
+    live.withWriting(settled.flow) { (it as? RunningWritingImprovement)?.writing }
 
   suspend fun improve(chatId: Uuid, draft: String): WritingStartResult {
     if (draft.isBlank()) return WritingStartResult.NothingToImprove
