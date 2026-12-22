@@ -26,6 +26,7 @@ private const val KEY = "kept"
 private class Holder(val saved: SavedStateHandle) : ViewModel()
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SaveableViewModelStoreOwnerTest {
   private fun keptAcrossProcessDeath(owner: @Composable () -> ViewModelStoreOwner): String? {
     var restored: String? = null
@@ -60,7 +61,6 @@ class SaveableViewModelStoreOwnerTest {
     assertEquals("yes", keptAcrossProcessDeath { rememberSaveableViewModelStoreOwner() })
   }
 
-  @HeavyUi
   @Test
   fun theRegistryHostIsDestroyedWhenItLeavesTheComposition() = runComposeUiTest {
     var shown by mutableStateOf(true)

@@ -10,7 +10,13 @@ val sharedPlugins = configurations.create("sharedPlugins") {
   isCanBeResolved = true
 }
 
+val tierFixtures = sourceSets.create("tierFixtures")
+
 dependencies {
+  tierFixtures.implementationConfigurationName(platform(conventions.junit.bom))
+  tierFixtures.implementationConfigurationName(kotlin("test-junit5"))
+  tierFixtures.implementationConfigurationName(conventions.compose.ui.test)
+
   implementation(pluginArtifact(conventions.plugins.kotlin.multiplatform))
   implementation(pluginArtifact(conventions.plugins.kotlin.compose))
   implementation(pluginArtifact(conventions.plugins.kotlin.allopen))
@@ -21,6 +27,7 @@ dependencies {
   implementation(pluginArtifact(libs.plugins.kotlinx.benchmark))
   implementation(pluginArtifact(libs.plugins.ksp))
   implementation(pluginArtifact(libs.plugins.room))
+  implementation(libs.asm.tree)
 
   testImplementation(gradleTestKit())
   testImplementation(conventions.shared.plugins)
@@ -28,6 +35,7 @@ dependencies {
   testImplementation(conventions.kotlin.test)
   testImplementation(platform(conventions.junit.bom))
   testRuntimeOnly(conventions.junit.platform.launcher)
+  testRuntimeOnly(tierFixtures.output)
 }
 
 val heavyTestsSource = layout.projectDirectory.file("../logicTesting/src/main/kotlin/dev/marzahn/gloriana/logic/testing/HeavyTests.kt").asFile

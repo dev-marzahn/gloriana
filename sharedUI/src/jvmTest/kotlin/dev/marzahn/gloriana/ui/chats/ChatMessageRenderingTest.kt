@@ -410,6 +410,7 @@ class ChatMessageRenderingTest {
     onNodeWithText(errorLine, useUnmergedTree = true).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `entering select mode deactivates a live web-tier message and tapping it toggles selection`() = runComposeUiTest {
     val firstId = Uuid.random()
@@ -471,6 +472,7 @@ class ChatMessageRenderingTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `chat messages draw native and real web-tier messages with no debug tier label`() = runComposeUiTest {
     val nativeId = Uuid.random()

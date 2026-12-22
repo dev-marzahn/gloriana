@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
@@ -26,6 +27,7 @@ private const val SCRIPTED_MARKUP =
   "<style>.a{display:grid;}</style><div class=\"a\">Bells</div><script>document.title='1';</script>"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class RunScriptsMenuTest {
   private val asksFirst =
     JavaScriptPolicy(JavaScriptLevel.ChatAfterFirstScript, chatScriptsAllowed = false, gateAllowed = true)
