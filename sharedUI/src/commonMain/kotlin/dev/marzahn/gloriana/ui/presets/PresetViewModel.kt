@@ -25,8 +25,8 @@ import dev.marzahn.gloriana.logic.presets.withGroupRenamed
 import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
 import dev.marzahn.gloriana.logic.tags.TagRepository
-import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.logic.tags.tagsWithCounts
+import dev.marzahn.gloriana.ui.components.KnownTags
+import dev.marzahn.gloriana.ui.components.knownTagsIn
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
@@ -222,9 +222,7 @@ class PresetViewModel(
 
   val folders = ItemFolderMover(LibraryItemKind.Preset, folderRepository, messages, viewModelScope)
 
-  val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .fallingBackTo(emptyList())
-    .stateIn(viewModelScope, WhileCollected, emptyList())
+  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderId: StateFlow<Uuid?> = route
