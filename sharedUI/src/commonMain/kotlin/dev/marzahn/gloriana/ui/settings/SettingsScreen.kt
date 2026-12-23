@@ -185,6 +185,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     )
   }
   SettingsSheets(state, rows.pageInDetail, viewModel::on)
+  error("Planted crash")
 }
 
 @Composable
