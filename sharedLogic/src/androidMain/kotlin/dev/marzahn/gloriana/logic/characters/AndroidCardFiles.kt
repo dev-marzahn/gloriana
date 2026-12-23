@@ -43,7 +43,7 @@ class AndroidPickedFile(private val resolver: ContentResolver, private val uri: 
     val statSize = descriptor.statSize
     val seekable = statSize >= 0 && isSeekable(descriptor)
     return if (!seekable) {
-      runCatching { descriptor.close() }
+      fallingBackTo(Unit, descriptor::close)
       OpenedSeekableFile.Unsupported
     } else {
       val stream = FileInputStream(descriptor.fileDescriptor)
@@ -66,8 +66,8 @@ class AndroidPickedFile(private val resolver: ContentResolver, private val uri: 
 }
 
 private fun closeQuietly(stream: FileInputStream, descriptor: ParcelFileDescriptor) {
-  runCatching { stream.close() }
-  runCatching { descriptor.close() }
+  fallingBackTo(Unit, stream::close)
+  fallingBackTo(Unit, descriptor::close)
 }
 
 class AndroidExportDestination(private val resolver: ContentResolver, private val uri: Uri) : ExportDestination {

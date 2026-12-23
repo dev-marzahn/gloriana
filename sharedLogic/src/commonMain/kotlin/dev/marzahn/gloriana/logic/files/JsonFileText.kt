@@ -24,7 +24,11 @@ fun readWithin(limit: Long, read: (into: ByteArray, offset: Int, length: Int) ->
     chunks += buffer.copyOf(count)
   }
   val bytes = ByteArray(total.toInt())
-  chunks.fold(0) { offset, chunk -> chunk.copyInto(bytes, offset).let { offset + chunk.size } }
+  var offset = 0
+  for (chunk in chunks) {
+    chunk.copyInto(bytes, offset)
+    offset += chunk.size
+  }
   return LimitedRead.Read(bytes)
 }
 

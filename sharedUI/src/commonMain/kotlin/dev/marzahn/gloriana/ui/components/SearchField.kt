@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
@@ -59,6 +60,7 @@ fun SearchField(
   enabled: Boolean = true,
   onSearch: (() -> Unit)? = null,
   onEscapeWhenEmpty: (() -> Boolean)? = null,
+  answer: PageAnswer = PageAnswer.Later(),
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
@@ -77,30 +79,34 @@ fun SearchField(
   }
   val outlineColor = if (focused && enabled) colors.accent else colors.borderStrong.disabledUnless(enabled)
   val outline by animateLookColor(outlineColor)
+  val text = rememberFieldText(query, onQueryChange, answer)
   BasicTextField(
-    value = query,
-    onValueChange = onQueryChange,
+    state = text.state,
     modifier = modifier
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(SEARCH_FIELD_TEST_TAG)
-      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus),
+      .searchKeys(text, enabled, submitSearch, onEscapeWhenEmpty, clearFocus)
+      .reportingUndo(text, editable = enabled)
+      .noticingFocus(text),
     enabled = enabled,
-    singleLine = true,
+    inputTransformation = text.reportsTyping,
+    lineLimits = TextFieldLineLimits.SingleLine,
     textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),
     cursorBrush = SolidColor(colors.accent),
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
+    onKeyboardAction = { submitSearch() },
     interactionSource = interactionSource,
-    decorationBox = { field ->
-      SearchFieldFrame(query, placeholder, density, enabled, outline, onQueryChange, field)
+    decorator = { field ->
+      SearchFieldFrame(query, placeholder, density, enabled, outline, text::clear, field)
     },
   )
 }
 
+private fun FieldText.clear() = enter(TextFieldValue())
+
 private fun Modifier.searchKeys(
-  query: String,
+  text: FieldText,
   enabled: Boolean,
-  onQueryChange: (String) -> Unit,
   onSearch: () -> Unit,
   onEscapeWhenEmpty: (() -> Boolean)?,
   onClearFocus: () -> Unit,
@@ -109,7 +115,7 @@ private fun Modifier.searchKeys(
   when (event.key) {
     Key.Escape -> {
       when {
-        query.isNotEmpty() -> onQueryChange("")
+        text.shown.text.isNotEmpty() -> text.clear()
         onEscapeWhenEmpty?.invoke() == true -> Unit
         else -> onClearFocus()
       }
@@ -127,7 +133,7 @@ private fun SearchFieldFrame(
   density: ListDensity,
   enabled: Boolean,
   outline: Color,
-  onQueryChange: (String) -> Unit,
+  onClear: () -> Unit,
   field: @Composable () -> Unit,
 ) {
   val colors = GlorianaTheme.colors
@@ -151,7 +157,7 @@ private fun SearchFieldFrame(
       field()
     }
     if (enabled && query.isNotEmpty()) {
-      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), { onQueryChange("") })
+      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), onClear)
     }
   }
 }

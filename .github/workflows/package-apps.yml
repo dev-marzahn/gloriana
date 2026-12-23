@@ -78,7 +78,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Prepare Android signing
         if: inputs.release_build
-        uses: dev-marzahn/conventions/.github/android-signing@102.0.0
+        uses: dev-marzahn/conventions/.github/android-signing@104.0.0
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

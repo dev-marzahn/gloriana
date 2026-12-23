@@ -7,17 +7,17 @@ import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.snack_export_failed
+import dev.marzahn.gloriana.ui.testing.textsQueuedOnceDone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.uuid.Uuid
-
-private const val QUIET_MILLIS = 200L
 
 private object NowhereDestination : ExportDestination {
   override fun write(content: (ByteSink) -> Unit): ExportWrite = error("Never written in these tests")
@@ -25,29 +25,31 @@ private object NowhereDestination : ExportDestination {
 
 class ExportRunsTest {
   private val messages = AppMessages()
-  private val runs = ExportRuns(ApplicationScope(Dispatchers.Unconfined) { throw it }, messages) { _, _ -> }
+  private val scope = ApplicationScope(Dispatchers.Unconfined) { throw it }
+  private val runs = ExportRuns(scope, messages) { _, _ -> }
   private val id = Uuid.random()
   private val failed = ExportOutcome.NotSaved(ExportProblem(ExportFailure.CantWrite, incompleteFileLeft = false))
 
-  private fun nextMessage() = runBlocking { withTimeoutOrNull(QUIET_MILLIS) { messages.messages.first() } }
-
   @Test
-  fun aFailureWhileThePageIsShownLeavesTheNoteAndNoSnackbar() {
+  fun aFailureWhileThePageIsShownLeavesTheNoteAndNoSnackbar(): Unit = runBlocking {
     runs.pageShown(id)
 
     runs.start(id, SaveTarget(NowhereDestination, "a.json")) { failed }
 
-    assertIs<ExportState.NotSaved>(runBlocking { runs.state(id).first() })
-    assertNull(nextMessage())
+    assertEquals(emptyList(), messages.textsQueuedOnceDone(scope))
+    assertIs<ExportState.NotSaved>(runs.state(id).first())
   }
 
   @Test
-  fun aFailureAfterThePageIsHiddenPostsASnackbar() {
+  fun aFailureAfterThePageIsHiddenPostsASnackbar(): Unit = runBlocking {
     runs.pageShown(id)
     runs.pageHidden(id)
 
     runs.start(id, SaveTarget(NowhereDestination, "a.json")) { failed }
 
-    assertNotNull(nextMessage())
+    assertEquals(
+      listOf(getString(Res.string.snack_export_failed, "a.json")),
+      messages.textsQueuedOnceDone(scope),
+    )
   }
 }

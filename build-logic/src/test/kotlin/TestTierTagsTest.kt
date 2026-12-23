@@ -28,11 +28,13 @@ class TestTierTagsTest {
   }
 
   @Test
-  fun jcefLiveTagMatchesTheTagTheBuildRunsApart() {
+  fun isolatedTestsCarryTheTagsTheBuildRunsApart() {
     assertEquals(
-      JcefLiveTests.TAG,
-      readTagConstant("JCEF_LIVE_TAG"),
-      "Expected HeavyTests.kt's JCEF_LIVE_TAG to be ${JcefLiveTests.TAG}",
+      IsolatedTests.entries.associateWith { it.tag },
+      mapOf(
+        IsolatedTests.JcefLive to readTagConstant("JCEF_LIVE_TAG"),
+        IsolatedTests.DesktopWindow to readTagConstant("DESKTOP_WINDOW_TAG"),
+      ),
     )
   }
 

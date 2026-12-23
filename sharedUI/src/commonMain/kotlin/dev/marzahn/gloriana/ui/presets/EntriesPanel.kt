@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -286,7 +285,6 @@ private fun AnimatedRow(hidden: Boolean, content: @Composable () -> Unit) {
   ) { content() }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: PanelState, actions: EntriesActions) {
   val drag = state.drag

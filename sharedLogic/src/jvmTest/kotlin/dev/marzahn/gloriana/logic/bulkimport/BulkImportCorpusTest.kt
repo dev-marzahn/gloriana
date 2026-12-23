@@ -143,7 +143,7 @@ class BulkImportCorpusTest {
         assertEquals(BulkFileFailure.CantBeOpened, failure.reason)
       }
     } finally {
-      runCatching { Files.setPosixFilePermissions(locked, readablePerms) }
+      Files.setPosixFilePermissions(locked, readablePerms)
     }
   }
 
@@ -215,6 +215,14 @@ class BulkImportCorpusTest {
       assertEquals(
         ImportOutcome.Failed(BulkImportProblem.Damaged),
         harness.importer.import(BulkImportSource.Zip(damagedZip), alwaysAnswer(AlreadyInLibraryChoice.Copy)),
+      )
+
+      assertEquals(
+        ImportOutcome.Failed(BulkImportProblem.CantBeOpened),
+        harness.importer.import(
+          BulkImportSource.Zip(FailingToReadFile("unplugged.zip")),
+          alwaysAnswer(AlreadyInLibraryChoice.Copy),
+        ),
       )
 
       val traversalZip = InMemoryPickedFile(

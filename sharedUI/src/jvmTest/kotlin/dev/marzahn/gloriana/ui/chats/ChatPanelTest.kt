@@ -61,6 +61,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
+import dev.marzahn.gloriana.logic.testing.DESKTOP_WINDOW_TAG
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
@@ -103,6 +104,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.junit.jupiter.api.Tag
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -293,6 +295,7 @@ class ChatPanelTest {
   }
 
   @Test
+  @Tag(DESKTOP_WINDOW_TAG)
   fun `Escape in a desktop window leaves the standing panel open`() {
     val toggles = Toggles()
     var escapeReachedRoot = false
@@ -315,6 +318,7 @@ class ChatPanelTest {
       fun uiState() = onUiThread { escapeReachedRoot to toggles.calls.toList() }
 
       awaitUntil("the standing panel shows") { shows(thisChat) }
+      focus(text(Res.string.context_logs))
 
       pressKey(KeyEvent.VK_ESCAPE)
       awaitUntil("Escape was processed") {

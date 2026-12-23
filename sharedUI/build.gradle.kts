@@ -26,7 +26,7 @@ kotlin {
     commonMain.dependencies {
       api(projects.sharedLogic)
       implementation(conventions.kotlinx.coroutines.core)
-      implementation(conventions.kotlinx.serialization.core)
+      implementation(conventions.kotlinx.serialization.json)
       implementation(conventions.compose.runtime)
       implementation(conventions.compose.foundation)
       implementation(conventions.compose.ui)
@@ -48,16 +48,13 @@ kotlin {
       implementation(conventions.androidx.activity.compose)
       implementation(libs.androidx.webkit)
     }
-    jvmMain.dependencies {
-      implementation(conventions.kotlinx.serialization.json)
-    }
     jvmTest.dependencies {
       implementation(projects.logicTesting)
       implementation(libs.kotest.property)
       implementation(conventions.kotlinx.coroutines.test)
-      implementation(compose.desktop.currentOs)
       implementation(conventions.compose.ui.test)
       implementation(conventions.kotlinx.coroutines.swing)
+      implementation(conventions.junit.platform.launcher)
     }
     getByName("androidDeviceTest").dependencies {
       implementation(conventions.kotlin.test)
@@ -65,7 +62,6 @@ kotlin {
       implementation(conventions.androidx.test.ext.junit)
       implementation(libs.androidx.test.espresso.core)
       implementation(conventions.compose.ui.test.junit4)
-      implementation(conventions.kotlinx.serialization.json)
     }
   }
 }

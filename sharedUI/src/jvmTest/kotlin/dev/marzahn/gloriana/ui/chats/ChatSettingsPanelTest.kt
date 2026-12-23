@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -38,6 +36,7 @@ import dev.marzahn.gloriana.ui.testing.assertInside
 import dev.marzahn.gloriana.ui.testing.assertSideBySide
 import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -324,13 +323,6 @@ class ChatSettingsPanelTest {
       "the change line sits below the Regex sets row",
     )
     onNodeWithText("Messages already written", substring = true).assertDoesNotExist()
-  }
-
-  private fun ComposeUiTest.textLayoutOf(text: String): TextLayoutResult {
-    val layouts = mutableListOf<TextLayoutResult>()
-    onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
-      .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    return layouts.single()
   }
 
   @Test

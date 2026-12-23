@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,13 +22,13 @@ import androidx.compose.ui.text.input.ImeAction
 
 internal class FormKeyboard(
   val options: KeyboardOptions,
-  val actions: KeyboardActions,
+  val onAction: KeyboardActionHandler,
   val modifier: Modifier,
 )
 
 private class ResolvedKeyboard(
   val options: KeyboardOptions,
-  val actions: KeyboardActions,
+  val action: (() -> Unit)?,
   val onEnter: (() -> Unit)?,
 )
 
@@ -65,7 +66,8 @@ internal fun rememberFieldKeyboardBinding(
     .claimFocusPress(LocalFocusPresses.current)
     .focusRequester(focusRequester)
     .fieldKeys(focused, resolved.onEnter) { onFieldEscape(clearFocus) }
-  return FormKeyboard(resolved.options, resolved.actions, modifier)
+  val onAction = KeyboardActionHandler { performDefault -> (resolved.action ?: performDefault)() }
+  return FormKeyboard(resolved.options, onAction, modifier)
 }
 
 private fun formKeyboardActionScope(
@@ -93,12 +95,13 @@ private fun resolveKeyboard(
   onNext: () -> Unit,
   onClose: () -> Unit,
 ): ResolvedKeyboard {
-  if (!singleLine || !editable) return ResolvedKeyboard(options, actions, null)
+  if (!singleLine || !editable) {
+    return ResolvedKeyboard(options, actionFor(options.imeAction, actions, actionScope), onEnter = null)
+  }
   val imeAction = resolvedImeAction(options.imeAction, hasNext)
   val resolvedOptions = if (imeAction == options.imeAction) options else options.copy(imeAction = imeAction)
-  val resolvedActions = actionsFor(imeAction, actions, onNext, onClose)
-  val onEnter = enterActionFor(imeAction, resolvedActions, actionScope)
-  return ResolvedKeyboard(resolvedOptions, resolvedActions, onEnter)
+  val action = actionFor(imeAction, actionsFor(imeAction, actions, onNext, onClose), actionScope)
+  return ResolvedKeyboard(resolvedOptions, action, onEnter = action)
 }
 
 private fun resolvedImeAction(explicit: ImeAction, hasNext: Boolean): ImeAction = when {
@@ -119,7 +122,7 @@ private fun actionsFor(
   else -> actions
 }
 
-private fun enterActionFor(
+private fun actionFor(
   imeAction: ImeAction,
   actions: KeyboardActions,
   scope: KeyboardActionScope,
@@ -130,6 +133,7 @@ private fun enterActionFor(
     ImeAction.Search -> actions.onSearch
     ImeAction.Go -> actions.onGo
     ImeAction.Send -> actions.onSend
+    ImeAction.Previous -> actions.onPrevious
     else -> null
   }
   return configured?.let { action -> { action(scope) } }

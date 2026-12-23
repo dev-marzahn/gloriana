@@ -47,7 +47,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -62,6 +61,8 @@ import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.commandKey
+import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -125,7 +126,7 @@ class LongTextFieldTest {
     waitUntil { onAllNodes(FocusedField).fetchSemanticsNodes().isNotEmpty() }
 
   private fun ComposeUiTest.select(range: TextRange) {
-    field().performSemanticsAction(SemanticsActions.SetSelection) { it(range.start, range.end, false) }
+    field().performSemanticsAction(SemanticsActions.SetSelection) { val _ = it(range.start, range.end, false) }
   }
 
   private fun ComposeUiTest.px(dp: Dp): Float = with(density) { dp.toPx() }
@@ -136,9 +137,7 @@ class LongTextFieldTest {
   private fun ComposeUiTest.caretBottomInRoot(): Float {
     val node = onNode(FocusedField).fetchSemanticsNode()
     val caret = node.config[SemanticsProperties.TextSelectionRange].end
-    val layouts = mutableListOf<TextLayoutResult>()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    val layout = layouts.single()
+    val layout = node.textLayout()
     val evenPadding = (node.size.height - layout.size.height) / 2f
     return node.positionInRoot.y + evenPadding + layout.getCursorRect(caret).bottom
   }
@@ -147,7 +146,7 @@ class LongTextFieldTest {
     onNodeWithTag(MACRO_ROW_TAG).unclippedBounds().top - px(BarLine) - px(CaretClearance)
 
   private fun ComposeUiTest.pressShortcut() = field().performKeyInput {
-    withKeysDown(listOf(if (commandKeyIsMeta) Key.MetaLeft else Key.CtrlLeft, Key.ShiftLeft)) { pressKey(Key.J) }
+    withKeysDown(listOf(commandKey, Key.ShiftLeft)) { pressKey(Key.J) }
   }
 
   private fun ComposeUiTest.openAllMacrosByShortcut(selected: TextRange = TextRange(0)) {
@@ -173,7 +172,7 @@ class LongTextFieldTest {
     page(WRITTEN)
 
     field().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(WRITTEN)))
-    field().performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Rewritten.")) }
+    field().performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString("Rewritten.")) }
     assertEquals("Rewritten.", text)
   }
 
@@ -497,7 +496,7 @@ class LongTextFieldTest {
     page(" \n ")
 
     onNode(hasContentDescription("Preview $LABEL")).assertIsNotEnabled()
-    field().performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(WRITTEN)) }
+    field().performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString(WRITTEN)) }
     onNode(hasContentDescription("Preview $LABEL")).assertIsEnabled()
   }
 

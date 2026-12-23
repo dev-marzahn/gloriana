@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.files.ZipEntryInfo
 import dev.marzahn.gloriana.logic.files.ZipEntryPolicy
 import dev.marzahn.gloriana.logic.files.ZipEntryVerdict
 import dev.marzahn.gloriana.logic.files.ZipLimits
+import dev.marzahn.gloriana.logic.files.deleteQuietly
 import dev.marzahn.gloriana.logic.files.utf8Text
 import org.koin.core.module.Module
 import org.koin.dsl.bind
@@ -85,7 +86,7 @@ internal class JvmRegexZipReader : RegexZipReader {
       }
       RegexZipReadResult.Failed(reason)
     } finally {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
+      tempFile?.let(::deleteQuietly)
     }
   }
 

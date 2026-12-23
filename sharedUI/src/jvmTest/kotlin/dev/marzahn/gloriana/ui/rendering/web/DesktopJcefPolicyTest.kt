@@ -2,12 +2,13 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
-import dev.marzahn.gloriana.ui.testing.awaitThreadState
+import dev.marzahn.gloriana.ui.testing.awaitStateOrEnd
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.cef.CefApp
 import org.cef.CefSettings
+import org.junit.jupiter.api.Timeout
 import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
@@ -375,6 +376,7 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
   fun awaitInitializedBlocksUntilInitializationCallbackFires() {
     val listenerRegistered = CountDownLatch(1)
     val releaseInit = CountDownLatch(1)
@@ -396,7 +398,7 @@ class DesktopJcefPolicyTest {
       returned.set(true)
     }
     assertTrue(listenerRegistered.await(5, TimeUnit.SECONDS))
-    assertEquals(Thread.State.TIMED_WAITING, awaitThreadState(worker, Thread.State.TIMED_WAITING))
+    assertEquals(Thread.State.TIMED_WAITING, awaitStateOrEnd(worker, Thread.State.TIMED_WAITING))
     assertFalse(returned.get())
     releaseInit.countDown()
     worker.join(5_000L)

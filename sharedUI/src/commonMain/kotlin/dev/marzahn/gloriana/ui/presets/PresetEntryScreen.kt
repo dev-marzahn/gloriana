@@ -143,7 +143,7 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = entry?.let(fields::anyBad) == true,
-    onBackCompleted = { checkFields() },
+    onBackCompleted = { val _ = checkFields() },
   )
   val back = PageBack(page?.displayName().orEmpty(), leave, BackButtonShown.OnEveryWidth)
   if (page == null || entry == null) {

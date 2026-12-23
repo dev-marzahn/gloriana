@@ -16,8 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -84,7 +84,7 @@ fun LetterPicture(gradient: AvatarGradient, name: String, modifier: Modifier = M
   val brush = gradient.brushFromTopStart(LocalLayoutDirection.current)
   BoxWithConstraints(modifier.background(brush)) {
     val side = maxWidth * LETTER_SHARE
-    val initial = avatarInitial(name, Locale.current)
+    val initial = avatarInitial(name, LocalLocale.current)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       if (initial == null) {
         Icon(painterResource(Res.drawable.ic_person), null, tint = GlorianaTheme.colors.onAvatar)

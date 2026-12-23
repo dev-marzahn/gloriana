@@ -191,8 +191,7 @@ private fun PronounField(
   val spoken = stringResource(form.copy.spoken, owner.macroName(form).replace('_', ' '))
   val empty = stringResource(Res.string.pronoun_empty)
   GlorianaTextField(
-    value,
-    { onForm(form, it) },
+    rememberFieldText(value, { onForm(form, it) }),
     modifier = modifier.fillMaxWidth().semantics {
       contentDescription = spoken
       if (value.isBlank()) stateDescription = empty

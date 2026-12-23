@@ -55,11 +55,11 @@ actual fun rememberFileSaver(onChoose: (SaveTarget) -> Unit): FileSaver {
   val resolver = LocalContext.current.contentResolver
   val latest by rememberUpdatedState(onChoose)
   var proposed by rememberSaveable { mutableStateOf("") }
-  val chosen = { uri: Uri? ->
+  val chosen: (Uri?) -> Unit = { uri ->
     uri?.let { latest(SaveTarget(AndroidExportDestination(resolver, it), resolver.nameOf(it, proposed))) }
   }
   val launchers = SavedFileType.entries.associateWith { type ->
-    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type.mimeType)) { chosen(it) }
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type.mimeType), chosen)
   }
   return remember(launchers) {
     FileSaver { proposedName, type ->

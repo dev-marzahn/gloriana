@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
@@ -162,7 +161,6 @@ private fun insetsFor(navigation: Navigation, depth: Int): DestinationInsets = w
   }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun DestinationContent(
   navigator: ShellNavigator,

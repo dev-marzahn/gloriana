@@ -44,8 +44,10 @@ object CardSources {
   private fun cardText(bytes: ByteArray): String = when {
     bytes[0] == 0x89.toByte() -> Json.encodeToString(pngCard(bytes))
     bytes[0] == 'P'.code.toByte() -> ZipInputStream(bytes.inputStream()).use { zip ->
-      generateSequence { zip.nextEntry }.first { it.name == "card.json" }
-      zip.readBytes().decodeToString()
+      generateSequence { zip.nextEntry }
+        .filter { it.name == "card.json" }
+        .map { zip.readBytes().decodeToString() }
+        .first()
     }
     else -> bytes.decodeToString()
   }

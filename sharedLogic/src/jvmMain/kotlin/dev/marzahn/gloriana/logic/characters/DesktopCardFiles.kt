@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.characters.files.asByteSink
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.files.ByteSink
@@ -33,7 +34,7 @@ class DesktopPickedFile(private val path: Path) : SeekablePickedFile {
     try {
       OpenedSeekableFile.Opened(FileChannelByteSource(channel, channel.size()))
     } catch (error: IOException) {
-      runCatching { channel.close() }
+      fallingBackTo(Unit, channel::close)
       throw error
     }
   } catch (_: IOException) {

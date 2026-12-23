@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.android
 
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
-import android.os.SystemClock
 import android.view.View
 import android.view.Window
 import androidx.activity.compose.setContent
@@ -12,8 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.test.v2.runEmptyComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.edit
@@ -38,7 +39,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val UI_WAIT_MILLIS = 5_000L
-private const val POLL_INTERVAL_MILLIS = 50L
 
 @OptIn(ExperimentalTestApi::class)
 class AppearanceAndroidTest {
@@ -67,18 +67,18 @@ class AppearanceAndroidTest {
   }
 
   @Test
-  fun aStartWithNoCachedChoiceTakesTheStoredOneAndCachesItForTheNextStart() {
+  fun aStartWithNoCachedChoiceTakesTheStoredOneAndCachesItForTheNextStart() = runInALightSystem {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val appearances = GlobalContext.get().get<Appearances>()
     runBlocking { appearances.choose(Appearance.Dark) }
-    waitForCondition("the app to have cached the choice") {
+    waitUntil("the app to have cached the choice", UI_WAIT_MILLIS) {
       OpeningAppearanceStore.read(context) == Appearance.Dark
     }
     context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit(commit = true) { clear() }
 
     try {
       ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-        waitForCondition("the stored dark mode") { scenario.hasAppearance(dark = true, lightBars = false) }
+        waitUntil("the stored dark mode", UI_WAIT_MILLIS) { scenario.hasAppearance(dark = true, lightBars = false) }
         assertEquals(Appearance.Dark, OpeningAppearanceStore.read(context))
       }
     } finally {
@@ -126,66 +126,57 @@ class AppearanceAndroidTest {
   }
 
   @Test
-  fun systemFlipUnderSystemDefaultUpdatesStatusAndNavigationBarIcons() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val context = instrumentation.targetContext
+  fun systemFlipUnderSystemDefaultUpdatesStatusAndNavigationBarIcons() = runInALightSystem {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
     val appearances = GlobalContext.get().get<Appearances>()
     runBlocking { appearances.choose(Appearance.SystemDefault) }
     OpeningAppearanceStore.write(context, Appearance.SystemDefault)
 
-    val initialNightMode = readSystemNightMode()
-    setSystemNightMode("no")
-    try {
-      ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-        waitForCondition("initial light mode") {
-          scenario.hasAppearance(dark = false, lightBars = true)
-        }
-
-        setSystemNightMode("yes")
-        waitForCondition("dark configuration and canvas") {
-          scenario.hasConfigurationAndCanvas(dark = true)
-        }
-        scenario.assertBarIcons(dark = true)
-
-        setSystemNightMode("no")
-        waitForCondition("light configuration and canvas") {
-          scenario.hasConfigurationAndCanvas(dark = false)
-        }
-        scenario.assertBarIcons(dark = false)
+    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+      waitUntil("initial light mode", UI_WAIT_MILLIS) {
+        scenario.hasAppearance(dark = false, lightBars = true)
       }
-    } finally {
-      setSystemNightMode(initialNightMode)
+
+      setSystemNightMode("yes")
+      waitUntil("dark configuration and canvas", UI_WAIT_MILLIS) {
+        scenario.hasConfigurationAndCanvas(dark = true)
+      }
+      scenario.assertBarIcons(dark = true)
+
+      setSystemNightMode("no")
+      waitUntil("light configuration and canvas", UI_WAIT_MILLIS) {
+        scenario.hasConfigurationAndCanvas(dark = false)
+      }
+      scenario.assertBarIcons(dark = false)
     }
   }
 
   @Test
-  fun switchingFromFixedLightLaunchToSystemDefaultFollowsSystemFlip() {
+  fun switchingFromFixedLightLaunchToSystemDefaultFollowsSystemFlip() = runInALightSystem {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val appearances = GlobalContext.get().get<Appearances>()
     runBlocking { appearances.choose(Appearance.Light) }
     OpeningAppearanceStore.write(context, Appearance.Light)
 
-    val initialNightMode = readSystemNightMode()
-    setSystemNightMode("no")
     try {
       ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-        waitForCondition("initial fixed light mode") {
+        waitUntil("initial fixed light mode", UI_WAIT_MILLIS) {
           scenario.hasAppearance(dark = false, lightBars = true)
         }
 
         runBlocking { appearances.choose(Appearance.SystemDefault) }
-        waitForCondition("cached appearance updated to SystemDefault") {
+        waitUntil("cached appearance updated to SystemDefault", UI_WAIT_MILLIS) {
           OpeningAppearanceStore.read(context) == Appearance.SystemDefault
         }
 
         setSystemNightMode("yes")
-        waitForCondition("dark configuration and canvas after switching to SystemDefault") {
+        waitUntil("dark configuration and canvas after switching to SystemDefault", UI_WAIT_MILLIS) {
           scenario.hasConfigurationAndCanvas(dark = true)
         }
         scenario.assertBarIcons(dark = true)
 
         setSystemNightMode("no")
-        waitForCondition("light configuration and canvas after flipping back") {
+        waitUntil("light configuration and canvas after flipping back", UI_WAIT_MILLIS) {
           scenario.hasConfigurationAndCanvas(dark = false)
         }
         scenario.assertBarIcons(dark = false)
@@ -193,6 +184,15 @@ class AppearanceAndroidTest {
     } finally {
       runBlocking { appearances.choose(Appearance.Default) }
       OpeningAppearanceStore.write(context, Appearance.Default)
+    }
+  }
+
+  private fun runInALightSystem(test: ComposeUiTest.() -> Unit) = runEmptyComposeUiTest {
+    val initialNightMode = readSystemNightMode()
+    setSystemNightMode("no")
+    try {
+      test()
+    } finally {
       setSystemNightMode(initialNightMode)
     }
   }
@@ -213,15 +213,6 @@ class AppearanceAndroidTest {
       .uiAutomation
       .executeShellCommand(command)
       .use { descriptor -> FileInputStream(descriptor.fileDescriptor).readBytes().decodeToString() }
-
-  private fun waitForCondition(description: String, check: () -> Boolean) {
-    val deadline = SystemClock.uptimeMillis() + UI_WAIT_MILLIS
-    while (SystemClock.uptimeMillis() < deadline) {
-      if (check()) return
-      Thread.sleep(POLL_INTERVAL_MILLIS)
-    }
-    error("Timed out waiting for: $description")
-  }
 
   private fun ActivityScenario<MainActivity>.assertBarIcons(dark: Boolean) {
     val expectLightIcons = !dark

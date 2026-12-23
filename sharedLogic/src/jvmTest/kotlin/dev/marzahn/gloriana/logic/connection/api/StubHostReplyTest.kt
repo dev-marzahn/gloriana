@@ -18,8 +18,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 class StubHostReplyTest {
   @TempDir
@@ -238,17 +236,15 @@ class StubHostReplyTest {
   }
 
   @Test
-  fun aHostThatHoldsTheConnectionAfterTheLastEventStillFinishesAtOnce() {
-    ApiFormat.entries.forEach { format ->
-      val connection = stub.connection(format, "linger", fields = { it.copy(timeoutSeconds = 100) })
-      val started = TimeSource.Monotonic.markNow()
+  fun aHostThatNeverClosesTheConnectionAfterTheLastEventStillFinishes() {
+    StubHostReplies(directory, delay = Duration.INFINITE).use { lingering ->
+      ApiFormat.entries.forEach { format ->
+        val events = lingering.eventsThrough(withoutSocketTimeouts, lingering.connection(format, "linger"))
 
-      val events = stub.events(connection)
-
-      assertEquals(PLAIN_REPLY, events.text(), "$format")
-      assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last(), "$format")
-      assertEquals(1, events.count { it is ModelEvent.Finish || it is ModelEvent.Failed }, "$format")
-      assertTrue(started.elapsedNow() < 2.seconds, "$format took ${started.elapsedNow()}, the host lingers 3 s")
+        assertEquals(PLAIN_REPLY, events.text(), "$format")
+        assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last(), "$format")
+        assertEquals(1, events.count { it is ModelEvent.Finish || it is ModelEvent.Failed }, "$format")
+      }
     }
   }
 

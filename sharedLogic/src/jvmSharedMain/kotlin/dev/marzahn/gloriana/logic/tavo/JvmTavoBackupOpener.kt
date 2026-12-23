@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.tavo
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
 import dev.marzahn.gloriana.logic.characters.files.SourceReadException
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
@@ -74,7 +75,7 @@ internal class JvmTavoBackupOpener(
     } catch (_: IOException) {
       TavoBackupOpenResult.Failed(TavoBackupProblem.Damaged)
     } finally {
-      if (!keepOpen) runCatching { source.close() }
+      if (!keepOpen) fallingBackTo(Unit, source::close)
     }
   }
 
@@ -333,7 +334,7 @@ private class SequentialTavoEntries(
   }
 
   private fun resetStream() {
-    runCatching { stream?.close() }
+    stream?.let { fallingBackTo(Unit, it::close) }
     stream = null
     nextIndex = 0
   }
