@@ -72,6 +72,8 @@ import dev.marzahn.gloriana.ui.resources.show_all
 import dev.marzahn.gloriana.ui.resources.show_less
 import dev.marzahn.gloriana.ui.state.StoredValue
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.testing.hostSaying
+import dev.marzahn.gloriana.ui.testing.hostSayingNothing
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -398,7 +400,7 @@ class ContextLogScreensTest {
   @Test
   fun `a failed request's Result reads the chat's words with the host's whole message`() = runComposeUiTest {
     val message = "The model small-7b is not loaded. ".repeat(8).trim()
-    val error = ReplyFailure.Host(ModelApiError.HostError(500, """{"detail":"$message"}"""))
+    val error = ReplyFailure.Host(ModelApiError.HostError(500, hostSaying(message)))
     showPage(failedPage(LogFailureWords.Held(error, homeBox, hadText = false)))
     val result = listOf(
       text(Res.string.log_result_failed),
@@ -452,7 +454,7 @@ class ContextLogScreensTest {
         placed(LogOrigin.WritingDraft, draft, role = PromptRole.User),
       ),
     )
-    val error = ReplyFailure.Host(ModelApiError.HostError(500, ""))
+    val error = ReplyFailure.Host(ModelApiError.HostError(500, hostSayingNothing))
     val page = LoggedPage(log, LogFailureWords.Held(error, homeBox, hadText = false))
     showPage(ContextLogPageState.Shown(page, emptySet()))
     onNodeWithText(text(Res.string.log_kind_improve_writing)).assertIsDisplayed()

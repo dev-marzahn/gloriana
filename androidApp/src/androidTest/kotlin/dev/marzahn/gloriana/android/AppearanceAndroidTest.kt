@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.android
 
+import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.View
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,6 +59,27 @@ class AppearanceAndroidTest {
           assertFalse(controller.isAppearanceLightStatusBars)
           assertFalse(controller.isAppearanceLightNavigationBars)
         }
+      }
+    } finally {
+      runBlocking { appearances.choose(Appearance.Default) }
+      OpeningAppearanceStore.write(context, Appearance.Default)
+    }
+  }
+
+  @Test
+  fun aStartWithNoCachedChoiceTakesTheStoredOneAndCachesItForTheNextStart() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val appearances = GlobalContext.get().get<Appearances>()
+    runBlocking { appearances.choose(Appearance.Dark) }
+    waitForCondition("the app to have cached the choice") {
+      OpeningAppearanceStore.read(context) == Appearance.Dark
+    }
+    context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+
+    try {
+      ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        waitForCondition("the stored dark mode") { scenario.hasAppearance(dark = true, lightBars = false) }
+        assertEquals(Appearance.Dark, OpeningAppearanceStore.read(context))
       }
     } finally {
       runBlocking { appearances.choose(Appearance.Default) }

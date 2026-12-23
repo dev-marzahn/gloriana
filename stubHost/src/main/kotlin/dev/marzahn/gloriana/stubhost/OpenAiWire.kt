@@ -4,6 +4,7 @@ import io.ktor.http.Headers
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
+internal const val BEARER_HEADER = "Authorization"
 private const val BEARER = "Bearer "
 private const val MODEL_OWNER = "stub-host"
 private val modelCreatedSeconds = Instant.parse(CREATED_AT).epochSecond
@@ -40,7 +41,7 @@ internal fun openAiErrorDetail(failure: Failure): OpenAiErrorDetail {
   return OpenAiErrorDetail(failure.message, type, param = null, code = code)
 }
 
-internal fun bearerToken(headers: Headers): String? = headers["Authorization"]
+internal fun bearerToken(headers: Headers): String? = headers[BEARER_HEADER]
   ?.takeIf { it.startsWith(BEARER, ignoreCase = true) }
   ?.substring(BEARER.length)
   ?.takeIf(String::isNotEmpty)

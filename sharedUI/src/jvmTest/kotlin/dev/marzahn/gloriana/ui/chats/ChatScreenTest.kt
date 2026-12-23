@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.api.HostErrorBody
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
@@ -65,12 +66,13 @@ import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.QUOTED_MESSAGE
 import dev.marzahn.gloriana.ui.testing.assertInside
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertStacked
-import dev.marzahn.gloriana.ui.testing.QUOTED_BODY
-import dev.marzahn.gloriana.ui.testing.QUOTED_MESSAGE
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.inkOf
+import dev.marzahn.gloriana.ui.testing.quotedBody
 import dev.marzahn.gloriana.ui.testing.quotingErrors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -239,16 +241,10 @@ class ChatScreenTest {
     }
 
   @HeavyUi @Test
-  fun `a short plain-text error is said with its white space folded`() = runComposeUiTest {
-    show(testChatPage(listOf(failedWith(ModelApiError.HostError(503, "Model is\n  overloaded,\ttry later")))))
-    onNodeWithText(said("Model is overloaded, try later")).assertExists()
-  }
-
-  @HeavyUi @Test
   fun `a message ending in its own punctuation gets no added full stop`() =
     listOf("Not on this path.", "Slow down!", "Is the model loaded?", "Try later…").forEach { message ->
       runComposeUiTest {
-        show(testChatPage(listOf(failedWith(ModelApiError.HostError(503, message)))))
+        show(testChatPage(listOf(failedWith(ModelApiError.HostError(503, hostSaying(message))))))
         onNodeWithText(saidClosed(message)).assertExists()
         onNodeWithText(said(message)).assertDoesNotExist()
       }
@@ -257,7 +253,7 @@ class ChatScreenTest {
   @HeavyUi @Test
   fun `an HTML error page gives no It said line`() = runComposeUiTest {
     val page = "<html><body><h1>502 Bad Gateway</h1></body></html>"
-    show(testChatPage(listOf(failedWith(ModelApiError.HostError(502, page)))))
+    show(testChatPage(listOf(failedWith(ModelApiError.HostError(502, HostErrorBody(page, message = null))))))
     onNodeWithText("It said", substring = true).assertDoesNotExist()
     onNodeWithText("Bad Gateway", substring = true).assertDoesNotExist()
   }
@@ -266,7 +262,7 @@ class ChatScreenTest {
   fun `See the log opens the failed request's log while the chat keeps it`() = runComposeUiTest {
     val recorded = Recorded()
     val logId = Uuid.random()
-    val failed = failedWith(ModelApiError.HostError(500, QUOTED_BODY), logId)
+    val failed = failedWith(ModelApiError.HostError(500, quotedBody), logId)
     show(testChatPage(listOf(failed), logs = KeptLogs.Known(setOf(logId))), recorded = recorded)
     onNodeWithText(text(Res.string.see_the_log)).performClick()
     assertEquals(listOf(logId), recorded.openedLogs)
@@ -274,7 +270,7 @@ class ChatScreenTest {
 
   @HeavyUi @Test
   fun `a failure whose log is no longer kept offers no See the log`() = runComposeUiTest {
-    show(testChatPage(listOf(failedWith(ModelApiError.HostError(500, QUOTED_BODY), Uuid.random()))))
+    show(testChatPage(listOf(failedWith(ModelApiError.HostError(500, quotedBody), Uuid.random()))))
     onNodeWithText(text(Res.string.see_the_log)).assertDoesNotExist()
   }
 
