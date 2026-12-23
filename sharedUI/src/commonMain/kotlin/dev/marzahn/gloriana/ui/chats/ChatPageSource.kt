@@ -195,18 +195,12 @@ class ChatPageSource(
     warnings: WarningContext,
   ): ChatSummaryUi {
     val state = progress.countdown
-    val countdown = when {
-      progress.writing -> SummaryCountdownState.Writing
-      progress.failure != null -> SummaryCountdownState.Overdue
-      state.cutDue -> SummaryCountdownState.Due
-      else -> SummaryCountdownState.Counting(state.messagesUntilCut, state.tokensUntilCut)
-    }
     val shownFailure = progress.failure?.takeUnless { it.id == warnings.dismissals.failureOccurrenceId }
     val presetLeftOut = presetLeftOutWarning(presetId, state.snippetCount, warnings)
     return ChatSummaryUi(
       snippetCount = state.snippetCount,
       lastCoveredPosition = state.lastCoveredPosition,
-      countdown = countdown,
+      countdown = state.stateWhen(running = progress.writing, failed = progress.failure != null),
       shownFailure = shownFailure,
       presetLeftOut = presetLeftOut,
     )

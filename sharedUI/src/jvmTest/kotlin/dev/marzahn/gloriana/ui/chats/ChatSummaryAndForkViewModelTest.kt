@@ -155,6 +155,11 @@ class ChatSummaryAndForkViewModelTest {
         val dismissedUi = vm.awaitUi { it.state.page?.summary?.shownFailure == null }
         assertEquals(SummaryCountdownState.Overdue, dismissedUi.state.page?.summary?.countdown)
 
+        settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 10))
+        vm.awaitUi { it.state.page?.summary?.countdown is SummaryCountdownState.Counting }
+        settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
+        vm.awaitUi { it.state.page?.summary?.countdown == SummaryCountdownState.Overdue }
+
         status.set(200)
         vm.on(ChatIntent.TrySummaryNow)
         val recovered = vm.awaitUi { it.state.page?.summary?.snippetCount == 2 }

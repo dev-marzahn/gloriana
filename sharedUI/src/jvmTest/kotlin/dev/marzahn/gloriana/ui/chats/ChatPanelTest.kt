@@ -36,6 +36,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -58,9 +59,12 @@ import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
+import dev.marzahn.gloriana.ui.components.SCRIM
 import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.contextlog.ContextLogsRoute
@@ -74,9 +78,12 @@ import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetPageFrom
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetRoute
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.chat_lorebooks
+import dev.marzahn.gloriana.ui.resources.chat_regex_sets
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.resources.context_logs
@@ -195,6 +202,33 @@ class ChatPanelTest {
     waitForIdle()
     assertEquals(1, panel.dismissed)
   }
+
+  private fun sheet() = SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
+
+  @Test
+  fun `the open modal panel rests fully open when the chat loads again as the user comes back to it`() =
+    runComposeUiTest {
+      val shown = ChatPageState.Shown(page)
+      var state by mutableStateOf<ChatPageState>(shown)
+      setContent {
+        Box(Modifier.size(Phone, Tall)) {
+          GlorianaTheme(WidthClass.of(Phone)) {
+            val place = PanelPlace(standingOpen = false, modalOpen = true, subpage = null)
+            val ui = ChatUi(state, note = null, ask = null, work = MessageWorkUi.Idle)
+            ChatContent(ui, rememberBlankInput(), place, testChatScreenActions(), rememberChatTimes())
+          }
+        }
+      }
+      waitForIdle()
+      mainClock.autoAdvance = false
+
+      state = ChatPageState.Loading()
+      mainClock.advanceTimeBy(FRAME_MILLIS * 3)
+      state = shown
+      mainClock.advanceTimeBy(SETTLED_MILLIS)
+
+      assertEquals(Phone, onNode(sheet()).getUnclippedBoundsInRoot().right)
+    }
 
   private class Toggles {
     var standingOpen by mutableStateOf(true)
@@ -436,7 +470,7 @@ class ChatPanelTest {
         onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
         waitUntil(timeoutMillis = WAIT_MILLIS) { shows(text(Res.string.chat_settings_this_chat)) }
 
-        val sheet = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).getUnclippedBoundsInRoot()
+        val sheet = onNode(sheet()).getUnclippedBoundsInRoot()
         assertEquals(ShortWindow, sheet.bottom, "the sheet reaches the window's bottom edge")
         assertEquals(NarrowWorkbench, sheet.right, "the sheet sits on the window's end edge")
         val detailPane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getUnclippedBoundsInRoot()
@@ -530,6 +564,12 @@ class ChatPanelTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
     waitForIdle()
     assertFalse(panelExists(), "the panel closed first")
+    if (width == Phone) assertSheetFullyClosed()
+  }
+
+  private fun ComposeUiTest.assertSheetFullyClosed() {
+    assertEquals(Phone, onNode(sheet()).getUnclippedBoundsInRoot().left, "the sheet is past the window's end edge")
+    onNodeWithContentDescription(SCRIM).assertDoesNotExist()
   }
 
   @Test
@@ -604,12 +644,17 @@ class ChatPanelTest {
     followAndReturn(navigator, chatId, hasContentDescription(label) and hasClickAction(), expectedRoute, back)
   }
 
-  private fun ComposeUiTest.assertMainPanelOpen() {
+  private fun ComposeUiTest.assertMainPanelOpen(windowWidth: Dp) {
     assertTrue(panelExists(), "the panel stays open after Back")
+    if (windowWidth == Phone) assertSheetFullyOpen()
     assertTrue(shows(text(Res.string.chat_settings_this_chat)), "the panel stays on its main page")
   }
 
-  private fun ComposeUiTest.assertLorebooksSubpageOpen(lorebookName: String) {
+  private fun ComposeUiTest.assertSheetFullyOpen() =
+    assertEquals(Phone, onNode(sheet()).getUnclippedBoundsInRoot().right, "the sheet sits on the window's end edge")
+
+  private fun ComposeUiTest.assertLorebooksSubpageOpen(windowWidth: Dp, lorebookName: String) {
+    if (windowWidth == Phone) assertSheetFullyOpen()
     val editLorebook = runBlocking { getString(Res.string.edit_item, lorebookName) }
     assertTrue(shows(text(Res.string.chat_lorebooks)), "the Lorebooks subpage stays open after Back")
     assertTrue(
@@ -651,7 +696,7 @@ class ChatPanelTest {
     mainPencils.forEach { (name, route) ->
       backMethods.forEach { back ->
         followPencilAndReturn(navigator, chatId, name, route, back)
-        assertMainPanelOpen()
+        assertMainPanelOpen(width)
       }
     }
 
@@ -660,7 +705,30 @@ class ChatPanelTest {
     onAllNodes(hasText(lorebooksRow) and hasClickAction()).onFirst().performClick()
     backMethods.forEach { back ->
       followPencilAndReturn(navigator, chatId, "Tavern", LorebookRoute(lorebookId, LibraryPageFrom.Chat), back)
-      assertLorebooksSubpageOpen("Tavern")
+      assertLorebooksSubpageOpen(width, "Tavern")
+    }
+  }
+
+  @Test
+  fun `a Regex set opened from the modal panel comes back to a chat with the panel closed`() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val set = RegexSet(Uuid.random(), "Status UI")
+      val chatId = runBlocking {
+        val sets = library.koin.get<RegexSetRepository>()
+        sets.save(set)
+        library.startedChat().also { assertTrue(sets.attachToChat(it, set.id)) }
+      }
+      val back = BackInput()
+      val navigator = showAppWithBack(library, Phone, back)
+      openChatSettings(navigator, chatId)
+      val regexSets = text(Res.string.chat_regex_sets)
+      waitForNode(regexSets)
+      onAllNodes(hasText(regexSets) and hasClickAction()).onFirst().performScrollTo().performClick()
+
+      val route = RegexSetRoute(set.id, RegexSetPageFrom.Chat)
+      followPencilAndReturn(navigator, chatId, set.name, route, BackMethod.System(back))
+
+      assertSheetFullyClosed()
     }
   }
 
@@ -673,6 +741,40 @@ class ChatPanelTest {
   fun `pencils in chat settings keep the standing panel open on the same page after back`() = runComposeUiTest {
     pencilsKeepPanelOpen(Expanded)
   }
+
+  @Test
+  fun `the modal panel is fully open after Back from a Summary opened mid-slide with another tab visited since`() =
+    runComposeUiTest {
+      LiveLibrary.use { library ->
+        val chatId = runBlocking { library.startedChat() }
+        val back = BackInput()
+        val navigator = showAppWithBack(library, Phone, back)
+        runOnIdle {
+          navigator.select(Destination.Chats)
+          navigator.push(ChatRoute(chatId), Destination.Chats)
+        }
+        val settings = text(Res.string.chat_settings)
+        waitForNode(settings)
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+        mainClock.advanceTimeBy(FRAME_MILLIS * 5)
+        assertTrue(onNode(sheet()).getUnclippedBoundsInRoot().right > Phone, "the panel is still sliding in")
+
+        runOnUiThread { navigator.push(SummaryRoute(chatId), Destination.Chats) }
+        mainClock.autoAdvance = true
+        waitForNode(text(Res.string.back_to_chat))
+        runOnIdle { navigator.select(Destination.Library) }
+        waitForIdle()
+        runOnIdle { navigator.select(Destination.Chats) }
+        waitForNode(text(Res.string.back_to_chat))
+        BackMethod.System(back).trigger(this@runComposeUiTest)
+        waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
+        waitForIdle()
+
+        assertMainPanelOpen(Phone)
+      }
+    }
 
   private fun ComposeUiTest.summaryAndContextLogsKeepPanelOpen(width: Dp) = LiveLibrary.use { library ->
     val chatId = runBlocking { library.startedChat() }
@@ -688,7 +790,7 @@ class ChatPanelTest {
     rows.forEach { (label, route) ->
       backMethods.forEach { back ->
         followAndReturn(navigator, chatId, hasText(label) and hasClickAction(), route, back)
-        assertMainPanelOpen()
+        assertMainPanelOpen(width)
       }
     }
   }

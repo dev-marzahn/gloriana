@@ -41,12 +41,10 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.notSavedText
-import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.discard_summary_settings
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.field_optional
@@ -102,7 +100,6 @@ private const val PROMPT_MIN_LINES = 4
 private val NumberFieldWidth = 148.dp
 
 class SummarySettingsActions(
-  val onBack: () -> Unit,
   val onRetry: () -> Unit,
   val onEditText: (SummaryField.Text, String) -> Unit,
   val onPickConnection: (ConnectionPick) -> Unit,
@@ -111,7 +108,7 @@ class SummarySettingsActions(
 )
 
 @Composable
-fun SummarySettingsScreen(modifier: Modifier = Modifier) {
+fun SummarySettingsScreen(route: SummarySettingsRoute, modifier: Modifier = Modifier) {
   val viewModel: SummarySettingsViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   val state by viewModel.state.collectAsStateWithLifecycle()
@@ -125,28 +122,29 @@ fun SummarySettingsScreen(modifier: Modifier = Modifier) {
       viewModel::discard,
     )
   }
-  GuardUnsavedChanges(SummarySettingsRoute, unsaved)
+  GuardUnsavedChanges(route, unsaved)
+  val back = route.from.back { navigator.pop(route.from.destination) }
   val actions = SummarySettingsActions(
-    onBack = { navigator.pop(Destination.Settings) },
     onRetry = viewModel::retry,
     onEditText = viewModel::editText,
     onPickConnection = viewModel::pickConnection,
     onUseDefaults = viewModel::useDefaults,
     onSave = viewModel::save,
   )
-  SummarySettingsContent(state, actions, focus, modifier)
+  SummarySettingsContent(state, back, actions, focus, modifier)
 }
 
 @Composable
 internal fun SummarySettingsContent(
   state: SummarySettingsState,
+  back: PageBack,
   actions: SummarySettingsActions,
   focus: Map<SummaryField, FocusRequester>,
   modifier: Modifier = Modifier,
 ) {
   val shown = state as? SummarySettingsState.Shown
   DetailPage(
-    back = PageBack(stringResource(Res.string.back_to_settings), actions.onBack),
+    back = back,
     modifier = modifier,
     header = {
       PageTitle(
