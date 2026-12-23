@@ -27,9 +27,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -698,15 +695,9 @@ class PersonaScreensTest {
   }
 
   private fun ComposeUiTest.showAlone(library: LiveLibrary, content: @Composable () -> Unit) {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     setContent {
       library.Show {
-        CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides freshPageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides rememberShellNavigator(Destination.Library)) {
           Box(Modifier.size(400.dp, 900.dp)) {
             GlorianaTheme(WidthClass.of(400.dp), content = content)
           }

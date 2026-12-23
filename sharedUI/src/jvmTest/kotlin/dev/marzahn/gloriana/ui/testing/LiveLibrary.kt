@@ -3,9 +3,6 @@ package dev.marzahn.gloriana.ui.testing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
@@ -81,14 +78,12 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.UnsupportedSnapshotRenderer
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
@@ -249,11 +244,7 @@ class LiveLibrary private constructor(
 
   val writes = WriteGate(clock)
 
-  private val viewModelStoreOwner = object : ViewModelStoreOwner {
-    override val viewModelStore = ViewModelStore()
-  }
-
-  private val keptViewModelsWork = mutableListOf<Job>()
+  private val viewModels = TestViewModels()
 
   private lateinit var queries: QueryThreads
 
@@ -293,7 +284,7 @@ class LiveLibrary private constructor(
 
   @Composable
   fun Show(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
+    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
       KoinIsolatedContext(application, content)
     }
   }
@@ -301,13 +292,9 @@ class LiveLibrary private constructor(
   inline fun <reified V : ViewModel> viewModel(noinline parameters: ParametersDefinition? = null): V =
     kept(koin.get<V>(parameters = parameters))
 
-  fun <V : ViewModel> kept(viewModel: V): V {
-    viewModelStoreOwner.viewModelStore.put(Uuid.random().toString(), viewModel)
-    keptViewModelsWork += viewModel.viewModelScope.coroutineContext.job
-    return viewModel
-  }
+  fun <V : ViewModel> kept(viewModel: V): V = viewModels.keep(viewModel)
 
-  fun clearViewModels() = viewModelStoreOwner.viewModelStore.clear()
+  fun clearViewModels() = viewModels.clear()
 
   fun created(
     name: String,
@@ -410,9 +397,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopWorkThenCloseDatabases() {
-    clearViewModels()
-    keptViewModelsWork.forEach { it.stopBeforeItsDatabaseCloses() }
-    keptViewModelsWork.clear()
+    viewModels.stop()
     application.koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()

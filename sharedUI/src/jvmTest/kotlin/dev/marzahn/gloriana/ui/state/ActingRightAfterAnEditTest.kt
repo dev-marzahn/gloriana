@@ -86,7 +86,6 @@ import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.inLibraryWithMainOnItsOwnThread
 import dev.marzahn.gloriana.ui.testing.keepShowing
 import dev.marzahn.gloriana.ui.testing.whenIt
-import dev.marzahn.gloriana.ui.testing.withMainOnItsOwnThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -266,10 +265,10 @@ class ActingRightAfterAnEditTest {
   }
 
   @Test
-  fun twoQuickFoldsBothHold() = withMainOnItsOwnThread {
+  fun twoQuickFoldsBothHold() = inLibraryWithMainOnItsOwnThread { library ->
     val log = contextLog()
-    val page = ContextLogViewModel({ flowOf(log) }, { flowOf(LogFailureWords.AfterRestart()) })
-    val showing = keepShowing(page.state)
+    val page = library.kept(ContextLogViewModel({ flowOf(log) }, { flowOf(LogFailureWords.AfterRestart()) }))
+    keepShowing(page.state)
     page.show(ContextLogRoute(Uuid.random(), Uuid.random(), LogOpenedFrom.ContextLogs))
     page.state.whenIt<ContextLogPageState.Shown>()
 
@@ -279,7 +278,6 @@ class ActingRightAfterAnEditTest {
     }
 
     assertEquals(setOf(0, 1), page.state.whenIt<ContextLogPageState.Shown> { it.folded.isNotEmpty() }.folded)
-    showing.cancel()
   }
 
   @Test
