@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.search
 
 import androidx.room.Room
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEntity
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -13,6 +12,7 @@ import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntity
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.buildGlorianaDatabase
@@ -163,7 +163,7 @@ class ChatSearchTest {
         creatorNotes = "",
         systemPrompt = "",
         postHistoryInstructions = "",
-        characterNote = CharacterNote("", 4, NoteRole.System),
+        characterNote = CharacterNote("", 4, PromptRole.System),
         pronouns = Pronouns(),
         avatarHash = null,
         keptFields = "{}",

@@ -10,23 +10,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
+import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_depth_hint
 import dev.marzahn.gloriana.ui.resources.depth_invalid
 import dev.marzahn.gloriana.ui.resources.field_depth
 import dev.marzahn.gloriana.ui.resources.field_note
 import dev.marzahn.gloriana.ui.resources.field_role
-import dev.marzahn.gloriana.ui.resources.role_assistant
-import dev.marzahn.gloriana.ui.resources.role_system
-import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -47,7 +43,7 @@ internal fun NoteRow(input: PanelInput) {
       second = {
         LabelledField(stringResource(Res.string.field_role)) {
           SegmentedControl(
-            roleSegments(),
+            promptRoleSegments(),
             note.role,
             { input.edit(CharacterEdit.SetRole(it)) },
             enabled = input.enabled,
@@ -77,18 +73,4 @@ private fun DepthField(input: PanelInput) {
       )
     }
   }
-}
-
-@Composable
-private fun roleSegments(): List<Segment<NoteRole>> = NoteRole.entries.map { role ->
-  Segment(
-    role,
-    stringResource(
-      when (role) {
-        NoteRole.System -> Res.string.role_system
-        NoteRole.User -> Res.string.role_user
-        NoteRole.Assistant -> Res.string.role_assistant
-      },
-    ),
-  )
 }

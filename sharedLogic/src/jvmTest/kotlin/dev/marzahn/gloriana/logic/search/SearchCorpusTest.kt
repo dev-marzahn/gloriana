@@ -4,7 +4,6 @@ import androidx.paging.testing.asSnapshot
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEntity
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -25,6 +24,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
 import dev.marzahn.gloriana.logic.personas.PersonaSearch
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntity
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
@@ -320,7 +320,7 @@ class SearchCorpusTest {
         creatorNotes = "",
         systemPrompt = "",
         postHistoryInstructions = "",
-        characterNote = CharacterNote("", 4, NoteRole.System),
+        characterNote = CharacterNote("", 4, PromptRole.System),
         pronouns = Pronouns(),
         avatarHash = null,
         keptFields = "{}",
@@ -464,7 +464,7 @@ class SearchCorpusTest {
         creatorNotes = card.creatorNotes,
         systemPrompt = "",
         postHistoryInstructions = "",
-        characterNote = CharacterNote("", 4, NoteRole.System),
+        characterNote = CharacterNote("", 4, PromptRole.System),
         pronouns = Pronouns(),
         avatarHash = null,
         keptFields = "{}",

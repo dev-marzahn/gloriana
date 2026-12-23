@@ -316,9 +316,10 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
 - `ConnectionDraft.check` (`logic.connection`) is the one check of a form, for the save and the probe: its `Ready`
   result holds the normalised fields and the `SecretSources`, where each key or header value comes from (typed, or a
   stored secret and its slot). The save also passes it a taken name to refuse, and refuses a stored secret that turns
-  out to be missing when it moves it to another slot. Only the save turns sources into a `secretsPlan` for its target.
-  A request's secret values are opened in one place, `openSecrets`, from sources, mapping a locked, missing or
-  unavailable vault to its `ModelApiError`; `Connection.secretSources()` gives a saved Connection's.
+  out to be missing when it moves it to another slot. Only the save calls `KeyVault.sealConnection`, which turns the
+  sources into the `Connection` to store: a stored secret already in its slot stays as it is, and any other value is
+  sealed for its slot. A request's secret values are opened in one place, `openSecrets`, from sources, mapping a
+  missing value or a blocked vault to its `ModelApiError`; `Connection.secretSources()` gives a saved Connection's.
 - Each API format is one `FormatAdapter`: its path and model list target, its own headers, its key header, the
   request body (the Connection's custom body JSON merged over it with `mergedWith`) and the readers for a stream and a
   whole reply. A `StreamReader` keeps its own `ReplyState` and decides the final events, also when a stream ends early

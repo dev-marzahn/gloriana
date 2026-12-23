@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
@@ -10,6 +9,7 @@ import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.prompt.message
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.summed
 import io.ktor.http.Url
@@ -89,8 +89,8 @@ internal fun SentSummaryRequest.logged(id: Uuid): ContextLog = ContextLog(
   characterName = characterName,
   used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = regexScripts),
   sections = listOf(
-    LoggedSection(LogOrigin.SummaryPrompt, SectionRole.System, promptText, promptTokens, ejsErrors = emptyList()),
-    LoggedSection(LogOrigin.SummarySources, SectionRole.User, sourceText, sourceTokens, ejsErrors = emptyList()),
+    LoggedSection(LogOrigin.SummaryPrompt, PromptRole.System, promptText, promptTokens, ejsErrors = emptyList()),
+    LoggedSection(LogOrigin.SummarySources, PromptRole.User, sourceText, sourceTokens, ejsErrors = emptyList()),
   ),
   dropped = emptyList(),
   firedEntries = emptyList(),
@@ -125,8 +125,8 @@ internal fun SentWritingRequest.logged(id: Uuid): ContextLog = ContextLog(
   characterName = "",
   used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = emptyList()),
   sections = listOf(
-    LoggedSection(LogOrigin.WritingPrompt, SectionRole.System, promptText, promptTokens, ejsErrors = emptyList()),
-    LoggedSection(LogOrigin.WritingDraft, SectionRole.User, draftText, draftTokens, ejsErrors = emptyList()),
+    LoggedSection(LogOrigin.WritingPrompt, PromptRole.System, promptText, promptTokens, ejsErrors = emptyList()),
+    LoggedSection(LogOrigin.WritingDraft, PromptRole.User, draftText, draftTokens, ejsErrors = emptyList()),
   ),
   dropped = emptyList(),
   firedEntries = emptyList(),

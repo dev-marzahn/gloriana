@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.prompt
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -11,10 +10,6 @@ import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.ExampleSide
 import dev.marzahn.gloriana.logic.connection.api.ExampleSpeaker
 import dev.marzahn.gloriana.logic.connection.api.ExampleTurnSection
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
-import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
-import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
-import dev.marzahn.gloriana.logic.connection.api.SectionRole.User
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -25,12 +20,15 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.roles.PromptRole
+import dev.marzahn.gloriana.logic.roles.PromptRole.Assistant
+import dev.marzahn.gloriana.logic.roles.PromptRole.System
+import dev.marzahn.gloriana.logic.roles.PromptRole.User
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.summary.StaleCause
@@ -49,7 +47,7 @@ private fun entry(
   text: String = "",
   filledByApp: Boolean = false,
   enabled: Boolean = true,
-  role: EntryRole = EntryRole.System,
+  role: PromptRole = PromptRole.System,
   placement: EntryPlacement = EntryPlacement.Relative,
 ) = PresetEntry(Uuid.random(), identifier, identifier, text, filledByApp, enabled, role, placement)
 
@@ -123,7 +121,7 @@ private fun assembled(
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   ask: PromptAsk = PromptAsk.NextReply,
-): List<Pair<SectionRole, String>> =
+): List<Pair<PromptRole, String>> =
   assembledPrompt(character, entries, messages, wrappers, ask = ask).promptSections.map { it.role to it.text }
 
 private fun constantLore(comment: String, position: EntryPosition) = LorebookEntry(
@@ -229,11 +227,12 @@ class PromptAssemblyTest {
 
   @Test
   fun inChatSectionsGoBeforeTheLastDepthMessagesAndTheCharacterNoteComesLastAtItsDepth() {
-    val character = CharacterFields(name = "Ada", characterNote = CharacterNote("Note for {{char}}", 1, NoteRole.User))
+    val note = CharacterNote("Note for {{char}}", 1, PromptRole.User)
+    val character = CharacterFields(name = "Ada", characterNote = note)
     val entries = listOf(
       marker("chatHistory"),
       entry("deep", "Deep", placement = EntryPlacement.InChat(10)),
-      entry("one", "One", role = EntryRole.Assistant, placement = EntryPlacement.InChat(1)),
+      entry("one", "One", role = PromptRole.Assistant, placement = EntryPlacement.InChat(1)),
       entry("end", "End", placement = EntryPlacement.InChat(0)),
     )
     val messages = listOf(message(MessageRole.User, "First"), message(MessageRole.Character, "Second"))
@@ -255,7 +254,7 @@ class PromptAssemblyTest {
 
   @Test
   fun everythingAtOneDepthAndRoleIsOneMessagePresetFirstThenAuthorsNoteCharacterNoteAndLoreEachLoggedApart() {
-    val note = CharacterNote("Note for {{char}}", 4, NoteRole.System)
+    val note = CharacterNote("Note for {{char}}", 4, PromptRole.System)
     val character = CharacterFields(name = "Ada", characterNote = note)
     val entries = listOf(
       marker("chatHistory"),

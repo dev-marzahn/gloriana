@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.logic.lorebook.activation
 
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.lorebook.sentOn
 import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 import kotlin.time.TimeSource
@@ -26,7 +26,7 @@ class FiredEntry(
 ) {
   val position: EntryPosition get() = entry.fields.position
   val depth: Int get() = entry.fields.depth
-  val role: DepthRole get() = entry.fields.role
+  val role: PromptRole get() = entry.fields.role
   val order: Int get() = entry.fields.order
 
   val name: String

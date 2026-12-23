@@ -30,7 +30,6 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
@@ -44,6 +43,7 @@ import dev.marzahn.gloriana.logic.prompt.target
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -99,7 +99,7 @@ class RegexScriptIntegrationTest {
         text = "",
         filledByApp = true,
         enabled = true,
-        role = EntryRole.System,
+        role = PromptRole.System,
         placement = EntryPlacement.Relative,
       ),
       PresetEntry(
@@ -109,7 +109,7 @@ class RegexScriptIntegrationTest {
         text = "",
         filledByApp = true,
         enabled = true,
-        role = EntryRole.System,
+        role = PromptRole.System,
         placement = EntryPlacement.Relative,
       ),
     ),

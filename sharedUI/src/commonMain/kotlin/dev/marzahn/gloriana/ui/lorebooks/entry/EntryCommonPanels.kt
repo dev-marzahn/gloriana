@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
@@ -20,6 +19,7 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
+import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.lorebooks.label
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_key
@@ -49,9 +49,6 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_sent_on_key
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_text
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_when_sent
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_where
-import dev.marzahn.gloriana.ui.resources.role_assistant
-import dev.marzahn.gloriana.ui.resources.role_system
-import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -195,11 +192,6 @@ private fun PositionField(input: EntryInput) {
 
 @Composable
 private fun DepthAndRole(input: EntryInput) {
-  val roles = listOf(
-    Segment(DepthRole.System, stringResource(Res.string.role_system)),
-    Segment(DepthRole.User, stringResource(Res.string.role_user)),
-    Segment(DepthRole.Assistant, stringResource(Res.string.role_assistant)),
-  )
   SideBySideWhereBothFit(
     firstReadableWidth = DepthHintReadableWidth,
     first = {
@@ -214,7 +206,7 @@ private fun DepthAndRole(input: EntryInput) {
     },
     second = {
       LabelledField(stringResource(Res.string.lorebook_entry_role)) {
-        SegmentedControl(roles, input.fields.role, { role -> input.edit { copy(role = role) } })
+        SegmentedControl(promptRoleSegments(), input.fields.role, { role -> input.edit { copy(role = role) } })
       }
     },
   )

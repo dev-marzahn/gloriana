@@ -2,10 +2,10 @@ package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.runtime.Composable
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.ui.components.label
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.entry_in_chat
 import dev.marzahn.gloriana.ui.resources.entry_in_order
@@ -16,9 +16,6 @@ import dev.marzahn.gloriana.ui.resources.filled_example_messages
 import dev.marzahn.gloriana.ui.resources.filled_lorebook_entries
 import dev.marzahn.gloriana.ui.resources.filled_persona_description
 import dev.marzahn.gloriana.ui.resources.filled_scenario
-import dev.marzahn.gloriana.ui.resources.role_assistant
-import dev.marzahn.gloriana.ui.resources.role_system
-import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.resources.wrapper_continue
 import dev.marzahn.gloriana.ui.resources.wrapper_continue_text
 import dev.marzahn.gloriana.ui.resources.wrapper_group_nudge
@@ -43,13 +40,6 @@ import dev.marzahn.gloriana.ui.resources.wrapper_scenario_format
 import dev.marzahn.gloriana.ui.resources.wrapper_scenario_format_text
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-val EntryRole.label: StringResource
-  get() = when (this) {
-    EntryRole.System -> Res.string.role_system
-    EntryRole.User -> Res.string.role_user
-    EntryRole.Assistant -> Res.string.role_assistant
-  }
 
 private val FilledWith.label: StringResource
   get() = when (this) {
