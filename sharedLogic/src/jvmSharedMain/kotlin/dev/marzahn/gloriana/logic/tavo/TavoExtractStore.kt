@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.characters.files.SourceReadException
 import dev.marzahn.gloriana.logic.characters.files.asSourceStream
 import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
 import dev.marzahn.gloriana.logic.files.OpenedFile
+import dev.marzahn.gloriana.logic.files.deleteQuietly
 import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbOpenResult
 import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbReader
 import dev.marzahn.gloriana.logic.tavo.objectbox.ObjectBoxDatabase
@@ -42,10 +43,6 @@ internal class TavoExtractStore(private val cache: CacheDirectory) {
     val dir = directory
     Files.createDirectories(dir)
     return Files.createTempFile(dir, EXTRACT_PREFIX, EXTRACT_SUFFIX)
-  }
-
-  fun deleteQuietly(file: Path) {
-    fallingBackTo(false) { Files.deleteIfExists(file) }
   }
 
   fun sweepStale() {
@@ -137,7 +134,7 @@ internal class JvmTavoDatabaseOpener(
       if (opened is TavoDatabaseOpenResult.Opened) keepFile = true
       opened
     } finally {
-      if (!keepFile) extracts.deleteQuietly(extracted)
+      if (!keepFile) deleteQuietly(extracted)
     }
   }
 
@@ -178,7 +175,7 @@ internal class JvmTavoDatabaseOpener(
 
   private fun readSchemaOrClose(lmdb: LmdbReader, file: Path): TavoDatabaseOpenResult = try {
     val schema = readObjectBoxSchema(lmdb)
-    TavoDatabaseOpenResult.Opened(ObjectBoxDatabase(lmdb, schema) { extracts.deleteQuietly(file) })
+    TavoDatabaseOpenResult.Opened(ObjectBoxDatabase(lmdb, schema) { deleteQuietly(file) })
   } catch (corrupt: CorruptObjectBoxException) {
     corrupt.cause?.let(FallbackLog::record)
     closedAsDamaged(lmdb)

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.tavo.objectbox
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.tavo.CorruptObjectBoxException
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -229,7 +230,7 @@ internal class LmdbReader private constructor(
       } catch (_: CorruptObjectBoxException) {
         LmdbOpenResult.Unreadable
       } finally {
-        if (!keepOpen) runCatching { channel.close() }
+        if (!keepOpen) fallingBackTo(Unit, channel::close)
       }
     }
 

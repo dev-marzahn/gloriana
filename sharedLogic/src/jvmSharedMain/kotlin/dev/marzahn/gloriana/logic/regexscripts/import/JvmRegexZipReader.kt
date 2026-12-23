@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.files.ZipArchive
 import dev.marzahn.gloriana.logic.files.ZipEntryInfo
 import dev.marzahn.gloriana.logic.files.ZipPath
+import dev.marzahn.gloriana.logic.files.deleteQuietly
 import dev.marzahn.gloriana.logic.files.expandsTooMuch
 import dev.marzahn.gloriana.logic.files.readWithin
 import dev.marzahn.gloriana.logic.files.utf8Text
@@ -86,7 +87,7 @@ internal class JvmRegexZipReader : RegexZipReader {
       }
       RegexZipReadResult.Failed(reason)
     } finally {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
+      tempFile?.let(::deleteQuietly)
     }
   }
 

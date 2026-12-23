@@ -176,7 +176,10 @@ private class ActivationRun(
 
   private suspend fun matcherFor(candidate: Candidate): KeyMatcher = matchers.getOrPut(candidate.id) {
     KeyMatcher(candidate.fields, scanTextFor(candidate.fields), reading) { key, failure ->
-      failures.getOrPut(candidate.id to key) { FailedKey(candidate.name, candidate.lorebookName, key, failure) }
+      val failedKey = candidate.id to key
+      if (failedKey !in failures) {
+        failures[failedKey] = FailedKey(candidate.name, candidate.lorebookName, key, failure)
+      }
     }
   }
 

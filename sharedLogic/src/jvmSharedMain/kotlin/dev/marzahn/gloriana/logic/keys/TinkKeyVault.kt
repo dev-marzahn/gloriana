@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.keys
 
 import com.google.crypto.tink.Aead
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.debug.Faults
 import kotlinx.coroutines.flow.Flow
@@ -65,7 +66,7 @@ internal class TinkKeyVault(
           janitorKey.writeSession(sealed.bytes)
           SessionSaveResult.Saved
         } catch (_: IOException) {
-          runCatching { janitorKey.eraseAll() }
+          fallingBackTo(Unit, janitorKey::eraseAll)
           SessionSaveResult.WriteFailed
         }
       }
