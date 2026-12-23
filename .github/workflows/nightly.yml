@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nightly-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: nightly-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -41,6 +41,19 @@ jobs:
     permissions:
       contents: read
     uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
+
+  smoke:
+    needs: tests
+    if: github.event_name != 'pull_request' && needs.tests.outputs.tested == 'true'
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@104.0.0
+    with:
+      channel: nightly
+      application-id: dev.marzahn.gloriana
+      smoke-task: ":smoke-test:connectedSmokeAndroidTest"
+      monkey-events: 500
+      java-version: "25.0.5+8"
 
   package-pr:
     needs: [tests, version]
@@ -69,7 +82,7 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish:
-    needs: [tests, version, package]
+    needs: [tests, version, smoke, package]
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       && needs.tests.outputs.tested == 'true'

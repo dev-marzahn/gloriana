@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -312,6 +313,42 @@ class DeviceTestWorkflowTests(unittest.TestCase):
                 rf'":{re.escape(module)}:(connected|androidConnected)[A-Za-z]*"',
                 f"{task_name} in build.gradle.kts must depend on :{module}'s device test task",
             )
+
+
+class CanaryConcurrencyTests(unittest.TestCase):
+    MAIN = "refs/heads/main"
+
+    def concurrency(self, **github: str) -> dict[str, str]:
+        workflow = (REPO_ROOT / ".github" / "workflows" / "canary.yml").read_text(encoding="utf-8")
+        block = re.search(r"^concurrency:\n((?:  .+\n)+)", workflow, re.MULTILINE)
+        self.assertIsNotNone(block, "canary.yml must set concurrency")
+
+        def evaluate(expression: re.Match) -> str:
+            python = expression.group(1).strip().replace("&&", "and").replace("||", "or")
+            return str(eval(python, {"github": SimpleNamespace(**github)}))
+
+        return {
+            key.strip(): re.sub(r"\$\{\{(.*?)\}\}", evaluate, value)
+            for key, value in (line.split(": ", 1) for line in block.group(1).splitlines())
+        }
+
+    def test_a_push_to_main_replaces_the_waiting_run_and_never_the_building_one(self):
+        building = self.concurrency(event_name="push", ref=self.MAIN, run_id="1")
+        newest = self.concurrency(event_name="push", ref=self.MAIN, run_id="2")
+        self.assertEqual(newest["group"], building["group"])
+        self.assertEqual(newest.get("queue", "single"), "single")
+        self.assertEqual(newest["cancel-in-progress"].lower(), "false")
+
+    def test_a_newer_run_of_a_pull_request_cancels_the_older_one(self):
+        older = self.concurrency(event_name="pull_request", ref="refs/pull/7/merge", run_id="1")
+        newer = self.concurrency(event_name="pull_request", ref="refs/pull/7/merge", run_id="2")
+        self.assertEqual(newer["group"], older["group"])
+        self.assertEqual(newer["cancel-in-progress"].lower(), "true")
+
+    def test_a_run_started_by_hand_on_main_leaves_the_canary_of_a_push_alone(self):
+        push = self.concurrency(event_name="push", ref=self.MAIN, run_id="1")
+        by_hand = self.concurrency(event_name="workflow_dispatch", ref=self.MAIN, run_id="2")
+        self.assertNotEqual(by_hand["group"], push["group"])
 
 
 if __name__ == "__main__":
