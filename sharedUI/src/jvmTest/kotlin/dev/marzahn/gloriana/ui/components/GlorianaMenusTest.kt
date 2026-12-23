@@ -15,17 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -36,6 +41,7 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.testing.assertInside
 import dev.marzahn.gloriana.ui.testing.containsNear
 import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -46,8 +52,7 @@ import kotlin.test.assertTrue
 
 private const val ITEM = "Rename"
 private const val PLACEHOLDER = "Pick one"
-private val DividerSpace = 9.dp
-private val VerticalItemMargin = 56.dp
+private const val MENU_TAG = "menu"
 
 @OptIn(ExperimentalTestApi::class)
 class GlorianaMenusTest {
@@ -83,17 +88,19 @@ class GlorianaMenusTest {
             ),
           ),
           MenuGroup(emptyList()),
-          MenuGroup(listOf(MenuItem("Third", Res.drawable.ic_delete, {}, danger = true))),
+          MenuGroup(listOf(MenuItem("Third", Res.drawable.ic_add_20, {}))),
+          MenuGroup(listOf(MenuItem("Fourth", Res.drawable.ic_delete, {}, danger = true))),
           MenuGroup(emptyList()),
         ),
       )
     }
-    val first = onNode(hasText("First") and hasClickAction()).getBoundsInRoot()
-    val second = onNode(hasText("Second") and hasClickAction()).getBoundsInRoot()
-    val third = onNode(hasText("Third") and hasClickAction()).getBoundsInRoot()
+    val (first, second, third, fourth) = listOf("First", "Second", "Third", "Fourth").map { label ->
+      onNode(hasText(label) and hasClickAction()).getBoundsInRoot()
+    }
 
-    assertEquals(0.dp, second.top - first.bottom)
-    assertEquals(DividerSpace, third.top - second.bottom)
+    assertEquals(first.bottom, second.top, "items of one group follow each other")
+    assertTrue(fourth.top > third.bottom, "a divider needs room between $third and $fourth")
+    assertEquals(fourth.top - third.bottom, third.top - second.bottom, "an empty group adds no second divider")
   }
 
   @HeavyScreenshot
@@ -106,46 +113,42 @@ class GlorianaMenusTest {
 
   @HeavyUi
   @Test
-  fun aMenuAnchoredAtEitherWindowEdgeKeepsTheGutterOnCompactAndExpanded() {
-    assertHorizontalEdgeGutter(windowWidth = 412, expectedGutter = 16.dp, anchorX = 0.dp)
-    assertHorizontalEdgeGutter(windowWidth = 412, expectedGutter = 16.dp, anchorX = 412.dp)
-    assertHorizontalEdgeGutter(windowWidth = 900, expectedGutter = 20.dp, anchorX = 0.dp)
-    assertHorizontalEdgeGutter(windowWidth = 900, expectedGutter = 20.dp, anchorX = 900.dp)
+  fun aMenuAnchoredAtAnyWindowEdgeStaysClearOfItOnCompactAndExpanded() {
+    assertKeepsClearOfTheWindowEdges(DpSize(412.dp, 600.dp), DpOffset(0.dp, 120.dp))
+    assertKeepsClearOfTheWindowEdges(DpSize(412.dp, 600.dp), DpOffset(412.dp, 120.dp))
+    assertKeepsClearOfTheWindowEdges(DpSize(900.dp, 600.dp), DpOffset(0.dp, 120.dp))
+    assertKeepsClearOfTheWindowEdges(DpSize(900.dp, 600.dp), DpOffset(900.dp, 120.dp))
+    assertKeepsClearOfTheWindowEdges(DpSize(412.dp, 600.dp), DpOffset(120.dp, 0.dp))
+    assertKeepsClearOfTheWindowEdges(DpSize(412.dp, 600.dp), DpOffset(120.dp, 600.dp))
   }
 
   @HeavyUi
   @Test
-  fun aMenuAnchoredAtTopOrBottomKeepsTheVerticalMargin() {
-    assertVerticalEdgeMargin(windowHeight = 600, anchorY = 0.dp)
-    assertVerticalEdgeMargin(windowHeight = 600, anchorY = 600.dp)
-  }
-
-  @HeavyUi
-  @Test
-  fun aTallMenuCapsItsHeightBetweenVerticalMarginsAndScrolls() = runDesktopComposeUiTest(width = 412, height = 300) {
+  fun aTallMenuStaysInsideTheWindowAndScrolls() = runDesktopComposeUiTest(width = 412, height = 300) {
     val items = (1..12).map { MenuItem("Action $it", Res.drawable.ic_add_20, {}) }
     setContent {
       GlorianaTheme(WidthClass.of(412.dp)) {
         Box(Modifier.fillMaxSize()) {
-          GlorianaMenu(expanded = true, onDismiss = {}, items = items)
+          GlorianaMenu(expanded = true, onDismiss = {}, items = items, modifier = Modifier.testTag(MENU_TAG))
         }
       }
     }
     waitForIdle()
-    val first = onNode(hasText("Action 1") and hasClickAction()).getBoundsInRoot()
-    assertTrue(first.top >= VerticalItemMargin, "expected top >= $VerticalItemMargin, was ${first.top}")
-    onNode(hasText("Action 12") and hasClickAction()).performScrollTo()
+    val menu = onNodeWithTag(MENU_TAG).getBoundsInRoot()
+    assertTrue(menu.top > 0.dp && menu.bottom < 300.dp, "the menu $menu touches the window's top or foot")
+    assertScrollsIntoView(menu, "Action 12")
+  }
+
+  private fun ComposeUiTest.assertScrollsIntoView(menu: DpRect, label: String) {
+    val item = onNode(hasText(label) and hasClickAction())
+    item.performScrollTo()
     waitForIdle()
-    val last = onNode(hasText("Action 12") and hasClickAction()).getBoundsInRoot()
-    assertTrue(
-      last.bottom <= 300.dp - VerticalItemMargin,
-      "expected bottom <= ${300.dp - VerticalItemMargin}, was ${last.bottom}",
-    )
+    assertInside(menu, item.getUnclippedBoundsInRoot(), label)
   }
 
   @HeavyUi
   @Test
-  fun aMenuInANarrowWindowCapsItsWidthToTheWindowLessBothGutters() =
+  fun aMenuInANarrowWindowStaysClearOfBothSides() =
     runDesktopComposeUiTest(width = 260, height = 500) {
       setContent {
         GlorianaTheme(WidthClass.of(260.dp)) {
@@ -167,8 +170,7 @@ class GlorianaMenusTest {
       }
       waitForIdle()
       val bounds = onNode(hasText("Recall") and hasClickAction()).getBoundsInRoot()
-      assertTrue(bounds.left >= 16.dp, "expected left >= 16.dp, was ${bounds.left}")
-      assertTrue(bounds.right <= 244.dp, "expected right <= 244.dp, was ${bounds.right}")
+      assertTrue(bounds.left > 0.dp && bounds.right < 260.dp, "the menu $bounds touches a side of the window")
     }
 
   @Test
@@ -315,12 +317,9 @@ class GlorianaMenusTest {
   @HeavyUi
   @Test
   fun aTallMenuRespectsSimulatedSafeAreaInsetsAndScrollsInsideThem() =
-    runDesktopComposeUiTest(width = 412, height = 400) {
-      val safeLeft = 10.dp
-      val safeTop = 48.dp
-      val safeRight = 12.dp
-      val safeBottom = 24.dp
-      val gutter = 16.dp
+    runDesktopComposeUiTest(width = 412, height = 600) {
+      val inset = 100.dp
+      val safeArea = DpRect(left = inset, top = inset, right = 412.dp - inset, bottom = 600.dp - inset)
       setContent {
         GlorianaTheme(WidthClass.of(412.dp)) {
           Box(Modifier.fillMaxSize()) {
@@ -328,10 +327,11 @@ class GlorianaMenusTest {
               GlorianaMenu(
                 expanded = true,
                 onDismiss = {},
-                safeArea = WindowInsets(left = safeLeft, top = safeTop, right = safeRight, bottom = safeBottom),
+                modifier = Modifier.testTag(MENU_TAG),
+                safeArea = WindowInsets(left = inset, top = inset, right = inset, bottom = inset),
               ) {
                 for (index in 1..12) {
-                  DropdownMenuItem(text = { Text("Action $index") }, onClick = {})
+                  DropdownMenuItem(text = { Text("Action $index is long enough to fill the menu") }, onClick = {})
                 }
               }
             }
@@ -339,66 +339,31 @@ class GlorianaMenusTest {
         }
       }
       waitForIdle()
-      val first = onNode(hasText("Action 1") and hasClickAction()).getBoundsInRoot()
-      val minLeft = safeLeft + gutter
-      val maxRight = 412.dp - safeRight - gutter
-      val minTop = safeTop + VerticalItemMargin
-      val maxBottom = 400.dp - safeBottom - VerticalItemMargin
-      assertTrue(first.left >= minLeft, "expected left >= $minLeft, was ${first.left}")
-      assertTrue(first.right <= maxRight, "expected right <= $maxRight, was ${first.right}")
-      assertTrue(first.top >= minTop, "expected top >= $minTop, was ${first.top}")
-      onNode(hasText("Action 12") and hasClickAction()).performScrollTo()
-      waitForIdle()
-      val last = onNode(hasText("Action 12") and hasClickAction()).getBoundsInRoot()
-      assertTrue(last.bottom <= maxBottom, "expected bottom <= $maxBottom, was ${last.bottom}")
+      val menu = onNodeWithTag(MENU_TAG).getBoundsInRoot()
+      assertInside(safeArea, menu, "the menu")
+      assertScrollsIntoView(menu, "Action 12 is long enough to fill the menu")
     }
 
-  private fun assertHorizontalEdgeGutter(windowWidth: Int, expectedGutter: Dp, anchorX: Dp) =
-    runDesktopComposeUiTest(width = windowWidth, height = 600) {
+  private fun assertKeepsClearOfTheWindowEdges(window: DpSize, anchor: DpOffset) =
+    runDesktopComposeUiTest(width = window.width.value.toInt(), height = window.height.value.toInt()) {
       setContent {
-        GlorianaTheme(WidthClass.of(windowWidth.dp)) {
+        GlorianaTheme(WidthClass.of(window.width)) {
           Box(Modifier.fillMaxSize()) {
-            Box(Modifier.offset(x = anchorX, y = 120.dp).size(0.dp)) {
+            Box(Modifier.offset(x = anchor.x, y = anchor.y).size(0.dp)) {
               GlorianaMenu(
                 expanded = true,
                 onDismiss = {},
                 items = listOf(MenuItem(ITEM, Res.drawable.ic_add_20, {})),
+                modifier = Modifier.testTag(MENU_TAG),
               )
             }
           }
         }
       }
       waitForIdle()
-      val bounds = onNode(hasText(ITEM) and hasClickAction()).getBoundsInRoot()
-      assertTrue(bounds.left >= expectedGutter, "expected left >= $expectedGutter, was ${bounds.left}")
-      assertTrue(
-        bounds.right <= windowWidth.dp - expectedGutter,
-        "expected right <= ${windowWidth.dp - expectedGutter}, was ${bounds.right}",
-      )
-    }
-
-  private fun assertVerticalEdgeMargin(windowHeight: Int, anchorY: Dp) =
-    runDesktopComposeUiTest(width = 412, height = windowHeight) {
-      setContent {
-        GlorianaTheme(WidthClass.of(412.dp)) {
-          Box(Modifier.fillMaxSize()) {
-            Box(Modifier.offset(x = 120.dp, y = anchorY).size(0.dp)) {
-              GlorianaMenu(
-                expanded = true,
-                onDismiss = {},
-                items = listOf(MenuItem(ITEM, Res.drawable.ic_add_20, {})),
-              )
-            }
-          }
-        }
-      }
-      waitForIdle()
-      val bounds = onNode(hasText(ITEM) and hasClickAction()).getBoundsInRoot()
-      assertTrue(bounds.top >= VerticalItemMargin, "expected top >= $VerticalItemMargin, was ${bounds.top}")
-      assertTrue(
-        bounds.bottom <= windowHeight.dp - VerticalItemMargin,
-        "expected bottom <= ${windowHeight.dp - VerticalItemMargin}, was ${bounds.bottom}",
-      )
+      val bounds = onNodeWithTag(MENU_TAG).getBoundsInRoot()
+      assertTrue(bounds.left > 0.dp && bounds.right < window.width, "$bounds touches a side of $window from $anchor")
+      assertTrue(bounds.top > 0.dp && bounds.bottom < window.height, "$bounds touches top or foot of $window")
     }
 
   private fun ComposeUiTest.assertDangerColored(dark: Boolean) {

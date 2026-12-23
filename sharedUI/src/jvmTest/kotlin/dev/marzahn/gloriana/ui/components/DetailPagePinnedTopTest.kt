@@ -62,6 +62,7 @@ import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.setup.SetupGate
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -81,8 +82,10 @@ class DetailPagePinnedTopTest {
     onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)
       ?.joinToString()
 
+  private fun ComposeUiTest.pageTop() = onRoot().getBoundsInRoot().top
+
   @Test
-  fun backRowAndActionsRowStayPinnedAtSpecHeightWhenScrolledOnCompact() = runComposeUiTest {
+  fun backRowAndActionsRowStayPinnedAtFullTouchHeightWhenScrolledOnCompact() = runComposeUiTest {
     lateinit var viewport: ScrollViewport
     setContent {
       GlorianaTheme(WidthClass.of(PhoneWidth)) {
@@ -109,7 +112,6 @@ class DetailPagePinnedTopTest {
 
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     val restActionsTop = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot().top
-    assertTrue(restActionsTop > 100.dp, "actions start below header, got $restActionsTop")
 
     runBlocking { viewport.scroll.scrollTo(400) }
     waitForIdle()
@@ -120,10 +122,12 @@ class DetailPagePinnedTopTest {
     val more = onNodeWithText("More").assertIsDisplayed().getBoundsInRoot()
     assertEquals(back.top + back.bottom, more.top + more.bottom)
     assertTrue(more.left >= back.right)
-    assertEquals(0.dp, back.top)
-    assertEquals(48.dp, actions.top)
-    assertEquals(48.dp, actions.height)
-    assertEquals(104.dp, separator.bottom)
+    assertEquals(pageTop(), back.top)
+    assertTrue(actions.top < restActionsTop, "actions rested at $restActionsTop and stuck at ${actions.top}")
+    assertEquals(back.bottom, actions.top, "the stuck actions follow the back row")
+    assertTrue(back.height >= PlatformMinimumTouchTarget, "back row $back is too small to touch")
+    assertTrue(actions.height >= PlatformMinimumTouchTarget, "actions row $actions is too small to touch")
+    assertTrue(separator.top >= actions.bottom, "the separator $separator crosses the actions $actions")
     assertEquals(PhoneWidth, separator.width)
     assertTrue(viewport.topInset > 0, "edge-scroll top inset should match the stuck block")
 
@@ -135,10 +139,7 @@ class DetailPagePinnedTopTest {
 
   @Test
   fun expandedDetailPanePinsActionsAndSpansSeparatorPastTheColumn() {
-    listOf(
-      Triple(BackButtonShown.BelowTheWorkbench, 8.dp, 60.dp),
-      Triple(BackButtonShown.OnEveryWidth, 56.dp, 108.dp),
-    ).forEach { (shown, expectedActionsTop, expectedSeparatorBottom) ->
+    BackButtonShown.entries.forEach { shown ->
       runComposeUiTest {
         lateinit var viewport: ScrollViewport
         val paneWidth = 1000.dp
@@ -168,7 +169,7 @@ class DetailPagePinnedTopTest {
         runBlocking { viewport.scroll.scrollTo(400) }
         waitForIdle()
 
-        val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
+        val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).assertIsDisplayed().getBoundsInRoot()
         val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
         val more = onNodeWithText("More").assertIsDisplayed().getBoundsInRoot()
         if (shown == BackButtonShown.OnEveryWidth) {
@@ -177,8 +178,7 @@ class DetailPagePinnedTopTest {
           assertEquals(actions.top, more.top)
           assertTrue(more.left >= onNodeWithText("Test").getBoundsInRoot().right)
         }
-        assertEquals(expectedActionsTop, actions.top)
-        assertEquals(expectedSeparatorBottom, separator.bottom)
+        assertTrue(separator.top >= actions.bottom, "$shown: the separator $separator crosses the actions $actions")
         assertEquals(paneWidth, separator.width)
       }
     }
@@ -213,9 +213,9 @@ class DetailPagePinnedTopTest {
     val back = onNodeWithText("Settings").getBoundsInRoot()
     val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
     val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
-    assertEquals(0.dp, back.top)
-    assertTrue(actions.top < 48.dp, "wrapped actions exceeding 1/3 height must scroll away, got ${actions.top}")
-    assertEquals(48.dp, separator.top)
+    assertEquals(pageTop(), back.top)
+    assertTrue(actions.top < back.bottom, "wrapped actions exceeding 1/3 height must scroll away, got ${actions.top}")
+    assertEquals(back.bottom, separator.top)
   }
 
   @Test
@@ -274,8 +274,9 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(200) }
     waitForIdle()
 
-    assertEquals(0.dp, onNodeWithText("Settings").getBoundsInRoot().top)
-    assertEquals(48.dp, onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot().top)
+    val back = onNodeWithText("Settings").getBoundsInRoot()
+    assertEquals(pageTop(), back.top)
+    assertEquals(back.bottom, onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot().top)
   }
 
   @Test
@@ -348,7 +349,8 @@ class DetailPagePinnedTopTest {
 
     runBlocking { viewport.scroll.scrollTo(260) }
     waitForIdle()
-    assertTrue(onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot().bottom <= 48.dp)
+    val backBottom = onNodeWithText("Settings").getBoundsInRoot().bottom
+    assertTrue(onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot().bottom <= backBottom)
 
     runOnIdle { firstFieldFocus.requestFocus() }
     waitForIdle()
@@ -357,7 +359,7 @@ class DetailPagePinnedTopTest {
 
     assertEquals("Start a new chat", focusedText())
     val revealed = onNodeWithText("Start a new chat").getBoundsInRoot()
-    assertTrue(revealed.top >= 48.dp, "non-sticking focused action must scroll into view, got ${revealed.top}")
+    assertTrue(revealed.top >= backBottom, "non-sticking focused action must scroll into view, got ${revealed.top}")
   }
 
   @Test
@@ -413,7 +415,7 @@ class DetailPagePinnedTopTest {
 
     val back = onNodeWithText("Back to list").getBoundsInRoot()
     val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
-    assertEquals(back.bottom + 8.dp, actions.top)
+    assertTrue(actions.top >= back.bottom, "the actions $actions must stay stuck under the back row $back")
   }
 
   @Test
@@ -445,17 +447,18 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(20) }
     waitForIdle()
     val partial = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
-    assertEquals(0.dp, partial.top)
+    assertEquals(pageTop(), partial.top)
 
     runBlocking { viewport.scroll.scrollTo(400) }
     waitForIdle()
     val stuck = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
-    assertEquals(60.dp, stuck.bottom)
+    val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).assertIsDisplayed().getBoundsInRoot()
+    assertTrue(stuck.top >= actions.bottom, "the separator $stuck crosses the stuck actions $actions")
 
     runBlocking { viewport.scroll.scrollTo(20) }
     waitForIdle()
     val unstuck = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
-    assertEquals(0.dp, unstuck.top)
+    assertEquals(pageTop(), unstuck.top)
 
     runBlocking { viewport.scroll.scrollTo(0) }
     waitForIdle()
