@@ -28,7 +28,9 @@ import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.ui.components.RunningDot
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_settings_summary_first_due
 import dev.marzahn.gloriana.ui.resources.chat_settings_summary_first_in
+import dev.marzahn.gloriana.ui.resources.chat_settings_summary_first_overdue
 import dev.marzahn.gloriana.ui.resources.ic_error_20
 import dev.marzahn.gloriana.ui.resources.ic_summarize_20
 import dev.marzahn.gloriana.ui.resources.log_estimate
@@ -168,17 +170,21 @@ internal fun countdownLine(countdown: SummaryCountdownState): String = when (cou
 }
 
 @Composable
-internal fun summaryRowValue(summary: ChatSummaryUi): String = when {
-  summary.snippetCount > 0 ->
+internal fun summaryRowValue(summary: ChatSummaryUi): String =
+  if (summary.snippetCount > 0) {
     pluralStringResource(Res.plurals.summary_layer_count, summary.snippetCount, summary.snippetCount)
-  summary.countdown is SummaryCountdownState.Counting ->
-    pluralStringResource(
-      Res.plurals.chat_settings_summary_first_in,
-      summary.countdown.messagesUntilCut,
-      summary.countdown.messagesUntilCut,
-    )
-  else -> countdownLine(summary.countdown)
-}
+  } else {
+    when (val countdown = summary.countdown) {
+      is SummaryCountdownState.Counting -> pluralStringResource(
+        Res.plurals.chat_settings_summary_first_in,
+        countdown.messagesUntilCut,
+        countdown.messagesUntilCut,
+      )
+      SummaryCountdownState.Writing -> countdownLine(countdown)
+      SummaryCountdownState.Due -> stringResource(Res.string.chat_settings_summary_first_due)
+      SummaryCountdownState.Overdue -> stringResource(Res.string.chat_settings_summary_first_overdue)
+    }
+  }
 
 @Composable
 private fun markedTokens(count: TokenCount): String {

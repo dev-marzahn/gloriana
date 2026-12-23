@@ -191,6 +191,8 @@
         <item quantity="one">First Snippet in %1$d message</item>
         <item quantity="other">First Snippet in %1$d messages</item>
     </plurals>
+    <string name="chat_settings_summary_first_due">First Snippet after next message</string>
+    <string name="chat_settings_summary_first_overdue">First Snippet overdue</string>
     <string name="summary_divider_title">Older messages are summarised</string>
     <string name="summary_divider_spoken">Older messages are summarised. %1$s.</string>
     <string name="summary_open_click_label">Open the Summary</string>
