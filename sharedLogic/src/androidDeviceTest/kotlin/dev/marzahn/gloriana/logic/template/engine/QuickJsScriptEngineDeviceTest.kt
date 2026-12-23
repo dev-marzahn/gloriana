@@ -4,6 +4,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.FunctionBinding
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -50,13 +53,13 @@ class QuickJsScriptEngineDeviceTest {
   @Test
   fun closingASessionStopsItsRunningCall(): Unit = runBlocking {
     val started = CompletableDeferred<Unit>()
-    val signalingEngine = object : QuickJsScriptEngine(Dispatchers.Default) {
+    val signalingEngine = object : QuickJsScriptEngine() {
       override fun configure(quickJs: QuickJs) {
         quickJs.defineBinding("signalRunning", FunctionBinding { started.complete(Unit) })
       }
     }
     val session = signalingEngine.open(limits.copy(perCall = 10.seconds))
-    val running = async(Dispatchers.Default) { session.evaluate("signalRunning(); for (;;) {}") }
+    val running = asyncOnAnotherThread { session.evaluate("signalRunning(); for (;;) {}") }
     withTimeout(5.seconds) { started.await() }
 
     session.close()
@@ -66,8 +69,13 @@ class QuickJsScriptEngineDeviceTest {
   }
 
   private fun withSession(limits: ScriptLimits, test: suspend (ScriptSession) -> Unit) = runBlocking {
-    QuickJsScriptEngine(Dispatchers.Default).open(limits).use { test(it) }
+    QuickJsScriptEngine().open(limits).use { test(it) }
   }
+
+  private fun <T> CoroutineScope.asyncOnAnotherThread(
+    threads: CoroutineDispatcher = Dispatchers.Default,
+    call: suspend () -> T,
+  ): Deferred<T> = async(threads) { call() }
 
   private companion object {
     const val MIB = 1024 * 1024

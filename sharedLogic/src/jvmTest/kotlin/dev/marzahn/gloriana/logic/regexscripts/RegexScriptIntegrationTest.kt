@@ -58,7 +58,6 @@ import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import dev.marzahn.gloriana.logic.variables.Variables
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -76,7 +75,7 @@ import kotlin.uuid.Uuid
 
 class RegexScriptIntegrationTest {
   private val generousEngine = ScriptEngine { limits ->
-    val session = QuickJsScriptEngine(Dispatchers.Default).open(
+    val session = QuickJsScriptEngine().open(
       limits.copy(perCall = maxOf(limits.perCall, GENEROUS_LIMIT), perTask = maxOf(limits.perTask, 30.seconds)),
     )
     object : ScriptSession by session {

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +43,7 @@ import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.TagsField
-import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.exportNote
@@ -116,11 +116,11 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   val viewModel: PresetViewModel = koinViewModel()
   val sessions: PresetSessions = koinInject()
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(viewModel, part) { viewModel.show(part) }
+  SideEffect(viewModel, part) { viewModel.show(part) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? PresetPageState.Shown
   if (part !is PresetPageRoute) {
-    LaunchedEffect(shown?.session?.nameFocus) {
+    SideEffect(shown?.session?.nameFocus) {
       if (shown?.session?.nameFocus == NameFocusRequest.Focus) navigator.pop(part.from.destination)
     }
   }
@@ -279,11 +279,14 @@ private fun ShownPage(
   val spacing = GlorianaTheme.spacing
   val nameFocus = remember { FocusRequester() }
   val focusRequest = page.session.nameFocus
-  LaunchedEffect(focusRequest) {
-    if (focusRequest != null) { nameFocus.requestFocus(); actions.onIntent(PresetIntent.NameFocused) }
+  val focusNameWhenAsked = modifier.onceLaidOut(focusRequest) {
+    if (focusRequest != null) {
+      nameFocus.requestFocus()
+      actions.onIntent(PresetIntent.NameFocused)
+    }
   }
   val nameError = if (page.session.nameMissing) stringResource(Res.string.preset_no_name) else null
-  Column(modifier) {
+  Column(focusNameWhenAsked) {
     Outcome(page, actions)
     Panel(
       Res.drawable.ic_tune,

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,7 +102,7 @@ private class FakeLiveWebViewHost(
     val latestLinkTap by rememberUpdatedState(onLinkTap)
     lastRequest = request
     lastOnLinkTap = { url -> latestLinkTap(url) }
-    LaunchedEffect(request) {
+    SideEffect(request) {
       latestCallback(LiveWebState.Active(javaScriptRunning = request.javaScriptRequested && gateAllowed))
     }
     DisposableEffect(request) {
@@ -153,19 +154,24 @@ class LiveWebMessageTest {
     val second = LiveOwnerKey.Message(Uuid.random(), 0)
     val other = LiveWebToken(LiveOwnerKey.Message(Uuid.random(), 0))
 
-    coordinator.goLiveOnceScriptsRun(first)
+    val firstScriptsSaved = coordinator.goLiveOnceScriptsRun(first)
     coordinator.stopAwaitingScripts(second)
     assertEquals(first, coordinator.awaitingScripts.value?.owner)
 
-    coordinator.goLiveOnceScriptsRun(second)
-    assertEquals(second, coordinator.awaitingScripts.value?.owner)
+    val secondScriptsSaved = coordinator.goLiveOnceScriptsRun(second)
+    val pending = coordinator.awaitingScripts.value
+    assertEquals(second, pending?.owner)
+    firstScriptsSaved(true)
+    assertSame(pending, coordinator.awaitingScripts.value)
 
     coordinator.activate(other)
+    secondScriptsSaved(true)
     assertNull(coordinator.awaitingScripts.value)
     assertSame(other, coordinator.activeToken.value)
 
-    coordinator.goLiveOnceScriptsRun(first)
+    val scriptsSavedAfterClear = coordinator.goLiveOnceScriptsRun(first)
     coordinator.clear()
+    scriptsSavedAfterClear(true)
     assertNull(coordinator.awaitingScripts.value)
   }
 
@@ -740,9 +746,11 @@ class LiveWebMessageTest {
 
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } >= 1 }
     waitForIdle()
-    coordinator.goLiveOnceScriptsRun(waiting)
+    val scriptsSaved = coordinator.goLiveOnceScriptsRun(waiting)
     onNodeWithTag("tapped").performClick()
     waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
+    scriptsSaved(true)
+    waitForIdle()
 
     assertEquals(tapped, coordinator.activeToken.value?.ownerKey)
     assertNull(coordinator.awaitingScripts.value)

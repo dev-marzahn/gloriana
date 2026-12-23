@@ -112,9 +112,9 @@ internal class KeyMatcher(
 
   private suspend fun secondaryMatch(secondaries: List<String>): List<String>? = when (fields.keyLogic) {
     KeyLogic.AndAny -> secondaries.firstOrNull { expandedHit(it) == KeyHit.Found }?.let(::listOf)
-    KeyLogic.NotAll -> emptyList<String>().takeIf { secondaries.any { expandedHit(it) == KeyHit.Absent } }
-    KeyLogic.NotAny -> emptyList<String>().takeIf { secondaries.map { expandedHit(it) }.all { it == KeyHit.Absent } }
-    KeyLogic.AndAll -> secondaries.takeIf { secondaries.map { expandedHit(it) }.all { it == KeyHit.Found } }
+    KeyLogic.NotAll -> if (secondaries.any { expandedHit(it) == KeyHit.Absent }) emptyList() else null
+    KeyLogic.NotAny -> if (secondaries.allHit(KeyHit.Absent, ::expandedHit)) emptyList() else null
+    KeyLogic.AndAll -> if (secondaries.allHit(KeyHit.Found, ::expandedHit)) secondaries else null
   }
 
   private suspend fun expandedHit(key: String): KeyHit {
@@ -150,6 +150,9 @@ internal class KeyMatcher(
 
   private fun String.transformed(): String = if (caseSensitive) this else lowercase()
 }
+
+private suspend fun List<String>.allHit(wanted: KeyHit, hit: suspend (String) -> KeyHit): Boolean =
+  map { hit(it) }.all { it == wanted }
 
 private fun ScriptResult.Failed.asFailure(): KeyFailure = KeyFailure.Threw(message.lineSequence().first())
 

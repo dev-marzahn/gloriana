@@ -31,9 +31,10 @@ class ModelListTest {
 
     assertEquals(HttpStatusCode.OK, response.status)
     val page = parseObject(response.bodyAsText())
-    assertEquals(stubModelIds, page.objects("data").map { it.text("id") })
-    assertEquals(listOf("Stub Model Large", "Stub Model Small"), page.objects("data").map { it.text("display_name") })
-    assertEquals(listOf("model"), page.objects("data").map { it.text("type") }.distinct())
+    val models = page.objects("data")
+    assertEquals(stubModelIds, models.map { model -> model.text("id") })
+    assertEquals(listOf("Stub Model Large", "Stub Model Small"), models.map { model -> model.text("display_name") })
+    assertEquals(listOf("model"), models.map { model -> model.text("type") }.distinct())
     assertEquals("false", page.textOrNull("has_more"))
   }
 
@@ -42,8 +43,8 @@ class ModelListTest {
     val list = parseObject(list("normal", anthropic = false).bodyAsText())
 
     assertEquals("list", list.text("object"))
-    assertEquals(stubModelIds, list.objects("data").map { it.text("id") })
-    assertEquals(listOf("model"), list.objects("data").map { it.text("object") }.distinct())
+    assertEquals(stubModelIds, list.objects("data").map { model -> model.text("id") })
+    assertEquals(listOf("model"), list.objects("data").map { model -> model.text("object") }.distinct())
   }
 
   @Test

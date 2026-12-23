@@ -44,7 +44,7 @@ import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
 import dev.marzahn.gloriana.ui.components.rememberImageFile
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
-import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
+import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
 import dev.marzahn.gloriana.ui.lists.FavouriteHeaderToggle
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
@@ -119,7 +119,6 @@ internal fun CharacterContent(
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
-  FocusOnceWhenNew(state.isNew, focus.name.focus)
   val viewport = rememberScrollViewport()
   val back = from.back(Res.string.all_characters, actions.onBack)
   val resolvedBack = if (from == LibraryPageFrom.Library && backLabel != null) {
@@ -131,7 +130,7 @@ internal fun CharacterContent(
   val notices = shown?.visibleNotices()
   DetailPage(
     back = resolvedBack,
-    modifier = modifier,
+    modifier = modifier.focusOnceWhenNew(state.isNew, focus.name.focus),
     viewport = viewport,
     header = shown?.let { page -> { Header(page, actions) } },
     headerActions = shown?.let { page ->

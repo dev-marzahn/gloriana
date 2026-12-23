@@ -23,7 +23,7 @@ class ScrubberTest {
   fun theKeyIsAlsoMaskedJsonEscapedAndPercentEncoded() {
     val scrubber = Scrubber(setOf("sk/a+b\"c"))
 
-    assertEquals("$MASK $MASK $MASK", scrubber.scrub("sk\\/a+b\\\"c sk%2Fa%2Bb%22c sk/a+b\"c"))
+    assertEquals("$MASK $MASK $MASK", scrubber.scrub("""sk\/a+b\"c sk%2Fa%2Bb%22c sk/a+b"c"""))
   }
 
   @Test

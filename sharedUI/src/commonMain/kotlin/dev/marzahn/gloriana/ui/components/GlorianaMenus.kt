@@ -28,6 +28,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -149,6 +150,7 @@ private fun menuTransformOrigin(anchorBounds: IntRect, menuRect: IntRect): Trans
 }
 
 @Composable
+@ReadOnlyComposable
 private fun menuOutline() = BorderStroke(MenuOutlineWidth, GlorianaTheme.colors.borderStrong)
 
 class MenuItem(

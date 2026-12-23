@@ -4,6 +4,7 @@ import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.QuickJsException
 import com.dokar.quickjs.QuickJsInterruptedException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -15,7 +16,9 @@ import kotlin.time.Duration
 import kotlin.time.TimedValue
 import kotlin.time.measureTimedValue
 
-internal open class QuickJsScriptEngine(private val jobDispatcher: CoroutineDispatcher) : ScriptEngine {
+internal open class QuickJsScriptEngine(
+  private val jobDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ScriptEngine {
   override fun open(limits: ScriptLimits): ScriptSession {
     val quickJs = QuickJs.create(jobDispatcher)
     runCatching { quickJs.memoryLimit = limits.memoryBytes }.onFailure { failure ->

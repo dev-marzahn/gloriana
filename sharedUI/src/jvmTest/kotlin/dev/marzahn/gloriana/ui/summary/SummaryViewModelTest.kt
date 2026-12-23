@@ -430,9 +430,9 @@ private class LocalSummaryHost : AutoCloseable {
       val n = counter.incrementAndGet()
       val requestText = exchange.requestBody.readAllBytes().decodeToString()
       val body = if ("\"stream\":true" in requestText) {
-        "data: {\"choices\":[{\"delta\":{\"content\":\"Reply $n\"}}]}\n\ndata: [DONE]\n\n"
+        listOf("""data: {"choices":[{"delta":{"content":"Reply $n"}}]}""", "data: [DONE]", "").joinToString("\n\n")
       } else {
-        "{\"choices\":[{\"message\":{\"content\":\"Summary $n\"}}]}"
+        """{"choices":[{"message":{"content":"Summary $n"}}]}"""
       }
       val bytes = body.encodeToByteArray()
       val contentType = if ("\"stream\":true" in requestText) "text/event-stream" else "application/json"

@@ -13,7 +13,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -63,7 +62,6 @@ import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
-import dev.marzahn.gloriana.ui.resources.janitor_list_following
 import dev.marzahn.gloriana.ui.resources.janitor_list_trending_24h
 import dev.marzahn.gloriana.ui.resources.janitor_more
 import dev.marzahn.gloriana.ui.resources.janitor_search_action

@@ -185,7 +185,7 @@ class AndroidCoordinatedRevealDeviceTest {
       }
       assertTrue(surface.host.delayed.isEmpty(), "Decided tap must clear fallback callback")
       assertEquals(listOf(MotionEvent.ACTION_CANCEL), surface.deliveredActions)
-      assertFalse(committedNative!!, "Coordinated section tap must commit coordinated, not native")
+      assertEquals(false, committedNative, "Coordinated section tap must commit coordinated, not native")
     }
   }
 
@@ -217,7 +217,7 @@ class AndroidCoordinatedRevealDeviceTest {
         surface.host.flushAnimationFrames()
       }
       assertEquals(listOf(MotionEvent.ACTION_UP), surface.deliveredActions)
-      assertTrue(committedNative!!, "Curved direct close must deliver native toggle after two animation frames")
+      assertEquals(true, committedNative, "Curved direct close must deliver native toggle after two animation frames")
     }
   }
 
@@ -241,7 +241,7 @@ class AndroidCoordinatedRevealDeviceTest {
         fallback.action.run()
       }
       assertEquals(listOf(MotionEvent.ACTION_UP), surface.deliveredActions)
-      assertTrue(committedNative!!, "Timed-out tap must commit native release")
+      assertEquals(true, committedNative, "Timed-out tap must commit native release")
     }
   }
 

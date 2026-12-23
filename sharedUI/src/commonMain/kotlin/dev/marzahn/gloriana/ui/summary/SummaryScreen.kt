@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,10 +56,10 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
   val viewModel: SummaryViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(viewModel, route) { viewModel.show(route.chatId) }
+  SideEffect(viewModel, route) { viewModel.show(route.chatId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
-  LaunchedEffect(state) {
+  SideEffect(state) {
     if (state is SummaryUiState.Gone) navigator.closeWithoutAsking(Destination.Chats, route)
   }
 

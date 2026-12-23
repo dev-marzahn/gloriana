@@ -74,7 +74,7 @@ class ConnectionScreensTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
   }
 
-  private suspend fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
+  private fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
     val matcher = hasSetTextAction() and (hasText(showing) or hasAnyDescendant(hasText(showing)))
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     return onAllNodes(matcher).onFirst()

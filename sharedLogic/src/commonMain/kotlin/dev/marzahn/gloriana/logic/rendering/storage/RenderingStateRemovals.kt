@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.storage.RenderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.recordDeleted
 import kotlin.uuid.Uuid
 
 internal class RenderingStateRemovals(
@@ -55,8 +56,6 @@ internal class RenderingStateRemovals(
     delete: suspend (List<Uuid>) -> Unit,
   ) {
     if (rows.isEmpty()) return
-    val rowIds = rows.map { it.id }
-    rowIds.chunked(KEYS_PER_QUERY).forEach { delete(it) }
-    tombstones.record(entityType, *rowIds.map(RowKey::Row).toTypedArray())
+    tombstones.recordDeleted(entityType, rows.map { it.id }, delete)
   }
 }

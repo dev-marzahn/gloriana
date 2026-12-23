@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -412,8 +413,8 @@ class SectionTapsTest {
 
   private class CoordinatedDomFixture {
     private val html = "<style>.s{display:grid;}</style>" +
-      "<details class=\"s\"><summary>Status</summary>A</details>" +
-      "<details class=\"s\"><summary>Notebook</summary>B</details>"
+      """<details class="s"><summary>Status</summary>A</details>""" +
+      """<details class="s"><summary>Notebook</summary>B</details>"""
     private val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(html))
     val details = indexWebDetails(rendered.tree, "Details")
     val statusId = details.kinds.entries.single { it.value.summary == "Status" }.key
@@ -487,7 +488,7 @@ class SectionTapsTest {
           ticket.awaitReveal {}
         }
       }
-      LaunchedEffect(generation) {
+      SideEffect(generation) {
         if (generation != null) reveal.seal(generation)
       }
       fixture.WireTaps(currentShown.staged, liveReveal)
@@ -499,7 +500,7 @@ class SectionTapsTest {
     val notebookId get() = fixture.notebookId
     val dom get() = fixture.dom
     val reveal get() = fixture.reveal
-    var blockStates by mutableStateOf(mapOf<BlockKind, Boolean>())
+    var blockStates by mutableStateOf(emptyMap<BlockKind, Boolean>())
     var liveReveal by mutableStateOf<LiveReveal?>(null)
 
     @Composable

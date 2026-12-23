@@ -17,14 +17,11 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.buildGlorianaDatabase
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
@@ -46,33 +43,23 @@ class ChatSearchTest {
       val chatSearch = ChatSearch(database, database.searchDao())
 
       val titleResults = MutableStateFlow<List<ChatSearchHit>?>(null)
-      val titleJob = backgroundScope.launch(Dispatchers.Default) {
+      val titleJob = backgroundScope.launch {
         chatSearch.chats(ChatSearchQuery(text = "starlightharbor")).collect { titleResults.value = it }
       }
-      assertEquals(
-        emptyList(),
-        withContext(Dispatchers.Default) { withTimeout(5_000L) { titleResults.filterNotNull().first() } },
-      )
+      assertEquals(emptyList(), titleResults.filterNotNull().first())
 
       database.chatDao().setTitle(chatId, "StarlightHarbor Watch", now = 20_000L)
-      val renamedHits = withContext(Dispatchers.Default) {
-        withTimeout(5_000L) {
-          titleResults.filterNotNull().first { hits ->
-            hits.any { it.chat.id == chatId && it.chat.title == "StarlightHarbor Watch" }
-          }
-        }
+      val renamedHits = titleResults.filterNotNull().first { hits ->
+        hits.any { it.chat.id == chatId && it.chat.title == "StarlightHarbor Watch" }
       }
       assertEquals(listOf(chatId), renamedHits.map { it.chat.id })
       titleJob.cancel()
 
       val summaryResults = MutableStateFlow<List<ChatSearchHit>?>(null)
-      val summaryJob = backgroundScope.launch(Dispatchers.Default) {
+      val summaryJob = backgroundScope.launch {
         chatSearch.chats(ChatSearchQuery(text = "lanternbeacon")).collect { summaryResults.value = it }
       }
-      assertEquals(
-        emptyList(),
-        withContext(Dispatchers.Default) { withTimeout(5_000L) { summaryResults.filterNotNull().first() } },
-      )
+      assertEquals(emptyList(), summaryResults.filterNotNull().first())
 
       database.snippetDao().insert(
         SnippetEntity(
@@ -89,11 +76,7 @@ class ChatSearchTest {
           updatedAt = 21_000L,
         ),
       )
-      val summaryHits = withContext(Dispatchers.Default) {
-        withTimeout(5_000L) {
-          summaryResults.filterNotNull().first { hits -> hits.any { it.chat.id == chatId } }
-        }
-      }
+      val summaryHits = summaryResults.filterNotNull().first { hits -> hits.any { it.chat.id == chatId } }
       assertEquals(listOf(chatId), summaryHits.map { it.chat.id })
       assertTrue("lanternbeacon" in summaryHits.single().matchedSummaryText.orEmpty())
       summaryJob.cancel()

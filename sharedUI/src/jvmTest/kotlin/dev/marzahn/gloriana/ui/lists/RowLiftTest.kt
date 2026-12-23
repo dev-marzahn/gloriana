@@ -3,14 +3,16 @@ package dev.marzahn.gloriana.ui.lists
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private const val ROW = 100
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RowLiftTest {
   private val arranged = listOf(1, 2, 3)
 
@@ -35,7 +37,7 @@ class RowLiftTest {
 
   private val rows = StackedRows(arranged)
 
-  private val lift = RowLift(rows, CoroutineScope(Dispatchers.Unconfined + ImmediateFrames))
+  private val lift = RowLift(rows, CoroutineScope(UnconfinedTestDispatcher() + ImmediateFrames))
 
   @Test
   fun aStepMovesTheKeyOneSlotAndStopsAtTheEnds() {

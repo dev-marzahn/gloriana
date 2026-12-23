@@ -53,7 +53,7 @@ class RegexSetBehaviorIntegrationTest {
       val replacementRoute = viewModel.addReplacement()!!
       val script = blankRegexScript(replacementRoute.scriptId).copy(
         scriptName = "Highlight status",
-        findRegex = "/\\[HP:(\\d+)\\]/g",
+        findRegex = """/\[HP:(\d+)\]/g""",
         replaceString = "HP=$1",
         placement = listOf(RegexPlacement.AiOutput.code),
       ).withTiming(RegexTiming.Display)

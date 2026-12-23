@@ -101,10 +101,12 @@ class UserOrderMovesTest {
     var reads = 0
     val moves = UserOrderMoves(backgroundScope, reordering, stored.onStart { reads++ }) { it }
 
-    moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
-    moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
+    val first = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
+    val second = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
     runCurrent()
 
+    assertEquals(shown(a, b, c), first.value)
+    assertEquals(shown(a, b, c), second.value)
     assertEquals(1, reads)
   }
 

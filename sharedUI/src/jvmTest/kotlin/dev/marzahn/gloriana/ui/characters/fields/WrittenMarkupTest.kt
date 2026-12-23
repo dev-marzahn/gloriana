@@ -22,11 +22,13 @@ private const val PROPERTY_SEED = 428
 private const val RANDOM_CASES = 200
 private const val RANDOM_MIN_LENGTH = 8
 private const val RICH_MARKUP_UNIT =
-  "<div><b>Bold</b> <i>em</i> <span style=\"color:#f00\">red</span> " +
-    "<a href=\"https://example.com\">link</a> <custom>raw</custom> " +
+  """<div><b>Bold</b> <i>em</i> <span style="color:#f00">red</span> """ +
+    """<a href="https://example.com">link</a> <custom>raw</custom> """ +
     "<!-- note --> <script>x<y</script> ![alt](u.png)</div>\n\n"
 
 class WrittenMarkupTest {
+  private fun lines(vararg lines: String) = lines.joinToString("\n")
+
   private fun paragraph(vararg inlines: Inline) = listOf(Paragraph(inlines.toList()))
 
   private fun bold(vararg inlines: Inline) = Styled(InlineStyle.Bold, inlines.toList())
@@ -103,7 +105,7 @@ class WrittenMarkupTest {
         ),
       ),
     )
-    val html = "<ul><li><input type=\"checkbox\" checked>done</li><li><input type=\"checkbox\">todo</li></ul>"
+    val html = """<ul><li><input type="checkbox" checked>done</li><li><input type="checkbox">todo</li></ul>"""
     assertEquals(expected, parseFieldMarkup(html))
   }
 
@@ -115,7 +117,7 @@ class WrittenMarkupTest {
       FieldBlock.ItemList(false, 1, listOf(ListItem(null, paragraph(Text("a"))), ListItem(null, paragraph(Text("b"))))),
       FieldBlock.AsWritten("</section>"),
     )
-    assertEquals(expected, parseFieldMarkup("<section>\n\n# Title\n\n- a\n- b\n\n</section>"))
+    assertEquals(expected, parseFieldMarkup(lines("<section>", "", "# Title", "", "- a", "- b", "", "</section>")))
   }
 
   @Test
@@ -178,7 +180,7 @@ class WrittenMarkupTest {
 
   @Test
   fun `ordinary cards don't trip the nesting limit`() {
-    val starts = parseFieldMarkup("<START>\nhi\n\n".repeat(70)).toString()
+    val starts = parseFieldMarkup(lines("<START>", "hi", "", "").repeat(70)).toString()
     assertEquals(70, Regex.escape("AsWritten(text=<START>)").toRegex().findAll(starts).count())
     assertEquals(70, Regex.escape("Text(text=hi)").toRegex().findAll(starts).count())
     val items = "<ul>" + "<li>item".repeat(70) + "</ul>"
@@ -289,20 +291,20 @@ class WrittenMarkupTest {
     )
     assertEquals(
       listOf(Paragraph(listOf(Text("foo"))), Paragraph(listOf(Text("bar"))), Paragraph(listOf(Text("baz")))),
-      parseFieldMarkup("<div>\nfoo\n\nbar</div> baz"),
+      parseFieldMarkup(lines("<div>", "foo", "", "bar</div> baz")),
     )
     assertEquals(
       listOf(
         FieldBlock.Quote(listOf(Paragraph(listOf(Text("q"))), Paragraph(listOf(Text("r"))))),
         Paragraph(listOf(Text("tail"))),
       ),
-      parseFieldMarkup("<blockquote>\nq\n\nr</blockquote> tail"),
+      parseFieldMarkup(lines("<blockquote>", "q", "", "r</blockquote> tail")),
     )
   }
 
   @Test
   fun `the deterministic marker skips collisions already present in the source`() {
-    val source = "<pre data-written-0>hi</pre>\n\n| a | b |\n|---|---|\n| 1 | 2 |"
+    val source = lines("<pre data-written-0>hi</pre>", "", "| a | b |", "|---|---|", "| 1 | 2 |")
     val expected = listOf(FieldBlock.Preformatted("hi"), table("| a | b |", "|---|---|", "| 1 | 2 |"))
     assertEquals(expected, parseFieldMarkup(source))
     assertEquals(expected, parseFieldMarkup(source))
@@ -310,7 +312,7 @@ class WrittenMarkupTest {
 
   @Test
   fun `a second checkbox in one list item stays as written`() {
-    val html = "<ul><li><input type=\"checkbox\">a <input type=\"checkbox\" checked>b</li></ul>"
+    val html = """<ul><li><input type="checkbox">a <input type="checkbox" checked>b</li></ul>"""
     val expected = listOf(
       FieldBlock.ItemList(
         ordered = false,
@@ -455,7 +457,7 @@ class WrittenMarkupTest {
     val fragments = listOf(
       "<div>", "</div>", "<p>", "</p>", "<b>", "</b>", "<span style=\"color: red\">", "</span>",
       "<details><summary>s</summary>", "</details>", "<custom>", "</custom>", "<script>a<b</script>",
-      "<style>p{}</style>", "<!-- c -->", "<![CDATA[x]]>", "<?pi?>", "<br>", "<img src=\"u\" alt=\"a\">",
+      "<style>p{}</style>", "<!-- c -->", "<![CDATA[x]]>", "<?pi?>", "<br>", """<img src="u" alt="a">""",
       "**md**", "`code`", "> quote\n", "- item\n", "plain text ", "&amp; ", "<", ">", "\"", "'",
     )
     val rng = Random(PROPERTY_SEED)
@@ -472,10 +474,10 @@ class WrittenMarkupTest {
   @Test
   fun `imageMarks keeps every range within the source for cut and unclosed image tags`() {
     val cases = listOf(
-      "<img src=\"https://example.com/a.png\" alt=\"a\">",
-      "<div><img src=\"https://example.com/a.png\"><span style=\"color: red",
+      """<img src="https://example.com/a.png" alt="a">""",
+      """<div><img src="https://example.com/a.png"><span style="color: red""",
       "<img src=\"https://example.com/a.png\"",
-      "<div><img src=\"https://example.com/a.png\" alt=\"a\"",
+      """<div><img src="https://example.com/a.png" alt="a"""",
     )
     for (source in cases) {
       val marks = imageMarks(source)

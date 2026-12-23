@@ -299,7 +299,7 @@ class PresetScreensTest {
       val content = target.readText()
       assertTrue(content.contains("Main Prompt"))
       val written = content.filterNot(Char::isWhitespace)
-      assertTrue(written.contains("{\"identifier\":\"main\",\"enabled\":false}"))
+      assertTrue(written.contains("""{"identifier":"main","enabled":false}"""))
     }
   }
 

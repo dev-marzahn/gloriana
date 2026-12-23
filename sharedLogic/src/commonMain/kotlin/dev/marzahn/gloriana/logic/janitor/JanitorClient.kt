@@ -12,6 +12,7 @@ import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
 import io.ktor.http.parseUrl
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 private const val MILLIS_PER_SECOND = 1000L
 
@@ -44,12 +45,12 @@ class JanitorClient internal constructor(
     return if (page >= 2 || querySpec.followingOnly) {
       withSession { apiBase, token ->
         val url = buildCharactersUrl(apiBase, page, querySpec.sort, query = null, querySpec.followingOnly)
-        http.getJson(url, token, JanitorPageDto.serializer()).map { mapPage(it, hosts) }
+        http.page(url, token, hosts)
       }
     } else {
       withOptionalSession { apiBase, token ->
         val url = buildCharactersUrl(apiBase, page, querySpec.sort, query = null, followingOnly = false)
-        http.getJson(url, token, JanitorPageDto.serializer()).map { mapPage(it, hosts) }
+        http.page(url, token, hosts)
       }
     }
   }
@@ -58,20 +59,18 @@ class JanitorClient internal constructor(
     require(page >= 1) { "page must be >= 1, was $page" }
     return withSession { apiBase, token ->
       val url = buildCharactersUrl(apiBase, page = page, sort = "relevance", query = query)
-      http.getJson(url, token, JanitorPageDto.serializer()).map { mapPage(it, hosts) }
+      http.page(url, token, hosts)
     }
   }
 
   suspend fun fetchPreview(id: String): JanitorOutcome<JanitorPreview> =
     withOptionalSession { apiBase, token ->
-      val url = apiUrl(apiBase, "hampter", "characters", id)
-      http.getJson(url, token, JanitorCharacterDto.serializer()).map { mapPreview(it, hosts) }
+      http.character(apiBase, id, token).map { mapPreview(it, hosts) }
     }
 
   suspend fun fetchCard(id: String): JanitorOutcome<JanitorFetchedCard> =
     withSession { apiBase, token ->
-      val url = apiUrl(apiBase, "hampter", "characters", id)
-      http.getJson(url, token, JanitorCharacterDto.serializer()).flatMap { dto ->
+      http.character(apiBase, id, token).flatMap { dto ->
         assembleFetchedCard(apiBase, dto, token)
       }
     }
@@ -158,6 +157,9 @@ class JanitorClient internal constructor(
   }
 }
 
+private suspend fun JanitorHttp.page(url: Url, token: String?, hosts: JanitorHosts): JanitorOutcome<JanitorPage> =
+  getJson(url, token, serializer<JanitorPageDto>()).map { mapPage(it, hosts) }
+
 private suspend fun resolveDefinition(
   probe: JanitorHiddenDefinitionProbe,
   apiBase: Url,
@@ -179,7 +181,7 @@ private suspend fun fetchLorebooks(
   val verified = mutableListOf<JanitorScriptPayloadDto>()
   for (meta in publicLorebooks) {
     val url = apiUrl(apiBase, "hampter", "script", meta.id)
-    when (val outcome = http.getJson(url, token, JanitorScriptPayloadDto.serializer())) {
+    when (val outcome = http.getJson(url, token, serializer<JanitorScriptPayloadDto>())) {
       is JanitorOutcome.Failed -> return outcome
       is JanitorOutcome.Success -> if (isVerifiedPublicLorebook(outcome.value, meta.id)) {
         verified.add(outcome.value)

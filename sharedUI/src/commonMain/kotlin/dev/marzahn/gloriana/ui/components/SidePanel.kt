@@ -179,12 +179,12 @@ private fun Modifier.takesInputOnceOpen(drawer: PanelDrawer): Modifier {
   val entry = remember { FocusRequester() }
   val keyboard = LocalSoftwareKeyboardController.current
   val settledOpen by remember(drawer) { derivedStateOf { drawer.restsOpen == true } }
-  LaunchedEffect(settledOpen) {
-    if (!settledOpen) return@LaunchedEffect
-    keyboard?.hide()
-    entry.requestFocus()
-  }
-  return focusRequester(entry).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+  return onceLaidOut(settledOpen) {
+    if (settledOpen) {
+      keyboard?.hide()
+      entry.requestFocus()
+    }
+  }.focusRequester(entry).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
 }
 
 @Composable

@@ -21,13 +21,10 @@ import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.browser.CefRendering
 import org.cef.callback.CefCookieVisitor
-import org.cef.callback.CefMediaAccessCallback
 import org.cef.handler.CefDisplayHandlerAdapter
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefPermissionHandler
-import org.cef.misc.BoolRef
-import org.cef.network.CefCookie
 import org.cef.network.CefCookieManager
 import java.awt.BorderLayout
 import java.awt.event.WindowAdapter
@@ -116,17 +113,9 @@ private fun attachHandlers(
   worker: ExecutorService,
 ) {
   client.addPermissionHandler(
-    object : CefPermissionHandler {
-      override fun onRequestMediaAccessPermission(
-        browser: CefBrowser?,
-        frame: CefFrame?,
-        requestingUrl: String?,
-        requestedPermissions: Int,
-        callback: CefMediaAccessCallback?,
-      ): Boolean {
-        callback?.Cancel()
-        return true
-      }
+    CefPermissionHandler { _, _, _, _, callback ->
+      callback?.Cancel()
+      true
     },
   )
   client.addDisplayHandler(
@@ -202,16 +191,14 @@ private fun readCookiesForOrigin(apiBaseUrl: String): Map<String, String> {
   val started = manager.visitUrlCookies(
     apiBaseUrl,
     true,
-    object : CefCookieVisitor {
-      override fun visit(cookie: CefCookie?, count: Int, total: Int, delete: BoolRef?): Boolean {
-        if (cookie != null && !cookie.name.isNullOrEmpty() && cookie.value != null) {
-          collected[cookie.name] = cookie.value
-        }
-        if (count + 1 >= total) {
-          latch.countDown()
-        }
-        return true
+    CefCookieVisitor { cookie, count, total, _ ->
+      if (cookie != null && !cookie.name.isNullOrEmpty() && cookie.value != null) {
+        collected[cookie.name] = cookie.value
       }
+      if (count + 1 >= total) {
+        latch.countDown()
+      }
+      true
     },
   )
   if (started) {

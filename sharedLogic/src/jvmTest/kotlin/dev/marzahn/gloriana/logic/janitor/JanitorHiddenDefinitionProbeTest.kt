@@ -10,12 +10,13 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -32,6 +33,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private const val HIDDEN_CARD_ID = "0d97bea1-eb06-4093-a470-c7945d14a58a"
@@ -80,29 +82,29 @@ class JanitorHiddenDefinitionProbeTest {
 
   @Test
   fun cancellationDuringGenerateAlphaStillDeletesTemporaryChat() = runBlocking {
-    val enteredGenerate = CountDownLatch(1)
+    val enteredGenerate = CompletableDeferred<Unit>()
     val releaseGenerate = CountDownLatch(1)
-    val deleteSeen = CountDownLatch(1)
+    val deleteSeen = CompletableDeferred<Unit>()
 
     hiddenDefinitionServer(
       onGenerateAlpha = { req ->
         if (!req.body.contains("chat-dummy")) {
-          enteredGenerate.countDown()
+          enteredGenerate.complete(Unit)
           releaseGenerate.await(5, TimeUnit.SECONDS)
         }
         StubHttpResponse.json("""{"messages":[{"role":"system","content":"never"}]}""")
       },
       onTargetDelete = {
-        deleteSeen.countDown()
+        deleteSeen.complete(Unit)
         StubHttpResponse.json("""{"deleted":true}""")
       },
     ).use { server ->
       val client = newProbeClient(server.baseUrl, JanitorWrapperStore.None)
-      val job = launch(Dispatchers.IO) { client.fetchCard(HIDDEN_CARD_ID) }
-      assertTrue(enteredGenerate.await(5, TimeUnit.SECONDS))
+      val job = launch { client.fetchCard(HIDDEN_CARD_ID) }
+      withTimeout(5.seconds) { enteredGenerate.await() }
       job.cancelAndJoin()
       releaseGenerate.countDown()
-      assertTrue(deleteSeen.await(5, TimeUnit.SECONDS))
+      withTimeout(5.seconds) { deleteSeen.await() }
       assertTrue(server.recorded.any { it.method == "DELETE" && it.path == "/hampter/chats/chat-target" })
     }
   }

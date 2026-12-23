@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.testing
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi

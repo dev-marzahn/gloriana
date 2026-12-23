@@ -129,7 +129,7 @@ internal class TinkKeyVault(
       unlessFilesFail(SealResult.Blocked(KeysBlocked.Unavailable)) {
         val dataKey = dataKeys.findOrMake(slot.connectionId, aead)
         sweep.giveUpForThisRun()
-        SealResult.Sealed(dataKey.sealSecret(slot, value)).also { foundMissing.update { it - slot } }
+        SealResult.Sealed(dataKey.sealSecret(slot, value)).also { foundMissing.update { missing -> missing - slot } }
       }
     }
   }

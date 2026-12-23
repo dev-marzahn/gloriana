@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -97,7 +97,7 @@ class PersonasSearchAndFoldersTest {
       library.Show {
         Box(Modifier.size(1000.dp, 760.dp)) {
           val navigator = rememberShellNavigator(Destination.Library)
-          LaunchedEffect(navigator) { navigator.showLibraryKind(LibraryKind.Personas) }
+          SideEffect(navigator) { navigator.showLibraryKind(LibraryKind.Personas) }
           GlorianaApp(
             navigator = navigator,
             entryProvider = koinEntryProvider(),

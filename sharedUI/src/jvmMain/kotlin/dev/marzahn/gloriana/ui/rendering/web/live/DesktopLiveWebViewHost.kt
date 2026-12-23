@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.capturePaint
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -350,6 +351,7 @@ private fun DesktopLiveSessionEffect(
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
   session: DesktopLiveSession,
+  browserCalls: CoroutineDispatcher = Dispatchers.IO,
 ) {
   val latestStateChange by rememberUpdatedState(onStateChange)
   val latestLinkTap by rememberUpdatedState(onLinkTap)
@@ -364,12 +366,12 @@ private fun DesktopLiveSessionEffect(
       pool = pool,
       dark = request.environment.theme.dark,
       prepare = { renderer ->
-        withContext(Dispatchers.IO) { viewport.applyTo(renderer) }
+        withContext(browserCalls) { viewport.applyTo(renderer) }
         renderer.setLiveFrameSink { raw -> frames.trySend(ReceivedFrame(raw, session.appliedStage())) }
       },
       loadAndAwait = { renderer ->
-        val initial = loadInitialDesktopFrame(renderer, request, viewport) { url ->
-          scope.launch { latestLinkTap(url) }
+        val initial = withContext(browserCalls) {
+          loadInitialDesktopFrame(renderer, request, viewport) { url -> scope.launch { latestLinkTap(url) } }
         }
         session.loaded(initial)
         initial != null
@@ -378,7 +380,7 @@ private fun DesktopLiveSessionEffect(
         session.renderer = renderer
         if (renderer != null) {
           session.onCoordinatedRepaint = { repaintRequests.trySend(Unit) }
-          followJob = launch(Dispatchers.IO) {
+          followJob = launch(browserCalls) {
             LiveFrameFollower(viewport, session, renderer).follow(frames, repaintRequests)
           }
         }
@@ -389,7 +391,7 @@ private fun DesktopLiveSessionEffect(
         renderer.setLiveFrameSink(null)
         frames.close()
         repaintRequests.close()
-        withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
+        withContext(browserCalls) { renderer.browser.setFocus(false) }
       },
       onStateChange = { latestStateChange(it) },
       releasePolicy = LiveReleasePolicy.Reuse,
@@ -549,19 +551,16 @@ private suspend fun loadInitialDesktopFrame(
   request: LiveWebRequest,
   viewport: LiveViewportSize,
   onLinkTap: (String) -> Unit,
-): ImageBitmap? = withContext(Dispatchers.IO) {
+): ImageBitmap? {
   val loaded = renderer.loadAndAwaitFinished(
     page = request.page,
     javaScriptRequested = request.javaScriptRequested,
     timeout = LIVE_LOAD_TIMEOUT,
     onLinkTap = onLinkTap,
   )
-  if (loaded) {
-    viewport.followPage(renderer)
-    viewport.capturePaint(renderer)
-  } else {
-    null
-  }
+  if (!loaded) return null
+  viewport.followPage(renderer)
+  return viewport.capturePaint(renderer)
 }
 
 private val SyntheticAwtComponent: Component = object : Component() {}

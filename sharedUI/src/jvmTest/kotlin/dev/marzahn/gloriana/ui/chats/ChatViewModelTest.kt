@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_gone
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -387,7 +388,7 @@ class ChatViewModelTest {
       val chat = shownChat(library, id)
       val replies = library.koin.get<ReplyWriter>()
       library.writes.hold()
-      val sending = async(Dispatchers.IO) { replies.send(id, "Hi") }
+      val sending = asyncOnWorkerThread { replies.send(id, "Hi") }
       try {
         library.writes.awaitCaught()
 

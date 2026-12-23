@@ -20,11 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -34,11 +32,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -66,7 +59,6 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -167,18 +159,15 @@ internal fun JanitorBrowseContent(
   ResetScrollOnFeedChange(state, gridState, headerState)
   PagingTrigger(gridState, state.feed, state.signedIn) { onIntent(JanitorBrowseIntent.LoadNextPage) }
 
-  val keyModifier = if (onWorkbench && state.signedIn) {
-    Modifier.onKeyEvent { event ->
-      (event.type == KeyEventType.KeyDown && event.key == Key.Slash).also { if (it) searchActions.focusSearch() }
-    }
-  } else {
-    Modifier
-  }
   val insetsModifier = if (onWorkbench) Modifier else Modifier.windowInsetsPadding(ShellInsets.safeArea)
   val columnInset = LocalDetailColumnInset.current
   val contentInset = GlorianaTheme.gutter + columnInset
   BoxWithConstraints(
-    modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier).then(keyModifier),
+    modifier
+      .fillMaxSize()
+      .background(GlorianaTheme.colors.canvas)
+      .then(insetsModifier)
+      .searchFocusing(searchActions, slashFocusesSearch = onWorkbench && state.signedIn),
   ) {
     val shortWindow = maxHeight < ShortWindowHeight
     val gridWidth = (maxWidth - contentInset * 2).coerceAtLeast(0.dp)
@@ -191,7 +180,7 @@ internal fun JanitorBrowseContent(
           focusRequester = searchFocus,
           collapseWithTitle = shortWindow,
           density = if (onWorkbench) ListDensity.Pane else ListDensity.Screen,
-          onExpandAndFocus = searchActions.scrollToTopAndFocusSearch,
+          onExpandAndFocus = searchActions::scrollToTopAndFocusSearch,
         ),
         showBack = !onWorkbench,
         contentInset = contentInset,
@@ -246,46 +235,6 @@ private fun ResetScrollOnFeedChange(
       gridState.scrollToItem(0)
       headerState.expand()
     }
-  }
-}
-
-@Stable
-private class JanitorSearchActions(
-  val focusSearch: () -> Unit,
-  val scrollToTopAndFocusSearch: () -> Unit,
-)
-
-@Composable
-private fun rememberJanitorSearchActions(
-  signedIn: Boolean,
-  gridState: LazyGridState,
-  headerState: JanitorPinnedHeaderState,
-  searchFocus: FocusRequester,
-): JanitorSearchActions {
-  val scope = rememberCoroutineScope()
-  val isSignedIn by rememberUpdatedState(signedIn)
-  var pendingSearchFocus by remember { mutableStateOf(false) }
-  LaunchedEffect(pendingSearchFocus, headerState.collapsed) {
-    if (pendingSearchFocus && !headerState.collapsed) {
-      pendingSearchFocus = false
-      searchFocus.requestFocus()
-    }
-  }
-  return remember(scope, gridState, headerState, searchFocus) {
-    fun requestSearchFocus() {
-      val wasCollapsed = headerState.collapsed
-      headerState.expand()
-      if (isSignedIn) {
-        if (wasCollapsed) pendingSearchFocus = true else searchFocus.requestFocus()
-      }
-    }
-    JanitorSearchActions(
-      focusSearch = ::requestSearchFocus,
-      scrollToTopAndFocusSearch = {
-        scope.launch { gridState.scrollToItem(0) }
-        requestSearchFocus()
-      },
-    )
   }
 }
 

@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,7 +32,6 @@ import dev.marzahn.gloriana.ui.components.AskToFix
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
-import dev.marzahn.gloriana.ui.components.FocusWhenAsked
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -51,6 +49,7 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
+import dev.marzahn.gloriana.ui.components.focusWhenAsked
 import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.components.rememberTypedField
 import dev.marzahn.gloriana.ui.components.tappable
@@ -297,7 +296,6 @@ private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enable
   val spacing = GlorianaTheme.spacing
   val error = if (depth.showsError) stringResource(Res.string.depth_error) else null
   val choiceTextIndent = GlorianaTheme.widthClass.targetBox(RadioButtonSize) + spacing.s8
-  FocusWhenAsked(depth)
   Column(
     Modifier.padding(start = choiceTextIndent, top = spacing.s8),
     verticalArrangement = Arrangement.spacedBy(spacing.s6),
@@ -310,7 +308,7 @@ private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enable
     GlorianaTextField(
       depth.text,
       onDepth,
-      Modifier.width(DepthFieldWidth).focusRequester(depth.focus),
+      Modifier.width(DepthFieldWidth).focusWhenAsked(depth),
       enabled = enabled,
       error = error,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -332,23 +330,21 @@ private fun TextPanel(
   val type = GlorianaTheme.type
   val spacing = GlorianaTheme.spacing
   val rows: List<@Composable () -> Unit> = if (entry.filledByApp) {
-    listOf(
-      {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s10)) {
-          Icon(
-            painterResource(Res.drawable.ic_auto_awesome),
-            null,
-            Modifier.size(FilledIconSize),
-            tint = colors.textMuted,
-          )
-          Text(
-            stringResource(Res.string.entry_filled_text, entry.filledWithText()),
-            style = type.material.bodyMedium,
-            color = colors.textMuted,
-          )
-        }
-      },
-    )
+    listOf {
+      Row(horizontalArrangement = Arrangement.spacedBy(spacing.s10)) {
+        Icon(
+          painterResource(Res.drawable.ic_auto_awesome),
+          null,
+          Modifier.size(FilledIconSize),
+          tint = colors.textMuted,
+        )
+        Text(
+          stringResource(Res.string.entry_filled_text, entry.filledWithText()),
+          style = type.material.bodyMedium,
+          color = colors.textMuted,
+        )
+      }
+    }
   } else {
     listOf(
       { EntryNameField(name, onName) },
@@ -361,12 +357,11 @@ private fun TextPanel(
 @Composable
 private fun EntryNameField(name: TypedField<String>, onName: (String) -> Unit) {
   val error = if (name.showsError) stringResource(Res.string.entry_name_error) else null
-  FocusWhenAsked(name)
   LabelledField(stringResource(Res.string.entry_name), error = error) {
     GlorianaTextField(
       name.text,
       onName,
-      Modifier.fillMaxWidth().focusRequester(name.focus),
+      Modifier.fillMaxWidth().focusWhenAsked(name),
       error = error,
     )
   }

@@ -180,7 +180,7 @@ class HeaderStaysWhileClosingTest {
         GlorianaTheme(WidthClass.of(400.dp), reducedMotion = section.reduced) {
           val list = rememberLazyListState(initialFirstVisibleItemScrollOffset = scrolledPx)
           val moves = rememberSectionMoves(list)
-          val states = BlockStates(mapOf(BlockKind.Html("Status") to section.open)) { _, open -> section.open = open }
+          val states = BlockStates(mapOf(BlockKind.Html("Status") to section.open)) { _, next -> section.open = next }
           LazyColumn(Modifier.width(400.dp).height(600.dp), state = list, reverseLayout = true) {
             items(count = 4, key = { it }) { index ->
               if (index == messageIndex) {

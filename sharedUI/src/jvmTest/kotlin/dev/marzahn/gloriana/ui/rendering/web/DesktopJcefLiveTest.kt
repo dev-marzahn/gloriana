@@ -39,14 +39,13 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.onWorkerThread
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -133,7 +132,7 @@ class DesktopJcefLiveTest {
     gate: JavaScriptGate,
     onResponse: ((RecordedResponse) -> Unit)? = null,
   ): WebRendererPool<DesktopWebRenderer> = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
-    withContext(Dispatchers.IO) {
+    onWorkerThread {
       createDesktopWebRenderer(
         fetchImage = fetchImage,
         gate = gate,
@@ -408,7 +407,7 @@ class DesktopJcefLiveTest {
     )
     try {
       val slowTree = assertIs<RenderTreeResult.Parsed>(
-        RenderTree.parseHtml("<img src=\"https://example.com/slow.png\" width=\"10\" height=\"10\">"),
+        RenderTree.parseHtml("""<img src="https://example.com/slow.png" width="10" height="10">"""),
       ).tree
       val slowPage = WebDocument.build(slowTree)
       val fastPage = colorProbePage(widthPx = 200, heightPx = 100)
@@ -677,7 +676,7 @@ class DesktopJcefLiveTest {
   }
 
   private suspend fun dispatchMouseClick(renderer: DesktopWebRenderer, x: Int, y: Int) =
-    withContext(Dispatchers.IO) {
+    onWorkerThread {
       val devTools = checkNotNull(renderer.browser.devToolsClient) { "Expected DevTools client on live browser" }
       val press = buildJsonObject {
         put("type", "mousePressed")

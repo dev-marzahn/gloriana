@@ -161,17 +161,17 @@ sealed interface ChatIntent {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
-  private val chats: ChatRepository,
+  chats: ChatRepository,
   private val replies: ReplyWriter,
-  private val drafts: ChatDrafts,
+  drafts: ChatDrafts,
   private val exports: ChatExports,
   private val messages: AppMessages,
   private val panel: ChatPanelChoice,
   private val lorebooks: ChatLorebookEdits,
   private val dismissals: SummaryWarningDismissals,
   private val summaryScheduler: SummaryScheduler,
-  private val tierOverrides: TierOverrideRepository,
-  private val chatScriptsAllowed: ChatScriptsAllowed,
+  tierOverrides: TierOverrideRepository,
+  chatScriptsAllowed: ChatScriptsAllowed,
   private val blockStates: BlockStateRepository,
   private val problems: ProblemLog,
   pages: ChatPageSource,

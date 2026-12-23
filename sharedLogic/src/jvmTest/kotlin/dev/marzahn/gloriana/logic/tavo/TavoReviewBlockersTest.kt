@@ -3,14 +3,16 @@ package dev.marzahn.gloriana.logic.tavo
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -27,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TavoReviewBlockersTest {
   @TempDir
   lateinit var directory: Path
@@ -56,7 +59,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(2, report.imported.count { it.kind == TavoItemKind.Chat })
 
@@ -78,7 +81,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
     assertEquals(emptyList(), harness.chats.characters.list())
   }
@@ -98,7 +101,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(1, report.imported.count { it.kind == TavoItemKind.Character })
     assertEquals(1, report.imported.count { it.kind == TavoItemKind.Chat })
@@ -119,16 +122,13 @@ class TavoReviewBlockersTest {
     )
 
     harness.chats.faults.failing = ChatWritePoint.ImportChatWritten
-    val failedOutcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val failedOutcome = harness.importer().import(tbk, neverAsked)
     val failedReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(failedOutcome).report
     assertEquals(1, failedReport.failed.count { it.kind == TavoItemKind.Chat })
     assertEquals(emptyList(), harness.chats.repository.chats().first())
 
     harness.chats.faults.failing = null
-    val retryOutcome = harness.importer().import(
-      tbk,
-      { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true) },
-    )
+    val retryOutcome = harness.importer().import(tbk, duplicatesLeftOut)
     val retryReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(retryOutcome).report
     val chatId = retryReport.imported.single { it.kind == TavoItemKind.Chat }.id
     val attached = harness.lorebooks.repository.attachedTo(AttachTarget.Chat(chatId)).first()
@@ -149,7 +149,7 @@ class TavoReviewBlockersTest {
       ),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
     val charId = report.imported.single().id
@@ -170,7 +170,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to initial),
     )
     val seedReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
-      harness.importer().import(initialTbk, { error("unexpected duplicate") }),
+      harness.importer().import(initialTbk, neverAsked),
     ).report
     val existingAriaId = seedReport.imported.single().id
 
@@ -188,7 +188,7 @@ class TavoReviewBlockersTest {
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
       harness.importer().import(
         secondTbk,
-        { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = false) },
+        AlreadyInLibraryQuestion { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = false) },
       ),
     ).report
     assertEquals(emptyList(), harness.lorebooks.repository.attachedTo(AttachTarget.Character(existingAriaId)).first())
@@ -214,7 +214,7 @@ class TavoReviewBlockersTest {
     }
     assertEquals(1, harness.extracts.directory.listDirectoryEntries().size)
 
-    val scope = ApplicationScope(Dispatchers.Unconfined) { throw AssertionError(it) }
+    val scope = ApplicationScope(UnconfinedTestDispatcher(testScheduler)) { throw AssertionError(it) }
     TavoExtractsSweptAtStart(harness.extracts, scope)
     assertEquals(emptyList(), harness.extracts.directory.listDirectoryEntries())
   }
@@ -239,7 +239,7 @@ class TavoReviewBlockersTest {
     }
     var cancelled = false
     try {
-      harness.importer().import(tbk, { error("unexpected duplicate") })
+      harness.importer().import(tbk, neverAsked)
     } catch (_: kotlinx.coroutines.CancellationException) {
       cancelled = true
     } finally {

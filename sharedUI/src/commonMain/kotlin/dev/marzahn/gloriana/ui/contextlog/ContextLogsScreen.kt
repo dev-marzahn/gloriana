@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -66,7 +66,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ContextLogsScreen(route: ContextLogsRoute, modifier: Modifier = Modifier) {
   val viewModel: ContextLogsViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(viewModel, route) { viewModel.show(route.chatId) }
+  SideEffect(viewModel, route) { viewModel.show(route.chatId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val actions = ContextLogsActions(
     onBack = { navigator.pop(Destination.Chats) },

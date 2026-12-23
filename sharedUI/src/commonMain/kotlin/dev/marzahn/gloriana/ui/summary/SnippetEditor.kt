@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
 import dev.marzahn.gloriana.ui.components.isCommandPressed
 import dev.marzahn.gloriana.ui.components.isPress
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_ctrl
@@ -54,7 +54,6 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
   val spacing = GlorianaTheme.spacing
   val field = remember(edit.snippetId) { FocusRequester() }
   val outside = remember(edit.snippetId) { FocusRequester() }
-  LaunchedEffect(edit.snippetId) { field.requestFocus() }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = !edit.saving,
@@ -64,6 +63,7 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
     Column(
       Modifier
         .fillMaxWidth()
+        .onceLaidOut(edit.snippetId) { field.requestFocus() }
         .focusRequester(outside)
         .focusable()
         .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },

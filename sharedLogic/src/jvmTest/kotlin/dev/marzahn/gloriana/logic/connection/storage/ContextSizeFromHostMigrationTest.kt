@@ -22,8 +22,8 @@ class ContextSizeFromHostMigrationTest {
         "INSERT INTO connections (id, name, nameKey, format, baseUrl, model, contextSize, maxReplyTokens, " +
           "streaming, includeUsage, timeoutSeconds, samplers, customBody, headers, apiKey, position, updatedAt) " +
           "VALUES (x'$ROW_ID', 'Local', 'local', 'AnthropicMessages', 'http://192.168.1.4:8080/v1', 'claude', " +
-          "200000, 8000, 0, 1, 120, '{\"temperature\":0.7}', '{\"thinking\":{\"type\":\"on\"}}', " +
-          "'[{\"name\":\"X-Org\",\"sealedValue\":\"AQID\"}]', 'BAUG', 3, 42)",
+          """200000, 8000, 0, 1, 120, '{"temperature":0.7}', '{"thinking":{"type":"on"}}', """ +
+          """'[{"name":"X-Org","sealedValue":"AQID"}]', 'BAUG', 3, 42)""",
       )
     }
 

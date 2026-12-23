@@ -36,8 +36,8 @@ internal class BulkBatchWriter(
   private val stores: BulkWriterStores,
   private val sourceName: String,
   private val sourceKind: BulkSourceKind,
+  alreadyInLibrary: AlreadyInLibraryQuestion,
   allPaths: List<String>,
-  private val alreadyInLibrary: AlreadyInLibraryQuestion,
   onProgress: (BulkImportProgress) -> Unit,
   private val batchSize: Int = BULK_BATCH_SIZE,
 ) {

@@ -48,7 +48,7 @@ private data class LocalUi(val edit: SnippetEdit? = null, val confirm: SummaryCo
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SummaryViewModel(
-  private val source: SummaryPageSource,
+  source: SummaryPageSource,
   private val snippets: SnippetRepository,
   private val scheduler: SummaryScheduler,
 ) : ViewModel() {

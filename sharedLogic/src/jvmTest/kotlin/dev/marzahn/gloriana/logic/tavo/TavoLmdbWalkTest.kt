@@ -8,7 +8,6 @@ import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbReader
 import dev.marzahn.gloriana.logic.tavo.objectbox.ObjectBoxDatabase
 import dev.marzahn.gloriana.logic.tavo.objectbox.readObjectBoxSchema
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -72,7 +71,7 @@ class TavoLmdbWalkTest {
       "cyclic.tbk",
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to buildCyclicFanOutLmdb()),
     )
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
     assertNoExtractLeftovers()
   }
@@ -123,8 +122,8 @@ class TavoLmdbWalkTest {
       }
     }
 
-    job = launch(Dispatchers.Default) {
-      outcome.set(harness.importer(dbOpener = cancellingOpener).import(tbk, { error("unexpected duplicate") }))
+    job = launch {
+      outcome.set(harness.importer(dbOpener = cancellingOpener).import(tbk, neverAsked))
     }
     job.join()
     assertTrue(job.isCancelled)

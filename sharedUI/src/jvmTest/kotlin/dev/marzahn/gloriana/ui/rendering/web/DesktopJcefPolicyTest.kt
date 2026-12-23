@@ -78,8 +78,8 @@ class DesktopJcefPolicyTest {
       DesktopSandboxPolicy.evaluate(
         osName = "Windows 11",
         osArch = "amd64",
-        jpackageAppPath = "C:\\Program Files\\Gloriana\\Gloriana.exe",
-        javaHome = "C:\\Program Files\\Gloriana\\runtime",
+        jpackageAppPath = """C:\Program Files\Gloriana\Gloriana.exe""",
+        javaHome = """C:\Program Files\Gloriana\runtime""",
         remoteEnabled = false,
       ),
       DesktopSandboxPolicy.evaluate(

@@ -239,6 +239,9 @@ private sealed interface HttpResponse {
 private fun htmlPage(body: String): String =
   "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>$body</body></html>"
 
+private fun httpHeader(status: String, vararg fields: String): ByteArray =
+  (listOf("HTTP/1.1 $status") + fields + listOf("Connection: close", "", "")).joinToString("\r\n").encodeToByteArray()
+
 private class LoopbackHtmlServer(
   private val respond: (String) -> HttpResponse,
 ) : AutoCloseable {
@@ -273,22 +276,11 @@ private class LoopbackHtmlServer(
     when (val response = respond(path)) {
       is HttpResponse.Html -> {
         val html = response.body.encodeToByteArray()
-        val header =
-          "HTTP/1.1 200 OK\r\n" +
-            "Content-Type: text/html; charset=utf-8\r\n" +
-            "Content-Length: ${html.size}\r\n" +
-            "Connection: close\r\n\r\n"
-        out.write(header.encodeToByteArray())
+        out.write(httpHeader("200 OK", "Content-Type: text/html; charset=utf-8", "Content-Length: ${html.size}"))
         out.write(html)
       }
-      is HttpResponse.Redirect -> {
-        val header =
-          "HTTP/1.1 302 Found\r\n" +
-            "Location: ${response.location}\r\n" +
-            "Content-Length: 0\r\n" +
-            "Connection: close\r\n\r\n"
-        out.write(header.encodeToByteArray())
-      }
+      is HttpResponse.Redirect ->
+        out.write(httpHeader("302 Found", "Location: ${response.location}", "Content-Length: 0"))
     }
     out.flush()
   }

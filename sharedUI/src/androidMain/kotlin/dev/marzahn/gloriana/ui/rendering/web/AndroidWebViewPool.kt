@@ -36,7 +36,7 @@ class AndroidWebRenderer internal constructor(
   val webView: WebView,
   val dark: Boolean,
   private val client: PoolWebViewClient,
-  private val evaluateJavaScript: suspend () -> JavaScriptGateDecision,
+  evaluateJavaScript: suspend () -> JavaScriptGateDecision,
   private val mainDispatcher: CoroutineDispatcher,
 ) : WebRenderer {
   @Volatile private var jsEnabled: Boolean = false

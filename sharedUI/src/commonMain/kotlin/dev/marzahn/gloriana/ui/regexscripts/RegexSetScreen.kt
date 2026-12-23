@@ -4,6 +4,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,11 +37,11 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.ItemNotDeletedNote
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -88,7 +89,7 @@ private val NewRegexSetLeaveCopy = NewItemLeaveCopy(
 internal fun rememberRegexSetPage(route: RegexSetPart): RegexSetViewModel {
   val viewModel: RegexSetViewModel = koinViewModel()
   val sessions: RegexSetSessions = koinInject()
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? RegexSetPageState.Shown
   val leavingCopy = shown?.let { leaveCopy(it.savedName, it.draft.name, NewRegexSetLeaveCopy) }
@@ -185,11 +186,10 @@ internal fun RegexSetPageContent(
   from: RegexSetPageFrom = (state as? RegexSetPageState.Shown)?.route?.from ?: RegexSetPageFrom.Library,
   nameFocus: FocusRequester = remember { FocusRequester() },
 ) {
-  FocusOnceWhenNew(state.isNew, nameFocus)
   val shown = state as? RegexSetPageState.Shown
   DetailPage(
     back = PageBack(stringResource(from.backLabel), actions.onBack),
-    modifier = modifier,
+    modifier = modifier.focusOnceWhenNew(state.isNew, nameFocus),
     header = shown?.let { page -> { RegexSetHeader(page) } },
     headerActions = shown?.let { page ->
       {

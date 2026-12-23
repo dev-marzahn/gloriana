@@ -3,12 +3,10 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.seconds
 import kotlin.test.Test
@@ -203,10 +201,8 @@ class SnapshotCacheTest {
     inFlightMutex.unlock()
     owner.join()
 
-    val result = withContext(Dispatchers.Default) {
-      withTimeout(1.seconds) {
-        cache.getOrRender(key, baseEnv) { SnapshotResult.Ready(bitmap) }
-      }
+    val result = withTimeout(1.seconds) {
+      cache.getOrRender(key, baseEnv) { SnapshotResult.Ready(bitmap) }
     }
     assertSame(bitmap, assertIs<SnapshotResult.Ready>(result).bitmap)
   }

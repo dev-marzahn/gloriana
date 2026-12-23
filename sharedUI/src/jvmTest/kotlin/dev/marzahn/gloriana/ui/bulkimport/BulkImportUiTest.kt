@@ -17,7 +17,6 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
 import dev.marzahn.gloriana.logic.bulkimport.BulkKindProgress
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
-import dev.marzahn.gloriana.logic.bulkimport.FolderFile
 import dev.marzahn.gloriana.logic.bulkimport.ListedFolder
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.CharacterRepository

@@ -222,7 +222,7 @@ internal class SyntheticObjectBoxBuilder(
     pages: MutableList<ByteArray>,
   ): List<Pair<ByteArray, Long>> {
     val leafPages = mutableListOf<Pair<ByteArray, Long>>()
-    var currentNodes = mutableListOf<PreparedNode>()
+    val currentNodes = mutableListOf<PreparedNode>()
     var usedBytes = PAGE_HEADER_BYTES
     for (node in leafRecords) {
       val nodeBytes = 2 + NODE_HEADER_BYTES + node.key.size + (node.inlineValue?.size ?: 8)
@@ -230,7 +230,7 @@ internal class SyntheticObjectBoxBuilder(
         val pgno = pages.size.toLong()
         pages += encodeLeafPage(pgno, currentNodes)
         leafPages += currentNodes.first().key to pgno
-        currentNodes = mutableListOf()
+        currentNodes.clear()
         usedBytes = PAGE_HEADER_BYTES
       }
       currentNodes += node
@@ -262,7 +262,7 @@ internal class SyntheticObjectBoxBuilder(
     pages: MutableList<ByteArray>,
   ): List<Pair<ByteArray, Long>> {
     val nextLevel = mutableListOf<Pair<ByteArray, Long>>()
-    var batch = mutableListOf<Pair<ByteArray, Long>>()
+    val batch = mutableListOf<Pair<ByteArray, Long>>()
     var used = PAGE_HEADER_BYTES
     for (child in level) {
       val sepLen = if (batch.isEmpty()) 0 else child.first.size
@@ -271,7 +271,7 @@ internal class SyntheticObjectBoxBuilder(
         val pgno = pages.size.toLong()
         pages += encodeBranchPage(pgno, batch)
         nextLevel += batch.first().first to pgno
-        batch = mutableListOf()
+        batch.clear()
         used = PAGE_HEADER_BYTES
       }
       batch += child

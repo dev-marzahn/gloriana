@@ -16,8 +16,8 @@ class DesktopEnvironmentTest {
   @Test
   fun windowsKeepsItInAppData() {
     assertEquals(
-      Path("C:\\Users\\ada\\AppData\\Roaming", "Gloriana"),
-      environment("Windows 11", "C:\\Users\\ada", "APPDATA" to "C:\\Users\\ada\\AppData\\Roaming").dataDirectory,
+      Path("""C:\Users\ada\AppData\Roaming""", "Gloriana"),
+      environment("Windows 11", """C:\Users\ada""", "APPDATA" to """C:\Users\ada\AppData\Roaming""").dataDirectory,
     )
   }
 
@@ -83,8 +83,8 @@ class DesktopEnvironmentTest {
       environment("Mac OS X", "/Users/ada").cacheDirectory,
     )
     assertEquals(
-      Path("C:\\Users\\ada\\AppData\\Local", "Gloriana"),
-      environment("Windows 11", "C:\\Users\\ada", "LOCALAPPDATA" to "C:\\Users\\ada\\AppData\\Local").cacheDirectory,
+      Path("""C:\Users\ada\AppData\Local""", "Gloriana"),
+      environment("Windows 11", """C:\Users\ada""", "LOCALAPPDATA" to """C:\Users\ada\AppData\Local""").cacheDirectory,
     )
     assertEquals(
       Path("/cache/ada/Gloriana"),

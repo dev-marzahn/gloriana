@@ -137,7 +137,7 @@ class ReplyRequestTest {
 
   @Test
   fun aContinueJoinsWithThePresetsPostfixInTheStoredTextAndSendsTheContinuedMessageAsStored() = runBlocking {
-    val joins = listOf(null to " ", "" to "", " " to " ", "\n" to "\n", "\n\n" to "\n\n")
+    val joins = listOf(null to " ") + listOf("", " ", "\n", "\n\n").map { it to it }
 
     val joined = joins.map { (postfix, _) ->
       val chat = harness.chat()

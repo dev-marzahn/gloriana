@@ -24,6 +24,7 @@ import io.ktor.http.contentType
 import kotlinx.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 private const val CONNECT_TIMEOUT_MS = 15_000L
 private const val SOCKET_TIMEOUT_MS = 30_000L
@@ -191,6 +192,13 @@ internal class JanitorHttp(
     }
   }
 }
+
+internal suspend fun JanitorHttp.character(
+  apiBase: Url,
+  id: String,
+  token: String?,
+): JanitorOutcome<JanitorCharacterDto> =
+  getJson(apiUrl(apiBase, "hampter", "characters", id), token, serializer<JanitorCharacterDto>())
 
 internal fun apiUrl(apiBase: Url, vararg segments: String): Url =
   URLBuilder(apiBase).apply { appendPathSegments(*segments) }.build()

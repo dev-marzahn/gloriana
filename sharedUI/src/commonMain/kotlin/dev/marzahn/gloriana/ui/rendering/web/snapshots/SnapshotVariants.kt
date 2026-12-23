@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.AsyncLazy
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,6 +20,7 @@ internal class SnapshotVariant(
   val choices: Map<String, Boolean>,
   private val tree: RenderTree,
   private val headStyle: HeadStyle,
+  private val building: CoroutineDispatcher = Dispatchers.Default,
 ) {
   private val page = AsyncLazy { build(headStyle) }
 
@@ -28,7 +30,7 @@ internal class SnapshotVariant(
     if (motion == null) page() else build(headStyle.copy(sectionMotion = motion))
 
   private suspend fun build(style: HeadStyle): WebPage =
-    withContext(Dispatchers.Default) { WebDocument.build(tree, style, key.javaScriptRequested) }
+    withContext(building) { WebDocument.build(tree, style, key.javaScriptRequested) }
 }
 
 internal class SnapshotVariants(
@@ -39,6 +41,7 @@ internal class SnapshotVariants(
   private val renderer: SnapshotRenderer,
   private val cache: SnapshotCache,
   private val scope: CoroutineScope,
+  private val building: CoroutineDispatcher = Dispatchers.Default,
 ) {
   private var tappedTo: Map<String, Boolean>? = null
 
@@ -46,7 +49,7 @@ internal class SnapshotVariants(
     val tree = details.withChoices(choices)
     val hash = if (tree === rendered.tree) rendered.htmlHash else sha256Hex(tree.html)
     val headStyle = SnapshotDocument.headStyle(environment, messageKey.textColorArgb)
-    return SnapshotVariant(messageKey.copy(htmlHash = hash), choices, tree, headStyle)
+    return SnapshotVariant(messageKey.copy(htmlHash = hash), choices, tree, headStyle, building)
   }
 
   fun tapped(towards: Map<String, Boolean>) {
@@ -63,6 +66,6 @@ internal class SnapshotVariants(
   }
 
   fun prefetch(choices: Map<String, Boolean>) {
-    scope.launch { render(withContext(Dispatchers.Default) { variant(choices) }) }
+    scope.launch { render(withContext(building) { variant(choices) }) }
   }
 }

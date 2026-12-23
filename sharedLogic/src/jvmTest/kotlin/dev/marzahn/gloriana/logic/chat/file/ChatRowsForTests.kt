@@ -35,7 +35,8 @@ class ChatRowsForTests(private val library: ChatLibrary, private val chat: Chat)
     message(MessageRole.Character, chat.characterIds.firstOrNull(), hidden, shownSwipe, swipes.toList())
 
   suspend fun replyBeingWritten(draft: String) {
-    val id = message(MessageRole.Character, chat.characterIds.firstOrNull(), hidden = false, shownSwipe = 0, listOf())
+    val speaker = chat.characterIds.firstOrNull()
+    val id = message(MessageRole.Character, speaker, hidden = false, shownSwipe = 0, emptyList())
     library.database.swipeDraftDao().upsert(SwipeDraftEntity(Uuid.random(), id, draft, reasoning = "", updatedAt = 1))
   }
 

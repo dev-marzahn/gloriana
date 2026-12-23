@@ -199,7 +199,7 @@ internal val migrations: List<Migration> =
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(
   queries: CoroutineDispatcher = Dispatchers.IO,
   driver: SQLiteDriver = BundledSQLiteDriver(),
-): GlorianaDatabase = withDriver(queries, driver).addMigrations(*migrations.toTypedArray()).build()
+): GlorianaDatabase = withDriver(queries, driver).apply { migrations.forEach { addMigrations(it) } }.build()
 
 internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withDriver(
   queries: CoroutineDispatcher,

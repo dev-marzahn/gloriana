@@ -10,9 +10,10 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_export_failed
 import dev.marzahn.gloriana.ui.testing.textsQueuedOnceDone
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,9 +24,10 @@ private object NowhereDestination : ExportDestination {
   override fun write(content: (ByteSink) -> Unit): ExportWrite = error("Never written in these tests")
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ExportRunsTest {
   private val messages = AppMessages()
-  private val scope = ApplicationScope(Dispatchers.Unconfined) { throw it }
+  private val scope = ApplicationScope(UnconfinedTestDispatcher()) { throw it }
   private val runs = ExportRuns(scope, messages) { _, _ -> }
   private val id = Uuid.random()
   private val failed = ExportOutcome.NotSaved(ExportProblem(ExportFailure.CantWrite, incompleteFileLeft = false))

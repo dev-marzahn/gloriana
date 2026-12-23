@@ -212,7 +212,8 @@ class EjsInPromptTest {
     )
 
     val section = assertIs<CountedSection.Merged>(prompt.sections.single())
-    assertEquals("[Lore]\n<% throw new Error('a') %>A\nB\n[End]", section.section.text)
+    val lines = listOf("[Lore]", "<% throw new Error('a') %>A", "B", "[End]")
+    assertEquals(lines.joinToString("\n"), section.section.text)
     val marker = SectionOrigin.Entry("worldInfoBefore", FilledWith.LorebookEntries)
     assertEquals(
       listOf(

@@ -15,20 +15,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
-import dev.marzahn.gloriana.ui.characters.FocusFirstForKeyboard
+import dev.marzahn.gloriana.ui.characters.focusFirstForKeyboard
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -176,7 +173,6 @@ fun AlreadyInLibrarySheet(
 ) {
   var forTheRest by rememberSaveable(question) { mutableStateOf(false) }
   val answer = { choice: AlreadyInLibraryChoice -> onAnswer(AlreadyInLibraryAnswer(choice, forTheRest)) }
-  val cancelFocus = remember { FocusRequester() }
   val name = question.existing.name
   GlorianaSheet({ answer(AlreadyInLibraryChoice.Cancel) }, modifier) {
     SheetTitle(stringResource(Res.string.already_title, name))
@@ -198,11 +194,10 @@ fun AlreadyInLibrarySheet(
     }
     val cancel = @Composable { buttonModifier: Modifier ->
       val label = stringResource(Res.string.cancel)
-      val focused = buttonModifier.focusRequester(cancelFocus)
+      val focused = buttonModifier.focusFirstForKeyboard()
       GlorianaButton(label, { answer(AlreadyInLibraryChoice.Cancel) }, focused, kind = ButtonKind.Ghost)
     }
     SheetButtons(listOf(copy, update, cancel), listOf(cancel, copy, update))
-    FocusFirstForKeyboard(cancelFocus)
   }
 }
 

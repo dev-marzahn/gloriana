@@ -228,9 +228,7 @@ private fun BaseUrlRow(editing: FormEditing) {
   }
 }
 
-private fun modelRows(editing: FormEditing): List<PanelRow> = listOf(
-  { ModelRow(editing) },
-)
+private fun modelRows(editing: FormEditing): List<PanelRow> = listOf { ModelRow(editing) }
 
 @Composable
 private fun ModelRow(editing: FormEditing) {

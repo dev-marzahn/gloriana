@@ -9,11 +9,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
@@ -26,14 +30,18 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.inkOf
+import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.greeting_next
 import dev.marzahn.gloriana.ui.resources.greeting_previous
@@ -90,6 +98,27 @@ class GreetingReaderTest {
         "the foot ends $footGap above the bottom, navigation bar $navigationBar",
       )
     }
+
+  @Test
+  fun `the reader has focus once open and the arrow keys change the greeting`() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        WithoutSystemBars { GreetingPickerDialog(character, Greeting.First, {}, {}) }
+      }
+    }
+    onNodeWithText(second, substring = true).performClick()
+    waitForIdle()
+    val reader = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+    reader.assertIsFocused()
+    onNodeWithText(text(Res.string.picker_count, 2, 2)).assertExists()
+
+    reader.performKeyInput { pressKey(Key.DirectionLeft) }
+    onNodeWithText(text(Res.string.picker_count, 1, 2)).assertExists()
+
+    reader.performKeyInput { pressKey(Key.DirectionRight) }
+    onNodeWithText(text(Res.string.picker_count, 2, 2)).assertExists()
+    reader.assertIsFocused()
+  }
 
   @Test
   fun `step buttons are large enough to touch and step between greetings`() = runComposeUiTest {

@@ -13,7 +13,7 @@ internal class RegexSetLinkSaves(
     if (ordered.isEmpty()) return@SaveStep
     val now = clock.now()
     ordered.forEachIndexed { index, setId ->
-      check(dao.findSet(setId) != null) { "Regex set $setId is missing" }
+      checkNotNull(dao.findSet(setId)) { "Regex set $setId is missing" }
       dao.upsertAttachment(
         ChatRegexSetEntity(
           chatId = chatId,

@@ -25,7 +25,6 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -43,7 +42,7 @@ class RegexSetExportAndValidationTest {
 
   @Test
   fun validatorAcceptsValidRegexAndFlagsInvalidOnes() = runTest {
-    val validator = FindRegexValidator(QuickJsScriptEngine(Dispatchers.Default))
+    val validator = FindRegexValidator(QuickJsScriptEngine())
     assertEquals(FindRegexValidation.Valid, validator.validate("/status:(\\d+)/gi"))
     assertEquals(FindRegexValidation.Valid, validator.validate("plain text"))
 

@@ -16,8 +16,7 @@ import dev.marzahn.gloriana.logic.characters.storage.toSummary
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.tags.tagKey
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
@@ -29,6 +28,7 @@ internal class CharacterCardImporter(
   private val assetLock: AssetWriteLock,
   private val cardLorebooks: CardLorebookStore,
   private val problemLog: ProblemLog,
+  private val cardFiles: CoroutineDispatcher,
 ) {
   suspend fun importFiles(
     files: List<PickedFile>,
@@ -54,6 +54,12 @@ internal class CharacterCardImporter(
     listener = listener,
   )
 
+  internal suspend fun writeCommittedCard(
+    card: ImportedCard,
+    decision: ImportDecision,
+    extraTags: List<String> = emptyList(),
+  ): FileImportResult = writeRows(card, decision, extraTags)
+
   private suspend fun importAll(
     items: List<CardImportEntry>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
@@ -77,7 +83,7 @@ internal class CharacterCardImporter(
     folderId: Uuid?,
   ): FileImportResult {
     hold.awaitRelease(item.name)
-    return when (val read = readClosingOnCancel(item.read)) {
+    return when (val read = item.readClosingOnCancel(cardFiles)) {
       is CardFileRead.Failed -> FileImportResult.Failed(read.reason)
       is CardFileRead.Card -> read.card.use { card ->
         val question = matchFor(card, item.name, filesLeft)
@@ -106,14 +112,12 @@ internal class CharacterCardImporter(
     )
   }
 
-  internal suspend fun commitCardAssets(card: ImportedCard): ImportFailure? =
-    commitAssets(card, problemLog)
-
-  internal suspend fun writeCommittedCard(
-    card: ImportedCard,
-    decision: ImportDecision,
-    extraTags: List<String> = emptyList(),
-  ): FileImportResult = writeRows(card, decision, extraTags)
+  internal suspend fun commitCardAssets(card: ImportedCard): ImportFailure? = failingAs({ error ->
+    recordedSaveFailure(problemLog, "character import asset commit failed", error)
+  }) {
+    withContext(cardFiles) { card.commit() }
+    null
+  }
 
   private suspend fun readableMatch(fields: CharacterFields): ReadableMatch? {
     val summary = dao.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))?.toSummary()
@@ -128,7 +132,7 @@ internal class CharacterCardImporter(
   private suspend fun write(card: ImportedCard, decision: ImportDecision, folderId: Uuid?): FileImportResult =
     when (decision) {
       ImportDecision.LeaveOut -> FileImportResult.LeftOut
-      else -> commitAssets(card, problemLog)?.let { FileImportResult.Failed(it) }
+      else -> commitCardAssets(card)?.let { FileImportResult.Failed(it) }
         ?: writeRows(card, decision, folderId = folderId)
     }
 
@@ -174,13 +178,16 @@ private fun CharacterContent.withExtraTags(extraTags: List<String>): CharacterCo
   return copy(tags = merged)
 }
 
-private class CardImportEntry(val name: String, val read: () -> CardFileRead)
-
-internal suspend fun commitAssets(card: ImportedCard, problemLog: ProblemLog): ImportFailure? = failingAs({ error ->
-  recordedSaveFailure(problemLog, "character import asset commit failed", error)
-}) {
-  withContext(Dispatchers.IO) { card.commit() }
-  null
+private class CardImportEntry(val name: String, private val read: () -> CardFileRead) {
+  suspend fun readClosingOnCancel(cardFiles: CoroutineDispatcher): CardFileRead {
+    var fileRead: CardFileRead? = null
+    try {
+      return withContext(cardFiles) { read().also { fileRead = it } }
+    } catch (cancelled: CancellationException) {
+      (fileRead as? CardFileRead.Card)?.card?.close()
+      throw cancelled
+    }
+  }
 }
 
 private fun recordedSaveFailure(problemLog: ProblemLog, problem: String, error: Exception): ImportFailure =
@@ -191,16 +198,6 @@ private fun recordedSaveFailure(problemLog: ProblemLog, problem: String, error: 
     problemLog.record(problem, error)
     ImportFailure.CouldNotSave
   }
-
-private suspend fun readClosingOnCancel(read: () -> CardFileRead): CardFileRead {
-  var fileRead: CardFileRead? = null
-  try {
-    return withContext(Dispatchers.IO) { read().also { fileRead = it } }
-  } catch (cancelled: CancellationException) {
-    (fileRead as? CardFileRead.Card)?.card?.close()
-    throw cancelled
-  }
-}
 
 private class ReadableMatch(val summary: CharacterSummary, val keptLorebook: FileLorebook?)
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -41,28 +42,28 @@ internal object ShellInsets {
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
   val safeArea: WindowInsets
-    @Composable get() = LocalSafeArea.current
+    @Composable @ReadOnlyComposable get() = LocalSafeArea.current
 
   val topLevelScreen: WindowInsets
-    @Composable get() = safeArea.only(TopLevelSides)
+    @Composable @ReadOnlyComposable get() = safeArea.only(TopLevelSides)
 
   val besideRail: WindowInsets
-    @Composable get() = safeArea.only(SidesBesideRail)
+    @Composable @ReadOnlyComposable get() = safeArea.only(SidesBesideRail)
 
   val rail: WindowInsets
-    @Composable get() = safeArea.only(RailSides)
+    @Composable @ReadOnlyComposable get() = safeArea.only(RailSides)
 
   val workbenchTopBar: WindowInsets
-    @Composable get() = safeArea.only(WorkbenchTopBarSides)
+    @Composable @ReadOnlyComposable get() = safeArea.only(WorkbenchTopBarSides)
 
   val workbenchListPane: WindowInsets
-    @Composable get() = safeArea.only(WindowInsetsSides.Bottom)
+    @Composable @ReadOnlyComposable get() = safeArea.only(WindowInsetsSides.Bottom)
 
   val workbenchDetailPaneEnd: WindowInsets
-    @Composable get() = safeArea.only(WindowInsetsSides.End)
+    @Composable @ReadOnlyComposable get() = safeArea.only(WindowInsetsSides.End)
 
   val workbenchDetailPaneBottom: WindowInsets
-    @Composable get() = safeArea.only(WindowInsetsSides.Bottom)
+    @Composable @ReadOnlyComposable get() = safeArea.only(WindowInsetsSides.Bottom)
 }
 
 interface DrawsBehindSystemBars : NavKey

@@ -11,13 +11,14 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @HeavyUi
 class MessageComesBackIntoViewTest {
   @Test
@@ -31,7 +32,7 @@ class MessageComesBackIntoViewTest {
       latestCharacterMessageId = null,
       actions = testBubbleActions(),
       copy = {},
-      rendering = MessageRendering(MessagePipeline(dispatcher = Dispatchers.Unconfined)),
+      rendering = MessageRendering(MessagePipeline(dispatcher = UnconfinedTestDispatcher())),
     )
     var showing by mutableIntStateOf(1)
     val firstFrames = mutableMapOf<Int, RenderedMessage?>()

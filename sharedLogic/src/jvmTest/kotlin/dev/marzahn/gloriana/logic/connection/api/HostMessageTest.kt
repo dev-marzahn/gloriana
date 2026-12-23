@@ -31,7 +31,7 @@ class HostMessageTest {
 
   @Test
   fun aShortPlainTextBodyIsSaidWithItsWhiteSpaceFolded() {
-    val body = "  Upstream model\n\tis overloaded,   try later\n"
+    val body = listOf("  Upstream model", "\tis overloaded,   try later", "").joinToString("\n")
     assertEquals("Upstream model is overloaded, try later", messageIn(body))
   }
 

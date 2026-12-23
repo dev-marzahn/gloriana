@@ -223,12 +223,13 @@ class NativeMessageUiTest {
   @Test
   fun streamingCursorSitsAtEndOfTrailingListNotEarlierParagraph() = runComposeUiTest {
     var accent = Color.Unspecified
+    val listLast = listOf("Intro paragraph.", "", "- First item", "- Second item").joinToString("\n")
     setContent {
       GlorianaTheme(WidthClass.of(400.dp), reducedMotion = true) {
         accent = GlorianaTheme.colors.accent
         Box(Modifier.size(360.dp, 300.dp)) {
           MessageBody(
-            rendered = MessagePipeline.renderStandalone("Intro paragraph.\n\n- First item\n- Second item"),
+            rendered = MessagePipeline.renderStandalone(listLast),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
             writing = true,

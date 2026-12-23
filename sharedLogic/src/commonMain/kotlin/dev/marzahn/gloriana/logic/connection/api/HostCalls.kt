@@ -123,7 +123,7 @@ internal class HostCalls(
 }
 
 private fun refusal(request: HostRequest): ModelApiError? = ModelApiError.BadHeader.takeIf {
-  request.headers.any { headerFaults(it.name.canonical, it.value).isNotEmpty() }
+  request.headers.any { header -> headerFaults(header.name.canonical, header.value).isNotEmpty() }
 }
 
 private suspend fun wholeReply(response: HttpResponse, scrubber: Scrubber): HostReply {

@@ -44,7 +44,7 @@ data class JanitorSignInState(
 class JanitorSignInViewModel(
   private val coordinator: JanitorSessionCoordinator,
   private val vault: KeyVault,
-  private val keys: KeysUnlock,
+  keys: KeysUnlock,
   private val appScope: ApplicationScope,
 ) : ViewModel() {
   private val mutableState = MutableStateFlow(

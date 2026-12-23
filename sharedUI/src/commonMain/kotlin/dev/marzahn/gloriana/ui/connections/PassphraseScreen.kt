@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -103,9 +104,9 @@ internal fun PassphraseContent(
 @Composable
 private fun CurrentPassphraseRow(state: ChangePassphrase, onIntent: (ChangeIntent) -> Unit) {
   val focus = remember { FocusRequester() }
-  LaunchedEffect(state.currentWrong) { if (state.currentWrong) focus.requestFocus() }
+  val focusWhenWrong = Modifier.onceLaidOut(state.currentWrong) { if (state.currentWrong) focus.requestFocus() }
   val error = if (state.currentWrong) stringResource(Res.string.error_passphrase_wrong) else null
-  LabelledField(stringResource(Res.string.current_passphrase), error = error) {
+  LabelledField(stringResource(Res.string.current_passphrase), focusWhenWrong, error = error) {
     SecretField(
       state.current,
       { onIntent(ChangeIntent.TypeCurrent(it)) },

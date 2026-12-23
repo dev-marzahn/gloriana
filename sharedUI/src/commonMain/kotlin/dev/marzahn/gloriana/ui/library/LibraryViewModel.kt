@@ -154,7 +154,7 @@ private sealed interface BrowseListing {
 class LibraryViewModel(
   private val repository: CharacterRepository,
   search: LibrarySearch,
-  private val folderRepository: FolderRepository,
+  folderRepository: FolderRepository,
   tags: TagRepository,
   favourites: FavouriteRepository,
   sorts: LibrarySorts,

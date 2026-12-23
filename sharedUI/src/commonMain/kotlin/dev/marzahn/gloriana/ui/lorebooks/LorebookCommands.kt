@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.lorebooks
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookDeleteResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlacesReads
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository

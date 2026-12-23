@@ -17,7 +17,7 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefConfig
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefProfile
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -428,7 +428,7 @@ class DesktopJanitorSignInSessionTest {
         commandBuilder = { _, _ -> fakeHelperCommand("hang", server.localPort.toString()) },
       )
 
-      val job = launch(Dispatchers.Default) {
+      val job = launch(start = CoroutineStart.UNDISPATCHED) {
         runner.run(LOGIN_URL, API_BASE_URL)
       }
       val pid = server.accept().use { socket ->

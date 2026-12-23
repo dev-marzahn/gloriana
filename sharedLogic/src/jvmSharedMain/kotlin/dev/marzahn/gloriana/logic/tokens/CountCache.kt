@@ -10,7 +10,7 @@ internal data class CountKey(val textHash: String, val encoding: TokenEncoding) 
   }
 }
 
-internal class CountCache(private val capacity: Int) {
+internal class CountCache(capacity: Int) {
   private val counts = object : LinkedHashMap<CountKey, Int>(capacity, LOAD_FACTOR, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CountKey, Int>): Boolean = size > capacity
   }

@@ -64,7 +64,7 @@ class DesktopWindow private constructor(private val window: ComposeWindow) : Aut
     components.asSequence().flatMap { child -> sequenceOf(child) + ((child as? Container)?.layers().orEmpty()) }
 
   private fun componentNamed(name: String): AccessibleComponent? =
-    accessibles().firstNotNullOfOrNull { it.takeIf { it.firstMergedText() == name }?.accessibleComponent }
+    accessibles().filter { it.firstMergedText() == name }.firstNotNullOfOrNull { it.accessibleComponent }
 
   companion object {
     fun open(size: DpSize, content: @Composable () -> Unit): DesktopWindow {

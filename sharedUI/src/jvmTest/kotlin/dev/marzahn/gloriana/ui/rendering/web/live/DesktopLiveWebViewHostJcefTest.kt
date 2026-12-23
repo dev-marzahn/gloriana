@@ -72,15 +72,14 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
+import dev.marzahn.gloriana.ui.testing.onWorkerThread
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -743,7 +742,7 @@ class DesktopLiveWebViewHostJcefTest {
   } == true
 
   private fun <T> ComposeUiTest.awaitSignal(signal: suspend () -> T): T = runBlocking {
-    val result = async(Dispatchers.Default) { signal() }
+    val result = asyncOnWorkerThread { signal() }
     try {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { result.isCompleted }
       result.await()
@@ -763,7 +762,7 @@ internal fun trackingDesktopJcefPool(
   onAcquire: (DesktopWebRenderer) -> Unit = {},
 ): WebRendererPool<DesktopWebRenderer> {
   val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
-    withContext(Dispatchers.IO) {
+    onWorkerThread {
       createDesktopWebRenderer(fetchImage = refusingImageFetcher, gate = gate)
     }
   }

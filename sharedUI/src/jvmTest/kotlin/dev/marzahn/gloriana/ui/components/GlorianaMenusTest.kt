@@ -384,14 +384,14 @@ class GlorianaMenusTest {
   }
 
   private fun ComposeUiTest.assertOutlined(dark: Boolean) {
-    val outline = showInTheme(dark) {
+    val outline = outlineOfShown(dark) {
       GlorianaMenu(expanded = true, onDismiss = {}, items = listOf(MenuItem(ITEM, Res.drawable.ic_add_20, {})))
     }
     assertSidesAre(outline)
   }
 
   private fun ComposeUiTest.assertFieldOutlined(dark: Boolean) {
-    val outline = showInTheme(dark) {
+    val outline = outlineOfShown(dark) {
       GlorianaDropdownField(null, listOf(ITEM), { it }, {}, placeholder = PLACEHOLDER)
     }
     onNode(hasText(PLACEHOLDER)).performClick()
@@ -399,15 +399,19 @@ class GlorianaMenusTest {
     assertSidesAre(outline)
   }
 
-  private fun ComposeUiTest.showInTheme(dark: Boolean, content: @Composable () -> Unit): () -> Color {
-    var outline = Color.Unspecified
+  private fun ComposeUiTest.showInTheme(dark: Boolean, content: @Composable () -> Unit) {
     setContent {
-      GlorianaTheme(WidthClass.of(400.dp), dark = dark) {
-        outline = GlorianaTheme.colors.borderStrong
-        content()
-      }
+      GlorianaTheme(WidthClass.of(400.dp), dark = dark) { content() }
     }
     waitForIdle()
+  }
+
+  private fun ComposeUiTest.outlineOfShown(dark: Boolean, content: @Composable () -> Unit): () -> Color {
+    var outline = Color.Unspecified
+    showInTheme(dark) {
+      outline = GlorianaTheme.colors.borderStrong
+      content()
+    }
     return { outline }
   }
 

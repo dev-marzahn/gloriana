@@ -458,10 +458,17 @@ class TavoImportUiTest {
   }
 }
 
+private fun backupInfo(appVersion: String, databaseFormat: Int): ByteArray = """
+  app_version: $appVersion
+  database_format: $databaseFormat
+  minimum_restore_version: $appVersion
+
+""".trimIndent().encodeToByteArray()
+
 private fun writeSyntheticBackup(path: Path, cardNames: List<String>): Path {
   ZipOutputStream(path.outputStream()).use { zip ->
     zip.putNextEntry(ZipEntry("backup_info.txt"))
-    zip.write("app_version: 1.15.0\ndatabase_format: 2\nminimum_restore_version: 1.15.0\n".encodeToByteArray())
+    zip.write(backupInfo(appVersion = "1.15.0", databaseFormat = 2))
     zip.closeEntry()
     cardNames.forEach { name ->
       zip.putNextEntry(ZipEntry("CharacterCards/$name.json"))
@@ -476,7 +483,7 @@ private fun writeSyntheticBackup(path: Path, cardNames: List<String>): Path {
 private fun writeNewerBackup(path: Path): Path {
   ZipOutputStream(path.outputStream()).use { zip ->
     zip.putNextEntry(ZipEntry("backup_info.txt"))
-    zip.write("app_version: 2.0.0\ndatabase_format: 99\nminimum_restore_version: 2.0.0\n".encodeToByteArray())
+    zip.write(backupInfo(appVersion = "2.0.0", databaseFormat = 99))
     zip.closeEntry()
   }
   return path

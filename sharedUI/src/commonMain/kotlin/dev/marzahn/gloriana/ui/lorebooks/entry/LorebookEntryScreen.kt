@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -145,7 +146,7 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
     actions.onIntent(LorebookIntent.ChangeEntry(entry.id, change))
   }
   var unfolded by rememberSaveable(entry.id) { mutableStateOf(false) }
-  LaunchedEffect(numbers.unfoldAsked) {
+  SideEffect(numbers.unfoldAsked) {
     if (numbers.unfoldAsked) {
       unfolded = true
       numbers.unfoldAsked = false

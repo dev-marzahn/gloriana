@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,8 +25,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
@@ -40,6 +37,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.SheetButtons
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.ic_content_copy_20
@@ -130,7 +128,6 @@ fun OpenLinkPrompt(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
-  val cancelFocus = remember { FocusRequester() }
   val stacked = GlorianaTheme.widthClass.sheetStyle == SheetStyle.BottomSheet
 
   GlorianaSheet(onDismiss, modifier) {
@@ -158,7 +155,7 @@ fun OpenLinkPrompt(
       GlorianaButton(
         stringResource(Res.string.cancel),
         onDismiss,
-        buttonModifier.focusRequester(cancelFocus),
+        buttonModifier.focusOnceLaidOut(),
         kind = ButtonKind.Ghost,
       )
     }
@@ -182,7 +179,6 @@ fun OpenLinkPrompt(
         open(buttonModifier)
       }
     }
-    LaunchedEffect(Unit) { cancelFocus.requestFocus() }
   }
 }
 
