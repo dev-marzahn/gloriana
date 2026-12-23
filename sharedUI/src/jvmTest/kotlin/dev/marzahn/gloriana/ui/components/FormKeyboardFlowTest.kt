@@ -163,7 +163,7 @@ class FormKeyboardFlowTest {
     timeout.performImeAction()
     customBody.assertIsFocused()
     customBody.performKeyInput { pressKey(Key.Enter) }
-    customBody.assertIsFocused()
+    fieldByText("{\"k\":1}\n").assertIsFocused()
   }
 
   private fun sampleCharacterPage(): CharacterPageState.Shown {
