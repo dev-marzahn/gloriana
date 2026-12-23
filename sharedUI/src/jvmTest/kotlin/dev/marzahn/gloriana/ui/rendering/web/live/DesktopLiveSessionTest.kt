@@ -31,8 +31,10 @@ import kotlin.time.TestTimeSource
 class DesktopLiveSessionTest {
   private fun tapOn(sample: String?) = SectionTap(CompletableDeferred(sample), density = 1f)
 
-  private suspend fun DesktopLiveSession.drawStill(pageShowsTheToggle: Boolean) =
-    drawn(shown = null, resized = false, lastTapShown = showsLastTap { pageShowsTheToggle.toString() })
+  private suspend fun DesktopLiveSession.drawStill(pageShowsTheToggle: Boolean) {
+    val showing = lastTapShowing { pageShowsTheToggle.toString() }
+    drawn(shown = null, page = PageFollow.Still, lastTapShown = showing != TapShowing.NotYet)
+  }
 
   @Test
   fun `a still frame drawn before the page shows a tapped section toggled leaves the move unsettled`() = runTest {
@@ -77,18 +79,18 @@ class DesktopLiveSessionTest {
 
     val stage = session.beginCoordinatedPaint()
     val beforeApplied = session.appliedStage()
-    session.drawn(shown = ImageBitmap(100, 300), resized = false, lastTapShown = true, forStage = beforeApplied)
+    session.drawn(shown = ImageBitmap(100, 300), page = PageFollow.Still, lastTapShown = true, forStage = beforeApplied)
     assertFalse(stage.ready.isCompleted)
     assertSame(oldFrame, session.frame)
 
     stage.markApplied()
-    session.drawn(shown = ImageBitmap(100, 300), resized = false, lastTapShown = true, forStage = beforeApplied)
+    session.drawn(shown = ImageBitmap(100, 300), page = PageFollow.Still, lastTapShown = true, forStage = beforeApplied)
     assertFalse(stage.ready.isCompleted)
-    session.drawn(shown = null, resized = true, lastTapShown = true, forStage = session.appliedStage())
+    session.drawn(shown = null, page = PageFollow.Resized, lastTapShown = true, forStage = session.appliedStage())
     assertFalse(stage.ready.isCompleted)
     assertSame(oldFrame, session.frame)
 
-    session.drawn(shown = resizedFrame, resized = false, lastTapShown = true, forStage = session.appliedStage())
+    session.drawn(shown = resizedFrame, page = PageFollow.Still, lastTapShown = true, forStage = session.appliedStage())
     assertTrue(stage.ready.isCompleted)
     assertSame(oldFrame, session.frame)
 
@@ -104,7 +106,7 @@ class DesktopLiveSessionTest {
     val newFrame = ImageBitmap(100, 120)
     session.loaded(oldFrame)
     session.onCoordinatedRepaint = {
-      session.drawn(shown = newFrame, resized = false, lastTapShown = true, forStage = session.appliedStage())
+      session.drawn(shown = newFrame, page = PageFollow.Still, lastTapShown = true, forStage = session.appliedStage())
     }
 
     applyCoordinatedDesktop(live = null, session = session, apply = {}, paintTimeout = 50.milliseconds)
