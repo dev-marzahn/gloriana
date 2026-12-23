@@ -56,6 +56,12 @@ fun RegexScript.withTiming(timing: RegexTiming): RegexScript = copy(
   runOnEdit = timing.runOnEdit,
 )
 
+internal fun RegexScript.runningOn(where: RegexPlacement, runs: Boolean): RegexScript = when {
+  !runs -> copy(placement = placement.filterNot { it == where.code })
+  where.code in placement -> this
+  else -> copy(placement = placement + where.code)
+}
+
 sealed interface RegexSetEdit : DraftEdit<RegexSet> {
   data class SetName(val text: String) : RegexSetEdit {
     override fun applied(to: RegexSet) = to.copy(name = text)

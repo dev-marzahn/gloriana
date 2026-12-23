@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 internal enum class ReplacementField { Name, Find, MinDepth, MaxDepth }
 
@@ -96,6 +97,7 @@ internal fun RegexReplacementScreen(route: RegexReplacementRoute, modifier: Modi
     page = page,
     onLeave = { navigator.pop(destination) },
     onIntent = viewModel::on,
+    scriptNow = { viewModel.scriptNow(route.scriptId) },
     validateFind = viewModel::validateFind,
     onExport = {
       script?.let {
@@ -112,6 +114,7 @@ internal fun RegexReplacementContent(
   page: ReplacementPage?,
   onLeave: () -> Unit,
   onIntent: (RegexSetIntent) -> Unit,
+  scriptNow: () -> RegexScript?,
   validateFind: suspend (String) -> FindRegexValidation,
   onExport: () -> Unit,
   modifier: Modifier = Modifier,
@@ -123,7 +126,7 @@ internal fun RegexReplacementContent(
       DetailSkeleton(SkeletonHeader.None, buttons = 1)
     }
   } else {
-    ReplacementDetailPage(page, setTitle, back, onLeave, onIntent, validateFind, onExport, modifier)
+    ReplacementDetailPage(page, setTitle, back, onLeave, onIntent, scriptNow, validateFind, onExport, modifier)
   }
 }
 
@@ -145,6 +148,7 @@ private fun ReplacementDetailPage(
   back: PageBack,
   onLeave: () -> Unit,
   onIntent: (RegexSetIntent) -> Unit,
+  scriptNow: () -> RegexScript?,
   validateFind: suspend (String) -> FindRegexValidation,
   onExport: () -> Unit,
   modifier: Modifier = Modifier,
@@ -158,7 +162,7 @@ private fun ReplacementDetailPage(
   var trimText by rememberSaveable(script.id) { mutableStateOf(script.trimStrings.joinToString("\n")) }
   var errors by remember(script.id) { mutableStateOf(ReplacementErrors()) }
   var showTimingPicker by rememberSaveable(script.id) { mutableStateOf(false) }
-  val update = { changed: RegexScript -> onIntent(RegexSetIntent.Edit(RegexSetEdit.SetScript(changed))) }
+  val update = { change: ScriptChange -> onIntent(RegexSetIntent.ChangeScript(script.id, change)) }
   DetailPage(
     back = back,
     modifier = modifier,
@@ -167,7 +171,8 @@ private fun ReplacementDetailPage(
     pinnedActions = PinnedActions(RegexReplacementNoticeKey.shownOn(page)) {
       RegexSetSaveButton(page.setPage) {
         scope.launch {
-          val checked = validateReplacement(script, minDepthText, maxDepthText, validateFind)
+          val typed = scriptNow() ?: return@launch
+          val checked = validateReplacement(typed, minDepthText, maxDepthText, validateFind)
           errors = checked
           checked.firstBadField?.let { focusRequesters[it]?.requestFocus() } ?: onIntent(RegexSetIntent.Save)
         }
@@ -185,13 +190,13 @@ private fun ReplacementDetailPage(
       enabled = enabled,
       focusRequesters = focusRequesters,
       onUpdate = update,
-      onErrorsChange = { errors = it },
+      onErrorsChange = { change -> errors = change(errors) },
       onTrimChange = { text ->
         trimText = text
-        update(script.copy(trimStrings = text.lines().filter(String::isNotEmpty)))
+        update { it.copy(trimStrings = text.lines().filter(String::isNotEmpty)) }
       },
-      onMinChange = { minDepthText = it; applyDepthEdit(script, DepthBound.Min, it, onIntent, update) },
-      onMaxChange = { maxDepthText = it; applyDepthEdit(script, DepthBound.Max, it, onIntent, update) },
+      onMinChange = { minDepthText = it; applyDepthEdit(script.id, DepthBound.Min, it, onIntent, update) },
+      onMaxChange = { maxDepthText = it; applyDepthEdit(script.id, DepthBound.Max, it, onIntent, update) },
       onOpenTiming = { showTimingPicker = true },
     )
   }
@@ -199,27 +204,28 @@ private fun ReplacementDetailPage(
     TimingPickerDialog(
       current = script.timing,
       replacementName = script.scriptName,
-      onSelect = { timing -> update(script.withTiming(timing)) },
+      onSelect = { timing -> update { it.withTiming(timing) } },
       onDismiss = { showTimingPicker = false },
     )
   }
 }
 
 private fun applyDepthEdit(
-  script: RegexScript,
+  scriptId: Uuid,
   bound: DepthBound,
   text: String,
   onIntent: (RegexSetIntent) -> Unit,
-  onUpdate: (RegexScript) -> Unit,
+  onUpdate: (ScriptChange) -> Unit,
 ) {
   val parsed = parseWholeNumberOrNull(text)
-  onIntent(RegexSetIntent.SetDepthValidity(script.id, bound, parsed != null))
+  onIntent(RegexSetIntent.SetDepthValidity(scriptId, bound, parsed != null))
   if (parsed != null) {
-    val updated = when (bound) {
-      DepthBound.Min -> script.copy(minDepth = parsed.value)
-      DepthBound.Max -> script.copy(maxDepth = parsed.value)
+    onUpdate {
+      when (bound) {
+        DepthBound.Min -> it.copy(minDepth = parsed.value)
+        DepthBound.Max -> it.copy(maxDepth = parsed.value)
+      }
     }
-    onUpdate(updated)
   }
 }
 
@@ -232,8 +238,8 @@ private fun ReplacementFormPanels(
   errors: ReplacementErrors,
   enabled: Boolean,
   focusRequesters: Map<ReplacementField, FocusRequester>,
-  onUpdate: (RegexScript) -> Unit,
-  onErrorsChange: (ReplacementErrors) -> Unit,
+  onUpdate: (ScriptChange) -> Unit,
+  onErrorsChange: ((ReplacementErrors) -> ReplacementErrors) -> Unit,
   onTrimChange: (String) -> Unit,
   onMinChange: (String) -> Unit,
   onMaxChange: (String) -> Unit,
@@ -247,15 +253,14 @@ private fun ReplacementFormPanels(
       enabled = enabled,
       nameFocus = focusRequesters.getValue(ReplacementField.Name),
       findFocus = focusRequesters.getValue(ReplacementField.Find),
-      onUpdate = { changed ->
-        onErrorsChange(
-          errors.copy(
-            nameMissing = errors.nameMissing && changed.scriptName == script.scriptName,
-            findMissing = errors.findMissing && changed.findRegex == script.findRegex,
-            badFindProblem = if (changed.findRegex == script.findRegex) errors.badFindProblem else null,
-          ),
-        )
-        onUpdate(changed)
+      onUpdate = onUpdate,
+      onNameChange = { name ->
+        onUpdate { it.copy(scriptName = name) }
+        onErrorsChange { it.copy(nameMissing = false) }
+      },
+      onFindChange = { find ->
+        onUpdate { it.copy(findRegex = find) }
+        onErrorsChange { it.copy(findMissing = false, badFindProblem = null) }
       },
       onTrimChange = onTrimChange,
     )
@@ -270,13 +275,13 @@ private fun ReplacementFormPanels(
       maxFocus = focusRequesters.getValue(ReplacementField.MaxDepth),
       onMinChange = { text ->
         onMinChange(text)
-        onErrorsChange(errors.copy(minDepthInvalid = false, maxUnderMin = false))
+        onErrorsChange { it.copy(minDepthInvalid = false, maxUnderMin = false) }
       },
       onMaxChange = { text ->
         onMaxChange(text)
-        onErrorsChange(errors.copy(maxDepthInvalid = false, maxUnderMin = false))
+        onErrorsChange { it.copy(maxDepthInvalid = false, maxUnderMin = false) }
       },
-      onSubstituteChange = { mode -> onUpdate(script.copy(substituteRegex = mode.code)) },
+      onSubstituteChange = { mode -> onUpdate { it.copy(substituteRegex = mode.code) } },
     )
   }
 }

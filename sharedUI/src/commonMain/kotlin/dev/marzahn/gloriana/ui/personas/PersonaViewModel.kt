@@ -27,10 +27,12 @@ import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.changedBy
 import dev.marzahn.gloriana.ui.state.defaultIdsOf
 import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -105,6 +107,8 @@ sealed interface PersonaIntent {
     override fun applied(to: PersonaCopy) = to.copy(tags = tags)
   }
 
+  class ChangeTags(val change: ListChange<String>) : OnPage
+
   data object Save : OnPage
 
   data object MakeDefault : OnStored
@@ -148,8 +152,6 @@ sealed interface PersonaPageState {
     val savedName: String get() = stored?.persona?.fields?.name.orEmpty()
 
     val shownName: String get() = fields.name.ifBlank { savedName }
-
-    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
     val canSave: Boolean get() = session.canSave(route.edited)
   }
@@ -197,8 +199,6 @@ class PersonaViewModel(
 
   fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
 
-  fun losesEditsOnLeave(): Boolean = (state.value as? PersonaPageState.Shown)?.losesEditsOnLeave == true
-
   fun on(intent: PersonaIntent) {
     when (intent) {
       PersonaIntent.Retry -> {
@@ -213,6 +213,8 @@ class PersonaViewModel(
     val edited = page.route.edited
     when (intent) {
       is PersonaIntent.Edit -> sessions.edit(edited, page.stored?.copy, intent)
+      is PersonaIntent.ChangeTags -> sessions.current(edited).currentCopy(page.stored).tags.changedBy(intent.change)
+        ?.let { sessions.edit(edited, page.stored?.copy, PersonaIntent.SetTags(it)) }
       is PersonaIntent.PickAvatar -> commands.pickAvatar(edited, page.stored?.copy, intent.file)
       PersonaIntent.Save -> commands.save(edited)?.let { nameFocus.trySend(Unit) }
       is PersonaIntent.OnStored -> page.stored?.let { onStored(page, it.persona, intent) }

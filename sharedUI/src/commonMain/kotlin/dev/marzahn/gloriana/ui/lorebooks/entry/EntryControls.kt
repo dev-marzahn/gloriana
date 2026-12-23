@@ -32,7 +32,7 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_no
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_not_number
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_yes
-import dev.marzahn.gloriana.ui.lorebooks.LorebookEdit
+import dev.marzahn.gloriana.ui.lorebooks.EntryChange
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -47,13 +47,8 @@ internal class EntryInput(
   val entryId: Uuid,
   val fields: LorebookEntryFields,
   val numbers: EntryNumbers,
-  private val onEdit: (LorebookEdit) -> Unit,
+  val edit: (EntryChange) -> Unit,
 ) {
-  fun edit(change: LorebookEntryFields.() -> LorebookEntryFields) {
-    val changed = fields.change()
-    if (changed != fields) onEdit(LorebookEdit.SetEntry(entryId, changed))
-  }
-
   fun <V> type(entry: EntryNumber<V>, text: String) {
     val read = entry.number.typed(text)
     if (read is ReadField.Value) edit { entry.field.set(this, read.value) }
@@ -137,7 +132,7 @@ internal fun <T> CheckboxRows(
   label: String,
   options: List<CheckOption<T>>,
   checked: Set<T>,
-  onChange: (Set<T>) -> Unit,
+  onChange: (T, Boolean) -> Unit,
   hint: String? = null,
   optional: Boolean = false,
 ) {
@@ -148,8 +143,7 @@ internal fun <T> CheckboxRows(
       rows.forEach { column ->
         Column(Modifier.weight(1f)) {
           column.forEach { option ->
-            val on = option.value in checked
-            CheckboxRow(option.label, on) { onChange(if (on) checked - option.value else checked + option.value) }
+            CheckboxRow(option.label, option.value in checked) { on -> onChange(option.value, on) }
           }
         }
       }
@@ -158,14 +152,14 @@ internal fun <T> CheckboxRows(
 }
 
 @Composable
-private fun CheckboxRow(label: String, checked: Boolean, onToggle: () -> Unit) {
+private fun CheckboxRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
   Row(
     Modifier.fillMaxWidth().toggleable(
       value = checked,
       interactionSource = null,
       indication = GlorianaIndication(GlorianaTheme.shapes.control),
       role = Role.Checkbox,
-      onValueChange = { onToggle() },
+      onValueChange = onChange,
     ),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),

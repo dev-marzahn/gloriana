@@ -78,7 +78,7 @@ class RegexSetImports(
         when (val result = importer.import(file)) {
           is RegexSetZipImportResult.Imported -> {
             val skippedNames = result.skippedFiles.map(SkippedRegexZipEntry::name)
-            sessions.setSkippedImportFiles(result.set.id, skippedNames)
+            sessions.importNotes.setSkippedImportFiles(result.set.id, skippedNames)
             mutableState.update { it.copy(runningFileName = null) }
             val imported = ImportedRegexSet(result.set.id, result.set.name, result.set.scripts.size)
             if (pages.offer(imported)) {

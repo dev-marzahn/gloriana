@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
 import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.HoldsUnsavedCopy
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SameValue
 import dev.marzahn.gloriana.ui.state.SaveFailure
@@ -46,24 +47,28 @@ sealed interface ShortcutEdit : DraftEdit<ShortcutFields> {
   }
 }
 
+internal fun ShortcutFields.editTo(text: String, caretOffset: Int?): ShortcutEdit? = when {
+  text != this.text -> ShortcutEdit.SetText(text, caretOffset)
+  caretOffset != this.caretOffset -> ShortcutEdit.SetCaret(caretOffset)
+  else -> null
+}
+
 data class ShortcutSession(
-  val unsaved: UnsavedCopy<ShortcutFields>? = null,
+  override val unsaved: UnsavedCopy<ShortcutFields>? = null,
   override val work: ItemWork = ItemWork(),
   val refusals: Set<ShortcutRefusal> = emptySet(),
   val notSaved: SaveFailure? = null,
   val saved: Boolean = false,
-) : HoldsItemWork<ShortcutSession> {
-  val isSaving: Boolean get() = unsaved?.isSaving == true
-
+) : HoldsItemWork<ShortcutSession>, HoldsUnsavedCopy {
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
   override val canActOnStored: Boolean get() = isIdle
 
   override fun withWork(work: ItemWork) = copy(work = work)
 
-  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
-
   val canSave: Boolean get() = isIdle && unsaved?.hasChanges == true
+
+  fun currentFields(stored: ShortcutFields?): ShortcutFields = unsaved?.draft ?: stored ?: ShortcutFields.Blank
 
   val holdsNothing: Boolean
     get() = unsaved?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing && refusals.isEmpty() &&
@@ -92,6 +97,8 @@ class ShortcutSessions {
   val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredShortcuts)
 
   fun session(route: ShortcutButtonRoute): Flow<ShortcutSession> = sessions.session(route)
+
+  fun current(route: ShortcutButtonRoute): ShortcutSession = sessions.current(route)
 
   fun saves(route: ShortcutButtonRoute): UnsavedSaves<ShortcutSession, ShortcutFields> =
     UnsavedSaves(sessions.cell(route), ShortcutSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }

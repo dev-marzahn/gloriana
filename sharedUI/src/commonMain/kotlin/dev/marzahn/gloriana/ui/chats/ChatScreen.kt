@@ -58,15 +58,16 @@ import dev.marzahn.gloriana.ui.contextlog.openContextLogs
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
 import dev.marzahn.gloriana.ui.lorebooks.openLorebookFromChat
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.personas.openPersonaFromChat
 import dev.marzahn.gloriana.ui.presets.openPreset
 import dev.marzahn.gloriana.ui.presets.openPresetFromChat
@@ -243,7 +244,15 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val navigation = ChatNavigation.of(id, navigator, ids, viewModel::leaveEditThen) {
     saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl)
   }
-  GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
+  val leaveCopy = fixedLeaveCopy(
+    message = Res.string.discard_edit_text,
+    quittingName = Res.string.discard_edit_quitting_name,
+    title = Res.string.discard_edit_title,
+  )
+  GuardLeaving(
+    ChatRoute(id),
+    PageLeaving(leaveCopy, viewModel::losesEditsOnLeave) { viewModel.on(MessageIntent.DiscardEdit) },
+  )
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
   LaunchedEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
   val input = ComposerInput(draft, shortcuts, viewModel.focusComposer)
@@ -257,16 +266,6 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
     rendering = rendering,
     regexSlot = regexSlot,
   )
-}
-
-@Composable
-private fun GuardOpenEdit(id: Uuid, editing: MessageEdit?, discard: () -> Unit) {
-  val title = stringResource(Res.string.discard_edit_title)
-  val message = stringResource(Res.string.discard_edit_text)
-  val name = stringResource(Res.string.discard_edit_quitting_name)
-  GuardUnsavedChanges(ChatRoute(id)) {
-    editing?.takeIf { it.changed }?.let { UnsavedPage(title, message, name, discard) }
-  }
 }
 
 @Composable

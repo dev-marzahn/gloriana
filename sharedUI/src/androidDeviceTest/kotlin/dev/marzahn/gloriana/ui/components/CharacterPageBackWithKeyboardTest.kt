@@ -113,6 +113,7 @@ class CharacterPageBackWithKeyboardTest {
         name = FieldInView(),
         depth = FieldInView(),
         onEdit = {},
+        onChangeTags = {},
         onAddGreeting = { null },
         onAvatar = {},
         onRetry = {},

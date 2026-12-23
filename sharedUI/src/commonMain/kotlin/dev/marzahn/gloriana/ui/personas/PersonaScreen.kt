@@ -126,7 +126,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     shownRoute = shown?.route,
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.persona?.fields?.name, it.fields.name, NewPersonaLeaveCopy) },
-      losesEdits = viewModel::losesEditsOnLeave,
+      losesEdits = { sessions.current(route.edited).losesEditsOnLeave },
       discard = { sessions.discard(route.edited) },
     ),
     onClose = { sessions.closed(route.edited) },

@@ -24,9 +24,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.DesktopExportDestination
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
@@ -142,15 +139,9 @@ class LorebookScreensTest {
   private fun text(key: StringResource, vararg args: Any) = runBlocking { getString(key, *args) }
 
   private fun ComposeUiTest.showAlone(library: LiveLibrary, width: Dp = PHONE, content: @Composable () -> Unit) {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     setContent {
       library.Show {
-        CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides freshPageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides rememberShellNavigator(Destination.Library)) {
           Box(Modifier.size(width, 900.dp)) {
             GlorianaTheme(WidthClass.of(width), content = content)
           }
