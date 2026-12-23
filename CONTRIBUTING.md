@@ -478,7 +478,7 @@ run out of memory at Gradle's defaults (512 MB heap, 384 MB Metaspace). A user-h
 locally, while CI and fresh checkouts rely on the repo setting.
 
 `gradle.properties` turns off the conventions'
-[incremental compilation of common code](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/plugins.md#incremental-compilation-of-common-code),
+[incremental compilation of common code](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/plugins.md#incremental-compilation-of-common-code),
 so an edit in `commonMain` recompiles the whole module. On Kotlin 2.5.0, compiling common code incrementally can fail
 correct code, and the build then keeps failing after you undo the edit
 ([KT-90955](https://youtrack.jetbrains.com/issue/KT-90955)). It can also crash the compiler on a composable that calls
@@ -492,12 +492,12 @@ an `expect` function.
 - compiles every module, device tests included, except [the walk](#the-walk) and the app's `src/release` and
   `src/smoke`;
 - runs typed detekt on the Kotlin files you changed;
-- runs the [fast tests](#test-tiers) your change can reach, up to a budget of about 20 seconds. The output names the
-  test classes it left out.
+- runs every [fast test](#test-tiers) your change can reach, and reports
+  [how long the tests of your latest runs took](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/quality.md#the-p90-of-the-test-time).
 
 After a change to a build file, it runs every fast test. The conventions explain
-[what a pass guarantees](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#what-a-pass-guarantees)
-and [what it can't see](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#what-it-cant-see).
+[what a pass guarantees](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/quality.md#what-a-pass-guarantees)
+and [what it can't see](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/quality.md#what-it-cant-see).
 
 **A pull request adds the rest of `./gradlew fastCheck`:** all fast tests, typed detekt on whole modules, copy-paste
 detection, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see [Test tiers](#test-tiers)), the Konsist architecture
@@ -505,10 +505,6 @@ tests (`:sharedLogic:archTest`), `:build-logic:check` and the comparison with [E
 (`:sharedUI:compareElizabeth`). It also [builds the release variant and counts the changed lines](#pull-requests).
 To see what `fastCheck` reports before you push, run it yourself. `./gradlew check` runs the same checks, but its tests
 have no [time limit](#test-tiers).
-
-The test budget reads `test-durations.txt`. After you add, rename or move many test classes, or make some much slower
-or faster, run `./gradlew recordTestDurations` on an idle machine and commit the file. The conventions explain
-[how the times are recorded](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#recorded-test-durations).
 
 **Typed detekt is split by variant.** `check` and `fastCheck` run it on the Android app's debug variant and its unit
 tests, the Android code of `sharedLogic` and `sharedUI`, and the JVM code of every [module](#modules): main, tests, the
@@ -536,7 +532,7 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
   the code did, and wait for a signal such as a `Flow`, a latch or Compose's `waitUntil`, or use virtual time in
   `runTest`. A timeout that only stops a hung test passes. The rules don't cover `build-logic`'s tests and miss some
   cases elsewhere, such as a `delay` in a suspending helper, so keep those out yourself. The conventions list
-  [what each rule reports](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/rules.md#conventions--measuredtimeassertion).
+  [what each rule reports](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/rules.md#conventions--measuredtimeassertion).
 - Copy-paste detection (CPD) runs from the shared conventions as part of `check` and `fastCheck`, with per-module
   baselines in `<module>/config/cpd/baseline.txt`.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
@@ -615,7 +611,7 @@ which `:sharedUI:heavyTest` starts when it ends:
 **On your machine, a fast test that takes over 10 seconds fails `fastCheck` and `affectedCheck`.** The limit is off on
 CI and in the plain test tasks. It counts elapsed time, so a test close to it can fail while the machine is busy. Make
 the test faster, raise its limit with
-[`@TimeLimit`](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#the-time-limit-on-fast-tests), or
+[`@TimeLimit`](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/quality.md#the-time-limit-on-fast-tests), or
 mark it heavy if it isn't worth running on every pull request.
 
 `./gradlew checkScreenTestsAreHeavy` (part of `check` and `fastCheck`) fails on a JVM test that draws Compose UI but
@@ -660,8 +656,8 @@ uninstalls the app, including a smoke build you installed by hand. Animations ar
 
 If the job fails, the run's summary says what failed, with the stack trace of a crash. The logs and the R8 mapping are
 in the run's artifact, `smoke-canary-api-37.0` or `smoke-nightly-api-37.0`. The conventions explain
-[how to read the crash and find the commit](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#when-the-smoke-job-fails)
-and [how a smoke build and its walk are set up](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/plugins.md#the-smoke-build).
+[how to read the crash and find the commit](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/workflows.md#when-the-smoke-job-fails)
+and [how a smoke build and its walk are set up](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/plugins.md#the-smoke-build).
 
 ## CI
 
@@ -676,7 +672,7 @@ GitHub Actions runs the workflows in `.github/workflows`:
 | `nightly.yml` | Daily at 02:15 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, `detektNonDebug`, emulator device tests, the walk, random events and packaging for the rolling `nightly` prerelease |
 | `release.yml` | Tags `X.Y.Z` and `vX.Y.Z` | Verify that the tag is `v` and `gloriana.version`, package the apps, run or reuse the nightly's tests, Lint and detekt, and publish the versioned release |
 | `retry.yml` | The end of a canary or nightly | Rerun its failed jobs if [none of them got a runner](#canary-and-nightly) |
-| `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
+| `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
 
 Keep the drift check in its own workflow. A pin gets too old as time passes, so in `check.yml` the check would fail
 pull requests that never touched it. In `nightly.yml` it would fail the whole run, so the heavy tests would run again
@@ -707,15 +703,14 @@ could break one, run it yourself before you merge.
 **A failed fast test that your change can't reach doesn't fail the check.** The check opens an issue labelled
 `flaky-test` for the test's class, and failures in that class don't count until the issue is closed. On a pull request
 from a fork, the check can't open issues, so every failed test fails it. The conventions list
-[when a failure counts](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#flaky-tests).
+[when a failure counts](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/workflows.md#flaky-tests).
 
 **The size count adds up added and deleted lines, docs and config included.** It leaves out test folders,
-lockfiles, folders named `golden`, `snapshots` or `generated`
-([the full list](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#pull-request-size)) and
-`test-durations.txt`, which `.gitattributes` marks as generated. [The walk](#the-walk) counts, and so do generated files
-elsewhere, such as `ElizabethTokens.kt` and the Room schemas. Over the limit, split the pull request. Use the
-`oversize` label only for a mechanical change, such as a rename, a move or a generated migration, and say why in the
-description.
+lockfiles, and folders named `golden`, `snapshots` or `generated`
+([the full list](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/workflows.md#pull-request-size)).
+[The walk](#the-walk) counts, and so do generated files elsewhere, such as `ElizabethTokens.kt` and the Room schemas.
+Over the limit, split the pull request. Use the `oversize` label only for a mechanical change, such as a rename, a move
+or a generated migration, and say why in the description.
 
 ### Canary and nightly
 
@@ -734,7 +729,7 @@ it runs, GitHub refuses a release of the older commit. The run then ends green, 
 as it is. A notice on the run's page starts with "No canary published from" or "No nightly published from". The newer
 commit's run publishes instead: for a canary, the one its push started; for a nightly, the next scheduled one or one you
 start by hand. If the workflows change in the last seconds of publishing, the run can fail instead, and
-[the channel can lose its release](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#a-workflow-change-in-the-last-seconds)
+[the channel can lose its release](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/workflows.md#a-workflow-change-in-the-last-seconds)
 until its next run.
 
 **To retry a canary or nightly, use "Re-run all jobs", never "Re-run failed jobs".** After a failed `smoke` job,
@@ -743,7 +738,7 @@ run red. No rerun can publish a commit that a workflow change overtook: let the 
 
 **If GitHub finds no runner for a job, `retry.yml` reruns the failed jobs** and those that depend on them, up to three
 attempts in all. It does so only if every failed job lacked a runner and no newer run of the workflow exists
-([the exact conditions](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#when-github-has-no-runner)).
+([the exact conditions](https://github.com/dev-marzahn/conventions/blob/107.0.0/docs/workflows.md#when-github-has-no-runner)).
 If the packaging is among the rerun jobs, the run can publish. If only `smoke` or `publish` is, the run ends red: use
 "Re-run all jobs".
 
