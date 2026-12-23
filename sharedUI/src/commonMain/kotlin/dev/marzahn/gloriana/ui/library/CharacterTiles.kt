@@ -64,7 +64,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.bulk_tile_progress
 import dev.marzahn.gloriana.ui.resources.bulk_tile_reading
-import dev.marzahn.gloriana.ui.resources.favourite
+import dev.marzahn.gloriana.ui.resources.favourite_character_tile
 import dev.marzahn.gloriana.ui.resources.folder_tile_count_and_folders
 import dev.marzahn.gloriana.ui.resources.folder_tile_count_only
 import dev.marzahn.gloriana.ui.resources.ic_add
@@ -124,12 +124,12 @@ fun CharacterTileView(
 ) {
   val shape = GlorianaTheme.shapes.control
   val colors = GlorianaTheme.colors
-  val favouriteWord = stringResource(Res.string.favourite)
+  val favouriteLabel = stringResource(Res.string.favourite_character_tile, tile.name)
   TileFrame(
     modifier
       .semantics {
         this.selected = selected
-        if (tile.favourite) contentDescription = "${tile.name}, $favouriteWord"
+        if (tile.favourite) contentDescription = favouriteLabel
       }
       .tappable(shape, onClick = onClick),
   ) {

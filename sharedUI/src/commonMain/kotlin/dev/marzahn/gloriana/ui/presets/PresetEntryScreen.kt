@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PinnedActions
+import dev.marzahn.gloriana.ui.components.RadioButtonSize
 import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
@@ -82,7 +83,6 @@ import kotlin.uuid.Uuid
 
 private const val TEXT_MIN_LINES = 5
 private val DepthFieldWidth = 120.dp
-private val RadioIndent = 56.dp
 private val FilledIconSize = 20.dp
 private val SkeletonLine = 180.dp
 
@@ -295,8 +295,9 @@ private fun PlacementChoice(title: String, hint: String, selected: Boolean, enab
 private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enabled: Boolean) {
   val spacing = GlorianaTheme.spacing
   val error = if (depth.showsError) stringResource(Res.string.depth_error) else null
+  val choiceTextIndent = GlorianaTheme.widthClass.targetBox(RadioButtonSize) + spacing.s8
   Column(
-    Modifier.padding(start = RadioIndent, top = spacing.s8),
+    Modifier.padding(start = choiceTextIndent, top = spacing.s8),
     verticalArrangement = Arrangement.spacedBy(spacing.s6),
   ) {
     Text(

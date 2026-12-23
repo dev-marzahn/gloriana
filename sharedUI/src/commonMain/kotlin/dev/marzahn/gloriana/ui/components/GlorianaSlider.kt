@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.slider_name_and_range
 import dev.marzahn.gloriana.ui.resources.slider_not_sent
 import dev.marzahn.gloriana.ui.resources.slider_out_of_range
 import dev.marzahn.gloriana.ui.resources.slider_unset
@@ -113,6 +114,7 @@ fun GlorianaSlider(
   enabled: Boolean = true,
 ) {
   val state = SliderState.of(value, scale)
+  val nameAndRange = stringResource(Res.string.slider_name_and_range, name, rangeText)
   val notSent = stringResource(Res.string.slider_not_sent)
   val unsetAction = stringResource(Res.string.slider_unset_action)
   val boxText = state.value?.let { shown(it) } ?: notSent
@@ -128,7 +130,7 @@ fun GlorianaSlider(
   }
   Column(
     modifier.semantics(mergeDescendants = true) {
-      contentDescription = "$name, $rangeText"
+      contentDescription = nameAndRange
       stateDescription = spoken
       progressBarRangeInfo = ProgressBarRangeInfo(
         current = scale.position(value).toFloat(),

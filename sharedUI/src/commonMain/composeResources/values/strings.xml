@@ -282,6 +282,7 @@
     <string name="list_keys_move">↑↓ move</string>
     <string name="list_keys_space_drop">space drop</string>
     <string name="list_keys_esc_put_back">esc put back</string>
+    <string name="slider_name_and_range">%1$s, %2$s</string>
     <string name="slider_not_sent">Not sent</string>
     <string name="slider_out_of_range">%1$s, out of range</string>
     <string name="slider_unset">Unset %1$s</string>
@@ -585,6 +586,7 @@
     <string name="tags_field_remove">Remove %1$s</string>
     <string name="tags_field_add_new">Add "%1$s" as a new Tag</string>
     <string name="favourite">Favourite</string>
+    <string name="favourite_character_tile">%1$s, Favourite</string>
     <string name="favourite_added">Added to favourites</string>
     <string name="favourite_removed">Removed from favourites</string>
     <string name="favourite_failed">%1$s wasn't changed.</string>
