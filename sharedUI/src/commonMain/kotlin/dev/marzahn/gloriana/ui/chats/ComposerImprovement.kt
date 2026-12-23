@@ -34,7 +34,7 @@ internal class ComposerImprovement(
 ) {
   private val held = MutableStateFlow<HeldImprovement?>(null)
   private val pendingUndo = mutableMapOf<Uuid, HeldImprovement>()
-  private val failedWhileAway = mutableMapOf<Uuid, ChatNote.ImproveWritingFailed>()
+  private val failures = NotesForReturn(prompts, composer)
 
   val offeringUndo: Flow<Boolean> = held.map { it != null }
 
@@ -87,7 +87,7 @@ internal class ComposerImprovement(
 
   fun shown(chatId: Uuid) {
     endUndo()
-    failedWhileAway.remove(chatId)?.let { prompts.note.value = it }
+    failures.shown(chatId)
     pendingUndo.remove(chatId)?.let { pending ->
       if (drafts.current(chatId) == pending.improvedText) held.value = pending
     }
@@ -113,13 +113,8 @@ internal class ComposerImprovement(
       }
       is LiveWritingImprovement.Stopped -> restoreDraft(chatId, live.originalDraft)
       is LiveWritingImprovement.Failed -> {
+        failures.showOrKeep(chatId, ChatNote.ImproveWritingFailed(live.failure, live.connection, live.logId))
         restoreDraft(chatId, live.originalDraft)
-        val note = ChatNote.ImproveWritingFailed(live.failure, live.connection, live.logId)
-        if (composer.shows(chatId)) {
-          prompts.note.value = note
-        } else {
-          failedWhileAway[chatId] = note
-        }
       }
     }
   }

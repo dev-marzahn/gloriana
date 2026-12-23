@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -74,7 +76,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
 @Composable
-fun PersonasLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun PersonasLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: PersonasViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   val ids: IdFactory = koinInject()
@@ -94,6 +100,7 @@ fun PersonasLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier:
     )
     PersonasContent(
       host.listing, host.browse, host.searchResults, actions, shown, kindPicker, viewModel.moves, modifier, host.focus,
+      listState,
     )
     RowDeleteQuestions(host.listing.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
   }
@@ -117,6 +124,7 @@ internal fun PersonasContent(
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
+  listState: LazyListState = rememberLazyListState(),
 ) {
   val searchFocus = remember { FocusRequester() }
   val nothingPicked = EmptyBlock(
@@ -126,7 +134,7 @@ internal fun PersonasContent(
   )
   val personas = listing.loaded.orEmpty()
   val searching = browse.filters.isSearchingOrFiltering
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, listState, Uuid::toString)
   val canReorder = !searching && browse.filters.sort == PersonaSort.YourOrder
   val reorder = if (canReorder) list.control(stringResource(Res.string.library_kind_personas), personas.size) else null
   val hints = when {

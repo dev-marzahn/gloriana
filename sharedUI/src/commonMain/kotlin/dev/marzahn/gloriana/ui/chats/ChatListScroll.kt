@@ -3,8 +3,8 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -12,16 +12,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
@@ -31,28 +32,137 @@ import dev.marzahn.gloriana.ui.theme.MotionSpring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-internal fun LazyListScope.latestMessageRow(
-  message: ShownMessage,
-  context: BubbleContext,
-  motion: RowMotion,
-  moves: SectionMoves,
-) {
-  val list = moves.list
-  val rowKey = message.id.toString()
-  item(key = rowKey) {
-    var height by remember(message.id) { mutableIntStateOf(0) }
-    val anchor = Modifier.animatedItem(this, motion).onGloballyPositioned { coordinates ->
-      val previous = height
-      height = coordinates.size.height
-      val growth = (height - previous).takeIf { previous > 0 && it > 0 }
-      val scrolledUp = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset > 0
-      if (growth != null && scrolledUp && !moves.inProgress) list.dispatchRawDelta(growth.toFloat())
+internal val LazyListState.atLatest: Boolean
+  get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+
+internal fun LazyListState.showLatestMessage() = requestScrollToItem(0)
+
+@Composable
+internal fun rememberReadingPlace(moves: SectionMoves, rows: List<MessageListRow>): ReadingPlace {
+  val place = rememberSaveable(moves, saver = ReadingPlace.saver(moves)) {
+    ReadingPlace(moves, ReadingAnchor.OnScreen(latest = null))
+  }
+  DisposableEffect(place, rows) {
+    place.findIn(rows)
+    onDispose {}
+  }
+  return place
+}
+
+@Stable
+internal class ReadingPlace(private val moves: SectionMoves, anchor: ReadingAnchor) {
+  private val list = moves.list
+  private var anchor by mutableStateOf(anchor)
+  private val returnedTo get() = anchor as? ReadingAnchor.ReturnedTo
+  private var scrolling = false
+  val returning: Boolean by derivedStateOf { returnedTo != null }
+
+  fun findIn(rows: List<MessageListRow>) {
+    val returned = returnedTo ?: return
+    val index = rows.indexOfFirst { it.key == returned.place.key }
+    when {
+      index < 0 -> anchorOnScreen()
+      returned.laidOutPx == null -> list.requestScrollToItem(index, returned.place.scrolledPastPx)
     }
-    KeepHeaderWhileSectionsMove(moves, rowKey) {
-      MessageRow(message, context, anchor)
+  }
+
+  fun stopReturning() {
+    if (returning) anchorOnScreen()
+  }
+
+  fun textLaidOut(key: String) {
+    anchor = returnedTo?.takeIf { it.place.key == key }?.withTextLaidOut() ?: return
+    stopReturningAtLatest()
+  }
+
+  fun keepAfterLayout() {
+    if (scrolling) return
+    when (val current = anchor) {
+      is ReadingAnchor.ReturnedTo ->
+        if (list.isScrollInProgress || moves.inProgress) anchorOnScreen() else putBack(current)
+      is ReadingAnchor.OnScreen -> {
+        anchorOnScreen()
+        if (!moves.inProgress) scrollBy(current.growthScrolledInto(list))
+      }
+    }
+  }
+
+  private fun putBack(returned: ReadingAnchor.ReturnedTo) {
+    val place = returned.place
+    val scrolledPastItsNewHeight = returned.laidOutPx == null && place.rowIn(list) == null
+    if (scrolledPastItsNewHeight) scrollBy(-place.scrolledPastPx)
+    val row = place.rowIn(list) ?: return anchorOnScreen()
+    if (row.size != returned.laidOutPx) {
+      anchor = returned.withHeight(row.size)
+      scrollBy(row.topPx - place.topPx)
+    }
+    stopReturningAtLatest()
+  }
+
+  private fun scrollBy(px: Int) {
+    if (px == 0) return
+    scrolling = true
+    try {
+      list.dispatchRawDelta(px.toFloat())
+    } finally {
+      scrolling = false
+    }
+  }
+
+  private fun stopReturningAtLatest() {
+    if (returnedTo?.textLaidOut == true && list.atLatest) anchorOnScreen()
+  }
+
+  private fun anchorOnScreen() {
+    anchor = ReadingAnchor.OnScreen(list.latestRow)
+  }
+
+  private fun toReturnTo(): MessagePlace? = when (val current = anchor) {
+    is ReadingAnchor.ReturnedTo -> current.place
+    is ReadingAnchor.OnScreen -> list.messageScrolledUpTo()
+  }
+
+  companion object {
+    fun saver(moves: SectionMoves): Saver<ReadingPlace, Any> = listSaver(
+      save = { reading -> reading.toReturnTo()?.let { listOf(it.key, it.topPx, it.scrolledPastPx) }.orEmpty() },
+      restore = { (key, topPx, scrolledPastPx) ->
+        val place = MessagePlace(key as String, topPx as Int, scrolledPastPx as Int)
+        ReadingPlace(moves, ReadingAnchor.ReturnedTo(place, laidOutPx = null, textLaidOut = false))
+      },
+    )
+  }
+}
+
+internal sealed interface ReadingAnchor {
+  class ReturnedTo(val place: MessagePlace, val laidOutPx: Int?, val textLaidOut: Boolean) : ReadingAnchor {
+    fun withHeight(px: Int) = ReturnedTo(place, laidOutPx = px, textLaidOut)
+
+    fun withTextLaidOut() = ReturnedTo(place, laidOutPx, textLaidOut = true)
+  }
+
+  class OnScreen(private val latest: LazyListItemInfo?) : ReadingAnchor {
+    fun growthScrolledInto(list: LazyListState): Int {
+      val scrolledInto = list.firstVisibleItemIndex == 0 && !list.atLatest
+      val now = list.latestRow
+      val sameRow = latest != null && now != null && now.key == latest.key
+      return if (scrolledInto && sameRow) (now.size - latest.size).coerceAtLeast(0) else 0
     }
   }
 }
+
+internal class MessagePlace(val key: String, val topPx: Int, val scrolledPastPx: Int) {
+  fun rowIn(list: LazyListState): LazyListItemInfo? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+}
+
+private val LazyListItemInfo.topPx: Int get() = offset + size
+
+private val LazyListState.latestRow: LazyListItemInfo?
+  get() = layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+
+private fun LazyListState.messageScrolledUpTo(): MessagePlace? =
+  layoutInfo.visibleItemsInfo
+    .firstOrNull { !atLatest && it.index >= firstVisibleItemIndex && it.key != MessageListRow.Divider.key }
+    ?.let { MessagePlace(it.key.toString(), it.topPx, scrolledPastPx = -it.offset) }
 
 internal suspend fun LazyListState.glideToLatest(spec: AnimationSpec<Float>) {
   val distance = if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset else layoutInfo.viewportSize.height
