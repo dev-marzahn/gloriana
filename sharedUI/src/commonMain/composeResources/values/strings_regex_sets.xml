@@ -70,12 +70,26 @@
         <item quantity="one">%1$d file wasn't imported:</item>
         <item quantity="other">%1$d files weren't imported:</item>
     </plurals>
-    <plurals name="regex_zip_skipped_detail">
-        <item quantity="one">%1$s isn't a SillyTavern regex script. The rest were.</item>
-        <item quantity="other">%1$s aren't SillyTavern regex scripts. The rest were.</item>
+    <plurals name="regex_zip_skipped_not_a_script">
+        <item quantity="one">%1$s isn't a SillyTavern regex script.</item>
+        <item quantity="other">%1$s aren't SillyTavern regex scripts.</item>
     </plurals>
+    <plurals name="regex_zip_skipped_too_large">
+        <item quantity="one">%1$s is too large: a regex script can be at most 16 MB.</item>
+        <item quantity="other">%1$s are too large: a regex script can be at most 16 MB.</item>
+    </plurals>
+    <plurals name="regex_zip_skipped_unsafe">
+        <item quantity="one">%1$s is unsafe: it would write files outside the import, or unpack to far more than its size.</item>
+        <item quantity="other">%1$s are unsafe: they would write files outside the import, or unpack to far more than their size.</item>
+    </plurals>
+    <plurals name="regex_zip_skipped_damaged">
+        <item quantity="one">%1$s is damaged and can't be unpacked.</item>
+        <item quantity="other">%1$s are damaged and can't be unpacked.</item>
+    </plurals>
+    <string name="regex_zip_rest_imported">The rest were imported.</string>
     <string name="regex_zip_no_scripts_headline">%1$s wasn't imported: it holds no SillyTavern regex script.</string>
-    <string name="regex_zip_no_scripts_detail">Pick another file.</string>
+    <string name="regex_zip_none_imported_headline">%1$s wasn't imported: none of its files could be imported.</string>
+    <string name="regex_zip_pick_another">Pick another file.</string>
     <string name="regex_zip_unsafe_headline">%1$s wasn't imported: Gloriana can't open it safely.</string>
     <string name="regex_zip_storage_headline">%1$s wasn't imported: there isn't enough storage.</string>
     <string name="regex_zip_storage_detail">Free some space, then try again.</string>
