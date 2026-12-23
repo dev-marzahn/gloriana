@@ -77,7 +77,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-private const val CUSTOM_BODY = "{\"k\":1}"
+private const val CUSTOM_BODY = """{"k":1}"""
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
