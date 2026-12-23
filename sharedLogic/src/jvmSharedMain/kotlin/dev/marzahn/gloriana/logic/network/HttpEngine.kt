@@ -6,7 +6,7 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import java.net.UnknownHostException
 
-internal fun httpEngine(resolver: Dns, configure: OkHttpClient.Builder.() -> Unit): HttpClientEngine = OkHttp.create {
+fun httpEngine(resolver: Dns, configure: OkHttpClient.Builder.() -> Unit): HttpClientEngine = OkHttp.create {
   config {
     configure()
     dns(refusedNamesUnknown(resolver))

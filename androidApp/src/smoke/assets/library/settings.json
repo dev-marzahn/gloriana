@@ -1,0 +1,12 @@
+{
+  "power_user": {
+    "personas": {
+      "robin-ash.png": "Robin Ash"
+    },
+    "persona_descriptions": {
+      "robin-ash.png": {
+        "description": "Robin Ash maps the coast on foot and writes everything down."
+      }
+    }
+  }
+}

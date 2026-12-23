@@ -63,6 +63,8 @@ dependencies {
   implementation(conventions.koin.android)
   implementation(conventions.kotlinx.serialization.json)
 
+  "smokeImplementation"(conventions.ktor.client.okhttp)
+
   testImplementation(conventions.koin.test)
   testImplementation(conventions.kotlinx.coroutines.test)
 
