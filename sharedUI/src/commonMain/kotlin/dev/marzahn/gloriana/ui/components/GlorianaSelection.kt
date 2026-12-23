@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.RadioButton
@@ -8,8 +9,11 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabled
+
+internal val RadioButtonSize = 24.dp
 
 @Composable
 fun GlorianaCheckbox(
@@ -50,6 +54,7 @@ fun GlorianaRadioButton(
     RadioButton(
       selected = selected,
       onClick = onClick,
+      modifier = Modifier.size(RadioButtonSize),
       enabled = enabled,
       colors = RadioButtonDefaults.colors(
         selectedColor = colors.accent,
