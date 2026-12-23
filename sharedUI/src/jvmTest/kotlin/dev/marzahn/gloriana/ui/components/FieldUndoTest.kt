@@ -83,5 +83,7 @@ class FieldUndoTest {
 
   @Test
   fun `a long text field hands its page an undo and a redo within the frame`() =
-    assertEveryStepReachesThePageWithinTheFrame { value, onChange -> LongTextField("Scenario", value, onChange) }
+    assertEveryStepReachesThePageWithinTheFrame { value, onChange ->
+      LabelledField("Scenario") { LongTextField("Scenario", value, onChange) }
+    }
 }
