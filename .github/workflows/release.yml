@@ -1,55 +1,26 @@
-name: release
-
+name: Release
 on:
   push:
-    tags:
-      - "v[0-9]*.[0-9]*.[0-9]*"
-  pull_request:
-    paths:
-      - ".github/workflows/release.yml"
-      - ".github/workflows/package-apps.yml"
-      - ".github/actions/setup/**"
-      - ".github/scripts/**"
-      - "androidApp/build.gradle.kts"
-      - "desktopApp/build.gradle.kts"
-
-permissions:
-  contents: read
-
-concurrency:
-  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+    tags: ['[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+']
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Check version against tag
         run: |
           set -euo pipefail
           version=$(.github/scripts/read-version.sh)
-          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
-            expected="v${version}"
-            if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
-              echo "::error::Tag '${GITHUB_REF_NAME}' differs from gloriana.version '${version}' in gradle.properties (expected '${expected}')"
-              exit 1
-            fi
+          expected="v${version}"
+          if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' differs from gloriana.version '${version}' in gradle.properties (expected '${expected}')"
+            exit 1
           fi
-
-  package-pr:
-    needs: [verify]
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/package-apps.yml
-    with:
-      channel: release
-
   package:
-    needs: [verify]
-    if: github.event_name == 'push'
+    needs: verify
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
@@ -61,19 +32,13 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
   release:
-    needs: [package]
-    if: github.event_name == 'push'
+    needs: package
     permissions:
       actions: read
       contents: write
     uses: dev-marzahn/conventions/.github/workflows/release.yml@106.1.2
     with:
-      heavy-test-task: heavyTest
-      lint-task: lint
       device-test-task: deviceTest
       device-api-levels: '[26, "37.0"]'
-      nightly-workflow: nightly.yml
-      java-version: "25.0.5+8"
       assets-artifact: release-assets

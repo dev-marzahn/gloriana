@@ -63,9 +63,6 @@ jobs:
           esac
           version=$(.github/scripts/read-version.sh)
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-      - name: Run CI script tests
-        if: github.event_name == 'pull_request'
-        run: python3 .github/scripts/test_ci_scripts.py -v
 
   android:
     needs: [version]

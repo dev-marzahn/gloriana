@@ -1,59 +1,27 @@
-name: canary
-
+name: Canary
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/canary.yml"
-      - ".github/workflows/package-apps.yml"
-      - ".github/actions/setup/**"
-      - ".github/scripts/**"
-      - "androidApp/build.gradle.kts"
-      - "build-logic/settings.gradle.kts"
-      - "build-logic/src/main/kotlin/JbrRuntime.kt"
-      - "build-logic/src/main/kotlin/LzxMsi.kt"
-      - "build-logic/src/main/kotlin/StripJarSignatures.kt"
-      - "build-logic/src/main/kotlin/gloriana.compose.gradle.kts"
-      - "build-logic/src/main/kotlin/gloriana.jcef.gradle.kts"
-      - "desktopApp/build.gradle.kts"
-      - "desktopApp/packaging/**"
-      - "desktopApp/proguard-rules.pro"
-      - "gradle/libs.versions.toml"
-      - "settings.gradle.kts"
-
-permissions:
-  contents: read
-
 concurrency:
-  group: canary-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: canary
+  cancel-in-progress: false
 jobs:
   version:
+    permissions:
+      contents: read
     uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@106.1.2
-
   smoke:
-    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
     uses: dev-marzahn/conventions/.github/workflows/smoke.yml@106.1.2
     with:
       channel: canary
       application-id: dev.marzahn.gloriana
-      smoke-task: ":smoke-test:connectedSmokeAndroidTest"
-      java-version: "25.0.5+8"
-
-  package-pr:
-    needs: version
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/package-apps.yml
-    with:
-      channel: canary
-      version_label: ${{ needs.version.outputs.version }}
-
+      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
   package:
     needs: version
-    if: github.event_name == 'push'
+    permissions:
+      contents: read
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: canary
@@ -64,10 +32,9 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
   publish:
     needs: [version, smoke, package]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
+    if: needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
     uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@106.1.2
@@ -75,3 +42,13 @@ jobs:
       channel: canary
       assets-artifact: release-assets
       built-version: ${{ needs.version.outputs.version }}
+  unpublished:
+    needs: [smoke, package, publish]
+    if: ${{ !cancelled() && needs.smoke.result == 'success' && needs.package.result == 'success' && needs.publish.result == 'skipped' }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo '::error::Nothing was published: the packages are from an earlier attempt. Use "Re-run all jobs".'
+          exit 1
