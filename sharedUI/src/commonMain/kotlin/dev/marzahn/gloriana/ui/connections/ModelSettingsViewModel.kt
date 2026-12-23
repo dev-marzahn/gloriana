@@ -121,6 +121,8 @@ class ModelSettingsViewModel(
 
   override fun onCleared() = page.close()
 
+  fun losesEditsOnLeave(): Boolean = session.value.page?.unsaved?.losesEditsOnLeave == true
+
   fun retry() = reads.retry()
 
   fun edit(sampler: Sampler, text: String) = update { shown ->

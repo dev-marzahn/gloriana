@@ -197,6 +197,8 @@ class ConnectionViewModel(
     opened.value = page
   }
 
+  fun losesEditsOnLeave(): Boolean = routedCell.value.page.unsaved?.losesEditsOnLeave == true
+
   override fun onCleared() = closePage()
 
   private fun closePage() {

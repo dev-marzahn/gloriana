@@ -24,7 +24,6 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.TagsField
-import dev.marzahn.gloriana.ui.components.formatTagsText
 import dev.marzahn.gloriana.ui.components.parseTagsText
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.lorebooks.attach.CardLorebookField
@@ -99,7 +98,7 @@ private fun TagsRow(input: PanelInput) {
       label = label,
       tags = parseTagsText(input.copy.tagsText),
       knownTags = input.editing.knownTags,
-      onChange = { next -> input.edit(CharacterEdit.SetTags(formatTagsText(next))) },
+      onChange = input.editing.onChangeTags,
       enabled = input.enabled,
     )
   }

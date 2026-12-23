@@ -94,7 +94,7 @@ internal fun WhenSentPanel(input: EntryInput, modifier: Modifier = Modifier) {
             stringResource(Res.string.lorebook_entry_keys_hint),
           ),
           fields.keys,
-          { keys -> input.edit { copy(keys = keys) } },
+          { change -> input.edit { copy(keys = change(keys)) } },
         )
       },
     ),

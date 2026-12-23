@@ -47,6 +47,7 @@ fun CharacterScreen(
   modifier: Modifier = Modifier,
   viewModel: CharacterViewModel = koinViewModel(),
   exports: CharacterExports = koinInject(),
+  sessions: CharacterSessions = koinInject(),
 ) {
   val navigator = LocalShellNavigator.current
   val storedId = (route.edited as? EditedCharacter.Stored)?.id
@@ -71,10 +72,10 @@ fun CharacterScreen(
     shownRoute = shown?.edited?.page(route.from).takeIf { route.from.showsStoredAfterFirstSave },
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.character?.fields?.name, it.copy.name, NewCharacterLeaveCopy) },
-      losesEdits = { viewModel.losesEditsOnLeave(route.edited) },
-      discard = { viewModel.discard(route.edited) },
+      losesEdits = { sessions.current(route.edited).losesEditsOnLeave },
+      discard = { sessions.discard(route.edited) },
     ),
-    onClose = { viewModel.closed(route.edited) },
+    onClose = { sessions.closed(route.edited) },
   )
   var exporting by rememberSaveable { mutableStateOf(false) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
@@ -125,6 +126,7 @@ private fun characterPageActions(
   onDelete = { storedId?.let(viewModel.deletion::ask) },
   onSave = { viewModel.save(from) },
   onEdit = viewModel::edit,
+  onChangeTags = viewModel::changeTags,
   onAddGreeting = viewModel::addGreeting,
   onPickAvatar = viewModel::pickAvatar,
   onToggleFavourite = {

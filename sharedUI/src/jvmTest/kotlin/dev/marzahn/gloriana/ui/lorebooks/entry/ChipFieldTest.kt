@@ -43,7 +43,7 @@ class ChipFieldTest {
       var shown by remember { mutableStateOf(chips) }
       GlorianaTheme(WidthClass.of(PhoneColumn)) {
         Box(Modifier.width(PhoneColumn)) {
-          ChipField(ChipFieldText("Keys", "Add a key", hint = null), shown, { shown = it })
+          ChipField(ChipFieldText("Keys", "Add a key", hint = null), shown, { change -> shown = change(shown) })
         }
       }
     }

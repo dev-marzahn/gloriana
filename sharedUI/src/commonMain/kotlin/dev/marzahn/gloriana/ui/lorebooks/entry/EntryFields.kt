@@ -1,6 +1,9 @@
 package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.ui.state.ListChange
+import dev.marzahn.gloriana.ui.state.changedBy
+import kotlin.uuid.Uuid
 
 private const val GROUP_SEPARATOR = ","
 
@@ -27,5 +30,15 @@ internal object EntryNumberFields {
 internal val LorebookEntryFields.groups: List<String>
   get() = group.split(GROUP_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
 
-internal fun LorebookEntryFields.withGroups(groups: List<String>): LorebookEntryFields =
-  copy(group = groups.joinToString(GROUP_SEPARATOR))
+internal fun LorebookEntryFields.changingGroups(change: ListChange<String>): LorebookEntryFields =
+  groups.changedBy(change)?.let { copy(group = it.joinToString(GROUP_SEPARATOR)) } ?: this
+
+internal fun LorebookEntryFields.changingFilterTags(change: ListChange<String>): LorebookEntryFields =
+  characterFilter.tags.changedBy(change)?.let { copy(characterFilter = characterFilter.withTags(it)) } ?: this
+
+internal fun LorebookEntryFields.changingFilterCharacters(change: ListChange<Uuid>): LorebookEntryFields =
+  characterFilter.characterIds.changedBy(change)
+    ?.let { copy(characterFilter = characterFilter.withCharacters(it)) }
+    ?: this
+
+internal fun <T> Set<T>.with(value: T, included: Boolean): Set<T> = if (included) this + value else this - value

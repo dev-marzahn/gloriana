@@ -11,23 +11,23 @@ import kotlin.test.assertTrue
 class EntryHelpersTest {
   @Test
   fun aCommaTurnsWhatCameBeforeItIntoChips() {
-    val typed = chipsTyped(listOf("anchor"), "pier, rope,ha")
+    val typed = chipsTyped("pier, rope,ha")
 
-    assertEquals(listOf("anchor", "pier", "rope"), typed.chips)
+    assertEquals(listOf("pier", "rope"), typed.chips)
     assertEquals("ha", typed.typing)
   }
 
   @Test
   fun textWithoutACommaStaysTyped() {
-    val typed = chipsTyped(listOf("anchor"), "pie")
+    val typed = chipsTyped("pie")
 
-    assertEquals(listOf("anchor"), typed.chips)
+    assertEquals(emptyList(), typed.chips)
     assertEquals("pie", typed.typing)
   }
 
   @Test
   fun chipsAreTrimmedAndNeitherEmptyNorRepeated() {
-    assertEquals(listOf("anchor", "pier"), listOf("anchor").withChips(" pier ,, anchor, pier "))
+    assertEquals(listOf("anchor", "pier"), listOf("anchor").withChips(chipsIn(" pier ,, anchor, pier ")))
   }
 
   @Test
@@ -50,7 +50,14 @@ class EntryHelpersTest {
     val fields = LorebookEntryFields(group = "weather, tide,,")
 
     assertEquals(listOf("weather", "tide"), fields.groups)
-    assertEquals("weather,tide,fog", fields.withGroups(listOf("weather", "tide", "fog")).group)
+    assertEquals("weather,tide,fog", fields.changingGroups { it + "fog" }.group)
+  }
+
+  @Test
+  fun groupsKeepTheirSpellingWhenNoneIsAddedOrRemoved() {
+    val fields = LorebookEntryFields(group = "weather, tide")
+
+    assertEquals("weather, tide", fields.changingGroups { it.withChips(listOf("tide")) }.group)
   }
 
   @Test
@@ -68,25 +75,27 @@ class EntryHelpersTest {
   @Test
   fun pickingASuggestionLeavesNoChipSelected() {
     val typing = ChipTyping()
-    val chips = listOf("anchor")
-    typing.backspaceOnEmpty(chips)
+    var chips = listOf("anchor")
+    typing.backspaceOnEmpty(chips) { change -> chips = change(chips) }
     assertTrue(typing.lastSelected)
 
-    typing.pick(chips, "pier")
+    typing.pick("pier") { change -> chips = change(chips) }
 
     assertFalse(typing.lastSelected)
+    assertEquals(listOf("anchor", "pier"), chips)
   }
 
   @Test
   fun committingTheTypedTextLeavesNoChipSelected() {
     val typing = ChipTyping()
-    val chips = listOf("anchor")
-    typing.backspaceOnEmpty(chips)
+    var chips = listOf("anchor")
+    typing.backspaceOnEmpty(chips) { change -> chips = change(chips) }
     assertTrue(typing.lastSelected)
 
-    typing.commit(chips)
+    typing.commit { change -> chips = change(chips) }
 
     assertFalse(typing.lastSelected)
+    assertEquals(listOf("anchor"), chips)
   }
 
   @Test

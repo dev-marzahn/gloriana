@@ -32,7 +32,6 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
-import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
@@ -229,15 +228,7 @@ class ChatSummaryUiTest {
   @Test
   fun tappingDividerInRunningAppOpensSummaryPage() = LiveLibrary.use { library ->
     StubModelServer.start(summaryText = "Earlier events in the harbour.").use { server ->
-      runBlocking {
-        library.created("Stub", baseUrl = server.baseUrl)
-        library.koin.get<SummarySettingsStore>().save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
-        val chatId = library.startedChat()
-        val replies = library.koin.get<ReplyWriter>()
-        replies.send(chatId, "First message")
-        withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
-        withTimeout(15_000L) { library.koin.get<SnippetRepository>().observeSnippets(chatId).first { it.isNotEmpty() } }
-      }
+      runBlocking { library.startedChatWithASnippet(server) }
       runComposeUiTest {
         setContent {
           library.Show {

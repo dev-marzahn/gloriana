@@ -96,7 +96,7 @@ internal fun rememberRegexSetPage(route: RegexSetPart): RegexSetViewModel {
     shownRoute = shown?.route?.let(route::onPage),
     leaving = PageLeaving(
       copy = leavingCopy.takeIf { route is RegexSetPageRoute },
-      losesEdits = viewModel::losesEditsOnLeave,
+      losesEdits = { sessions.current(route.edited).losesEditsOnLeave },
       discard = { sessions.discard(route.edited) },
     ),
     onClose = { sessions.closed(route.edited) },

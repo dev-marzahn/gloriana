@@ -242,6 +242,8 @@ class ChatViewModel(
     showing.value = id
   }
 
+  val losesEditsOnLeave: Boolean get() = work.edits.losesEditsOnLeave
+
   fun leaveEditThen(go: () -> Unit) = work.edits.leaveEditThen(go)
 
   fun on(intent: ChatIntent) {

@@ -99,23 +99,23 @@ class ShortcutButtonViewModelTest {
   @Test
   fun caretAtEndOrUnsetStoresNoneAndDoesNotEnableSave() = runBlocking {
     ViewModelFixture(directory).use { fixture ->
-      fixture.openSaved(ShortcutFields("OOC", "(OOC: )", caretOffset = null))
+      val route = fixture.openSaved(ShortcutFields("OOC", "(OOC: )", caretOffset = null))
       assertFalse(fixture.shown().canSave)
 
       fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(7)))
       assertNull(fixture.shown().fields.caretOffset)
       assertFalse(fixture.shown().canSave)
-      assertFalse(fixture.shown().losesEditsOnLeave)
+      assertFalse(fixture.sessions.current(route).losesEditsOnLeave)
 
       fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(6)))
       val withCaret = fixture.shownWhen { it.fields.caretOffset == 6 }
       assertTrue(withCaret.canSave)
-      assertTrue(withCaret.losesEditsOnLeave)
+      assertTrue(fixture.sessions.current(route).losesEditsOnLeave)
 
       fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(7)))
       val atEnd = fixture.shownWhen { it.fields.caretOffset == null }
       assertFalse(atEnd.canSave)
-      assertFalse(atEnd.losesEditsOnLeave)
+      assertFalse(fixture.sessions.current(route).losesEditsOnLeave)
     }
   }
 

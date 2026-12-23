@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.entry_how_sent
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.entry_in_order_title
@@ -51,6 +52,7 @@ import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.heldClick
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
@@ -228,6 +230,38 @@ class PresetEntryScreenTest {
       waitForNone(hasSetTextAction() and hasText("4a"))
     }
   }
+
+  private fun assertChecksTheEntryAsLastEntered(pressed: (Preset) -> SemanticsMatcher) = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.last()
+      val route = PresetEntryRoute(PresetRoute(stored.id), entry.id)
+      val sessions = library.koin.get<PresetSessions>()
+      val navigator = showEntry(library, route)
+      replace("Auxiliary Prompt", "Style")
+      replace("4", "4a")
+      tap(hasText(text(Res.string.entry_in_order_title)) and hasClickAction())
+      waitForNone(hasText("4a"))
+      val press = heldClick(pressed(stored) and hasClickAction())
+
+      runOnIdle {
+        val backInTheChat = PresetIntent.SetPlacement(entry.id, EntryPlacement.InChat(4))
+        sessions.edit(EditedPreset.Stored(stored.id), stored, backInTheChat)
+        press()
+      }
+
+      waitFor(hasText(text(Res.string.depth_error)))
+      assertTrue(route in navigator.stack(Destination.Library))
+      assertEquals(entry.name, library.storedPreset(stored.id).content.entries.last().name)
+    }
+  }
+
+  @Test
+  fun saveChecksTheDepthOfAnEntryJustPutBackInTheChat() =
+    assertChecksTheEntryAsLastEntered { hasText(text(Res.string.save)) }
+
+  @Test
+  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered { hasText(it.name) }
 
   @Test
   fun filledByAppEntryKeepsTextReadOnlyWhileOnToggleSaves() = runComposeUiTest {

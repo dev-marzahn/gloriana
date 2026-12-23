@@ -68,6 +68,8 @@ class SummaryViewModel(
     loadKey.value = LoadKey(chatId, attempt = 0)
   }
 
+  fun losesEditsOnLeave(): Boolean = currentPage()?.edit?.changed == true
+
   fun on(intent: SummaryIntent) {
     when (intent) {
       SummaryIntent.RetryLoad -> loadKey.value?.let { loadKey.value = LoadKey(it.chatId, it.attempt + 1) }

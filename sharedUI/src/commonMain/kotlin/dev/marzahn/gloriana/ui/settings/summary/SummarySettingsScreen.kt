@@ -41,12 +41,12 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.notSavedText
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.discard_summary_settings
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_edit_note_20
 import dev.marzahn.gloriana.ui.resources.ic_layers
@@ -114,15 +114,8 @@ fun SummarySettingsScreen(route: SummarySettingsRoute, modifier: Modifier = Modi
   val state by viewModel.state.collectAsStateWithLifecycle()
   val focus = remember { SummaryField.focusOrder.associateWith { FocusRequester() } }
   LaunchedEffect(viewModel) { viewModel.focusRequests.collect { focus.getValue(it).requestFocus() } }
-  val unsaved = (state as? SummarySettingsState.Shown)?.takeIf { it.unsaved.losesEditsOnLeave }?.let {
-    UnsavedPage(
-      stringResource(Res.string.discard_title),
-      stringResource(Res.string.discard_summary_settings),
-      stringResource(Res.string.summary_settings),
-      viewModel::discard,
-    )
-  }
-  GuardUnsavedChanges(route, unsaved)
+  val leaveCopy = fixedLeaveCopy(Res.string.discard_summary_settings, Res.string.summary_settings)
+  GuardLeaving(route, PageLeaving(leaveCopy, viewModel::losesEditsOnLeave, viewModel::discard))
   val back = route.from.back { navigator.pop(route.from.destination) }
   val actions = SummarySettingsActions(
     onRetry = viewModel::retry,
