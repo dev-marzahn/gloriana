@@ -414,15 +414,3 @@ class CopyJcefRuntimeFilesAction(
     JbrNativeFiles.copyIntoRuntime(jbrRoot, runtimeDir.get().asFile, platform)
   }
 }
-
-class CopyMacJcefFrameworksAction(
-  private val jbrRoot: File,
-  private val distributableDir: DirectoryProperty,
-  private val appName: String,
-) : Action<Task> {
-  override fun execute(task: Task) {
-    val appBundle = File(distributableDir.get().asFile, "$appName.app")
-    check(appBundle.isDirectory) { "Expected macOS app bundle at ${appBundle.absolutePath}" }
-    JbrNativeFiles.copyMacFrameworksIntoApp(jbrRoot, appBundle)
-  }
-}

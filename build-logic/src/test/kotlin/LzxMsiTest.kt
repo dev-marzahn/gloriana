@@ -1,8 +1,40 @@
+import org.gradle.api.plugins.ExtensionAware
+import org.gradle.testfixtures.ProjectBuilder
+import org.jetbrains.compose.desktop.DesktopExtension
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class LzxMsiTest {
+  @Test
+  fun theInstallerPacksTheReleaseAppThatComposeCreates(@TempDir tempDir: File) {
+    val project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+    project.pluginManager.apply("org.jetbrains.kotlin.jvm")
+    project.pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+    project.pluginManager.apply("org.jetbrains.compose")
+    val desktop = (project.extensions.getByName("compose") as ExtensionAware).extensions.getByType(DesktopExtension::class.java)
+    desktop.application {
+      mainClass = "MainKt"
+      nativeDistributions {
+        targetFormats(TargetFormat.Msi)
+        packageName = "Gloriana"
+        packageVersion = "1.0.0"
+      }
+    }
+    val jbr = JbrProvisioner.layout(tempDir, "1.0-b1", "a".repeat(128), JbrPlatform.WindowsX64)
+    project.afterEvaluate { registerPackageReleaseLzxMsi(jbr) }
+
+    val lzxMsi = project.getTasksByName("packageReleaseLzxMsi", false).single() as PackageLzxMsiTask
+
+    assertEquals(
+      project.layout.buildDirectory.dir("compose/binaries/main-release/app/Gloriana").get().asFile,
+      lzxMsi.appImage.get().asFile,
+    )
+  }
+
   @Test
   fun onlyTheCabinetsCompressionChangesInTheInstallerTemplate() {
     assertEquals(
