@@ -7,16 +7,15 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ApiFormat
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -40,7 +39,7 @@ private fun entry(identifier: String, text: String = "", filledByApp: Boolean = 
   text,
   filledByApp,
   true,
-  EntryRole.System,
+  PromptRole.System,
   EntryPlacement.Relative,
 )
 
@@ -155,7 +154,7 @@ class BudgetTest {
 
     val opening = prompt.sections.last()
     assertEquals(SectionOrigin.OpeningTurn, opening.origin)
-    assertEquals(SectionRole.User, opening.section.role)
+    assertEquals(PromptRole.User, opening.section.role)
     assertEquals(prompt.sections.sumOf { it.count.tokens }, prompt.total.tokens)
   }
 

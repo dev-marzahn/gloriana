@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
@@ -11,6 +10,7 @@ import dev.marzahn.gloriana.logic.contextlog.LoggedSection
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.UsedLibrary
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -25,18 +25,18 @@ internal fun placed(
   origin: LogOrigin.Placed,
   text: String,
   tokens: Int = 10,
-  role: SectionRole = SectionRole.System,
+  role: PromptRole = PromptRole.System,
   ejsErrors: List<EjsError> = emptyList(),
 ) = LoggedSection(origin, role, text, exact(tokens), ejsErrors)
 
 internal fun fromYou(text: String, tokens: Int = 10) =
-  LoggedSection(LogOrigin.Message, SectionRole.User, text, exact(tokens), ejsErrors = emptyList())
+  LoggedSection(LogOrigin.Message, PromptRole.User, text, exact(tokens), ejsErrors = emptyList())
 
 internal fun fromAda(text: String, tokens: Int = 10) =
-  LoggedSection(LogOrigin.Message, SectionRole.Assistant, text, exact(tokens), ejsErrors = emptyList())
+  LoggedSection(LogOrigin.Message, PromptRole.Assistant, text, exact(tokens), ejsErrors = emptyList())
 
 internal fun greeting(text: String, tokens: Int = 10) =
-  LoggedSection(LogOrigin.Greeting, SectionRole.Assistant, text, exact(tokens), ejsErrors = emptyList())
+  LoggedSection(LogOrigin.Greeting, PromptRole.Assistant, text, exact(tokens), ejsErrors = emptyList())
 
 internal fun summary(
   total: TokenCount = exact(1_240),

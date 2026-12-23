@@ -15,7 +15,6 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
@@ -29,6 +28,7 @@ import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -54,7 +54,7 @@ private fun sent(
   origin: SectionOrigin = SectionOrigin.Message(Uuid.random(), MessageRole.User),
 ): SentRequest {
   val section = CountedSection.Single(
-    TextSection(SectionRole.User, text),
+    TextSection(PromptRole.User, text),
     origin,
     TokenCount(1, CountKind.Exact),
     ejsErrors = emptyList(),

@@ -3,9 +3,9 @@ package dev.marzahn.gloriana.ui.characters
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,7 +14,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CharacterCopyTest {
-  private val storedNote = CharacterNote("Stays in the tower.", 7, NoteRole.User)
+  private val storedNote = CharacterNote("Stays in the tower.", 7, PromptRole.User)
 
   private val draft = CharacterDraft(
     CharacterFields(
@@ -52,7 +52,7 @@ class CharacterCopyTest {
       CharacterEdit.SetTags("maths"),
       CharacterEdit.SetNoteText("Now in the garden."),
       CharacterEdit.SetDepth("2"),
-      CharacterEdit.SetRole(NoteRole.Assistant),
+      CharacterEdit.SetRole(PromptRole.Assistant),
     )
 
     val saved = checkNotNull(edited.toSaved())
@@ -60,7 +60,7 @@ class CharacterCopyTest {
     assertEquals("A mathematician.", saved.fields.description)
     assertEquals(Pronouns(subject = "she", objective = "her"), saved.pronouns)
     assertEquals("maths", saved.tagsText)
-    assertEquals(CharacterNote("Now in the garden.", 2, NoteRole.Assistant), saved.fields.characterNote)
+    assertEquals(CharacterNote("Now in the garden.", 2, PromptRole.Assistant), saved.fields.characterNote)
   }
 
   @Test

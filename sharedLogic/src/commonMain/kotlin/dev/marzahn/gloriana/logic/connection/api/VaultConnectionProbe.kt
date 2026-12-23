@@ -8,10 +8,11 @@ import dev.marzahn.gloriana.logic.connection.DraftCheck
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.check
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.flow.toList
 
-internal val testPrompt = listOf(TextSection(SectionRole.User, "Reply with one short sentence."))
+internal val testPrompt = listOf(TextSection(PromptRole.User, "Reply with one short sentence."))
 
 internal class VaultConnectionProbe(
   private val vault: KeyVault,

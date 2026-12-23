@@ -54,6 +54,13 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
+private class ModelSettingsActions(
+  val onBack: () -> Unit,
+  val onRetry: () -> Unit,
+  val onEdit: (Sampler, String) -> Unit,
+  val onSave: () -> Unit,
+)
+
 @Composable
 fun ModelSettingsScreen(modifier: Modifier = Modifier) {
   val viewModel: ModelSettingsViewModel = koinViewModel()
@@ -80,7 +87,7 @@ fun ModelSettingsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ModelSettingsContent(
+private fun ModelSettingsContent(
   state: ModelSettingsState,
   actions: ModelSettingsActions,
   focus: Map<Sampler, FocusRequester>,

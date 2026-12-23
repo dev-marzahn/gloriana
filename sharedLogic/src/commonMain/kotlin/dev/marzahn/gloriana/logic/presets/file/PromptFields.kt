@@ -4,8 +4,8 @@ import dev.marzahn.gloriana.logic.json.int
 import dev.marzahn.gloriana.logic.json.quotedOrBareBoolean
 import dev.marzahn.gloriana.logic.json.string
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,21 +20,11 @@ private const val RELATIVE_POSITION = 0
 private const val IN_CHAT_POSITION = 1
 private const val PINNED_DEFAULT_DEPTH = 4
 
-private val EntryRole.fileValue: String
-  get() = when (this) {
-    EntryRole.System -> "system"
-    EntryRole.User -> "user"
-    EntryRole.Assistant -> "assistant"
-  }
-
-private fun roleOf(fileValue: String?): EntryRole =
-  EntryRole.entries.firstOrNull { it.fileValue == fileValue } ?: EntryRole.System
-
 internal data class PromptFields(
   val name: String,
   val text: String,
   val filledByApp: Boolean,
-  val role: EntryRole,
+  val role: PromptRole,
   val placement: EntryPlacement,
 ) {
   fun overlaidOn(prompt: JsonObject, identifier: String): JsonObject {
@@ -43,7 +33,7 @@ internal data class PromptFields(
       if (name != kept.name) put(NAME_KEY, JsonPrimitive(name))
       if (text != kept.text) put(CONTENT_KEY, JsonPrimitive(text))
       if (filledByApp != kept.filledByApp) put(MARKER_KEY, JsonPrimitive(filledByApp))
-      if (role != kept.role) put(ROLE_KEY, JsonPrimitive(role.fileValue))
+      if (role != kept.role) put(ROLE_KEY, JsonPrimitive(role.key))
       if (placement != kept.placement) putAll(placement.fileFields())
     }
     return JsonObject(prompt + changes)
@@ -55,7 +45,7 @@ internal data class PromptFields(
       put(NAME_KEY, JsonPrimitive(name))
       put(CONTENT_KEY, JsonPrimitive(text))
       put(MARKER_KEY, JsonPrimitive(filledByApp))
-      put(ROLE_KEY, JsonPrimitive(role.fileValue))
+      put(ROLE_KEY, JsonPrimitive(role.key))
       putAll(placement.fileFields())
     },
   )
@@ -67,7 +57,7 @@ internal data class PromptFields(
       name = prompt.string(NAME_KEY) ?: identifier,
       text = prompt.string(CONTENT_KEY).orEmpty(),
       filledByApp = prompt.quotedOrBareBoolean(MARKER_KEY) == true,
-      role = roleOf(prompt.string(ROLE_KEY)),
+      role = PromptRole.of(prompt.string(ROLE_KEY)) ?: PromptRole.System,
       placement = if (prompt.int(POSITION_KEY) == IN_CHAT_POSITION) {
         EntryPlacement.InChat((prompt.int(DEPTH_KEY) ?: PINNED_DEFAULT_DEPTH).coerceAtLeast(0))
       } else {

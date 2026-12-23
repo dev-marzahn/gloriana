@@ -1,9 +1,9 @@
 package dev.marzahn.gloriana.ui.contextlog
 
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.summed
@@ -16,7 +16,7 @@ internal sealed interface PromptRow {
 
   data class Section(
     val origin: LogOrigin.Placed,
-    val role: SectionRole,
+    val role: PromptRole,
     val text: String,
     override val count: TokenCount,
     val ejsErrors: List<EjsError>,

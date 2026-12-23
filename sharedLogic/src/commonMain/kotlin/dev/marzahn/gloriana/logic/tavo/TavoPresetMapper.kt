@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.tavo
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
@@ -60,16 +59,9 @@ private fun mapPresetEntry(obj: JsonObject, ids: IdFactory): PresetEntry = Prese
   text = obj.stringOrNull("content").orEmpty(),
   filledByApp = parseEntryType(obj.stringOrNull("type")),
   enabled = obj.boolOrNull("enabled") ?: obj.boolOrNull("active") ?: true,
-  role = parseEntryRole(obj.stringOrNull("role")),
+  role = obj.promptRole("role"),
   placement = parseEntryPlacement(obj.stringOrNull("injectionPosition"), obj.intOrNull("injectionDepth")),
 )
-
-private fun parseEntryRole(raw: String?): EntryRole = when (raw) {
-  null, "", "system" -> EntryRole.System
-  "user" -> EntryRole.User
-  "assistant" -> EntryRole.Assistant
-  else -> throw TavoMappingException(TavoItemFailure.UnknownEnumValue("role", raw))
-}
 
 private fun parseEntryType(raw: String?): Boolean = when (raw) {
   null, "", "builtin", "custom" -> false

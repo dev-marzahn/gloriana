@@ -2,12 +2,13 @@ package dev.marzahn.gloriana.logic.characters.card
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.characters.noteRoleOf
 import dev.marzahn.gloriana.logic.json.objectAt
 import dev.marzahn.gloriana.logic.json.orNone
 import dev.marzahn.gloriana.logic.json.string
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -88,8 +89,8 @@ internal object CardJsonWriter {
     ),
   )
 
-  private fun roleOnCard(kept: JsonObject, role: NoteRole): String =
-    kept.string(DepthPromptKey.Role.key)?.takeIf { NoteRole.fromCard(it) == role } ?: role.cardValue
+  private fun roleOnCard(kept: JsonObject, role: PromptRole): String =
+    kept.string(DepthPromptKey.Role.key)?.takeIf { noteRoleOf(it) == role } ?: role.key
 
   private fun pronounsJson(pronouns: Pronouns) = JsonObject(
     PronounForm.entries

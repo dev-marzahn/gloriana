@@ -42,10 +42,13 @@ internal fun ConnectionDraft.check(
   waivedFieldProblems: Set<ConnectionProblem> = emptySet(),
 ): DraftCheck {
   val normalised = fields.normalised()
-  val lookup = lookUpSources(stored, withTrimmedSecrets())
-  val problems =
-    (normalised.problems() - waivedFieldProblems) + key.problems() + headers.problems() + lookup.gone + alsoRefused
-  return if (problems.isEmpty()) DraftCheck.Ready(normalised, lookup.sources) else DraftCheck.Refused(problems)
+  val problems = (normalised.problems() - waivedFieldProblems) + key.problems() + headers.problems() +
+    headers.goneValues(stored) + alsoRefused
+  return if (problems.isEmpty()) {
+    DraftCheck.Ready(normalised, withTrimmedSecrets().secretSources(stored))
+  } else {
+    DraftCheck.Refused(problems)
+  }
 }
 
 private fun ConnectionDraft.withTrimmedSecrets(): ConnectionDraft = copy(
@@ -80,6 +83,14 @@ fun List<HeaderDraft>.problems(): Set<ConnectionProblem> = buildSet {
     val nameIsUsable = faults.none { it is HeaderFault.OfName }
     if (nameIsUsable && !seen.add(HeaderName.of(header.name))) add(ConnectionProblem.HeaderNameRepeated(index))
   }
+}
+
+private fun List<HeaderDraft>.goneValues(stored: Connection?): Set<ConnectionProblem> {
+  val storedSources = stored?.secretSources()
+  return mapIndexedNotNull { index, header ->
+    val kept = header.value as? HeaderValueInput.Kept
+    ConnectionProblem.HeaderValueGone(index).takeIf { kept != null && storedSources?.sourceOf(kept) == null }
+  }.toSet()
 }
 
 private fun HeaderFault.problem(index: Int): ConnectionProblem = when (this) {

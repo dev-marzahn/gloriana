@@ -1,22 +1,19 @@
 package dev.marzahn.gloriana.logic.prompt
 
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.ExampleTurnSection
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.OverriddenByCharacter
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 
@@ -73,7 +70,7 @@ private class Gatherer(
   }
 
   private suspend fun contents(entry: PresetEntry): List<Gathered> {
-    val role = entry.role.sectionRole
+    val role = entry.role
     val origin = SectionOrigin.Entry(entry.name, entry.filledWith)
     return when (entry.filledWith) {
       FilledWith.ChatMessages -> listOf(history())
@@ -87,7 +84,7 @@ private class Gatherer(
     }
   }
 
-  private fun loreMarkedBy(entry: PresetEntry, role: SectionRole, marker: SectionOrigin): List<Gathered> {
+  private fun loreMarkedBy(entry: PresetEntry, role: PromptRole, marker: SectionOrigin): List<Gathered> {
     val entries = entry.loreMarker?.let(lore::atMarker).orEmpty()
     val worldInfo = entries.takeIf { it.isNotEmpty() }
       ?.let { fired -> wrappers.worldInfoAround(fired.map { it.partAt(entry.name) }, marker) }
@@ -104,9 +101,9 @@ private class Gatherer(
   }
 
   private suspend fun history() = Gathered.History(
-    opening = section(SectionRole.System, wrappers[WrapperPrompt.NewChat], SectionOrigin.NewChat),
+    opening = section(PromptRole.System, wrappers[WrapperPrompt.NewChat], SectionOrigin.NewChat),
     messages = messages.filterNot { it.hidden }.mapNotNull(::message),
-    closing = ask.closingInstruction?.let { section(SectionRole.System, wrappers[it], SectionOrigin.Wrapper(it)) },
+    closing = ask.closingInstruction?.let { section(PromptRole.System, wrappers[it], SectionOrigin.Wrapper(it)) },
   )
 
   private suspend fun exampleMessages(): List<Gathered> {
@@ -117,7 +114,7 @@ private class Gatherer(
     val heading = rendering.render(wrappers[WrapperPrompt.NewExampleChat])
     val headings = List(blocks.size) { heading.text }.firstCarrying(heading.ejsErrors, heading.placesSummary)
     return headings.zip(blocks).flatMap { (shownHeading, block) ->
-      stored(SectionRole.System, shownHeading, SectionOrigin.ExampleMessages) + turns(block)
+      stored(PromptRole.System, shownHeading, SectionOrigin.ExampleMessages) + turns(block)
     }
   }
 
@@ -129,18 +126,18 @@ private class Gatherer(
     }
 
   private suspend fun characterNote(): InChatSection? = character.characterNote?.let { note ->
-    asStored(note.role.sectionRole, rendering.scanned(ScanSource.CharacterDepthPrompt), SectionOrigin.CharacterNote)
+    asStored(note.role, rendering.scanned(ScanSource.CharacterDepthPrompt), SectionOrigin.CharacterNote)
       ?.let { InChatSection(note.depth, Injection.CharacterNote, it) }
   }
 
-  private suspend fun section(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? =
+  private suspend fun section(role: PromptRole, text: String, origin: SectionOrigin): AssembledSection? =
     asStored(role, rendering.render(text), origin)
 }
 
 private fun injected(lore: LoreInChat): InChatSection = InChatSection(
   depth = lore.depth,
   injection = lore.injection,
-  section = AssembledSection.of(TextSection(lore.role.sectionRole, lore.text), lore.entries.map { it.part() }),
+  section = AssembledSection.of(TextSection(lore.role, lore.text), lore.entries.map { it.part() }),
 )
 
 private fun FiredEntry.part() = SectionPart(SectionOrigin.Lorebook(name), content, ejsErrors, placesSummary)
@@ -152,15 +149,15 @@ private fun FiredEntry.asExamples() =
   Examples(RenderedText(content, ejsErrors, placesSummary), SectionOrigin.Lorebook(name))
 
 private fun message(message: ChatMessage): AssembledSection? = asStored(
-  message.role.sectionRole,
+  message.role.promptRole,
   RenderedText(message.shown.text, emptyList(), placesSummary = false),
   SectionOrigin.Message(message.id, message.role),
 )
 
-private fun stored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): List<Gathered> =
+private fun stored(role: PromptRole, rendered: RenderedText, origin: SectionOrigin): List<Gathered> =
   listOfNotNull(asStored(role, rendered, origin)?.let(Gathered::Fixed))
 
-private fun asStored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): AssembledSection? =
+private fun asStored(role: PromptRole, rendered: RenderedText, origin: SectionOrigin): AssembledSection? =
   asStored(TextSection(role, rendered.text), origin, rendered.ejsErrors, rendered.placesSummary)
 
 private fun asStored(
@@ -181,29 +178,8 @@ private fun List<String>.firstCarrying(errors: List<EjsError>, placesSummary: Bo
   take(1).map { RenderedText(it, errors, placesSummary) } +
     drop(1).map { RenderedText(it, emptyList(), placesSummary = false) }
 
-private val DepthRole.sectionRole: SectionRole
+private val MessageRole.promptRole: PromptRole
   get() = when (this) {
-    DepthRole.System -> SectionRole.System
-    DepthRole.User -> SectionRole.User
-    DepthRole.Assistant -> SectionRole.Assistant
-  }
-
-private val NoteRole.sectionRole: SectionRole
-  get() = when (this) {
-    NoteRole.System -> SectionRole.System
-    NoteRole.User -> SectionRole.User
-    NoteRole.Assistant -> SectionRole.Assistant
-  }
-
-private val EntryRole.sectionRole: SectionRole
-  get() = when (this) {
-    EntryRole.System -> SectionRole.System
-    EntryRole.User -> SectionRole.User
-    EntryRole.Assistant -> SectionRole.Assistant
-  }
-
-private val MessageRole.sectionRole: SectionRole
-  get() = when (this) {
-    MessageRole.User -> SectionRole.User
-    MessageRole.Character -> SectionRole.Assistant
+    MessageRole.User -> PromptRole.User
+    MessageRole.Character -> PromptRole.Assistant
   }

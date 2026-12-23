@@ -14,15 +14,14 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -544,7 +543,7 @@ class TavoObjectBoxImportTest {
     assertEquals(KeyLogic.AndAll, entry.keyLogic)
     assertFalse(entry.constant)
     assertEquals(EntryPosition.AtDepth, entry.position)
-    assertEquals(DepthRole.Assistant, entry.role)
+    assertEquals(PromptRole.Assistant, entry.role)
     assertEquals(2, entry.depth)
     assertEquals(3, entry.sticky)
     assertEquals(2, entry.cooldown)
@@ -564,10 +563,10 @@ class TavoObjectBoxImportTest {
     assertEquals("SCENE:{{scenario}}", preset.content.wrappers[WrapperPrompt.ScenarioFormat])
     val pEntries = preset.content.rows.filterIsInstance<PresetEntry>()
     assertEquals(3, pEntries.size)
-    assertEquals(EntryRole.System, pEntries[0].role)
+    assertEquals(PromptRole.System, pEntries[0].role)
     assertFalse(pEntries[0].filledByApp)
     assertTrue(pEntries[1].filledByApp)
-    assertEquals(EntryRole.User, pEntries[2].role)
+    assertEquals(PromptRole.User, pEntries[2].role)
     assertFalse(pEntries[2].enabled)
     assertEquals(EntryPlacement.InChat(3), pEntries[2].placement)
   }

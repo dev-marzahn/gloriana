@@ -46,8 +46,8 @@ private sealed interface SaveTarget {
 private sealed interface Prepared {
   class Stop(val result: ConnectionSaveResult) : Prepared
 
-  class Ready(val target: SaveTarget, val fields: ConnectionFields, val plan: SecretsPlan) : Prepared {
-    val mayHaveMadeOrLeftADataKey: Boolean get() = plan.holdsAny || target.stored?.holdsSecrets == true
+  class Ready(val target: SaveTarget, val fields: ConnectionFields, val secrets: SecretSources) : Prepared {
+    val mayHaveMadeOrLeftADataKey: Boolean get() = secrets.holdsAny || target.stored?.holdsSecrets == true
   }
 }
 
@@ -55,12 +55,11 @@ class ConnectionRepository internal constructor(
   private val dao: ConnectionDao,
   private val writes: ConnectionWrites,
   private val default: DefaultConnection,
-  vault: KeyVault,
+  private val vault: KeyVault,
   private val ids: IdFactory,
   private val chats: ChatsUsing,
   private val summaries: SummaryConnectionChoice,
 ) {
-  private val secrets = ConnectionSecrets(vault)
   private val erasure = DataKeyErasure(vault, dao)
   private val rowAndDataKeyWrites = Mutex()
 
@@ -122,33 +121,25 @@ class ConnectionRepository internal constructor(
   private suspend fun save(prepare: suspend () -> Prepared): ConnectionSaveResult = rowAndDataKeyWrites.withLock {
     when (val prepared = failingAs(recordingCause { Prepared.Stop(saveFailure(it)) }) { prepare() }) {
       is Prepared.Stop -> prepared.result
-      is Prepared.Ready -> failingAs(recordingCause(::saveFailure)) { writes.sealAndWrite(secrets, prepared) }.also {
+      is Prepared.Ready -> failingAs(recordingCause(::saveFailure)) { writes.sealAndWrite(vault, prepared) }.also {
         if (prepared.mayHaveMadeOrLeftADataKey) erasure.eraseUnlessStoredValuesNeedIt(prepared.target.id)
       }
     }
   }
 }
 
-private suspend fun ConnectionWrites.sealAndWrite(
-  secrets: ConnectionSecrets,
-  ready: Prepared.Ready,
-): ConnectionSaveResult =
-  when (val sealing = secrets.seal(ready.plan)) {
-    Sealing.NeedsPassphrase -> ConnectionSaveResult.NeedsPassphrase
-    is Sealing.Blocked -> ConnectionSaveResult.Blocked(sealing.why)
-    is Sealing.Refused -> ConnectionSaveResult.Refused(sealing.problems)
-    is Sealing.Sealed -> Connection(ready.target.id, ready.fields, sealing.key, sealing.headers).let { connection ->
-      when (ready.target) {
-        is SaveTarget.New -> insert(connection)
-        is SaveTarget.Existing -> replace(connection)
-      }
-    }
+private suspend fun ConnectionWrites.sealAndWrite(vault: KeyVault, ready: Prepared.Ready): ConnectionSaveResult {
+  val connection = vault.sealConnection(ready.target.id, ready.fields, ready.secrets) { refusal -> return refusal }
+  return when (ready.target) {
+    is SaveTarget.New -> insert(connection)
+    is SaveTarget.Existing -> replace(connection)
   }
+}
 
 private suspend fun ConnectionWrites.ready(target: SaveTarget, draft: ConnectionDraft): Prepared {
   val nameTaken = nameTakenByAnother(target.id, draft.fields.normalised().name)
   return when (val check = draft.check(target.stored, setOfNotNull(ConnectionProblem.NameTaken.takeIf { nameTaken }))) {
-    is DraftCheck.Ready -> Prepared.Ready(target, check.fields, secretsPlan(target.id, check.sources))
+    is DraftCheck.Ready -> Prepared.Ready(target, check.fields, check.sources)
     is DraftCheck.Refused -> Prepared.Stop(ConnectionSaveResult.Refused(check.problems))
   }
 }

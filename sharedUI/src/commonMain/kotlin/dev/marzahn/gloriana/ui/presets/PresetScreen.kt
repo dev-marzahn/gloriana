@@ -94,6 +94,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
+private class PresetPageActions(
+  val onBack: () -> Unit,
+  val onIntent: (PresetIntent) -> Unit,
+  val onOpen: (PresetPart) -> Unit,
+  val onAddEntry: () -> Unit,
+  val onExport: () -> Unit,
+  val onMoveToFolder: () -> Unit,
+)
+
 @Composable
 internal fun PresetPageState.Shown.displayName(): String = preset.name.trim().ifEmpty {
   when (this) {
@@ -194,7 +203,7 @@ private fun StoredPresetEffects(page: PresetPageState.Shown.Stored, onIntent: (P
 }
 
 @Composable
-internal fun PresetPageContent(
+private fun PresetPageContent(
   state: PresetPageState,
   actions: PresetPageActions,
   onAskGroup: (GroupPrompt) -> Unit,

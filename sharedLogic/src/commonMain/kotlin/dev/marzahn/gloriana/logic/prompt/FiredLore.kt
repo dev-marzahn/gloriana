@@ -1,16 +1,16 @@
 package dev.marzahn.gloriana.logic.prompt
 
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
 import dev.marzahn.gloriana.logic.presets.LoreMarker
+import dev.marzahn.gloriana.logic.roles.PromptRole
 
 private const val AUTHORS_NOTE_DEPTH = 4
-private val authorsNoteRole = DepthRole.System
+private val authorsNoteRole = PromptRole.System
 
 internal class LoreInChat(
   val depth: Int,
-  val role: DepthRole,
+  val role: PromptRole,
   val injection: Injection,
   val entries: List<FiredEntry>,
   val text: String,

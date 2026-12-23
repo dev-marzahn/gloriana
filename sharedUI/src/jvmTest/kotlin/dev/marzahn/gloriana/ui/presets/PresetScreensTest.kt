@@ -31,13 +31,13 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.files.SaveTarget
@@ -560,7 +560,7 @@ class PresetScreensTest {
       val added = checkNotNull(session.unsaved).draft.content.entries.last()
       assertEquals("", added.name)
       assertEquals("", added.text)
-      assertEquals(EntryRole.System, added.role)
+      assertEquals(PromptRole.System, added.role)
       assertEquals(EntryPlacement.Relative, added.placement)
       assertTrue(added.enabled)
       assertFalse(added.filledByApp)
@@ -592,7 +592,7 @@ class PresetScreensTest {
       val saved = awaitEntries(library, id, "Style Note saved last") { it.lastOrNull()?.name == "Style Note" }.last()
       assertEquals("Style Note", saved.name)
       assertEquals("Keep it brief.", saved.text)
-      assertEquals(EntryRole.System, saved.role)
+      assertEquals(PromptRole.System, saved.role)
       assertEquals(EntryPlacement.Relative, saved.placement)
       assertTrue(saved.enabled)
     }
