@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Tag
 
 const val HEAVY_TAG = "heavy"
 const val JCEF_LIVE_TAG = "jcef-live"
+const val DESKTOP_WINDOW_TAG = "desktop-window"
 const val HEAVY_E2E_TAG = "e2e"
 const val HEAVY_UI_TAG = "ui"
 const val HEAVY_SCREENSHOT_TAG = "screenshot"

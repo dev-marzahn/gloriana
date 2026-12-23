@@ -3,10 +3,10 @@ package dev.marzahn.gloriana.ui.testing
 import java.awt.EventQueue
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val Patience = 5.seconds
+private val HangGuard = 5.seconds
 
 class EventThreadTest {
   private class ChecksThatEachPostAnEvent {
@@ -22,7 +22,16 @@ class EventThreadTest {
   fun aConditionIsCheckedAgainAfterEachEvent() {
     val checks = ChecksThatEachPostAnEvent()
 
-    assertTrue(becomesTrueOnEventThread(Patience) { checks.next() == 3 })
+    awaitOnEventThread("the third check", HangGuard) { checks.next() == 3 }
+  }
+
+  @Test
+  fun aConditionThatIsTrueOnlyOnceTheTimeIsUpFailsTheWait() {
+    var checks = 0
+
+    assertFailsWith<IllegalStateException> {
+      awaitOnEventThread("the second check", Duration.ZERO) { ++checks > 1 }
+    }
   }
 
   @Test
@@ -30,7 +39,7 @@ class EventThreadTest {
     val checks = ChecksThatEachPostAnEvent()
 
     assertFailsWith<NoSuchElementException> {
-      becomesTrueOnEventThread(Patience) {
+      awaitOnEventThread("the panel shows", HangGuard) {
         if (checks.next() == 2) throw NoSuchElementException("the panel is gone")
         false
       }

@@ -37,50 +37,67 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     }
   }
 
-  tasks.withType<Test>().matching { it.name != "jvmJcefTest" }.configureEach {
+  tasks.withType<Test>().configureEach {
     useJbr()
     systemProperty("java.awt.headless", "true")
+  }
+
+  tasks.withType<Test>().named { name -> IsolatedTests.entries.none { it.taskName == name } }.configureEach {
     useJUnitPlatform {
-      excludeTags(JcefLiveTests.TAG)
+      IsolatedTests.entries.forEach { excludeTags(it.tag) }
     }
+  }
+
+  fun registerIsolated(tests: IsolatedTests, description: String, configure: Test.() -> Unit): TaskProvider<Test> {
+    val isolated = tasks.register<Test>(tests.taskName) {
+      group = "verification"
+      this.description = description
+      useJUnitPlatform {
+        includeTags(tests.tag)
+      }
+      maxParallelForks = 1
+      timeout.set(Duration.ofMinutes(3))
+      systemProperty("junit.jupiter.execution.timeout.default", "60 s")
+      testLogging {
+        exceptionFormat = TestExceptionFormat.FULL
+      }
+      configure()
+    }
+    extensions.getByType<KotlinMultiplatformExtension>().targets.matching { it.name == "jvm" }.configureEach {
+      val testCompilation = compilations.named("test")
+      isolated.configure {
+        testClassesDirs = files(testCompilation.map { it.output.classesDirs })
+        classpath = files(
+          testCompilation.map { it.output.allOutputs },
+          testCompilation.map { it.runtimeDependencyFiles },
+        )
+      }
+    }
+    return isolated
   }
 
   val jcefTestLockFile = File(jbrCacheDir, "jcef-test.lock")
-  val jvmJcefTest = tasks.register<Test>("jvmJcefTest") {
-    group = "verification"
-    description = "Runs live JCEF desktop rendering and hostile-HTML tests in an isolated JVM."
-    useJUnitPlatform {
-      includeTags(JcefLiveTests.TAG)
-    }
-    maxParallelForks = 1
-    useJbr()
-    timeout.set(Duration.ofMinutes(3))
-    systemProperty("java.awt.headless", "true")
-    systemProperty("junit.jupiter.execution.timeout.default", "60 s")
+  val jcefLiveTest = registerIsolated(
+    IsolatedTests.JcefLive,
+    "Runs live JCEF desktop rendering and hostile-HTML tests in an isolated JVM.",
+  ) {
     systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
     systemProperty("gloriana.jcef.lockFile", jcefTestLockFile.absolutePath)
-    testLogging {
-      exceptionFormat = TestExceptionFormat.FULL
-    }
   }
 
-  extensions.getByType<KotlinMultiplatformExtension>().targets.matching { it.name == "jvm" }.configureEach {
-    val testCompilation = compilations.named("test")
-    jvmJcefTest.configure {
-      testClassesDirs = files(testCompilation.map { it.output.classesDirs })
-      classpath = files(
-        testCompilation.map { it.output.allOutputs },
-        testCompilation.map { it.runtimeDependencyFiles },
-      )
-    }
+  val windowTest = registerIsolated(
+    IsolatedTests.DesktopWindow,
+    "Runs the tests that open a real desktop window. Needs a display and fails without one.",
+  ) {
+    systemProperty("java.awt.headless", "false")
   }
 
   tasks.named("check") {
-    dependsOn(jvmJcefTest)
+    dependsOn(jcefLiveTest)
   }
 
   tasks.named("heavyTest") {
-    dependsOn(jvmJcefTest)
+    finalizedBy(jcefLiveTest, windowTest)
   }
 }
 

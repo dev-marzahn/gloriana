@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.logic.testing.DESKTOP_WINDOW_TAG
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.components.ModalPanel
@@ -19,6 +20,7 @@ import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
+import org.junit.jupiter.api.Tag
 import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +29,7 @@ private const val PANEL_BESIDE = "Beside the panel"
 private val CompactWindow = DpSize(400.dp, 700.dp)
 
 @HeavyUi
+@Tag(DESKTOP_WINDOW_TAG)
 class EscapeTest {
   private data object Pushed : NavKey
 

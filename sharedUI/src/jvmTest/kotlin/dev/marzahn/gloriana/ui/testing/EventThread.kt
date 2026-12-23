@@ -5,10 +5,9 @@ import java.awt.EventQueue
 import java.awt.Toolkit
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun <T> onEventThread(block: () -> T): T {
   if (EventQueue.isDispatchThread()) return block()
@@ -17,19 +16,18 @@ internal fun <T> onEventThread(block: () -> T): T {
   return checkNotNull(result).getOrThrow()
 }
 
-internal fun becomesTrueOnEventThread(patience: Duration, condition: () -> Boolean): Boolean {
-  if (onEventThread(condition)) return true
+internal fun awaitOnEventThread(what: String, patience: Duration, condition: () -> Boolean) {
+  if (onEventThread(condition)) return
   val becameTrue = CompletableFuture<Unit>()
   val queue = QueueWithFollowUp {
     runCatching { if (condition()) becameTrue.complete(Unit) }.onFailure(becameTrue::completeExceptionally)
   }
   Toolkit.getDefaultToolkit().systemEventQueue.push(queue)
-  return try {
+  try {
     EventQueue.invokeLater {}
-    runBlocking { withTimeout(patience) { becameTrue.await() } }
-    true
-  } catch (_: TimeoutCancellationException) {
-    onEventThread(condition)
+    runBlocking {
+      withTimeoutOrNull(patience) { becameTrue.await() } ?: error("Timed out after $patience waiting until $what")
+    }
   } finally {
     queue.remove()
   }
