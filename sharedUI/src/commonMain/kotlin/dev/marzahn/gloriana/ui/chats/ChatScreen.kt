@@ -78,7 +78,7 @@ import dev.marzahn.gloriana.ui.resources.discard_edit_quitting_name
 import dev.marzahn.gloriana.ui.resources.discard_edit_text
 import dev.marzahn.gloriana.ui.resources.discard_edit_title
 import dev.marzahn.gloriana.ui.settings.shortcuts.openShortcutButtons
-import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
+import dev.marzahn.gloriana.ui.settings.summary.openSummarySettingsFromChat
 import dev.marzahn.gloriana.ui.settings.writing.openWritingSettingsFromChat
 import dev.marzahn.gloriana.ui.summary.openSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -190,7 +190,7 @@ private class ChatNavigation(
       onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
       onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
       onOpenSummary = { leaving { navigator.openSummary(id) } },
-      onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
+      onOpenSummarySettings = { leaving { navigator.openSummarySettingsFromChat() } },
       onOpenWritingSettings = { leaving { navigator.openWritingSettingsFromChat() } },
       onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
       onOpenRegexSet = { setId -> leaving { navigator.openRegexSetFromChat(setId) } },

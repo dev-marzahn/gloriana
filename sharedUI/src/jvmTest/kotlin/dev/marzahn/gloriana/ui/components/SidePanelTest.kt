@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -61,14 +64,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+internal const val SCRIM = "Close navigation menu"
 private const val PANE_TITLE = "Navigation menu"
-private const val SCRIM = "Close navigation menu"
 private const val CONTENT = "Panel content"
 private const val SIDEWAYS = "sideways"
 private const val SLOW_MILLIS = 4_000L
 private const val FLING_MILLIS = 40L
 private const val FLING_SHARE = 0.4f
 private const val DRAG_STEPS = 20
+private const val FRAME_MILLIS = 16L
+private const val SLIDE_FRAMES = 12
+private const val SLIDE_SETTLED_MILLIS = 2_000L
 private val Phone = 400.dp
 private val Tall = 800.dp
 private val PaneWithFractionalSheet = 391.dp
@@ -215,6 +221,89 @@ class SidePanelTest {
     waitForIdle()
     assertFalse(panelShown())
     assertEquals(emptyList(), panel.changes)
+  }
+
+  private fun ComposeUiTest.reverseOnEachFrameOfTheSlide(panel: Panel, afterReversal: (frame: Int) -> Unit) {
+    val resting = panel.open
+    mainClock.autoAdvance = false
+    for (frame in 1..SLIDE_FRAMES) {
+      panel.open = !resting
+      mainClock.advanceTimeBy(FRAME_MILLIS * frame)
+      panel.open = resting
+      mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+      afterReversal(frame)
+    }
+    assertEquals(emptyList(), panel.changes)
+  }
+
+  @Test
+  fun `a sheet opened again while it slides shut rests fully open`() = runComposeUiTest {
+    val panel = Panel()
+    showModal(panel)
+
+    reverseOnEachFrameOfTheSlide(panel) { frame ->
+      assertEquals(Phone, onNode(sheet()).getUnclippedBoundsInRoot().right, "opened again on frame $frame")
+    }
+  }
+
+  @Test
+  fun `a sheet closed again while it slides open rests fully closed`() = runComposeUiTest {
+    val panel = Panel(open = false)
+    showModal(panel)
+
+    reverseOnEachFrameOfTheSlide(panel) { frame ->
+      assertFalse(panelShown(), "closed again on frame $frame")
+      onNodeWithContentDescription(SCRIM).assertDoesNotExist()
+    }
+  }
+
+  private fun ComposeUiTest.showMovable(panel: Panel, inSecondPlace: () -> Boolean) {
+    setContent {
+      val movable = remember {
+        movableContentOf {
+          ModalSidePanel(panel.modal(), panel = { Text(CONTENT) }, Modifier.fillMaxSize()) {}
+        }
+      }
+      GlorianaTheme(WidthClass.of(Phone)) {
+        val window = Modifier.size(Phone, Tall)
+        if (inSecondPlace()) Row(window) { movable() } else Box(window) { movable() }
+      }
+    }
+    waitForIdle()
+  }
+
+  @Test
+  fun `a sheet let go of just before the app's layout moves it still settles fully open`() = runComposeUiTest {
+    val panel = Panel()
+    var moved by mutableStateOf(false)
+    showMovable(panel) { moved }
+    mainClock.autoAdvance = false
+
+    onRoot().performTouchInput { dragAcross(fromShare = 0.3f, towardRight = 0.25f, durationMillis = SLOW_MILLIS) }
+    mainClock.advanceTimeBy(FRAME_MILLIS * 3)
+    val letGo = onNode(sheet()).getUnclippedBoundsInRoot().right
+    assertTrue(letGo > Phone, "the sheet is still sliding back ($letGo)")
+    moved = true
+    mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+
+    assertEquals(Phone, onNode(sheet()).getUnclippedBoundsInRoot().right)
+  }
+
+  @Test
+  fun `a sheet held still between its edges stays under the finger`() = runComposeUiTest {
+    showModal(Panel())
+    mainClock.autoAdvance = false
+
+    onRoot().performTouchInput {
+      down(Offset(width * 0.3f, height * 0.5f))
+      repeat(DRAG_STEPS) { moveBy(Offset(width * 0.25f / DRAG_STEPS, 0f)) }
+    }
+    mainClock.advanceTimeBy(FRAME_MILLIS * 2)
+    val held = onNode(sheet()).getUnclippedBoundsInRoot().right
+    assertTrue(held > Phone, "the finger pulled the sheet toward its edge ($held)")
+    mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+
+    assertEquals(held, onNode(sheet()).getUnclippedBoundsInRoot().right)
   }
 
   @Test
