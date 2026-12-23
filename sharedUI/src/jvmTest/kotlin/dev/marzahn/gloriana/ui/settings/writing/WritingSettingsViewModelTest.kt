@@ -44,7 +44,7 @@ class WritingSettingsViewModelTest {
   @Test
   fun defaultsLoadWithCurrentChatAndDisableUseDefaultsAndSave() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<WritingSettingsViewModel>()
+      val page = library.viewModel<WritingSettingsViewModel>()
       val shown = page.shownWhen { true }
 
       assertEquals(ConnectionPick.CurrentChat, shown.unsaved.draft.connection)
@@ -58,7 +58,7 @@ class WritingSettingsViewModelTest {
   fun connectionAndPromptSaveReadBackAndResetWithUseDefaults() = LiveLibrary.use { library ->
     runBlocking {
       val connection = library.created("Editor")
-      val page = library.koin.get<WritingSettingsViewModel>()
+      val page = library.viewModel<WritingSettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
       page.pickConnection(ConnectionPick.Chosen(connection.id))
@@ -89,7 +89,7 @@ class WritingSettingsViewModelTest {
   @Test
   fun blankPromptIsRefusedWithoutChangingStoredValues() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<WritingSettingsViewModel>()
+      val page = library.viewModel<WritingSettingsViewModel>()
       page.shownWhen { true }
 
       page.editPrompt("   ")
@@ -106,7 +106,7 @@ class WritingSettingsViewModelTest {
   fun savingADeletedChosenConnectionReportsConnectionMissingAndSurvivesPromptEdits() = LiveLibrary.use { library ->
     runBlocking {
       val connection = library.created("Temp")
-      val page = library.koin.get<WritingSettingsViewModel>()
+      val page = library.viewModel<WritingSettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
       page.pickConnection(ConnectionPick.Chosen(connection.id))
@@ -134,7 +134,7 @@ class WritingSettingsViewModelTest {
         WritingSettingsSave.Saved,
         library.koin.get<WritingSettingsStore>().save(WritingSettings(connection = ConnectionPick.Chosen(chosen.id))),
       )
-      val page = library.koin.get<WritingSettingsViewModel>()
+      val page = library.viewModel<WritingSettingsViewModel>()
       page.shownWhen { it.unsaved.draft.connection == ConnectionPick.Chosen(chosen.id) }
 
       library.koin.get<ConnectionRepository>().delete(chosen.id)

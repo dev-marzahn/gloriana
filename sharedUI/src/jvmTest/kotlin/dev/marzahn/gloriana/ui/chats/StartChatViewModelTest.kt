@@ -54,7 +54,7 @@ class StartChatViewModelTest {
   fun reset() = Dispatchers.resetMain()
 
   private suspend fun CoroutineScope.openedSheet(library: LiveLibrary, characterId: Uuid): StartChatViewModel {
-    val sheet = library.koin.get<StartChatViewModel>()
+    val sheet = library.viewModel<StartChatViewModel>()
     launch(Dispatchers.Main) { sheet.state.collect {} }
     sheet.open(characterId)
     sheet.ready()
@@ -206,7 +206,7 @@ class StartChatViewModelTest {
     runBlocking {
       val id = library.importedCharacter("Ada")
       makeUnreadable(library, id)
-      val sheet = library.koin.get<StartChatViewModel>()
+      val sheet = library.viewModel<StartChatViewModel>()
       launch(Dispatchers.Main) { sheet.state.collect {} }
       val outcome = nextOutcome(sheet)
       val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }

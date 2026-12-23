@@ -55,7 +55,7 @@ class ChatSummaryAndForkViewModelTest {
   fun resetMainDispatcher() = Dispatchers.resetMain()
 
   private fun createViewModel(library: LiveLibrary): ChatViewModel =
-    library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+    library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
 
   private suspend fun ChatViewModel.awaitUi(predicate: (ChatUi) -> Boolean): ChatUi =
     withTimeout(WAIT_MILLIS) { ui.first(predicate) }
@@ -204,7 +204,7 @@ class ChatSummaryAndForkViewModelTest {
         val presets = library.koin.get<PresetRepository>()
         val replies = library.koin.get<ReplyWriter>()
         val vm = createViewModel(library)
-        val summaryVm = library.koin.get<SummaryViewModel>()
+        val summaryVm = library.viewModel<SummaryViewModel>()
         val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
         vm.show(id)
         summaryVm.show(id)

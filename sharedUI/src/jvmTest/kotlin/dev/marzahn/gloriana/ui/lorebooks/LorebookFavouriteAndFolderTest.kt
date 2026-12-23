@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.lorebooks
 
-import androidx.lifecycle.ViewModelStore
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
@@ -130,8 +129,7 @@ class LorebookFavouriteAndFolderTest {
   }
 
   private fun LiveLibrary.onPage(steps: suspend (LorebookViewModel) -> Unit) = runBlocking {
-    val store = ViewModelStore()
-    val page = koin.get<LorebookViewModel>().also { store.put("page", it) }
+    val page = viewModel<LorebookViewModel>()
     val shown = launch(Dispatchers.Main) {
       launch { page.state.collect {} }
       launch { page.isFavourite.collect {} }
@@ -141,7 +139,6 @@ class LorebookFavouriteAndFolderTest {
       steps(page)
     } finally {
       shown.cancelAndJoin()
-      store.clear()
     }
   }
 
