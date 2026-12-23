@@ -90,9 +90,10 @@ class FailedReadsShowTheErrorStateTest {
       }
       library.makeUnreadable("characters")
       val list = library.viewModel<LibraryViewModel>()
+      list.filters.toggleFavourites()
       library.marksTheFavouriteAfterRetry(
         "characters",
-        list.searchResults,
+        list.searches.results,
         list.state,
         LibraryState.CouldNotLoad,
         { state -> state is LibraryState.Shown && state.tiles.single().favourite && state.totalCharacters == 1 },
@@ -107,9 +108,10 @@ class FailedReadsShowTheErrorStateTest {
       runBlocking { library.koin.get<FavouriteRepository>().setFavourite(FavouriteKind.Persona, ada.id, true) }
       library.makeUnreadable("personas")
       val list = library.viewModel<PersonasViewModel>()
+      list.filters.toggleFavourites()
       library.marksTheFavouriteAfterRetry(
         "personas",
-        list.searchResults,
+        list.searches.results,
         list.listing,
         Listing.CouldNotLoad,
         { listing -> listing is Listing.Loaded && listing.items.any { it.id == ada.id && it.favourite } },
@@ -146,7 +148,7 @@ class FailedReadsShowTheErrorStateTest {
     failed: S,
     isShown: (S) -> Boolean,
     retry: () -> Unit,
-  ) = runBlocking {
+  ) = runBlocking<Unit> {
     hideColumnsOf(table)
     RecordedFallbacks().use { fallbacks ->
       withTimeout(WAIT_MILLIS) { states.first { it == failed } }

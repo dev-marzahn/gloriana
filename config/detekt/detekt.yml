@@ -107,4 +107,5 @@ Compose:
       - LocalSectionMoveAnchor
       - LocalSharedTransitionScope
       - LocalShellNavigator
+      - LocalWindowHeight
       - LocalWorkbenchPanes

@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.lists
 
-import dev.marzahn.gloriana.logic.app.fallingBackTo
+import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredValue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onStart
 import kotlin.uuid.Uuid
 
 sealed interface Listing<out T> {
@@ -50,17 +49,23 @@ fun <V : Any, T> StoredValue<V>.whenFound(listing: (V) -> Listing<T>): Listing<T
   is StoredValue.Found -> listing(value)
 }
 
+fun <T> listingReads(): StoredReads<Listing<T>, Listing<T>> =
+  StoredReads.states(Listing.Loading, Listing.CouldNotLoad)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun <T> UserOrderMoves<T>.readEachTime(
   ready: suspend () -> Unit,
   listed: () -> Flow<Listing<T>>,
-): Flow<Listing<T>> = reads.flatMapLatest {
-  flow {
-    ready()
-    emitAll(listed())
+): Flow<Listing<T>> {
+  val listings = listingReads<T>()
+  return reads.flatMapLatest { attempt ->
+    listings.follow(key = attempt) {
+      flow {
+        ready()
+        emitAll(listed())
+      }
+    }
   }
-    .onStart { emit(Listing.Loading) }
-    .fallingBackTo(Listing.CouldNotLoad)
 }
 
 val <T> Listing<T>.loaded: List<T>? get() = (this as? Listing.Loaded)?.items

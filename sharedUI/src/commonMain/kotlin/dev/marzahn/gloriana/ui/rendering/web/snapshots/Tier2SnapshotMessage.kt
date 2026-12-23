@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
+import dev.marzahn.gloriana.ui.rendering.TellOnceLaidOut
 import dev.marzahn.gloriana.ui.rendering.blocks.indexWebDetails
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveSections
 import dev.marzahn.gloriana.ui.resources.details_summary
@@ -136,6 +137,7 @@ fun Tier2SnapshotMessage(
   liveCoordinator: LiveWebCoordinator = koinInject(),
   liveHost: LiveWebViewHost = koinInject(),
   liveOwnerKey: LiveOwnerKey = LiveOwnerKey.Standalone,
+  onLaidOut: () -> Unit = {},
 ) {
   val density = LocalDensity.current
   val colors = GlorianaTheme.colors
@@ -177,6 +179,7 @@ fun Tier2SnapshotMessage(
       liveCoordinator = liveCoordinator,
       liveHost = liveHost,
       liveOwnerKey = liveOwnerKey,
+      onLaidOut = onLaidOut,
       contentModifier = contentModifier,
     )
   }
@@ -311,6 +314,7 @@ private fun SnapshotContent(
   liveCoordinator: LiveWebCoordinator,
   liveHost: LiveWebViewHost,
   liveOwnerKey: LiveOwnerKey,
+  onLaidOut: () -> Unit,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
 ) {
@@ -366,6 +370,7 @@ private fun SnapshotContent(
       SnapshotUiState.Unavailable ->
         Text(text = rendered.rawText, style = style, color = color, modifier = contentModifier)
     }
+    if (state !is SnapshotUiState.Loading) TellOnceLaidOut(onLaidOut)
   }
 }
 

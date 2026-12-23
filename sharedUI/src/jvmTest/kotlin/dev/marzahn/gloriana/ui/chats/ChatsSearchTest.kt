@@ -35,7 +35,9 @@ import dev.marzahn.gloriana.ui.resources.chats_filter_any_character
 import dev.marzahn.gloriana.ui.resources.chats_filter_clear_character
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.destination_chats
+import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.tapDestination
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -185,6 +187,27 @@ class ChatsSearchTest {
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Citadel")
       waitFor(hasText("1 of 1 chats"))
       onNodeWithText("Citadel Dusk").assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun onceTheChatsTabWasTappedAgainASearchTypedLaterStillOutlastsAVisitElsewhere() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      runBlocking { seedChats(library) }
+      openChats(library)
+      tapDestination(Res.string.destination_chats)
+      waitForIdle()
+
+      onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Citadel")
+      waitUntilGone(hasText("Harbour Watch"))
+      tapDestination(Res.string.destination_library)
+      waitUntilGone(hasText("Citadel Dusk"))
+      tapDestination(Res.string.destination_chats)
+      waitFor(hasText("Citadel Dusk"))
+      waitForIdle()
+
+      onNode(hasSetTextAction() and hasText("Citadel")).assertIsDisplayed()
+      onNodeWithText("Harbour Watch").assertDoesNotExist()
     }
   }
 

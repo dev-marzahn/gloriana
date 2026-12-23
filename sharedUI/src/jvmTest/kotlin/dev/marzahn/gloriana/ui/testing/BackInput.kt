@@ -14,6 +14,8 @@ class BackInput : NavigationEventInput() {
   fun progress(fraction: Float) =
     dispatchOnBackProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_RIGHT, progress = fraction))
 
+  fun cancel() = dispatchOnBackCancelled()
+
   fun back() = dispatchOnBackCompleted()
 }
 

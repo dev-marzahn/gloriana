@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_gone
+import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -48,7 +49,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -186,7 +186,8 @@ class ChatViewModel(
   saved: SavedStateHandle,
 ) : ViewModel() {
   private val blockWrites = Mutex()
-  private val showing = MutableStateFlow<Showing?>(null)
+  private val showing = MutableStateFlow<Uuid?>(null)
+  private val pageReads = StoredReads.states<ChatPageState>(ChatPageState.Loading(), ChatPageState.CouldNotLoad)
   private val savedDrafts = SavedDrafts(drafts, saved, viewModelScope).also(::addCloseable)
   private val prompts = ChatPrompts(messages)
   private val closedChat = MutableStateFlow<Uuid?>(null)
@@ -210,7 +211,7 @@ class ChatViewModel(
       prompts,
       sender,
       keyUnlock,
-      shownChat = { showing.value?.id },
+      shownChat = showing::value,
       viewModelScope,
     )
 
@@ -225,26 +226,26 @@ class ChatViewModel(
 
   val standingPanelOpen: StateFlow<Boolean> = panel.open.stateIn(viewModelScope, WhileCollected, false)
 
-  val ui: StateFlow<ChatUi> = showing.filterNotNull().flatMapLatest { (id) ->
-    val page = pages.of(id).steps().onEach { if (it.wentAway) wentAway(id) }.map { it.now }
+  val ui: StateFlow<ChatUi> = showing.filterNotNull().flatMapLatest { id ->
+    val page = pageReads.follow(id) { pages.of(id) }.steps().onEach { if (it.wentAway) wentAway(id) }.map { it.now }
     combine(page, prompts.note, prompts.ask, exports.runs.state(id), work.ui) { state, note, ask, export, work ->
       ChatUi(state, note ?: export.asNote(), ask, work)
     }
   }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading(), null, null, MessageWorkUi.Idle))
 
   fun show(id: Uuid) {
-    if (showing.value?.id == id) return
+    if (showing.value == id) return
     prompts.clear()
     sender.forgetPending()
     work.show(id)
     savedDrafts.follow(id)
-    showing.value = Showing(id)
+    showing.value = id
   }
 
   fun leaveEditThen(go: () -> Unit) = work.edits.leaveEditThen(go)
 
   fun on(intent: ChatIntent) {
-    val id = showing.value?.id ?: return
+    val id = showing.value ?: return
     when (intent) {
       is ChatIntent.OnPage -> onPage(intent)
       is MessageIntent -> ui.value.state.page?.let { work.on(it, intent) }
@@ -256,7 +257,7 @@ class ChatViewModel(
       is ChatIntent.ConnectionFormClosed -> sender.connectionFormClosed(id, intent.form)
       ChatIntent.DismissNote -> dismissNote(id)
       is ChatIntent.Passphrase -> keyUnlock.passphrase(intent.intent)
-      ChatIntent.RetryLoading -> showing.update { it?.copy(attempt = it.attempt + 1) }
+      ChatIntent.RetryLoading -> pageReads.retry()
       is ChatIntent.KeepStandingPanel -> viewModelScope.launch { panel.keep(intent.open) }
     }
   }
@@ -347,8 +348,6 @@ class ChatViewModel(
     if (deletion.deletedHere != id) messages.show(AppMessage(getString(Res.string.chat_gone)))
   }
 }
-
-private data class Showing(val id: Uuid, val attempt: Int = 0)
 
 internal data class PageStep(val before: ChatPageState, val now: ChatPageState) {
   val wentAway: Boolean get() = before != ChatPageState.Gone && now == ChatPageState.Gone

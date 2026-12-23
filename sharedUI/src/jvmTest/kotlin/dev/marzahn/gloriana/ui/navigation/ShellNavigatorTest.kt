@@ -69,7 +69,7 @@ class ShellNavigatorTest {
 
     navigator.show(Destination.Library)
     assertEquals(Destination.Library, navigator.current)
-    assertEquals(0, navigator.reselections)
+    assertNull(navigator.unansweredReselect)
     assertEquals(listOf(Destination.Library.root, Item("a")), navigator.stack(Destination.Library))
   }
 
@@ -217,6 +217,16 @@ class ShellNavigatorTest {
     assertEquals(1, unsaved.discards)
     assertTrue(navigator.atRoot)
     assertTrue(navigator.unsavedPages.isEmpty())
+  }
+
+  @Test
+  fun tappingTheShownTabOwesItsListNoResetWhenTheUserKeepsEditing() {
+    val navigator = guarded(Unsaved())
+
+    navigator.select(Destination.Settings)
+    checkNotNull(navigator.pendingLeave).keepEditing()
+
+    assertNull(navigator.unansweredReselect)
   }
 
   @Test

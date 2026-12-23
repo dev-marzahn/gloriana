@@ -4,9 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,7 @@ import dev.marzahn.gloriana.ui.lists.rowsAtWork
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
@@ -145,7 +147,11 @@ class PresetsActions(
 )
 
 @Composable
-fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun PresetsLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: PresetsViewModel = koinViewModel()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
@@ -157,9 +163,7 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
   val openFolder = state.openFolder
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Library, viewModel::resetOnReselect)
   val backEnabled = openFolder != null && navigator.atRoot && !creating &&
     folderDialog == null && deletePreview == null
   NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = backEnabled) {
@@ -176,7 +180,7 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownPreset(), navigator.presetPageInDetail()).onlyOnWorkbench(onWorkbench)
-  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus)
+  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus, listState)
   if (creating) {
     CreatePresetSheet(
       onImport = { creating = false; picker.pick() },
@@ -219,8 +223,9 @@ internal fun PresetsContent(
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
+  listState: LazyListState = rememberLazyListState(),
 ) {
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, listState, Uuid::toString)
   val content = if (state.isEmpty) {
     emptyLibraryContent(
       icon = Res.drawable.ic_view_list,
