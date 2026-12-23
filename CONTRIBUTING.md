@@ -410,10 +410,10 @@ locally, while CI and fresh checkouts rely on the repo setting.
 
 ## Checks
 
-Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers).
-For the PR checks with just the fast tier, run `./gradlew fastCheck`. Both commands run typed detekt,
-`checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see [Test tiers](#test-tiers)), the Konsist architecture
-tests (`:sharedLogic:archTest`) and `:build-logic:check`.
+Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers),
+except the tests that open a [desktop window](#desktop-window-tests). For the PR checks with just the fast tier, run
+`./gradlew fastCheck`. Both commands run typed detekt, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see
+[Test tiers](#test-tiers)), the Konsist architecture tests (`:sharedLogic:archTest`) and `:build-logic:check`.
 
 **Typed detekt is split by variant.** `check` and `fastCheck` run it on the Android app's debug variant and its unit
 tests, the Android code of `sharedLogic` and `sharedUI`, and the JVM code of every [module](#modules): main, tests, the
@@ -456,12 +456,13 @@ Neither `check` nor `fastCheck` runs Lint.
   they share with desktop, and the app. It skips the desktop target and test sources.
 
 Start with the narrowest task that covers your change, such as `./gradlew :sharedUI:jvmTest --tests '*TopLevelScreenTest'`
-or `./gradlew :desktopApp:detektMain`. Use `./gradlew heavyTest` for the heavy tier alone. The Konsist architecture
-rules read every module's sources, so they run in their own task, `:sharedLogic:archTest` (part of `check` and
-`fastCheck`): a change in `sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
+or `./gradlew :desktopApp:detektMain`. Use `./gradlew heavyTest` for the heavy tier alone; it opens
+[windows on your screen](#desktop-window-tests) and needs a display. The Konsist architecture rules read every module's
+sources, so they run in their own task, `:sharedLogic:archTest` (part of `check` and `fastCheck`): a change in
+`sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
 
-Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). The JVM conventions cap parallel test forks at
-half that budget, rounded up. `jvmJcefTest` uses one fork.
+Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). `gloriana.test-jvm` caps parallel test forks at half that
+budget, rounded up. `jvmJcefTest` and `heavyWindowTest` use one fork each.
 
 To run the instrumented tests for `androidApp`, `sharedLogic` and `sharedUI`, connect an Android device or
 start an emulator, then run `./gradlew deviceTest` from the repo root. Each device test carries a 90-second
@@ -485,13 +486,21 @@ Mark a heavy test class or function with an annotation from `dev.marzahn.glorian
 
 - `@HeavyE2e` for end-to-end and live-browser tests (live JCEF tests also carry `@Tag(JCEF_LIVE_TAG)` so they run in
   the isolated `jvmJcefTest` JVM).
-- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`).
+- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`). A test that opens a real window needs a
+  second mark, see [Desktop window tests](#desktop-window-tests).
 - `@HeavyScreenshot` for screenshot capture and pixel-comparison tests.
 - `@HeavySlow` for other slow tests.
 
 Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`
-excludes `heavy` and, in `sharedUI`, `jcef-live`; `heavyTest` includes `heavy` and runs `:sharedUI:jvmJcefTest`;
-`check` runs every JVM test in both tiers.
+excludes `heavy`, and `heavyTest` includes only `heavy`. In `sharedUI`, the tests tagged `jcef-live` or `desktop-window`
+run only in tasks of their own:
+
+| Task | Tests | Run by |
+| --- | --- | --- |
+| `:sharedUI:jvmJcefTest` | `@Tag(JCEF_LIVE_TAG)` | `check` and `heavyTest` |
+| `:sharedUI:heavyWindowTest` | `@Tag(DESKTOP_WINDOW_TAG)` | `heavyTest` |
+
+`check` runs all other JVM tests of both tiers.
 
 `./gradlew checkScreenTestsAreHeavy` (part of `check` and `fastCheck`) fails on a JVM test that draws Compose UI but
 would run in the fast tier. It names each test and the line that draws. Add `@HeavyUi` to the test function, or to its
@@ -501,8 +510,21 @@ project's code, set-up functions and shared helpers included, to a Compose entry
 missing one there. A call to an interface or an overridable method counts as drawing if any implementation in the
 project draws, so the check can report a test that doesn't draw.
 
-Nothing checks the other marks. Mark end-to-end, live-browser, slow and other heavy tests that don't draw Compose UI
-yourself, and any test that draws only through reflection or a JUnit extension, which the check can't see.
+Nothing checks the other annotations. Add them yourself to end-to-end, live-browser, slow and other heavy tests that
+don't draw Compose UI. Also annotate any test that draws only through reflection or a JUnit extension, which the check
+can't see.
+
+#### Desktop window tests
+
+Put a test that opens a desktop window in `sharedUI`, open the window with `withDesktopWindow`
+(`ui/testing/DesktopWindow.kt`) and mark the test or its class with `@Tag(DESKTOP_WINDOW_TAG)` beside `@HeavyUi`.
+Without the tag, the test runs in `jvmTest`, and so in `check`, where it fails because that task is headless.
+`fastCheck` runs no heavy test, so it doesn't catch a missing tag.
+
+`./gradlew :sharedUI:heavyWindowTest` runs these tests alone, and `./gradlew heavyTest` runs them with the rest of the
+heavy tier. Both open real windows on your screen and fail without a display. Some of the tests press keys and fail if
+their window doesn't get the keyboard focus, so leave the windows alone while they run. On Linux without a display,
+run the command under `xvfb-run`, as CI does.
 
 ## CI
 
