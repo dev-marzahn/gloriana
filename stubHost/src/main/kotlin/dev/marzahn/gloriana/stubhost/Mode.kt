@@ -17,7 +17,11 @@ internal sealed interface Outcome {
   data object Redirects : Outcome
 
   data class EchoesKey(val kind: FailureKind) : Outcome {
-    fun failure(key: String?) = Failure(kind, if (key == null) "No key was sent." else "The key $key is not valid.")
+    fun failure(key: String?, customHeaderValues: List<String>): Failure {
+      val aboutTheKey = if (key == null) "No key was sent." else "The key $key is not valid."
+      val aboutTheHeaders = customHeaderValues.takeIf { it.isNotEmpty() }?.joinToString(prefix = "Custom headers: ")
+      return Failure(kind, listOfNotNull(aboutTheKey, aboutTheHeaders).joinToString(" "))
+    }
   }
 }
 

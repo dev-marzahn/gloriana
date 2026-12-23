@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.folders.FolderRepository
@@ -36,10 +35,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
 sealed interface LorebookIntent {
@@ -103,14 +100,6 @@ sealed interface LorebookPageState {
   }
 }
 
-private sealed interface PlacesRead {
-  data object Reading : PlacesRead
-
-  data class Read(val places: LorebookPlaces) : PlacesRead
-
-  data object Failed : PlacesRead
-}
-
 class LorebookViewModel(
   private val repository: LorebookRepository,
   private val places: LorebookPlacesReads,
@@ -125,7 +114,7 @@ class LorebookViewModel(
 ) : ViewModel() {
   private val route = MutableStateFlow<LorebookPageRoute?>(null)
   private val reads = StoredReads.rows<LorebookCopy>()
-  private val placeReads = MutableStateFlow(0)
+  private val placeReads = StoredReads.values<LorebookPlaces>()
   private val nameFocus = Channel<Unit>(Channel.CONFLATED)
 
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
@@ -168,7 +157,7 @@ class LorebookViewModel(
     when (intent) {
       LorebookIntent.Retry -> {
         reads.retry()
-        placeReads.update { it + 1 }
+        placeReads.retry()
       }
       is LorebookIntent.OnPage -> (state.value as? LorebookPageState.Shown)?.let { onPage(it, intent) }
     }
@@ -206,7 +195,7 @@ class LorebookViewModel(
     )
     is LorebookRoute -> combine(
       follow(route),
-      placesOf(route.id),
+      placeReads.follow(route.id) { places.of(route.id) },
       sessions.session(route.edited),
       exports.runs.state(route.id),
     ) { row, at, session, export ->
@@ -215,12 +204,12 @@ class LorebookViewModel(
         StoredValue.CouldNotLoad -> LorebookPageState.CouldNotLoad
         StoredRow.Gone -> LorebookPageState.Gone
         is StoredValue.Found -> when (at) {
-          PlacesRead.Reading -> LorebookPageState.Loading
-          PlacesRead.Failed -> LorebookPageState.CouldNotLoad
-          is PlacesRead.Read -> LorebookPageState.Shown(
+          StoredValue.Loading -> LorebookPageState.Loading
+          StoredValue.CouldNotLoad -> LorebookPageState.CouldNotLoad
+          is StoredValue.Found -> LorebookPageState.Shown(
             route = route,
             stored = row.value.lorebook,
-            places = at.places,
+            places = at.value,
             session = session,
             export = export,
             storedTags = row.value.tags,
@@ -228,14 +217,6 @@ class LorebookViewModel(
         }
       }
     }
-  }
-
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun placesOf(id: Uuid): Flow<PlacesRead> = placeReads.flatMapLatest {
-    places.of(id)
-      .map<LorebookPlaces, PlacesRead>(PlacesRead::Read)
-      .onStart { emit(PlacesRead.Reading) }
-      .fallingBackTo(PlacesRead.Failed)
   }
 
   private fun follow(route: LorebookRoute): Flow<StoredRow<LorebookCopy>> =

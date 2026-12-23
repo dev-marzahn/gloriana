@@ -11,7 +11,7 @@ private val WhiteSpaceRun = Regex("\\s+")
 
 private val MessagePaths = listOf(listOf("error", "message"), listOf("message"), listOf("detail"), listOf("error"))
 
-internal fun hostMessageOf(body: String): String? {
+internal fun hostMessageOf(body: String, scrubbed: (String) -> String): String? {
   val trimmed = body.trim()
   val json = parsedElement(trimmed)?.takeUnless { it is JsonPrimitive }
   val words = when {
@@ -19,7 +19,7 @@ internal fun hostMessageOf(body: String): String? {
     trimmed.startsWith('<') || trimmed.length > PLAIN_HOST_MESSAGE_MAX_CHARACTERS -> null
     else -> trimmed
   }
-  return words?.replace(WhiteSpaceRun, " ")?.trim()?.takeIf { it.isNotEmpty() }
+  return words?.let(scrubbed)?.replace(WhiteSpaceRun, " ")?.trim()?.takeIf { it.isNotEmpty() }
 }
 
 private fun JsonObject.firstMessage(): String? = MessagePaths.firstNotNullOfOrNull { path -> stringAt(path) }

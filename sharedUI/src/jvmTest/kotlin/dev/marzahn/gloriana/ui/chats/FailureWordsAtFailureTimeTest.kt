@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.ui.resources.reply_step_no_key
 import dev.marzahn.gloriana.ui.resources.reply_step_replace_key
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_because
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hostSayingNothing
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -83,7 +84,7 @@ class FailureWordsAtFailureTimeTest {
       ModelApi { _, _ ->
         flow {
           if (failWith401.get()) {
-            emit(ModelEvent.Failed(ModelApiError.KeyRejected(401, "")))
+            emit(ModelEvent.Failed(ModelApiError.KeyRejected(401, hostSayingNothing)))
           } else {
             emit(ModelEvent.TextDelta("Mira nods."))
             emit(ModelEvent.Finish(FinishReason.Completed))
@@ -274,7 +275,7 @@ class FailureWordsAtFailureTimeTest {
           shownFailure = SummaryFailureOccurrence(
             id = 1L,
             failure = SummaryFailure.RequestFailed(
-              ReplyFailure.Host(ModelApiError.KeyRejected(401, "")),
+              ReplyFailure.Host(ModelApiError.KeyRejected(401, hostSayingNothing)),
               atFailure,
               Uuid.random(),
             ),

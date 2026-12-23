@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.presets
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
@@ -21,6 +20,7 @@ import dev.marzahn.gloriana.logic.prompt.PromptSummary
 import dev.marzahn.gloriana.logic.prompt.lengthCounter
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.prompt.target
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
@@ -243,7 +243,7 @@ class PresetStorageTest {
       assertEquals("", blank.text)
       assertFalse(blank.filledByApp)
       assertTrue(blank.enabled)
-      assertEquals(EntryRole.System, blank.role)
+      assertEquals(PromptRole.System, blank.role)
       assertEquals(EntryPlacement.Relative, blank.placement)
 
       val added = blank.copy(name = "Closing note", text = "End each scene on a quiet beat.")
@@ -274,9 +274,9 @@ class PresetStorageTest {
       val sent = assembled.promptSections.map { it.role to it.text }
       assertEquals(
         listOf(
-          SectionRole.System to "Be Ada.",
-          SectionRole.System to "[Start]",
-          SectionRole.System to "End each scene on a quiet beat.",
+          PromptRole.System to "Be Ada.",
+          PromptRole.System to "[Start]",
+          PromptRole.System to "End each scene on a quiet beat.",
         ),
         sent,
       )

@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.prompt
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -12,7 +11,6 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -22,12 +20,12 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.ClockReading
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ResourceEjsLibrary
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
@@ -87,7 +85,7 @@ private fun presetEntry(index: Int): PresetEntry {
     text = if (marker == null) "Rule $index for {{char}}: $prose" else "",
     filledByApp = marker != null,
     enabled = true,
-    role = EntryRole.System,
+    role = PromptRole.System,
     placement = if (inChat) EntryPlacement.InChat(index % IN_CHAT_DEPTHS) else EntryPlacement.Relative,
   )
 }
@@ -104,7 +102,7 @@ private fun lorebookEntry(index: Int) = LorebookEntry(
     order = index % 13,
     position = positions[index % positions.size],
     depth = index % 6,
-    role = DepthRole.entries[index % DepthRole.entries.size],
+    role = PromptRole.entries[index % PromptRole.entries.size],
     scanDepth = if (index % 2 == 0) MESSAGES else null,
     matchWholeWords = index % 3 != 0,
   ),
@@ -146,7 +144,7 @@ class PromptAssemblyBenchmark {
       personality = "calm",
       scenario = "{{user}} arrives at night.",
       exampleMessages = "<START>{{user}}: Hi\n{{char}}: Hello",
-      characterNote = CharacterNote("Remember the storm.", 2, NoteRole.System),
+      characterNote = CharacterNote("Remember the storm.", 2, PromptRole.System),
     ),
     Pronouns.None,
     PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None),

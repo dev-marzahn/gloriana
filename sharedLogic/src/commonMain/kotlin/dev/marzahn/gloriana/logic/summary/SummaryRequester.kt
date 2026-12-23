@@ -14,7 +14,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRead
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.SentSummaryRequest
@@ -29,6 +28,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
@@ -146,8 +146,8 @@ internal class SummaryRequester(
         ),
       )
       val sections = listOf(
-        TextSection(SectionRole.System, promptText),
-        TextSection(SectionRole.User, sourceText),
+        TextSection(PromptRole.System, promptText),
+        TextSection(PromptRole.User, sourceText),
       )
       val sentTokens = listOf(promptTokens, sourceTokens).summed()
       collector.collect(ReplyRequest(sections, chosen.connection, chosen.factor, sentTokens), arrived)

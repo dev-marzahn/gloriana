@@ -207,7 +207,7 @@ internal fun SettingsContent(
       stringResource(Res.string.settings_nothing_picked_text),
     )
   }
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, keyOf = Uuid::toString)
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,

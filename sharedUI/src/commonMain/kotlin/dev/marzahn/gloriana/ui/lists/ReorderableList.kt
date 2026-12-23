@@ -72,9 +72,12 @@ class ReorderableList internal constructor(
 }
 
 @Composable
-fun rememberReorderableList(moves: UserOrderMoves<*>, keyOf: (Uuid) -> Any): ReorderableList {
+fun rememberReorderableList(
+  moves: UserOrderMoves<*>,
+  listState: LazyListState = rememberLazyListState(),
+  keyOf: (Uuid) -> Any,
+): ReorderableList {
   val mode = rememberReorderMode()
-  val listState = rememberLazyListState()
   val scope = rememberCoroutineScope()
   val currentKeyOf by rememberUpdatedState(keyOf)
   val notMoved = moves.notMoved.collectAsStateWithLifecycle()

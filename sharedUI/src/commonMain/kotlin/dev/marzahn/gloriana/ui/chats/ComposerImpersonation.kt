@@ -11,13 +11,13 @@ import kotlin.uuid.Uuid
 internal class ComposerImpersonation(
   private val impersonations: ImpersonationWriter,
   private val drafts: ChatDrafts,
-  private val prompts: ChatPrompts,
+  prompts: ChatPrompts,
   private val sender: ChatSender,
   private val composer: ShownComposer,
   scope: CoroutineScope,
 ) {
   private val composerBefore = mutableMapOf<Uuid, String>()
-  private val failedWhileAway = mutableMapOf<Uuid, ChatNote.ImpersonateFailed>()
+  private val failures = NotesForReturn(prompts, composer)
 
   init {
     scope.launch {
@@ -46,20 +46,13 @@ internal class ComposerImpersonation(
       }
       is LiveImpersonation.Failed -> {
         composerBefore[chatId]?.let(field::setTextAndPlaceCursorAtEnd)
+        failures.showOrKeep(chatId, ChatNote.ImpersonateFailed(live.failure, live.connection))
         ended(chatId)
-        val note = ChatNote.ImpersonateFailed(live.failure, live.connection)
-        if (composer.shows(chatId)) {
-          prompts.note.value = note
-        } else {
-          failedWhileAway[chatId] = note
-        }
       }
     }
   }
 
-  fun shown(chatId: Uuid) {
-    failedWhileAway.remove(chatId)?.let { prompts.note.value = it }
-  }
+  fun shown(chatId: Uuid) = failures.shown(chatId)
 
   private fun ended(chatId: Uuid) {
     composerBefore.remove(chatId)

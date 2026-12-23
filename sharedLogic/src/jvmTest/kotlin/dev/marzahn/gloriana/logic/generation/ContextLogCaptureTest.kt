@@ -8,13 +8,13 @@ import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.entered
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
@@ -88,7 +88,7 @@ class ContextLogCaptureTest {
     val log = loggedReply(chat, "Still there?")
     val history = log.sections.filter { it.origin is LogOrigin.FromChat }
 
-    assertEquals(listOf(SectionRole.User, SectionRole.Assistant, SectionRole.User), history.map { it.role })
+    assertEquals(listOf(PromptRole.User, PromptRole.Assistant, PromptRole.User), history.map { it.role })
     assertTrue(history.all { it.origin == LogOrigin.Message })
   }
 

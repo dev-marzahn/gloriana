@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.presets
 
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,7 +30,7 @@ class PresetReaderTest {
       )
       val tone = preset.content.entries.single { it.identifier == "3f0c9a2e-tone" }
       assertEquals(EntryPlacement.InChat(depth = 2), tone.placement)
-      assertEquals(EntryRole.User, tone.role)
+      assertEquals(PromptRole.User, tone.role)
       assertEquals("Tone reminder", tone.name)
       assertEquals("Keep the tone quiet and warm.", tone.text)
       val description = preset.content.entries.single { it.identifier == "charDescription" }
@@ -50,11 +51,11 @@ class PresetReaderTest {
       assertEquals("First main.", entries[0].text)
       val aside = entries[1]
       assertEquals("aside", aside.name)
-      assertEquals(EntryRole.System, aside.role)
+      assertEquals(PromptRole.System, aside.role)
       assertEquals(EntryPlacement.Relative, aside.placement)
       assertEquals(EntryPlacement.InChat(0), entries[2].placement)
       assertEquals(EntryPlacement.InChat(4), entries[3].placement)
-      assertEquals(EntryRole.System, entries[3].role)
+      assertEquals(PromptRole.System, entries[3].role)
     }
   }
 

@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
@@ -97,9 +97,7 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   var characterPickerOpen by rememberSaveable { mutableStateOf(false) }
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Chats) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Chats, viewModel::resetOnReselect)
 
   val actions = ChatsActions(
     onPickCharacter = { navigator.showLibrary() },

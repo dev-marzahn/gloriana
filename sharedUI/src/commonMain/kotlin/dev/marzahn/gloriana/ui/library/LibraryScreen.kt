@@ -9,9 +9,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +61,7 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
@@ -120,12 +121,17 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
       LibraryKindPicker(navigator.libraryKind, scroll, edgePadding) { navigator.showLibraryKind(it) }
     }
   }
+  val charactersScroll = rememberLazyGridState()
+  val personasScroll = rememberLazyListState()
+  val lorebooksScroll = rememberLazyListState()
+  val presetsScroll = rememberLazyListState()
+  val regexSetsScroll = rememberLazyListState()
   when (navigator.libraryKind) {
-    LibraryKind.Characters -> CharactersLibrary(kindPicker, modifier)
-    LibraryKind.Personas -> PersonasLibrary(kindPicker, modifier)
-    LibraryKind.Lorebooks -> LorebooksLibrary(kindPicker, modifier)
-    LibraryKind.Presets -> PresetsLibrary(kindPicker, modifier)
-    LibraryKind.RegexSets -> RegexSetsLibrary(kindPicker, modifier)
+    LibraryKind.Characters -> CharactersLibrary(kindPicker, charactersScroll, modifier)
+    LibraryKind.Personas -> PersonasLibrary(kindPicker, personasScroll, modifier)
+    LibraryKind.Lorebooks -> LorebooksLibrary(kindPicker, lorebooksScroll, modifier)
+    LibraryKind.Presets -> PresetsLibrary(kindPicker, presetsScroll, modifier)
+    LibraryKind.RegexSets -> RegexSetsLibrary(kindPicker, regexSetsScroll, modifier)
   }
 }
 
@@ -159,6 +165,7 @@ private val LibraryKind.label: StringResource
 @Composable
 private fun CharactersLibrary(
   kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  gridState: LazyGridState,
   modifier: Modifier = Modifier,
   viewModel: LibraryViewModel = koinViewModel(),
 ) {
@@ -166,7 +173,7 @@ private fun CharactersLibrary(
   val otherImportRunning by viewModel.otherImportRunning.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
   val characterTags by viewModel.characterTags.collectAsStateWithLifecycle()
-  val searchResults = viewModel.searchResults.collectAsLazyPagingItems()
+  val searchResults = viewModel.searches.results.collectAsLazyPagingItems()
   val anyImportRunning by viewModel.anyImportRunning.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -194,10 +201,10 @@ private fun CharactersLibrary(
     onOpenTags = { tagsPickerOpen = true }, onOpenFolderDialog = { folderDialog = it },
     onAnswerNow = { creating = false; previewing = null; viewModel.showQuestion() },
     onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
-    onRetrySearch = { viewModel.searchCount.retryWith(searchResults) },
+    onRetrySearch = { viewModel.searches.retryWith(searchResults) },
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
-  LibraryContent(state, modifier, actions, selected, kindPicker, searchResults)
+  LibraryContent(state, modifier, actions, selected, kindPicker, searchResults, gridState)
   val createCallbacks = CreateSheetCallbacks(
     onDismiss = { creating = false }, onImport = { creating = false; picker.pick() },
     onImportFolder = { creating = false; bulkPickers.folder.pick() },
@@ -229,7 +236,6 @@ private fun CharactersLibraryEffects(
   openPagesWhileShown: suspend ((Uuid) -> Unit) -> Nothing,
 ) {
   val latestBulkVisibility by rememberUpdatedState(onBulkVisibility)
-  val latestReselect by rememberUpdatedState(onReselect)
   WhileRootShown(Destination.Library) {
     latestBulkVisibility(true)
     try {
@@ -238,9 +244,7 @@ private fun CharactersLibraryEffects(
       latestBulkVisibility(false)
     }
   }
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) latestReselect()
-  }
+  OnReselect(Destination.Library, onReselect)
   NavigationBackHandler(
     rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = openFolder != null && navigator.atRoot && canGoUp,
@@ -313,6 +317,7 @@ internal fun LibraryContent(
   selected: Uuid? = null,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
   searchResults: LazyPagingItems<CharacterTile>? = null,
+  gridState: LazyGridState = rememberLazyGridState(),
 ) {
   val searchFocus = remember { FocusRequester() }
   val nothingPicked = EmptyBlock(
@@ -321,7 +326,6 @@ internal fun LibraryContent(
     text = stringResource(Res.string.characters_nothing_picked_text),
   )
   val addCharacter = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_title)
-  val gridState = rememberLazyGridState()
   val content = when (state) {
     LibraryState.Empty -> emptyLibraryContent(
       icon = Res.drawable.ic_person_add,

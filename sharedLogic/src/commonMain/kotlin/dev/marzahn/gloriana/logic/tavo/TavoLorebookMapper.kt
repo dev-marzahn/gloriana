@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.json.parsedElement
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -35,7 +34,7 @@ private fun mapLorebookEntry(obj: JsonObject): LorebookEntryFields {
   val (selective, keyLogic) = parseKeyLogic(obj.stringOrNull("secondaryKeywordStrategy"))
   val constant = parseStrategy(obj.stringOrNull("strategy"))
   val position = parsePosition(obj.stringOrNull("injectionPosition"))
-  val role = parseDepthRole(obj.stringOrNull("injectionRole"))
+  val role = obj.promptRole("injectionRole")
   val useRegex = obj.boolOrNull("useRegex") ?: false
   val caseSensitive = obj.boolOrNull("caseSensitive")
   return LorebookEntryFields(
@@ -88,13 +87,6 @@ private fun parsePosition(raw: String?): EntryPosition = when (raw) {
   "lorebookAfter" -> EntryPosition.AfterCharacter
   "atDepth" -> EntryPosition.AtDepth
   else -> throw TavoMappingException(TavoItemFailure.UnknownEnumValue("injectionPosition", raw))
-}
-
-private fun parseDepthRole(raw: String?): DepthRole = when (raw) {
-  null, "", "system" -> DepthRole.System
-  "user" -> DepthRole.User
-  "assistant" -> DepthRole.Assistant
-  else -> throw TavoMappingException(TavoItemFailure.UnknownEnumValue("injectionRole", raw))
 }
 
 private fun formatKeys(keys: List<String>, useRegex: Boolean, caseSensitive: Boolean?): List<String> {

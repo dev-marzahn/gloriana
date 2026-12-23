@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.presets
 
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -200,7 +201,7 @@ class PresetExportTest {
       val added = library.repository.newEntry().copy(
         name = "Voice",
         text = "Speak softly.",
-        role = EntryRole.User,
+        role = PromptRole.User,
         placement = EntryPlacement.InChat(2),
       )
       assertEquals(
@@ -212,7 +213,7 @@ class PresetExportTest {
       assertEquals(added.identifier, roundTripped.identifier)
       assertEquals("Voice", roundTripped.name)
       assertEquals("Speak softly.", roundTripped.text)
-      assertEquals(EntryRole.User, roundTripped.role)
+      assertEquals(PromptRole.User, roundTripped.role)
       assertEquals(EntryPlacement.InChat(2), roundTripped.placement)
       assertEquals(true, roundTripped.enabled)
       assertEquals(false, roundTripped.filledByApp)

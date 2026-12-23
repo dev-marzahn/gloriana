@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.StreamValue
 import dev.marzahn.gloriana.logic.connection.streamValue
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import io.ktor.http.HttpMethod
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -13,12 +14,12 @@ import kotlin.test.assertNull
 
 class GoldenRequestTest {
   private val sections = listOf(
-    TextSection(SectionRole.System, "You are Wren."),
-    TextSection(SectionRole.System, "Scene: a library."),
-    TextSection(SectionRole.User, "Hello"),
-    TextSection(SectionRole.Assistant, "Hi."),
-    TextSection(SectionRole.System, "Keep it short."),
-    TextSection(SectionRole.User, "Tell me more"),
+    TextSection(PromptRole.System, "You are Wren."),
+    TextSection(PromptRole.System, "Scene: a library."),
+    TextSection(PromptRole.User, "Hello"),
+    TextSection(PromptRole.Assistant, "Hi."),
+    TextSection(PromptRole.System, "Keep it short."),
+    TextSection(PromptRole.User, "Tell me more"),
   )
   private val global = Samplers(temperature = 0.3, topP = 0.9)
 
@@ -147,7 +148,7 @@ class GoldenRequestTest {
 
   @Test
   fun anthropicSendsAUserTurnWhenThePromptHoldsOnlySystemText() {
-    val systemOnly = listOf(TextSection(SectionRole.System, "You are Wren."))
+    val systemOnly = listOf(TextSection(PromptRole.System, "You are Wren."))
 
     val body = request(ApiFormat.AnthropicMessages, sections = systemOnly).body
 
@@ -159,7 +160,7 @@ class GoldenRequestTest {
     val examples = listOf(
       ExampleTurnSection(ExampleSpeaker(ExampleSide.User, "Sam"), "Hi"),
       ExampleTurnSection(ExampleSpeaker(ExampleSide.Character, "Ada"), "Ada: Hello"),
-      TextSection(SectionRole.User, "Go on"),
+      TextSection(PromptRole.User, "Go on"),
     )
 
     val sent = ApiFormat.entries.associateWith { request(it, sections = examples).body }

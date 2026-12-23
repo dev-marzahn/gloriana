@@ -7,13 +7,13 @@ import androidx.room.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEntity
 import dev.marzahn.gloriana.logic.folders.storage.FolderEntity
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.search.storage.SearchDao
 import dev.marzahn.gloriana.logic.search.storage.toSearchPlan
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
@@ -195,7 +195,7 @@ class SearchAndroidBenchmarkTest {
         creatorNotes = notes,
         systemPrompt = "",
         postHistoryInstructions = "",
-        characterNote = CharacterNote("", ANDROID_NOTE_DEPTH, NoteRole.System),
+        characterNote = CharacterNote("", ANDROID_NOTE_DEPTH, PromptRole.System),
         pronouns = Pronouns(),
         avatarHash = null,
         keptFields = "{}",

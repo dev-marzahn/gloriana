@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
@@ -15,6 +14,7 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
@@ -31,7 +31,7 @@ internal sealed interface PresetRowKey {
     val text: String,
     val filledByApp: Boolean,
     val enabled: Boolean,
-    val role: EntryRole,
+    val role: PromptRole,
     val placement: EntryPlacement,
   ) : PresetRowKey
 

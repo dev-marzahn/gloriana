@@ -2,12 +2,12 @@ package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import kotlin.test.Test
@@ -78,7 +78,7 @@ class PresetSessionsTest {
       "",
       filledByApp = true,
       enabled = true,
-      role = EntryRole.System,
+      role = PromptRole.System,
       placement = EntryPlacement.Relative,
     )
     val editable = PresetEntry(
@@ -88,7 +88,7 @@ class PresetSessionsTest {
       "Be vivid.",
       filledByApp = false,
       enabled = true,
-      role = EntryRole.System,
+      role = PromptRole.System,
       placement = EntryPlacement.Relative,
     )
     val preset = stored.copy(

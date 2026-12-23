@@ -35,7 +35,6 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -44,6 +43,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -110,7 +110,7 @@ private fun everyFieldEdited(mara: Uuid) = seeded.copy(
   content = "Gulls circle the masts.",
   position = EntryPosition.Outlet,
   depth = 8,
-  role = DepthRole.User,
+  role = PromptRole.User,
   outletName = "harbour-outlet",
   order = 120,
   secondaryKeys = listOf("rope"),

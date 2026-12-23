@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.json.NoFields
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
@@ -63,19 +64,10 @@ data class CharacterFields(
   val characterNote: CharacterNote? = null,
 )
 
-data class CharacterNote(val text: String, val depth: Int, val role: NoteRole)
+data class CharacterNote(val text: String, val depth: Int, val role: PromptRole)
 
-enum class NoteRole(internal val cardValue: String) {
-  System("system"),
-  User("user"),
-  Assistant("assistant"),
-  ;
-
-  internal companion object {
-    fun fromCard(value: String?): NoteRole =
-      entries.firstOrNull { it.cardValue == value?.trim()?.lowercase() } ?: System
-  }
-}
+internal fun noteRoleOf(cardValue: String?): PromptRole =
+  PromptRole.of(cardValue?.trim()?.lowercase()) ?: PromptRole.System
 
 data class Pronouns(
   val subject: String? = null,

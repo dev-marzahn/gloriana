@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.prompt
 
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
+import dev.marzahn.gloriana.logic.roles.PromptRole
 
 internal fun place(gathering: Gathering): List<AssembledSection> = gathering.inOrder.flatMap { gathered ->
   when (gathered) {
@@ -30,7 +30,7 @@ private fun mergedPerDepthAndRole(inChat: List<InChatSection>): List<Injected> =
     merged(place.second, sections)?.let { Injected(place.first, it) }
   }
 
-private fun merged(role: SectionRole, sections: List<InChatSection>): AssembledSection? {
+private fun merged(role: PromptRole, sections: List<InChatSection>): AssembledSection? {
   val inOrder = sections.sortedBy { it.injection.rankAtItsDepth }
   val (presetEntries, extensionPrompts) = inOrder.partition { it.injection == Injection.PresetEntry }
   val presetText = presetEntries.joinToString("\n") { it.section.section.text }
@@ -42,7 +42,7 @@ private fun merged(role: SectionRole, sections: List<InChatSection>): AssembledS
 
 private val AssembledSection.roleRank: Int
   get() = when (section.role) {
-    SectionRole.Assistant -> 0
-    SectionRole.User -> 1
-    SectionRole.System -> 2
+    PromptRole.Assistant -> 0
+    PromptRole.User -> 1
+    PromptRole.System -> 2
   }

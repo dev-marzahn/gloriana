@@ -1,9 +1,9 @@
 package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.lorebook.activation.KeyFailure
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.Serializable
@@ -87,7 +87,7 @@ sealed interface LogOrigin {
 
 data class LoggedSection(
   val origin: LogOrigin,
-  val role: SectionRole,
+  val role: PromptRole,
   val text: String,
   val count: TokenCount,
   val ejsErrors: List<EjsError>,

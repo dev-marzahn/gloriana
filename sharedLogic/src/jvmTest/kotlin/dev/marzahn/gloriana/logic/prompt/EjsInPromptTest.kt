@@ -12,13 +12,13 @@ import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
@@ -40,10 +40,10 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 private fun ownEntry(text: String) =
-  PresetEntry(Uuid.random(), "main", "Main", text, false, true, EntryRole.System, EntryPlacement.Relative)
+  PresetEntry(Uuid.random(), "main", "Main", text, false, true, PromptRole.System, EntryPlacement.Relative)
 
 private fun marker(identifier: String) =
-  PresetEntry(Uuid.random(), identifier, identifier, "", true, true, EntryRole.System, EntryPlacement.Relative)
+  PresetEntry(Uuid.random(), identifier, identifier, "", true, true, PromptRole.System, EntryPlacement.Relative)
 
 private fun lorebook(vararg entries: LorebookEntryFields) = AppliedLorebook(
   Lorebook(Uuid.random(), "Coast", true, entries.map { LorebookEntry(Uuid.random(), it) }),

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.lorebook
 
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.tags.tagKey
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -50,7 +51,7 @@ data class LorebookEntryFields(
   val probability: Int = DEFAULT_PROBABILITY,
   val useProbability: Boolean = true,
   val depth: Int = DEFAULT_DEPTH,
-  val role: DepthRole = DepthRole.System,
+  val role: PromptRole = PromptRole.System,
   val outletName: String = "",
   val group: String = "",
   val groupOverride: Boolean = false,
@@ -199,13 +200,6 @@ enum class EntryPosition {
   @SerialName("examplesTop") ExamplesTop,
   @SerialName("examplesBottom") ExamplesBottom,
   @SerialName("outlet") Outlet,
-}
-
-@Serializable
-enum class DepthRole {
-  @SerialName("system") System,
-  @SerialName("user") User,
-  @SerialName("assistant") Assistant,
 }
 
 @Serializable

@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.ui.regexscripts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +101,11 @@ class RegexSetsActions(
 )
 
 @Composable
-fun RegexSetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun RegexSetsLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: RegexSetsViewModel = koinViewModel()
   val listing by viewModel.listing.collectAsStateWithLifecycle()
   val importState by viewModel.importState.collectAsStateWithLifecycle()
@@ -128,7 +134,7 @@ fun RegexSetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownRegexSet(), navigator.regexSetPageInDetail()).onlyOnWorkbench(onWorkbench)
-  RegexSetsContent(listing, importState, actions, shown, kindPicker, modifier, focus, exports)
+  RegexSetsContent(listing, importState, actions, shown, kindPicker, modifier, focus, exports, listState)
   RowDeleteQuestions(listing.rowsAtWork(StoredRegexSetRows, shown.pageInDetail), StoredRegexSetRows, actions.onRow)
   if (creating) {
     CreateRegexSetSheet(
@@ -150,6 +156,7 @@ internal fun RegexSetsContent(
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
   exports: Map<Uuid, ExportState> = emptyMap(),
+  listState: LazyListState = rememberLazyListState(),
 ) {
   val emptyList = listing.loaded?.isEmpty() == true && !importState.isRunning && importState.failure == null
   val content = if (emptyList) {
@@ -172,7 +179,7 @@ internal fun RegexSetsContent(
       heading = stringResource(Res.string.regex_sets_nothing_picked),
       text = stringResource(Res.string.regex_sets_nothing_picked_text),
     )
-    val list = rememberKeyedList()
+    val list = rememberKeyedList(listState)
     TopLevelContent.Items(
       nothingPicked,
       create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_regex_set),
