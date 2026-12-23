@@ -2,12 +2,13 @@ package dev.marzahn.gloriana.logic.janitor
 
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.network.httpEngine
 import dev.marzahn.gloriana.logic.storage.createDirectoriesDurably
 import dev.marzahn.gloriana.logic.storage.writeAtomically
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import okhttp3.Dns
 import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -22,22 +23,18 @@ internal actual val janitorPlatformModule: Module = module {
   single { FileJanitorWrapperStore(get()) } bind JanitorWrapperStore::class
 }
 
-internal class OkHttpJanitorClients : JanitorHttpClients {
+internal class OkHttpJanitorClients(resolver: Dns = Dns.SYSTEM) : JanitorHttpClients {
   private val secure = janitorHttpClient(
-    OkHttp.create {
-      config {
-        followRedirects(false)
-        followSslRedirects(false)
-      }
+    httpEngine(resolver) {
+      followRedirects(false)
+      followSslRedirects(false)
     },
   )
   private val loopback = janitorHttpClient(
-    OkHttp.create {
-      config {
-        proxy(Proxy.NO_PROXY)
-        followRedirects(false)
-        followSslRedirects(false)
-      }
+    httpEngine(resolver) {
+      proxy(Proxy.NO_PROXY)
+      followRedirects(false)
+      followSslRedirects(false)
     },
   )
 

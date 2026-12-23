@@ -4,7 +4,6 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -21,19 +20,7 @@ class AndroidAppPluginTest {
     val servicesVersion = requireNotNull(System.getProperty("test.androidx.test.services"))
 
     projectDir = File(tempDir, "android-app-fixture").apply { mkdirs() }
-    val localPropertiesFile = System.getProperty("test.local.properties")?.let(::File)?.takeIf { it.isFile }
-    val hasLocalSdkDir = localPropertiesFile?.let { file ->
-      Properties().apply { file.inputStream().use(::load) }.getProperty("sdk.dir")?.isNotBlank() == true
-    } == true
-    if (hasLocalSdkDir) {
-      localPropertiesFile.copyTo(File(projectDir, "local.properties"), overwrite = true)
-    } else {
-      val envSdkDir = listOf("ANDROID_HOME", "ANDROID_SDK_ROOT")
-        .firstNotNullOfOrNull { System.getenv(it)?.takeIf(String::isNotBlank) }
-      require(envSdkDir != null && File(envSdkDir).isDirectory) {
-        "AndroidAppPluginTest requires an Android SDK via local.properties (sdk.dir) or ANDROID_HOME / ANDROID_SDK_ROOT"
-      }
-    }
+    useLocalAndroidSdkIn(projectDir)
 
     File(projectDir, "gradle").mkdirs()
     File(projectDir, "gradle/libs.versions.toml").writeText(

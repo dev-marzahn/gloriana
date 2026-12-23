@@ -3,6 +3,7 @@ name: canary
 on:
   push:
     branches: [main]
+  workflow_dispatch:
   pull_request:
     paths:
       - ".github/workflows/canary.yml"
@@ -26,13 +27,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: canary-${{ github.ref }}
-  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
+  group: canary-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   version:
     uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
+
+  smoke:
+    if: github.event_name != 'pull_request'
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@104.0.0
+    with:
+      channel: canary
+      application-id: dev.marzahn.gloriana
+      smoke-task: ":smoke-test:connectedSmokeAndroidTest"
+      java-version: "25.0.5+8"
 
   package-pr:
     needs: version
@@ -57,7 +66,7 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish:
-    needs: [version, package]
+    needs: [version, smoke, package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write

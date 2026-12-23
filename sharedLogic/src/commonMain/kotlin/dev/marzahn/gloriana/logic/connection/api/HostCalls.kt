@@ -36,11 +36,11 @@ internal class PlainHttpRefused : IOException()
 
 internal class LocalNetworkRefused : IOException()
 
-internal fun interface ModelHttpClients {
+fun interface ModelHttpClients {
   fun forUrl(url: Url): HttpClient
 }
 
-internal fun modelHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+fun modelHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
   expectSuccess = false
   followRedirects = false
   install(HttpTimeout)

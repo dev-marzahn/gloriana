@@ -11,7 +11,6 @@ import dev.marzahn.gloriana.logic.keys.SecretSlot
 import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.stubhost.RunningStubHost
 import dev.marzahn.gloriana.stubhost.startStubHost
-import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -88,11 +87,7 @@ internal class StubHostReplies(
     connection: OpenedConnection,
     onEvent: (ModelEvent) -> Unit = {},
   ): List<ModelEvent> {
-    val engine = OkHttp.create {
-      allowOnlyPrivateHosts(OpenLocalNetwork, LocalNamesChecked(OpenLocalNetwork, Dns.SYSTEM))
-      addInterceptor(interceptor)
-    }
-    return modelHttpClient(engine).use { client ->
+    return modelHttpClient(privateHostsEngine(OpenLocalNetwork, Dns.SYSTEM, interceptor)).use { client ->
       val intercepted = ModelReplies(HostCalls({ client }, OpenLocalNetwork, oneTimeoutSecond))
       runBlocking {
         withTimeout(1.minutes) {
