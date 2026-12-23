@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
+import dev.marzahn.gloriana.ui.components.MutedLine
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -88,11 +89,6 @@ internal fun DoneLine(text: String) {
     Icon(painterResource(Res.drawable.ic_check_circle_filled_20), null, tint = colors.textMuted)
     Text(text, style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
   }
-}
-
-@Composable
-internal fun MutedLine(text: String) {
-  Text(text, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
 }
 
 @Composable

@@ -88,6 +88,7 @@ class ChatSettingsPanelTest {
     subpage: PanelSubpage? = null,
     regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
     windowWidth: Dp = 400.dp,
+    width: Dp = panelWidth,
   ) {
     val actions = testPanelActions(
       onShow = { recorded.shown += it },
@@ -100,7 +101,7 @@ class ChatSettingsPanelTest {
     )
     setContent {
       GlorianaTheme(WidthClass.of(windowWidth)) {
-        Column(Modifier.size(panelWidth, 800.dp)) {
+        Column(Modifier.size(width, 800.dp)) {
           ChatSettingsPanel(page, subpage, rememberChatTimes(), actions, regexSlot = regexSlot)
         }
       }
@@ -344,6 +345,14 @@ class ChatSettingsPanelTest {
       "countdown overflowed: lines=${layout.lineCount} w=${layout.didOverflowWidth} h=${layout.didOverflowHeight}",
     )
     assertTrue(row.bottom - row.top >= 64.dp, "a row with a value is at least 64 dp tall")
+  }
+
+  @Test
+  fun `the Summary row's countdown fits one line in the panel of a 360 dp phone`() = runComposeUiTest {
+    val summary = ChatSummaryUi.Empty.copy(countdown = SummaryCountdownState.Counting(24, tokensUntilCut = null))
+    show(ada.copy(summary = summary), windowWidth = 360.dp, width = 360.dp * 0.88f)
+
+    assertEquals(1, textLayoutOf("First Snippet in 24 messages").lineCount)
   }
 
   @Test
