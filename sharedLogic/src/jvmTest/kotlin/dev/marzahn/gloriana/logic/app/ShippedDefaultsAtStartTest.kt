@@ -136,13 +136,14 @@ class ShippedDefaultsAtStartTest {
       )
     }
 
-  private inline fun KoinApplication.use(block: (KoinApplication) -> Unit) {
-    try {
-      block(this)
-    } finally {
-      koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
-      koin.get<GlorianaDatabase>().close()
-      close()
-    }
+  private inline fun KoinApplication.use(block: (KoinApplication) -> Unit) = try {
+    AutoCloseable { stopWorkThenCloseDatabase() }.use { block(this) }
+  } finally {
+    close()
+  }
+
+  private fun KoinApplication.stopWorkThenCloseDatabase() {
+    koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
+    koin.get<GlorianaDatabase>().close()
   }
 }
