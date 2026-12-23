@@ -157,12 +157,16 @@ Storage conventions:
 - **Tombstones.** In the delete transaction, pass `Tombstones.record` an `EntityType` and one or more row keys, or
   write the tombstones in a DAO query with `INSERT_TOMBSTONES` and `OR_RENEW_TOMBSTONES`.
   Include join rows, with their ids in column order. Recording the same key again updates its tombstone.
-  Drop the corresponding tombstones when undoing a deletion.
+  When undoing a deletion, drop its tombstones with `Tombstones.drop` in the transaction that restores the rows.
 - **Keep a feature's entities and DAOs in its package** (`dev.marzahn.gloriana.logic.<feature>`); use its repositories
   and domain types from other code, so a feature can change its tables without touching another feature's code. Outside
   the feature, list them only in `GlorianaDatabase` in `logic.storage`. Bind a DAO that Koin injects in its feature's
-  own module. `FeatureBoundaryTest` (Konsist) fails on code that names another feature's entity or DAO type; it doesn't
-  see a call such as `database.folderDao()`, which names no type.
+  own module. `FeatureBoundaryTest` (Konsist) fails on code that names another feature's entity or DAO type, or that
+  calls or references the database function returning its DAO (`database.folderDao()`, `GlorianaDatabase::folderDao`).
+  It misses an entity or DAO that a feature's own function hands out, when the calling code doesn't name the type:
+  return domain types from the functions other features call. It also misses SQL that names another feature's table, as
+  `CharacterDao` does with chat's `messages`: before you change a table, search for its name and its constant
+  (`MESSAGES_TABLE`).
 - **Every schema change is a migration with its test.** Bump `DATABASE_VERSION`, keep the exported schema in
   `sharedLogic/schemas`, add the migration to `migrations`, and test it with `MigrationHarness`: `createAt` the
   previous version and write rows, then `migrateToLatest` and read them back through the DAOs. Never
