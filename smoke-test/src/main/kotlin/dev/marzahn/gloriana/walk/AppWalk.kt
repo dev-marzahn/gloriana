@@ -64,7 +64,7 @@ class AppWalk {
   private fun seeTheWebPage() = step("See the message drawn as a web page") {
     scrollUpUntilDrawn(
       expected = By.descStartsWith("Mira Vale: Tern Point log"),
-      messageAbove =By.desc("You: May I see the log?"),
+      messageAbove = By.desc("You: May I see the log?"),
       drawn = ::fadesFromBlueToBrown,
     )
   }
