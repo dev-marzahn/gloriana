@@ -140,6 +140,36 @@ class StubHostReplyTest {
   }
 
   @Test
+  fun everyCustomHeaderValueTheHostEchoesIsMaskedBesideTheKey() {
+    val custom = listOf(
+      header("X-Org", "org-MARKER-3"),
+      header("X-Mode", "on"),
+      header("X-Proxy-Auth", "Bearer proxy-MARKER-4"),
+    )
+    everyWay.forEach { (format, streams) ->
+      listOf("key-echo", "key-echo-429").forEach { mode ->
+        val connection = stub.connection(format, mode, headers = custom, fields = streaming(streams))
+
+        val way = "$format $mode streaming=$streams"
+        val error = assertIs<ModelApiError.WithBody>(stub.events(connection).failure(), way)
+        assertEquals("The key $MASK is not valid. Custom headers: $MASK, $MASK, $MASK", error.hostMessage, way)
+        assertFalse("MARKER" in error.body, way)
+      }
+    }
+  }
+
+  @Test
+  fun anOpenAiHostEchoesACustomHeaderNamedLikeAnthropicsFixedOne() {
+    listOf(ApiFormat.OpenAiChatCompletions, ApiFormat.OpenAiResponses).forEach { format ->
+      val custom = listOf(header("anthropic-version", "version-MARKER-5"))
+      val error = stub.events(stub.connection(format, "key-echo", headers = custom)).failure()
+
+      val said = assertIs<ModelApiError.WithBody>(error, "$format").hostMessage
+      assertEquals("The key $MASK is not valid. Custom headers: $MASK", said, "$format")
+    }
+  }
+
+  @Test
   fun aPaddedCustomKeyHeaderGoesOutTrimmedAndIsMasked() {
     val proxy = stub.connection(
       ApiFormat.OpenAiChatCompletions,

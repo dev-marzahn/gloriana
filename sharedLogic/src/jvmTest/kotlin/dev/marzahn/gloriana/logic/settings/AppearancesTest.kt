@@ -22,7 +22,6 @@ class AppearancesTest {
   @Test
   fun aFreshInstallDefaultsToSystemDefault() = runBlocking {
     launched { appearances ->
-      assertEquals(Appearance.SystemDefault, appearances.current())
       assertEquals(Appearance.SystemDefault, appearances.choice.first())
     }
   }
@@ -31,10 +30,7 @@ class AppearancesTest {
   fun eachChoiceSurvivesARestart() = runBlocking {
     for (choice in Appearance.entries) {
       launched { appearances -> assertNull(appearances.choose(choice)) }
-      launched { appearances ->
-        assertEquals(choice, appearances.current())
-        assertEquals(choice, appearances.choice.first())
-      }
+      launched { appearances -> assertEquals(choice, appearances.choice.first()) }
     }
   }
 
@@ -45,7 +41,6 @@ class AppearancesTest {
     }
 
     launched { appearances ->
-      assertEquals(Appearance.SystemDefault, appearances.current())
       assertEquals(Appearance.SystemDefault, appearances.choice.first())
     }
   }

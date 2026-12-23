@@ -22,12 +22,9 @@ import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import org.koin.core.context.GlobalContext
 
 private const val PREFERENCES = "appearance"
 private const val KEY_CHOICE = "choice"
@@ -70,12 +67,6 @@ internal object OpeningAppearanceStore {
     return Appearance.entries.firstOrNull { it.name == stored }
   }
 
-  fun readOrSeed(context: Context, seed: () -> Appearance?): Appearance =
-    readOrSeed(preferences(context), seed)
-
-  fun readOrSeed(preferences: SharedPreferences, seed: () -> Appearance?): Appearance =
-    read(preferences) ?: seed()?.also { write(preferences, it) } ?: Appearance.Default
-
   fun write(context: Context, choice: Appearance) = write(preferences(context), choice)
 
   fun write(preferences: SharedPreferences, choice: Appearance) {
@@ -112,11 +103,6 @@ internal fun reconcilePersistedAppearance(
   }
 }
 
-private fun seedOpeningAppearance(): Appearance? {
-  val appearances = GlobalContext.getOrNull()?.getOrNull<Appearances>() ?: return null
-  return runBlocking(Dispatchers.IO) { appearances.current() }
-}
-
 internal sealed class ActivityAppearance {
   var choice: Appearance = Appearance.Default
     private set
@@ -131,7 +117,7 @@ internal sealed class ActivityAppearance {
   private val detectDarkMode: (Resources) -> Boolean = { dark }
 
   fun attachBaseContext(base: Context) {
-    choice = OpeningAppearanceStore.readOrSeed(base, ::seedOpeningAppearance)
+    choice = OpeningAppearanceStore.read(base) ?: Appearance.Default
     systemDark = base.resources.configuration.isNightMode
   }
 

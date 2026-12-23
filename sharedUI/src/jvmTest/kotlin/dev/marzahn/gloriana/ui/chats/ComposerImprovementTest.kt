@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.logic.writing.WritingImprover
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.SecretText
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.MemoryKeychain
 import dev.marzahn.gloriana.ui.testing.NoKeychain
 import kotlinx.coroutines.CompletableDeferred
@@ -307,7 +308,8 @@ class ComposerImprovementTest {
         emit(ModelEvent.TextDelta("Partial"))
         started.complete(Unit)
         fail.await()
-        emit(ModelEvent.Failed(ModelApiError.HostError(500, """{"error":{"message":"Host overloaded"}}""")))
+        val said = hostSaying("Host overloaded")
+        emit(ModelEvent.Failed(ModelApiError.HostError(500, said)))
       }
     }
 
@@ -363,7 +365,7 @@ class ComposerImprovementTest {
   fun aFailureRestoresTheDraftShowsANoteWithLogAndRetryImprovesIt() = withApi { library, api ->
     val opened = openChat(library)
     opened.type("fix this draft")
-    val overloaded = ModelApiError.HostError(500, """{"error":{"message":"Host overloaded"}}""")
+    val overloaded = ModelApiError.HostError(500, hostSaying("Host overloaded"))
 
     opened.generateUntilPageShowsItEnded(MessageIntent.ImproveWriting, api, listOf(ModelEvent.Failed(overloaded)))
 

@@ -36,9 +36,6 @@ enum class AppearanceFailure { NotChanged, NoStorage }
 class Appearances(private val settings: LibrarySettings) {
   val choice: Flow<Appearance> = settings.observe(AppearanceSetting).map { it ?: Appearance.Default }
 
-  suspend fun current(): Appearance =
-    failingAs(Appearance.Default) { settings.read(AppearanceSetting) ?: Appearance.Default }
-
   suspend fun choose(choice: Appearance): AppearanceFailure? =
     failingAs(AppearanceFailure.NotChanged, storageFull = AppearanceFailure.NoStorage) {
       settings.write(AppearanceSetting, choice)

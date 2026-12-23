@@ -84,7 +84,7 @@ class ReplyFailureTest {
       val rejected = assertIs<ModelApiError.KeyRejected>(error, "$format")
       assertContains(rejected.body, MASK, message = "$format")
       assertFalse(TEST_KEY in rejected.body, "$format")
-      val said = rejected.hostMessage().orEmpty()
+      val said = rejected.hostMessage.orEmpty()
       assertContains(said, MASK, message = "$format")
       assertFalse(TEST_KEY in said, "$format")
     }

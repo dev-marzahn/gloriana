@@ -8,6 +8,7 @@ private fun finishReason(reply: Reply) = if (reply.hitLimit) ChatFinishReason.LE
 
 internal data object ChatCompletions : ApiFormat {
   override val path = "chat/completions"
+  override val keyHeader = BEARER_HEADER
 
   override fun key(headers: Headers): String? = bearerToken(headers)
 

@@ -3,30 +3,50 @@ package dev.marzahn.gloriana.logic.storage
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
-import dev.marzahn.gloriana.logic.characters.KeptCardFields
-import dev.marzahn.gloriana.logic.characters.card.CardJsonReader
-import dev.marzahn.gloriana.logic.json.decodedOrNull
-import dev.marzahn.gloriana.logic.library.LibraryItemKind
-import dev.marzahn.gloriana.logic.tags.denormalisedTagsText
-import dev.marzahn.gloriana.logic.tags.normaliseTagName
-import dev.marzahn.gloriana.logic.tags.tagKey
-import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private const val WITH_REGEX_SETS = 19
 private const val WITH_TAGS_FOLDERS_AND_FAVOURITES = 20
-private const val COL_ID = 0
-private const val COL_KEPT_FIELDS = 1
-private const val COL_CARD_JSON = 2
-private const val COL_UPDATED_AT = 3
+private const val CHARACTER_ITEM_KIND = "character"
+private const val COL_CHARACTER_ID = 0
+private const val COL_UPDATED_AT = 1
+private const val COL_RAW_NAME = 2
 private const val PARAM_1 = 1
 private const val PARAM_2 = 2
 private const val PARAM_3 = 3
 private const val PARAM_4 = 4
 private const val PARAM_5 = 5
 
-private class MigratedCharacter(val idBytes: ByteArray, val tags: List<String>, val updatedAt: Long)
+private const val KEPT_TAGS_SQL = """
+  WITH
+    stored AS (
+      SELECT id, importedAt, updatedAt,
+        CASE WHEN json_valid(keptFields, 2) THEN keptFields ELSE 'null' END AS kept,
+        CASE WHEN json_valid(cardJson, 2) THEN cardJson ELSE 'null' END AS card
+      FROM characters
+    ),
+    tagged AS (
+      SELECT id, importedAt, updatedAt,
+        CASE
+          WHEN json_type(kept) = 'object'
+            AND coalesce(json_type(kept, '$.tags'), 'array') = 'array'
+            AND NOT EXISTS (SELECT 1 FROM json_each(kept, '$.tags') WHERE type <> 'text')
+            THEN kept -> '$.tags'
+          WHEN coalesce(json_type(card, '$.spec'), 'null') <> 'null' AND json_type(card, '$.data.name') = 'text'
+            THEN card -> '$.data.tags'
+          ELSE card -> '$.tags'
+        END AS tags
+      FROM stored
+    )
+  SELECT tagged.id, tagged.updatedAt, tag.value
+  FROM tagged JOIN json_each(tagged.tags) AS tag
+  WHERE json_type(tagged.tags) = 'array' AND tag.type = 'text'
+  ORDER BY tagged.importedAt, tagged.id, tag.key
+"""
+
+private class KeptTag(val characterId: Uuid, val characterUpdatedAt: Long, val rawName: String)
 
 private class MigratedTag(val idBytes: ByteArray, val name: String)
 
@@ -70,61 +90,50 @@ internal object AddTagsFoldersAndFavourites : Migration(WITH_REGEX_SETS, WITH_TA
     migrateKeptCharacterTags(connection)
   }
 
+  @OptIn(ExperimentalUuidApi::class)
   private fun migrateKeptCharacterTags(connection: SQLiteConnection) {
-    val characters = readCharacters(connection)
-    if (characters.isEmpty()) return
     val now = Clock.System.now().toEpochMilliseconds()
     val tagsByKey = linkedMapOf<String, MigratedTag>()
-    characters.forEach { character ->
+    keptTags(connection).groupBy { it.characterId }.forEach { (characterId, keptTags) ->
       val attached = linkedMapOf<String, MigratedTag>()
-      character.tags.forEach { raw ->
-        val trimmed = normaliseTagName(raw)
-        if (trimmed.isNotEmpty()) {
-          val key = tagKey(trimmed)
+      keptTags.forEach { kept ->
+        val name = kept.rawName.trim()
+        val key = name.lowercase()
+        if (name.isNotEmpty() && key !in attached) {
           val tag = tagsByKey.getOrPut(key) {
-            val id = UuidV7IdFactory.newId()
-            val idBytes = id.toByteArray()
-            insertTag(connection, idBytes, trimmed, key, now)
-            MigratedTag(idBytes, trimmed)
+            MigratedTag(Uuid.generateV7().toByteArray(), name).also { insertTag(connection, it, key, now) }
           }
-          if (key !in attached) {
-            val position = attached.size
-            attached[key] = tag
-            insertCharacterTag(connection, tag.idBytes, character.idBytes, position, maxOf(now, character.updatedAt))
-          }
+          val updatedAt = maxOf(now, kept.characterUpdatedAt)
+          insertCharacterTag(connection, tag.idBytes, characterId.toByteArray(), position = attached.size, updatedAt)
+          attached[key] = tag
         }
       }
       if (attached.isNotEmpty()) {
-        val text = denormalisedTagsText(attached.values.map { it.name })
-        updateCharacterTagsText(connection, character.idBytes, text)
+        val tagsText = attached.values.map { it.name }.sortedBy { it.lowercase() }.joinToString(" ")
+        updateCharacterTagsText(connection, characterId.toByteArray(), tagsText)
       }
     }
   }
 
-  private fun readCharacters(connection: SQLiteConnection): List<MigratedCharacter> =
-    connection.prepare("SELECT id, keptFields, cardJson, updatedAt FROM characters ORDER BY importedAt ASC, id ASC")
-      .use { statement ->
-        buildList {
-          while (statement.step()) {
-            val idBytes = statement.getBlob(COL_ID)
-            val keptJson = statement.getText(COL_KEPT_FIELDS)
-            val cardJson = statement.getText(COL_CARD_JSON)
-            val updatedAt = statement.getLong(COL_UPDATED_AT)
-            val tags = readKeptTags(keptJson, cardJson)
-            if (tags.isNotEmpty()) add(MigratedCharacter(idBytes, tags, updatedAt))
-          }
+  private fun keptTags(connection: SQLiteConnection): List<KeptTag> =
+    connection.prepare(KEPT_TAGS_SQL).use { statement ->
+      buildList {
+        while (statement.step()) {
+          add(
+            KeptTag(
+              characterId = Uuid.fromByteArray(statement.getBlob(COL_CHARACTER_ID)),
+              characterUpdatedAt = statement.getLong(COL_UPDATED_AT),
+              rawName = statement.getText(COL_RAW_NAME),
+            ),
+          )
         }
       }
+    }
 
-  private fun readKeptTags(keptJson: String, cardJson: String): List<String> =
-    StoredJson.decodedOrNull<KeptCardFields>(keptJson)?.tags
-      ?: StoredJson.decodedOrNull<JsonObject>(cardJson)?.let { CardJsonReader.keptFields(it).tags }
-      ?: emptyList()
-
-  private fun insertTag(connection: SQLiteConnection, id: ByteArray, name: String, key: String, updatedAt: Long) {
+  private fun insertTag(connection: SQLiteConnection, tag: MigratedTag, key: String, updatedAt: Long) {
     connection.prepare("INSERT INTO tags (id, name, nameKey, updatedAt) VALUES (?, ?, ?, ?)").use { statement ->
-      statement.bindBlob(PARAM_1, id)
-      statement.bindText(PARAM_2, name)
+      statement.bindBlob(PARAM_1, tag.idBytes)
+      statement.bindText(PARAM_2, tag.name)
       statement.bindText(PARAM_3, key)
       statement.bindLong(PARAM_4, updatedAt)
       statement.step()
@@ -141,7 +150,7 @@ internal object AddTagsFoldersAndFavourites : Migration(WITH_REGEX_SETS, WITH_TA
     val sql = "INSERT INTO item_tags (tagId, itemKind, itemId, position, updatedAt) VALUES (?, ?, ?, ?, ?)"
     connection.prepare(sql).use { statement ->
       statement.bindBlob(PARAM_1, tagId)
-      statement.bindText(PARAM_2, LibraryItemKind.Character.stored)
+      statement.bindText(PARAM_2, CHARACTER_ITEM_KIND)
       statement.bindBlob(PARAM_3, characterId)
       statement.bindInt(PARAM_4, position)
       statement.bindLong(PARAM_5, updatedAt)

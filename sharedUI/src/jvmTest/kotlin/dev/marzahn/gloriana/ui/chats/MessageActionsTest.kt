@@ -95,6 +95,7 @@ import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.swipe_new
 import dev.marzahn.gloriana.ui.resources.swipe_next
 import dev.marzahn.gloriana.ui.resources.swipe_previous
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -382,7 +383,7 @@ class MessageActionsTest {
 
   private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (FailureReason.Known) -> SideFailure) {
     val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
-    val hostError = reason(ReplyFailure.Host(ModelApiError.HostError(503, message)))
+    val hostError = reason(ReplyFailure.Host(ModelApiError.HostError(503, hostSaying(message))))
     show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
     val bubbleEnd = with(density) { (PhoneGutter + widestBubble).roundToPx() }
     val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)

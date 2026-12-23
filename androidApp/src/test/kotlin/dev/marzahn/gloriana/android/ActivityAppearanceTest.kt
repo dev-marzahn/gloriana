@@ -55,42 +55,18 @@ class ActivityAppearanceTest {
   }
 
   @Test
-  fun openingAppearanceStoreSeedsWhenEmptyAndSkipsUnchangedWrites() {
+  fun openingAppearanceStoreIsEmptyUntilWrittenAndSkipsUnchangedWrites() {
     val preferences = InMemorySharedPreferences()
     assertNull(OpeningAppearanceStore.read(preferences))
 
-    var seedCalls = 0
-    val seeded = OpeningAppearanceStore.readOrSeed(preferences) {
-      seedCalls += 1
-      Appearance.Dark
-    }
-    assertEquals(Appearance.Dark, seeded)
-    assertEquals(1, seedCalls)
-    assertEquals(1, preferences.writes)
+    OpeningAppearanceStore.write(preferences, Appearance.Dark)
     assertEquals(Appearance.Dark, OpeningAppearanceStore.read(preferences))
-
-    val cached = OpeningAppearanceStore.readOrSeed(preferences) {
-      seedCalls += 1
-      Appearance.Light
-    }
-    assertEquals(Appearance.Dark, cached)
-    assertEquals(1, seedCalls)
-
     OpeningAppearanceStore.write(preferences, Appearance.Dark)
     assertEquals(1, preferences.writes)
 
     OpeningAppearanceStore.write(preferences, Appearance.Light)
     assertEquals(2, preferences.writes)
     assertEquals(Appearance.Light, OpeningAppearanceStore.read(preferences))
-  }
-
-  @Test
-  fun openingAppearanceStoreFallsBackToDefaultWithoutCachingWhenSeedUnavailable() {
-    val preferences = InMemorySharedPreferences()
-    val choice = OpeningAppearanceStore.readOrSeed(preferences) { null }
-    assertEquals(Appearance.Default, choice)
-    assertEquals(0, preferences.writes)
-    assertNull(OpeningAppearanceStore.read(preferences))
   }
 
   @Test

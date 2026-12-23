@@ -2,16 +2,8 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ForbiddenMethodCall:HostCalls.kt:readRawBytes()</ID>
     <ID>ForbiddenMethodCall:JanitorHttp.kt:JanitorHttp$bodyAsBytes()</ID>
     <ID>ForbiddenMethodCall:JanitorHttp.kt:JanitorHttp$bodyAsText()</ID>
     <ID>MigrationCallsLiveCode:AddSearchFts.kt:nameSortKey(name)</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$decodedOrNull&lt;JsonObject&gt;(cardJson)</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$decodedOrNull&lt;KeptCardFields&gt;(keptJson)</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$denormalisedTagsText(attached.values.map { it.name })</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$keptFields(it)</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$newId()</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$normaliseTagName(raw)</ID>
-    <ID>MigrationCallsLiveCode:AddTagsFoldersAndFavourites.kt:AddTagsFoldersAndFavourites$tagKey(trimmed)</ID>
   </CurrentIssues>
 </SmellBaseline>

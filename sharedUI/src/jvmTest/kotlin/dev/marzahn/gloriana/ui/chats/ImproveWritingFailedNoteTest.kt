@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.open_connection
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -34,8 +35,9 @@ class ImproveWritingFailedNoteTest {
       connection = connection,
       logs = KeptLogs.Known(setOf(logId)),
     )
+    val said = hostSaying("Invalid key")
     val note = ChatNote.ImproveWritingFailed(
-      failure = ReplyFailure.Host(ModelApiError.KeyRejected(401, """{"error":{"message":"Invalid key"}}""")),
+      failure = ReplyFailure.Host(ModelApiError.KeyRejected(401, said)),
       connection = connection,
       logId = logId,
     )
@@ -78,8 +80,9 @@ class ImproveWritingFailedNoteTest {
       writing = true,
       logs = KeptLogs.Known(emptySet()),
     )
+    val said = hostSaying("Host overloaded")
     val note = ChatNote.ImproveWritingFailed(
-      failure = ReplyFailure.Host(ModelApiError.HostError(500, """{"error":{"message":"Host overloaded"}}""")),
+      failure = ReplyFailure.Host(ModelApiError.HostError(500, said)),
       connection = connection,
       logId = Uuid.random(),
     )

@@ -5,15 +5,17 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.connection.api.HostErrorBody
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.host_said_closed
-import dev.marzahn.gloriana.ui.testing.QUOTED_BODY
+import dev.marzahn.gloriana.ui.testing.quotedBody
 import dev.marzahn.gloriana.ui.testing.QUOTED_MESSAGE
 import dev.marzahn.gloriana.ui.testing.assertReadsWholeQuote
 import dev.marzahn.gloriana.ui.testing.quotingErrors
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -39,22 +41,15 @@ class TestResultTest {
 
   @Test
   fun aJsonBodyShowsOnlyTheHostsMessage() = runComposeUiTest {
-    showFailed(ModelApiError.HostError(500, QUOTED_BODY))
+    showFailed(ModelApiError.HostError(500, quotedBody))
 
     onNodeWithText(saidClosed(QUOTED_MESSAGE), substring = true).assertExists()
     onNodeWithText("invalid_api_key", substring = true).assertDoesNotExist()
   }
 
   @Test
-  fun aShortPlainTextBodyShowsWithItsWhiteSpaceFolded() = runComposeUiTest {
-    showFailed(ModelApiError.HostError(503, "Model is\n  overloaded,\ttry later"))
-
-    onNodeWithText(said("Model is overloaded, try later"), substring = true).assertExists()
-  }
-
-  @Test
   fun anHtmlPageShowsNoItSaidLine() = runComposeUiTest {
-    showFailed(ModelApiError.HostError(502, HTML_PAGE))
+    showFailed(ModelApiError.HostError(502, HostErrorBody(HTML_PAGE, message = null)))
 
     onNodeWithText("Bad Gateway", substring = true).assertDoesNotExist()
     onNodeWithText(saidPrefix(), substring = true).assertDoesNotExist()
@@ -62,7 +57,7 @@ class TestResultTest {
 
   @Test
   fun aHostMessageEndingItsOwnSentenceGetsNoAddedFullStop() = runComposeUiTest {
-    showFailed(ModelApiError.HostError(500, "Not on this path."))
+    showFailed(ModelApiError.HostError(500, hostSaying("Not on this path.")))
 
     onNodeWithText(saidClosed("Not on this path."), substring = true).assertExists()
     onNodeWithText(said("Not on this path."), substring = true).assertDoesNotExist()
@@ -70,7 +65,7 @@ class TestResultTest {
 
   @Test
   fun aHostMessageWithoutItsOwnEndGetsAFullStop() = runComposeUiTest {
-    showFailed(ModelApiError.HostError(500, """{"detail":"Not on this path"}"""))
+    showFailed(ModelApiError.HostError(500, hostSaying("Not on this path")))
 
     onNodeWithText(said("Not on this path"), substring = true).assertExists()
   }

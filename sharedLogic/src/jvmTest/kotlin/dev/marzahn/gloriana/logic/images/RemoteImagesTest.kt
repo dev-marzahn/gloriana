@@ -37,6 +37,12 @@ class RemoteImagesTest {
         repeat((MAX_IMAGE_BYTES / chunk.size + 1).toInt()) { body.write(chunk) }
       }
     }
+    createContext("/broken-off.png") { exchange ->
+      exchange.sendResponseHeaders(200, MAX_IMAGE_BYTES)
+      exchange.responseBody.write(Pixel)
+      exchange.responseBody.flush()
+      exchange.close()
+    }
     createContext("/missing.png") { exchange ->
       exchange.sendResponseHeaders(404, -1)
       exchange.close()
@@ -62,6 +68,11 @@ class RemoteImagesTest {
     assertNull(images.bytesOf(at("/huge.png")))
     assertNull(images.bytesOf(at("/missing.png")))
     assertNull(images.bytesOf("http://127.0.0.1:1/closed.png"))
+  }
+
+  @Test
+  fun anImageTheHostBreaksOffGivesNothing() = runBlocking {
+    assertNull(images.bytesOf(at("/broken-off.png")))
   }
 
   @Test

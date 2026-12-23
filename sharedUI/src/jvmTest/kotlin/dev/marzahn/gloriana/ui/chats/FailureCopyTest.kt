@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.ui.resources.reply_step_gloriana
 import dev.marzahn.gloriana.ui.resources.reply_step_host_error
 import dev.marzahn.gloriana.ui.resources.reply_step_no_key
 import dev.marzahn.gloriana.ui.resources.reply_step_replace_key
+import dev.marzahn.gloriana.ui.testing.hostSayingNothing
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -140,7 +141,7 @@ class FailureCopyTest {
   fun aRecordedNoKey401UsesNoKeyWords() {
     val atFailure = testConnection(name = "Home box", key = null)
 
-    val actual = shown(ReplyFailure.Host(ModelApiError.KeyRejected(401, "")), atFailure)
+    val actual = shown(ReplyFailure.Host(ModelApiError.KeyRejected(401, hostSayingNothing)), atFailure)
 
     val expectedHeadline = runBlocking {
       getString(Res.string.reply_failed_because, getString(Res.string.reason_refused, 401))
@@ -155,7 +156,7 @@ class FailureCopyTest {
   fun aRecordedKeyRejected401UsesRejectedKeyWords() {
     val atFailure = testConnection(name = "Work", key = SealedSecret(byteArrayOf(1)))
 
-    val actual = shown(ReplyFailure.Host(ModelApiError.KeyRejected(401, "")), atFailure)
+    val actual = shown(ReplyFailure.Host(ModelApiError.KeyRejected(401, hostSayingNothing)), atFailure)
 
     val expectedHeadline = runBlocking {
       getString(Res.string.reply_failed_because, getString(Res.string.reply_reason_key_rejected, "Work", 401))

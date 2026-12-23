@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.ui.resources.reply_step_after_restart
 import dev.marzahn.gloriana.ui.resources.reply_step_host_error
 import dev.marzahn.gloriana.ui.resources.reply_step_rate_limited
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -133,7 +134,7 @@ class EarlierFailureReasonTest {
 
   @Test
   fun earlierHostErrorKeepsItsReasonAndLogResultAfterALaterReplySucceeds() = runComposeUiTest {
-    val firstError = ModelApiError.HostError(500, "upstream broke")
+    val firstError = ModelApiError.HostError(500, hostSaying("upstream broke"))
     LiveLibrary.use(
       extraModule = scriptedModel(ScriptedReply.Fail(firstError), ScriptedReply.Succeed("Mira nods.")),
     ) { library ->
@@ -172,8 +173,8 @@ class EarlierFailureReasonTest {
 
   @Test
   fun twoFailedRepliesEachKeepTheirOwnReasonAndStep() = runComposeUiTest {
-    val firstError = ModelApiError.HostError(500, "first boom")
-    val secondError = ModelApiError.RateLimited("slow down", retryAfterSeconds = null)
+    val firstError = ModelApiError.HostError(500, hostSaying("first boom"))
+    val secondError = ModelApiError.RateLimited(hostSaying("slow down"), retryAfterSeconds = null)
     LiveLibrary.use(
       extraModule = scriptedModel(ScriptedReply.Fail(firstError), ScriptedReply.Fail(secondError)),
     ) { library ->
@@ -204,7 +205,7 @@ class EarlierFailureReasonTest {
 
   @Test
   fun failedSwipeAndItsLogKeepTheirReasonAfterALaterSend() = runComposeUiTest {
-    val swipeError = ModelApiError.HostError(500, "swipe boom")
+    val swipeError = ModelApiError.HostError(500, hostSaying("swipe boom"))
     LiveLibrary.use(
       extraModule = scriptedModel(
         ScriptedReply.Succeed("First take."),

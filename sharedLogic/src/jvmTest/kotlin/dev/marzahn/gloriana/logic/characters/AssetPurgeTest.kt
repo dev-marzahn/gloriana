@@ -26,6 +26,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -146,7 +147,8 @@ class AssetPurgeTest {
 
   @Test
   fun anOldUnusedFilePickedAgainAsAnAvatarIsKeptByTheScheduledPurge() = runTest {
-    val avatar = CorpusFile("avatar.png", CardFixtures.image(90))
+    val image = CardFixtures.image(90)
+    val avatar = CorpusFile("avatar.png", image)
     val picked = assertIs<AvatarPick.Picked>(library.saves.pickAvatar(avatar)).avatar
     val twoDaysAgo = System.currentTimeMillis() - 2.days.inWholeMilliseconds
     Files.setLastModifiedTime(Path.of(library.assets.pathOf(picked)), FileTime.fromMillis(twoDaysAgo))
@@ -155,7 +157,8 @@ class AssetPurgeTest {
     library.clock.epochMillis = System.currentTimeMillis()
 
     assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Scheduled))
-    assertTrue(picked.hex in library.storedFiles())
+    assertEquals(listOf(picked.hex), library.storedFiles().toList())
+    assertContentEquals(image, Files.readAllBytes(Path.of(library.assets.pathOf(picked))))
   }
 
   @Test
