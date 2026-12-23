@@ -3,11 +3,17 @@ package dev.marzahn.gloriana.ui.rendering.web
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveReleasePolicy
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
+import dev.marzahn.gloriana.ui.rendering.web.live.runPooledLiveSession
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -22,7 +28,7 @@ class WebViewLoadControllerTest {
 
   @Test
   fun loadSkipsGateAndApplyWhenRenderProcessIsAlreadyGone() = runTest {
-    val client = FakeWebViewLoadClient(renderProcessGone = true)
+    val client = FakeWebViewLoadClient().apply { markRenderProcessGone() }
     var gateCalls = 0
     var applyCalls = 0
     val controller = WebViewLoadController(
@@ -65,7 +71,7 @@ class WebViewLoadControllerTest {
 
   @Test
   fun loadAndAwaitFinishedReturnsFalseWithoutApplyingWhenAlreadyGone() = runTest {
-    val client = FakeWebViewLoadClient(renderProcessGone = true)
+    val client = FakeWebViewLoadClient().apply { markRenderProcessGone() }
     var gateCalls = 0
     var applyCalls = 0
     val controller = WebViewLoadController(
@@ -130,7 +136,6 @@ class WebViewLoadControllerTest {
 
     assertFalse(result.await())
     assertNull(client.onPageFinished)
-    assertNull(client.onRenderProcessGone)
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -152,18 +157,119 @@ class WebViewLoadControllerTest {
 
     assertTrue(result.await())
     assertNull(client.onPageFinished)
-    assertNull(client.onRenderProcessGone)
   }
 
-  private class FakeWebViewLoadClient(
-    override var renderProcessGone: Boolean = false,
-  ) : WebViewLoadClient {
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun aLiveSessionFailsOnceAndDiscardsItsRendererWhenTheProcessEndsAfterTheLoad() = runTest {
+    val session = LiveSession(this)
+    session.finishLoad()
+    session.shown.complete(Unit)
+    runCurrent()
+    val live = LiveWebState.Active(javaScriptRunning = false)
+    assertEquals(listOf(LiveWebState.Loading, live), session.states)
+
+    session.client.markRenderProcessGone()
+    runCurrent()
+
+    assertEquals(listOf(LiveWebState.Loading, live, LiveWebState.Failed), session.states)
+    session.assertDiscarded()
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun aLiveSessionNeverGoesActiveWhenTheProcessEndsRightAfterTheLoad() = runTest {
+    val session = LiveSession(this)
+    session.shown.complete(Unit)
+    session.finishLoad()
+    session.client.markRenderProcessGone()
+    runCurrent()
+
+    assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), session.states)
+    session.assertDiscarded()
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun aLiveSessionNeverGoesActiveWhenTheProcessEndsAsThePageIsShown() = runTest {
+    val session = LiveSession(this)
+    session.finishLoad()
+    runCurrent()
+    session.shown.complete(Unit)
+    session.client.markRenderProcessGone()
+    runCurrent()
+
+    assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), session.states)
+    session.assertDiscarded()
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private inner class LiveSession(scope: TestScope) {
+    val client = FakeWebViewLoadClient()
+    val shown = CompletableDeferred<Unit>()
+    val states = mutableListOf<LiveWebState>()
+    private val renderer = FakeRenderer()
+    private var onScreen: WebRenderer? = null
+    private val pool = BoundedWebRendererPool(capacity = 1) { renderer }
+    private val controller = WebViewLoadController(
+      client = client,
+      evaluateJavaScript = { JavaScriptGateDecision(JavaScriptGateStatus.Allowed) },
+      mainDispatcher = StandardTestDispatcher(scope.testScheduler),
+      applyLoad = { _, _, _ -> },
+    )
+    private val job = scope.launch {
+      runPooledLiveSession(
+        pool = pool,
+        dark = false,
+        prepare = {},
+        loadAndAwait = { controller.loadAndAwaitFinished(samplePage, javaScriptRequested = false, 5.seconds) },
+        onReady = { onScreen = it },
+        onCleanup = {},
+        onStateChange = { states += it },
+        releasePolicy = LiveReleasePolicy.Discard,
+        awaitShown = { shown.await() },
+        pageProcess = { client.renderProcess },
+      )
+    }
+
+    init {
+      scope.runCurrent()
+    }
+
+    fun finishLoad() {
+      client.onPageFinished?.invoke(WebDocument.DOCUMENT_URL)
+    }
+
+    fun assertDiscarded() {
+      assertTrue(job.isCompleted)
+      assertNull(onScreen)
+      assertTrue(renderer.destroyed)
+      assertFalse(renderer.wasReset)
+    }
+  }
+
+  private class FakeRenderer : WebRenderer {
+    var wasReset = false
+    var destroyed = false
+    override val javaScriptEnabled = false
+
+    override suspend fun load(page: WebPage, javaScriptRequested: Boolean, onLinkTap: ((String) -> Unit)?) = Unit
+
+    override suspend fun reset() {
+      wasReset = true
+    }
+
+    override suspend fun destroy() {
+      destroyed = true
+    }
+  }
+
+  private class FakeWebViewLoadClient : WebViewLoadClient {
+    override val renderProcess: CompletableJob = Job()
     override var onPageFinished: ((String?) -> Unit)? = null
-    override var onRenderProcessGone: (() -> Unit)? = null
 
     fun markRenderProcessGone() {
-      renderProcessGone = true
-      onRenderProcessGone?.invoke()
+      renderProcess.complete()
     }
   }
 }
