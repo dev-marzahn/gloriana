@@ -17,11 +17,13 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
@@ -38,6 +40,7 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.depth
 import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.entry_how_sent
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
@@ -97,15 +100,19 @@ class PresetEntryScreenTest {
     assertIs<StoredPreset.Readable>(koin.get<PresetRepository>().preset(id).first()).preset
   }
 
-  private fun ComposeUiTest.showEntry(library: LiveLibrary, route: PresetEntryRoute): ShellNavigator {
+  private fun ComposeUiTest.showEntry(
+    library: LiveLibrary,
+    route: PresetEntryRoute,
+    width: Dp = 400.dp,
+  ): ShellNavigator {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         remember(navigator) { navigator.push(route, Destination.Library) }
         CompositionLocalProvider(LocalShellNavigator provides navigator) {
-          Box(Modifier.size(400.dp, 900.dp)) {
-            GlorianaTheme(WidthClass.of(400.dp)) {
+          Box(Modifier.size(width, 900.dp)) {
+            GlorianaTheme(WidthClass.of(width)) {
               WithoutSystemBars { PresetEntryScreen(route) }
             }
           }
@@ -139,6 +146,24 @@ class PresetEntryScreenTest {
   }
 
   private fun text(key: StringResource) = runBlocking { getString(key) }
+
+  private fun ComposeUiTest.leftOf(key: StringResource): Float =
+    onNodeWithText(text(key), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+
+  @Test
+  fun depthStartsLevelWithTheTextOfTheChoicesAtEveryWidth() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val route = PresetEntryRoute(PresetRoute(stored.id), stored.content.entries.last().id)
+
+      listOf(400.dp, 700.dp, 1000.dp).forEach { width ->
+        showEntry(library, route, width)
+        waitFor(hasText(text(Res.string.depth)))
+        assertEquals(leftOf(Res.string.entry_in_order_title), leftOf(Res.string.depth), "$width")
+        assertEquals(leftOf(Res.string.entry_in_chat_title), leftOf(Res.string.depth), "$width")
+      }
+    }
+  }
 
   @Test
   fun everyFieldSavesAndReadsBack() = runComposeUiTest {
