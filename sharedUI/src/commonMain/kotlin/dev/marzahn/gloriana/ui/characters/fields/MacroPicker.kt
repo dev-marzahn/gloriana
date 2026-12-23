@@ -93,7 +93,9 @@ private fun MacroList(
     ) {
       groups.forEach { group ->
         MacroHeading(stringResource(group.heading))
-        group.macros.forEach { macro -> MacroPickerRow(macro, { onInsert(macro) }, rows.focusOf(macro)) }
+        group.macros.forEach { macro ->
+          MacroPickerRow(macro, { onInsert(macro) }, Modifier.macroRowFocus(rows, macro))
+        }
       }
     }
   }
@@ -106,12 +108,12 @@ private class MacroRowsFocus(private val macros: List<FieldMacro>) {
     requesters.first().requestFocus()
   }
 
-  fun focusOf(macro: FieldMacro): Modifier {
-    val row = macros.indexOf(macro)
-    return Modifier.focusRequester(requesters[row]).onKeyEvent { event ->
-      val target = if (event.type == KeyEventType.KeyDown) rowReachedBy(event.key, row) else null
-      target?.let { requesters[it].requestFocus() } != null
-    }
+  fun requesterOf(macro: FieldMacro): FocusRequester = requesters[macros.indexOf(macro)]
+
+  fun moveFocus(from: FieldMacro, key: Key): Boolean {
+    val target = rowReachedBy(key, macros.indexOf(from)) ?: return false
+    requesters[target].requestFocus()
+    return true
   }
 
   private fun rowReachedBy(key: Key, from: Int): Int? = when (key) {
@@ -122,6 +124,11 @@ private class MacroRowsFocus(private val macros: List<FieldMacro>) {
     else -> null
   }
 }
+
+private fun Modifier.macroRowFocus(rows: MacroRowsFocus, macro: FieldMacro): Modifier =
+  focusRequester(rows.requesterOf(macro)).onKeyEvent { event ->
+    event.type == KeyEventType.KeyDown && rows.moveFocus(macro, event.key)
+  }
 
 @Composable
 private fun MacroHeading(text: String) {
