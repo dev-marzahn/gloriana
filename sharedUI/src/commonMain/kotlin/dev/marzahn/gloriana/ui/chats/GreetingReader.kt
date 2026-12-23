@@ -13,13 +13,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -32,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.IconButtonKind
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
@@ -65,7 +63,6 @@ fun ColumnScope.GreetingReader(
   val colors = GlorianaTheme.colors
   val pager = rememberPagerState(initialPage = start) { greetings.size }
   val scope = rememberCoroutineScope()
-  val focus = remember { FocusRequester() }
   val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
   val reducedMotion = GlorianaTheme.reducedMotion
   val glide = GlorianaTheme.motion.spatial.default.specWithoutOvershoot<Float>()
@@ -87,7 +84,7 @@ fun ColumnScope.GreetingReader(
     modifier
       .weight(1f)
       .fillMaxWidth()
-      .focusRequester(focus)
+      .focusOnceLaidOut()
       .focusable()
       .onPreviewKeyEvent { event ->
         val forward = when (event.key) {
@@ -109,7 +106,6 @@ fun ColumnScope.GreetingReader(
     }
   }
   ReaderFoot(position, greetings.lastIndex, step) { onUse(position) }
-  LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 @Composable

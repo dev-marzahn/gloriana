@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -134,9 +133,6 @@ internal fun ChatMessages(
   val gutter = GlorianaTheme.gutter
   val blockStates = rememberShownBlockStates(page.chat.id, page.display, moves.reveal, actions.onSetBlockOpen)
   val generation = blockStates.generation
-  LaunchedEffect(generation) {
-    if (generation != null) moves.reveal.seal(generation)
-  }
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
       speakerName = page.speakerName(),

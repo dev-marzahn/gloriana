@@ -3,7 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.blocks
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -258,7 +258,7 @@ private class RecordingLiveWebViewHost : LiveWebViewHost {
     modifier: Modifier,
   ) {
     val notify by rememberUpdatedState(onStateChange)
-    LaunchedEffect(request.page.html) {
+    SideEffect(request.page.html) {
       capturedHtml += request.page.html
       notify(LiveWebState.Loading)
       notify(LiveWebState.Active(javaScriptRunning = false))

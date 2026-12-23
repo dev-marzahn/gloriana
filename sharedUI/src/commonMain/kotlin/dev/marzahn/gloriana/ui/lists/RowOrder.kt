@@ -11,7 +11,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +61,7 @@ internal class RowOrder(
 @Composable
 internal fun FollowArrangedOrder(rows: RowOrder) {
   val lift = rows.lift
-  LaunchedEffect(lift, rows.arranged) { lift.arrangedChanged() }
+  SideEffect(lift, rows.arranged) { lift.arrangedChanged() }
   ScrollWhileDragging(lift)
 }
 

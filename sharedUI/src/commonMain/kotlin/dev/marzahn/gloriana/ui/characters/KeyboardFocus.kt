@@ -1,13 +1,11 @@
 package dev.marzahn.gloriana.ui.characters
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 
 @Composable
-fun FocusFirstForKeyboard(requester: FocusRequester) {
-  val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-  LaunchedEffect(keyboard) { if (keyboard) requester.requestFocus() }
-}
+internal fun Modifier.focusFirstForKeyboard(): Modifier =
+  focusOnceLaidOut(wanted = LocalInputModeManager.current.inputMode == InputMode.Keyboard)

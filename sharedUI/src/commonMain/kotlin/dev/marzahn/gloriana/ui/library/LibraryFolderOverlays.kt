@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.library
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,7 +148,7 @@ private fun CharacterPreviewOverlay(
   val preview by remember(id) { previewOf(id) }.collectAsState(null)
   when (val read = preview) {
     null -> Unit
-    PreviewRead.Unreadable -> LaunchedEffect(id) { latestOpenPreview(id) }
+    PreviewRead.Unreadable -> SideEffect(id) { latestOpenPreview(id) }
     is PreviewRead.Shown -> {
       PreviewSheet(read.preview, { onOpenPreview(id) }, { enlarged = true }, onDismissPreview)
       val path = read.preview.avatarPath

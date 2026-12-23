@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -487,7 +488,7 @@ class SectionTapsTest {
           ticket.awaitReveal {}
         }
       }
-      LaunchedEffect(generation) {
+      SideEffect(generation) {
         if (generation != null) reveal.seal(generation)
       }
       fixture.WireTaps(currentShown.staged, liveReveal)

@@ -16,19 +16,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
-import dev.marzahn.gloriana.ui.characters.FocusFirstForKeyboard
+import dev.marzahn.gloriana.ui.characters.focusFirstForKeyboard
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
@@ -307,7 +304,6 @@ internal fun PermanentTimingConfirmDialog(
   onKeep: () -> Unit,
   onRewrite: () -> Unit,
 ) {
-  val keepFocus = remember { FocusRequester() }
   val choiceLabel = stringResource(candidate.label)
   val currentLabel = stringResource(current.label)
   val body = when (candidate) {
@@ -328,7 +324,7 @@ internal fun PermanentTimingConfirmDialog(
       GlorianaButton(
         stringResource(Res.string.regex_timing_confirm_keep, currentLabel),
         onKeep,
-        modifier.focusRequester(keepFocus),
+        modifier.focusFirstForKeyboard(),
         kind = ButtonKind.Ghost,
       )
     }
@@ -341,6 +337,5 @@ internal fun PermanentTimingConfirmDialog(
       )
     }
     SheetButtons(listOf(rewrite, keep), listOf(keep, rewrite))
-    FocusFirstForKeyboard(keepFocus)
   }
 }

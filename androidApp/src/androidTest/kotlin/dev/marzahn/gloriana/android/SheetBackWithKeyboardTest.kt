@@ -7,22 +7,19 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -51,6 +48,7 @@ class SheetBackWithKeyboardTest {
   fun firstBackClosesOnlyTheKeyboardAndSecondBackClosesTheSheet() {
     compose.waitUntil(TIMEOUT_MILLIS) { compose.activity.hasWindowFocus() }
     compose.runOnIdle { open = true }
+    compose.onNodeWithTag(SHEET_FIELD).performClick()
     compose.waitUntil(TIMEOUT_MILLIS) { imeVisible }
     compose.onNodeWithTag(SHEET_FIELD).assertIsDisplayed().assertIsFocused()
 
@@ -75,19 +73,13 @@ class SheetBackWithKeyboardTest {
     GlorianaTheme(WidthClass.of(400.dp)) {
       if (open) {
         var text by remember { mutableStateOf("") }
-        val focusRequester = remember { FocusRequester() }
         GlorianaSheet(onDismiss = { open = false }) {
           val sheetImeVisible = WindowInsets.isImeVisible
-          val keyboard = LocalSoftwareKeyboardController.current
           SideEffect { imeVisible = sheetImeVisible }
-          LaunchedEffect(Unit) {
-            focusRequester.requestFocus()
-            keyboard?.show()
-          }
           GlorianaTextField(
             value = text,
             onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag(SHEET_FIELD),
+            modifier = Modifier.fillMaxWidth().testTag(SHEET_FIELD),
           )
         }
       }

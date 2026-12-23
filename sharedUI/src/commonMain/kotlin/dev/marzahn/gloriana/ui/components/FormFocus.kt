@@ -253,7 +253,7 @@ internal class FormFieldRegistration(
 internal fun ClearFocusWhen(active: Boolean) {
   val clearFocus = rememberClearFocus()
   val keyboard = LocalSoftwareKeyboardController.current
-  LaunchedEffect(active) {
+  SideEffect(active) {
     if (active) {
       clearFocus()
       keyboard?.hide()
@@ -277,7 +277,7 @@ internal fun ClearFocusWhenImeCloses(focused: Boolean) {
   val handoffActive = handoff?.active == true
   val clearFocus = rememberClearFocus()
   var state by remember { mutableStateOf<ImeFocusState>(ImeFocusState.Idle) }
-  LaunchedEffect(focused, imeVisible, handoffActive) {
+  SideEffect(focused, imeVisible, handoffActive) {
     when {
       !focused -> state = ImeFocusState.Idle
       imeVisible -> {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +32,7 @@ import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.erasing
@@ -75,12 +75,12 @@ fun SecretField(
   placeholder: String? = null,
 ) {
   var shown by rememberSaveable { mutableStateOf(false) }
-  val swap = rememberFieldSwap(shown)
+  val swap = remember { FieldSwap() }
   GlorianaTextField(
     value = value.text,
     onValueChange = { onValueChange(SecretText(it)) },
     selectAll = selectAll,
-    modifier = modifier.fillMaxWidth().then(swap.inputModifier),
+    modifier = modifier.fillMaxWidth().then(swap.inputModifier(shown)),
     enabled = enabled,
     placeholder = placeholder,
     error = error,
@@ -131,7 +131,7 @@ fun NewPassphraseFields(
 ) {
   val passphraseFocus = remember { FocusRequester() }
   val againFocus = remember { FocusRequester() }
-  LaunchedEffect(entry.problem) {
+  val focusTheProblem = Modifier.onceLaidOut(entry.problem) {
     when (entry.problem) {
       NewPassphraseProblem.TooShort -> passphraseFocus.requestFocus()
       NewPassphraseProblem.Mismatch -> againFocus.requestFocus()
@@ -140,7 +140,7 @@ fun NewPassphraseFields(
   }
   val passphraseError = entry.problem?.takeIf { it == NewPassphraseProblem.TooShort }?.text()
   val againError = entry.problem?.takeIf { it == NewPassphraseProblem.Mismatch }?.text()
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
+  Column(modifier.then(focusTheProblem), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
     LabelledField(label, hint = AnnotatedString(stringResource(Res.string.passphrase_hint)), error = passphraseError) {
       SecretField(
         entry.passphrase,

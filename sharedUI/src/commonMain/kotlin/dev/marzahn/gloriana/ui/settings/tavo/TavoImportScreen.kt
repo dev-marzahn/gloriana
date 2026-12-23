@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.settings.tavo
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -62,7 +62,7 @@ internal fun TavoImportContent(
 ) {
   val latestOnBack by rememberUpdatedState(onBack)
   when (val importState = state.importState) {
-    ImportTaskState.Idle -> LaunchedEffect(Unit) { latestOnBack() }
+    ImportTaskState.Idle -> SideEffect(Unit) { latestOnBack() }
     is ImportTaskState.Running -> RunningTavoImport(importState, state.backgroundRefused, onBack, onAnswer, modifier)
     is ImportTaskState.Finished -> when (val outcome = importState.outcome) {
       is ImportOutcome.WithReport -> {

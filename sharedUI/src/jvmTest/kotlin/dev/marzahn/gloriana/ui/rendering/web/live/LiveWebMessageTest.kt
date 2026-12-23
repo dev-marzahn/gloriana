@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,7 +102,7 @@ private class FakeLiveWebViewHost(
     val latestLinkTap by rememberUpdatedState(onLinkTap)
     lastRequest = request
     lastOnLinkTap = { url -> latestLinkTap(url) }
-    LaunchedEffect(request) {
+    SideEffect(request) {
       latestCallback(LiveWebState.Active(javaScriptRunning = request.javaScriptRequested && gateAllowed))
     }
     DisposableEffect(request) {

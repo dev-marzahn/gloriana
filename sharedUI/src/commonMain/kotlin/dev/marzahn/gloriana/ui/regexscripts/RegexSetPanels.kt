@@ -13,8 +13,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -183,7 +183,7 @@ private fun rememberScriptReorderState(
   var news by remember { mutableStateOf<ReorderNews?>(null) }
   var newsSerial by remember { mutableIntStateOf(0) }
   val movedFormat = stringResource(Res.string.regex_moved_replacement)
-  LaunchedEffect(arranged) {
+  SideEffect(arranged) {
     places.keep(arranged)
     lift.arrangedChanged()
   }

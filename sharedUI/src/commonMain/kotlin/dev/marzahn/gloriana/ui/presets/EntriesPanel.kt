@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -167,7 +168,7 @@ fun EntriesPanel(
   var rowsTop by remember { mutableFloatStateOf(0f) }
   val scope = rememberCoroutineScope()
   val drag = remember(scope) { RowDrag(scope) }
-  LaunchedEffect(drag, rows) { drag.keepHeightsOf(rows) }
+  SideEffect(drag, rows) { drag.keepHeightsOf(rows) }
   val draggedGroup = drag.dragging?.takeIf { id -> rows.any { it is PresetGroup && it.id == id } }
   val hiddenGroups = folded.map(Uuid::parse).toSet() + listOfNotNull(draggedGroup)
   val layout = PanelLayout(rows, hiddenRows(rows, hiddenGroups), drag.heights)

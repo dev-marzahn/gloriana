@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -81,7 +81,7 @@ fun rememberReorderableList(
   val currentKeyOf by rememberUpdatedState(keyOf)
   val notMoved = moves.notMoved.collectAsStateWithLifecycle()
   val saved = moves.saved.collectAsStateWithLifecycle()
-  LaunchedEffect(moves, mode.active) { if (!mode.active) moves.dismiss() }
+  SideEffect(moves, mode.active) { if (!mode.active) moves.dismiss() }
   DisposableEffect(moves) { onDispose { moves.dismiss() } }
   val list = remember(mode, moves, listState, scope, notMoved, saved) {
     val keyOfRow: (Uuid) -> Any = { currentKeyOf(it) }
@@ -114,8 +114,8 @@ fun <T> ReorderableColumn(
     GlorianaTheme.motion.spatial.default.spec(),
   )
   FollowArrangedOrder(order)
-  LaunchedEffect(list, rows.size) { list.rowsListed(rows.size) }
-  LaunchedEffect(list, list.active) { if (!list.active) list.lift.putBack() }
+  SideEffect(list, rows.size) { list.rowsListed(rows.size) }
+  SideEffect(list, list.active) { if (!list.active) list.lift.putBack() }
   val currentOrder by rememberUpdatedState(order)
   val haptics = LocalHapticFeedback.current
   val dragModifier = if (list.active) {

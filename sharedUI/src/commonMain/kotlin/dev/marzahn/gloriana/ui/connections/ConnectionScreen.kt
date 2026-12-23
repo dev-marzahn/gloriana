@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -98,7 +99,7 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   val foldState = rememberConnectionFolds(route)
   val folds = foldState.takeIf { back.exit is PageExit.To }
   val currentFolds by rememberUpdatedState(folds)
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   CloseSessionOffScreen(route) {
     if (route is ConnectionRoute.Saved) sessions.storedWork.closed(route.id)
   }

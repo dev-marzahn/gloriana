@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.lists
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +34,8 @@ internal fun <K> ReorderAnnouncement(rows: RowMoves<K>, news: ReorderNews?, modi
   }
   val serialBefore = remember { news?.serial }
   var text by remember { mutableStateOf<String?>(null) }
-  LaunchedEffect(spoken) { spokenText?.let { text = it } }
-  LaunchedEffect(news?.serial) { news?.takeIf { it.serial != serialBefore }?.let { text = it.text } }
+  SideEffect(spoken) { spokenText?.let { text = it } }
+  SideEffect(news?.serial) { news?.takeIf { it.serial != serialBefore }?.let { text = it.text } }
   PoliteAnnouncement(text, modifier)
 }
 

@@ -447,7 +447,7 @@ class BulkImportCorpusTest {
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
         bulkImports.state.value,
       )
-      val failed= assertIs<ImportOutcome.Failed<BulkImportReport, BulkImportProblem>>(finished.outcome)
+      val failed = assertIs<ImportOutcome.Failed<BulkImportReport, BulkImportProblem>>(finished.outcome)
       assertEquals(BulkImportProblem.CouldNotSave, failed.problem)
       val partial = assertNotNull(failed.partialReport)
       assertEquals(1, partial.imported.size)
@@ -515,7 +515,7 @@ class BulkImportCorpusTest {
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
         bulkImports.state.value,
       )
-      val completed= assertIs<ImportOutcome.Completed<BulkImportReport>>(finished.outcome)
+      val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(finished.outcome)
       assertEquals(2, completed.report.imported.size)
       assertEquals(1, completed.report.samplerOffers.size)
       val offer = completed.report.samplerOffers.single()

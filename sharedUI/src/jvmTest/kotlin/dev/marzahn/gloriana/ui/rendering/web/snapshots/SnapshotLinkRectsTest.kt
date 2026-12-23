@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -171,7 +171,7 @@ class SnapshotLinkRectsTest {
       modifier: Modifier,
     ) {
       val latest by rememberUpdatedState(onStateChange)
-      LaunchedEffect(request) {
+      SideEffect(request) {
         onMount()
         latest(LiveWebState.Active(javaScriptRunning = false))
       }

@@ -14,7 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -235,12 +235,12 @@ private fun rememberChatSetReorderState(
   val settleSpec = GlorianaTheme.motion.spatial.default.spec<Float>()
   val byId = remember(attached) { attached.associateBy(RegexSet::id) }
   var pendingOrder by remember { mutableStateOf<List<Uuid>?>(null) }
-  LaunchedEffect(attached) { pendingOrder = null }
+  SideEffect(attached) { pendingOrder = null }
   val arranged = pendingOrder ?: remember(attached) { attached.map(RegexSet::id) }
   var news by remember { mutableStateOf<ReorderNews?>(null) }
   var newsSerial by remember { mutableIntStateOf(0) }
   val movedFormat = stringResource(Res.string.regex_moved_chat_set)
-  LaunchedEffect(arranged) {
+  SideEffect(arranged) {
     places.keep(arranged)
     lift.arrangedChanged()
   }

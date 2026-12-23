@@ -7,14 +7,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import dev.marzahn.gloriana.logic.folders.FolderDeletePreview
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -25,6 +22,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.SheetButtons
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.field_name
@@ -64,12 +62,9 @@ fun FolderNameSheet(
   modifier: Modifier = Modifier,
 ) {
   var name by remember(initialName) { mutableStateOf(initialName) }
-  val focusRequester = remember { FocusRequester() }
   val spacing = GlorianaTheme.spacing
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-
-  LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
   GlorianaSheet(onDismiss = onDismiss, modifier = modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
@@ -84,7 +79,7 @@ fun FolderNameSheet(
             name = it
             onNameChange()
           },
-          modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+          modifier = Modifier.fillMaxWidth().focusOnceLaidOut(),
           enabled = !busy,
           error = error,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

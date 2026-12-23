@@ -11,13 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
-import dev.marzahn.gloriana.ui.components.FocusWhenAsked
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -27,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.focusWhenAsked
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_no
@@ -111,12 +110,11 @@ internal fun <V> NumberField(
 ) {
   val number = entry.number
   val error = if (number.showsError) stringResource(Res.string.lorebook_entry_not_number) else null
-  FocusWhenAsked(number)
   LabelledField(text.label, modifier, hint = AnnotatedString(text.hint), error = error, optional = text.optional) {
     GlorianaTextField(
       number.text,
       { input.type(entry, it) },
-      Modifier.width(if (text.suffix == null) NumberWidth else NumberWithSuffixWidth).focusRequester(number.focus),
+      Modifier.width(if (text.suffix == null) NumberWidth else NumberWithSuffixWidth).focusWhenAsked(number),
       placeholder = text.placeholder,
       error = error,
       suffix = text.suffix,

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -393,7 +394,7 @@ private fun ReadyWebMessage(
   val key = variant.key
   val onLinkTap = LocalMessageLinkTap.current
   var liveState by remember(key, environment, isLive) { mutableStateOf<LiveWebState>(LiveWebState.Loading) }
-  LaunchedEffect(isLive, key.javaScriptRequested, liveState) {
+  SideEffect(isLive, key.javaScriptRequested, liveState) {
     if (isLive && !key.javaScriptRequested && (liveState as? LiveWebState.Active)?.javaScriptRunning == true) {
       live.coordinator.deactivate(live.token)
     }

@@ -17,7 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -83,13 +83,13 @@ fun JanitorSignInScreen(
   val latestOnSignedIn by rememberUpdatedState(onSignedIn)
   val latestOnNeedsPassphrase by rememberUpdatedState(onNeedsPassphrase)
 
-  LaunchedEffect(state.phase) {
+  SideEffect(state.phase) {
     if (state.phase == JanitorSignInPhase.SignedIn) {
       latestOnSignedIn()
     }
   }
 
-  LaunchedEffect(state.needsPassphrase) {
+  SideEffect(state.needsPassphrase) {
     if (state.needsPassphrase) {
       viewModel.onPassphraseHandled()
       latestOnNeedsPassphrase()

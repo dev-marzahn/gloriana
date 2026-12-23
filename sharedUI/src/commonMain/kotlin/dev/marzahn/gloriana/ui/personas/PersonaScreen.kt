@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,11 +39,11 @@ import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
-import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.FavouriteHeaderToggle
@@ -109,7 +110,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val avatarPicker = pickerFactory.rememberPicker(AvatarImageFiles) { files ->
     files.firstOrNull()?.let { viewModel.on(PersonaIntent.PickAvatar(it)) }
   }
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   LaunchedEffect(viewModel) { viewModel.focusName.collect { nameFocus.requestFocus() } }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
@@ -191,7 +192,6 @@ internal fun PersonaPageContent(
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
-  FocusOnceWhenNew(state.isNew, nameFocus)
   val back = if (from == LibraryPageFrom.Library && folderName != null) {
     PageBack(folderName, actions.onBack)
   } else {
@@ -200,7 +200,7 @@ internal fun PersonaPageContent(
   val shown = state as? PersonaPageState.Shown
   DetailPage(
     back = back,
-    modifier = modifier,
+    modifier = modifier.focusOnceWhenNew(state.isNew, nameFocus),
     header = shown?.let { page -> { Header(page, actions) } },
     headerActions = shown?.let { page ->
       {

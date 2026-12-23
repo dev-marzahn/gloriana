@@ -1,14 +1,16 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 
 internal enum class AskToFix { KeepFocus, TakeFocus }
 
@@ -67,11 +69,9 @@ internal fun <V> rememberTypedField(
 ): TypedField<V> {
   val field = remember(key) { TypedField(rule, stored) }
   val currentDraft by rememberUpdatedState(draftNow)
-  LaunchedEffect(field, stored, edits) { field.follow(currentDraft() ?: stored, edits) }
+  SideEffect(field, stored, edits) { field.follow(currentDraft() ?: stored, edits) }
   return field
 }
 
-@Composable
-internal fun FocusWhenAsked(field: TypedField<*>) {
-  LaunchedEffect(field.wantsFocus) { field.takeAskedFocus() }
-}
+internal fun Modifier.focusWhenAsked(field: TypedField<*>): Modifier =
+  focusRequester(field.focus).onceLaidOut(field.wantsFocus) { field.takeAskedFocus() }
