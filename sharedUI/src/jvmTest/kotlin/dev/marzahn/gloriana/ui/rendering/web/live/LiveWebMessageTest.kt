@@ -222,6 +222,7 @@ class LiveWebMessageTest {
 
     job.cancel()
     job.join()
+    assertEquals(listOf(LiveWebState.Loading, LiveWebState.Active(javaScriptRunning = false)), states)
     assertNull(readyRenderer)
     assertEquals(1, resetCount)
 
