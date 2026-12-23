@@ -7,13 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -87,18 +86,14 @@ class PassphraseFocusTest {
   @Test
   fun `every wrong unlock passphrase takes focus back to its field`() = runComposeUiTest {
     var entry by mutableStateOf(UnlockEntry())
-    lateinit var focusManager: FocusManager
-    show {
-      focusManager = LocalFocusManager.current
-      UnlockField(entry, UnlockActions(onType = {}, onUnlock = {}, onOpenReset = {}))
-    }
+    show { UnlockField(entry, UnlockActions(onType = {}, onUnlock = {}, onOpenReset = {})) }
     waitForIdle()
     field(0).assertIsFocused()
 
     repeat(ATTEMPTS) {
       entry = UnlockEntry(step = UnlockStep.Checking)
-      runOnIdle { focusManager.clearFocus(force = true) }
-      field(0).assertIsNotFocused()
+      waitForIdle()
+      field(0).assertIsNotEnabled()
 
       entry = UnlockEntry(step = UnlockStep.Wrong)
       waitForIdle()
