@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
 import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.HoldsUnsavedCopy
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
@@ -17,7 +18,7 @@ import kotlin.uuid.Uuid
 enum class DepthBound { Min, Max }
 
 data class RegexSetSession(
-  val unsaved: UnsavedCopy<RegexSet>? = null,
+  override val unsaved: UnsavedCopy<RegexSet>? = null,
   override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val invalidReplacement: Boolean = false,
@@ -26,18 +27,14 @@ data class RegexSetSession(
   val saved: Boolean = false,
   val skippedImportFiles: List<String> = emptyList(),
   val rejectedJsonFile: String? = null,
-) : HoldsItemWork<RegexSetSession> {
+) : HoldsItemWork<RegexSetSession>, HoldsUnsavedCopy {
   val invalidDepthScriptIds: Set<Uuid> get() = invalidDepthFields.mapTo(HashSet()) { it.first }
-
-  val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
   override val canActOnStored: Boolean get() = isIdle
 
   override fun withWork(work: ItemWork) = copy(work = work)
-
-  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
 
   fun canSave(edited: EditedRegexSet): Boolean =
     isIdle && unsaved != null && (edited is EditedRegexSet.New || unsaved.hasChanges)
@@ -61,6 +58,27 @@ private val StoredRegexSets = StoredKeys<EditedRegexSet>(EditedRegexSet::Stored)
   (it as? EditedRegexSet.Stored)?.id
 }
 
+class RegexSetImportNotes internal constructor(
+  private val sessions: KeyedSessions<EditedRegexSet, RegexSetSession>,
+) {
+  fun setSkippedImportFiles(id: Uuid, names: List<String>) {
+    if (names.isEmpty()) return
+    sessions.update(EditedRegexSet.Stored(id)) { it.copy(skippedImportFiles = names) }
+  }
+
+  fun dismissSkippedImportFiles(edited: EditedRegexSet) = sessions.update(edited) {
+    it.copy(skippedImportFiles = emptyList())
+  }
+
+  fun setRejectedJsonFile(edited: EditedRegexSet, fileName: String) = sessions.update(edited) {
+    it.copy(rejectedJsonFile = fileName)
+  }
+
+  fun dismissRejectedJsonFile(edited: EditedRegexSet) = sessions.update(edited) {
+    it.copy(rejectedJsonFile = null)
+  }
+}
+
 class RegexSetSessions {
   private val sessions = KeyedSessions<EditedRegexSet, RegexSetSession>(RegexSetSession::initial) { _, session ->
     session.holdsNothing
@@ -68,7 +86,11 @@ class RegexSetSessions {
 
   val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredRegexSets)
 
+  val importNotes = RegexSetImportNotes(sessions)
+
   fun session(edited: EditedRegexSet): Flow<RegexSetSession> = sessions.session(edited)
+
+  fun current(edited: EditedRegexSet): RegexSetSession = sessions.current(edited)
 
   fun saves(edited: EditedRegexSet): UnsavedSaves<RegexSetSession, RegexSet> =
     UnsavedSaves(sessions.cell(edited), RegexSetSession::unsaved) { session, unsaved ->
@@ -106,23 +128,6 @@ class RegexSetSessions {
         session.copy(invalidDepthFields = updated, invalidReplacement = false)
       }
     }
-  }
-
-  fun setSkippedImportFiles(id: Uuid, names: List<String>) {
-    if (names.isEmpty()) return
-    sessions.update(EditedRegexSet.Stored(id)) { it.copy(skippedImportFiles = names) }
-  }
-
-  fun dismissSkippedImportFiles(edited: EditedRegexSet) = sessions.update(edited) {
-    it.copy(skippedImportFiles = emptyList())
-  }
-
-  fun setRejectedJsonFile(edited: EditedRegexSet, fileName: String) = sessions.update(edited) {
-    it.copy(rejectedJsonFile = fileName)
-  }
-
-  fun dismissRejectedJsonFile(edited: EditedRegexSet) = sessions.update(edited) {
-    it.copy(rejectedJsonFile = null)
   }
 
   fun discard(edited: EditedRegexSet) = when (edited) {

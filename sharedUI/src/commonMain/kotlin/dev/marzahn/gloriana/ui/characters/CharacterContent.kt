@@ -73,6 +73,7 @@ import dev.marzahn.gloriana.ui.resources.page_error
 import dev.marzahn.gloriana.ui.resources.page_error_detail
 import dev.marzahn.gloriana.ui.resources.retry_first
 import dev.marzahn.gloriana.ui.resources.save_changes_first
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -92,6 +93,7 @@ class PageActions(
   val onDelete: () -> Unit = {},
   val onSave: () -> Unit = {},
   val onEdit: (CharacterEdit) -> Unit = {},
+  val onChangeTags: (ListChange<String>) -> Unit = {},
   val onAddGreeting: (GreetingList) -> Int? = { null },
   val onPickAvatar: (PickedFile) -> Unit = {},
   val onToggleFavourite: () -> Unit = {},
@@ -223,6 +225,7 @@ private fun ShownBody(
     name = focus.name,
     depth = focus.depth,
     onEdit = actions.onEdit,
+    onChangeTags = actions.onChangeTags,
     onAddGreeting = actions.onAddGreeting,
     onAvatar = actions.onPickAvatar,
     onRetry = actions.onRetry,

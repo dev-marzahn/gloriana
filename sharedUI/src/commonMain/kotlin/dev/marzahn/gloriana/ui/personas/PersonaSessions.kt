@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
 import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
+import dev.marzahn.gloriana.ui.state.HoldsUnsavedCopy
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
@@ -15,23 +16,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 
 data class PersonaSession(
-  val unsaved: UnsavedCopy<PersonaCopy>? = null,
+  override val unsaved: UnsavedCopy<PersonaCopy>? = null,
   override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val notSaved: SaveFailure? = null,
   val avatarError: AvatarError? = null,
   val avatarPickToken: Long? = null,
   val saved: Boolean = false,
-) : HoldsItemWork<PersonaSession> {
-  val isSaving: Boolean get() = unsaved?.isSaving == true
-
+) : HoldsItemWork<PersonaSession>, HoldsUnsavedCopy {
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
   override val canActOnStored: Boolean get() = isIdle
 
   override fun withWork(work: ItemWork) = copy(work = work)
-
-  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
 
   fun canSave(edited: EditedPersona): Boolean =
     isIdle && unsaved != null && (edited is EditedPersona.New || unsaved.hasChanges)

@@ -25,10 +25,11 @@ import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.contextlog.ContextLogRoute
 import dev.marzahn.gloriana.ui.contextlog.LogOpenedFrom
 import dev.marzahn.gloriana.ui.contextlog.openContextLog
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.navigation.discardConfirmation
 import dev.marzahn.gloriana.ui.presets.openPreset
 import dev.marzahn.gloriana.ui.resources.Res
@@ -62,8 +63,15 @@ fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
     if (state is SummaryUiState.Gone) navigator.closeWithoutAsking(Destination.Chats, route)
   }
 
-  val unsaved = unsavedSnippetPage(state) { viewModel.on(SummaryIntent.DiscardForLeave) }
-  GuardUnsavedChanges(route, unsaved)
+  val leaveCopy = fixedLeaveCopy(
+    message = Res.string.summary_discard_message,
+    quittingName = Res.string.summary_quitting_name,
+    title = Res.string.summary_discard_title,
+  )
+  GuardLeaving(
+    route,
+    PageLeaving(leaveCopy, viewModel::losesEditsOnLeave) { viewModel.on(SummaryIntent.DiscardForLeave) },
+  )
 
   val leaving: (() -> Unit) -> Unit = { move ->
     navigator.leaving(Destination.Chats, dropping = listOf(route), leave = move)
@@ -78,19 +86,6 @@ fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
     onIntent = viewModel::on,
   )
   SummaryContent(state, actions, modifier)
-}
-
-@Composable
-private fun unsavedSnippetPage(state: SummaryUiState, onDiscard: () -> Unit): UnsavedPage? {
-  val edit = (state as? SummaryUiState.Shown)?.page?.edit?.takeIf { it.changed }
-  return edit?.let {
-    UnsavedPage(
-      leavingTitle = stringResource(Res.string.summary_discard_title),
-      leavingMessage = stringResource(Res.string.summary_discard_message),
-      quittingName = stringResource(Res.string.summary_quitting_name),
-      discard = onDiscard,
-    )
-  }
 }
 
 @Composable

@@ -16,6 +16,8 @@ internal class MessageEditing(
 ) {
   private var afterDiscard: (() -> Unit)? = null
 
+  val losesEditsOnLeave: Boolean get() = state.value.editing?.changed == true
+
   fun reset() {
     afterDiscard = null
   }

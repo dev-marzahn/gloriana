@@ -58,13 +58,12 @@ class RegexSetCommands(
 
   fun save(
     edited: EditedRegexSet,
-    invalidDepthScriptIds: Set<Uuid> = emptySet(),
-    onRefused: (RegexSetSaveRefusal) -> Unit = {},
+    onRefused: (RegexSetSaveRefusal) -> Unit,
   ) {
     val saves = sessions.saves(edited)
     saves.startUnless(
       ready = { session, _ -> session.canSave(edited) },
-      refusal = { set -> firstRefusal(set, invalidDepthScriptIds) },
+      refusal = { set -> firstRefusal(set, sessions.current(edited).invalidDepthScriptIds) },
       refused = { session, refusal ->
         when (refusal) {
           RegexSetSaveRefusal.NoSetName -> session.copy(nameMissing = true)

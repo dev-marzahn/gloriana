@@ -152,6 +152,8 @@ abstract class ConnectionSettingsViewModel<
 
   override fun onCleared() = page.close()
 
+  fun losesEditsOnLeave(): Boolean = session.value.kept?.unsaved?.losesEditsOnLeave == true
+
   fun retry() = reads.retry()
 
   fun discard() = update { it.withUnsaved(it.unsaved.discarded()).withoutErrors().withNote(null) }

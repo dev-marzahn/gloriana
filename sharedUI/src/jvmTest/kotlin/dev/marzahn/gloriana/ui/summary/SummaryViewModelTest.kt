@@ -28,19 +28,20 @@ import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
 import dev.marzahn.gloriana.ui.chats.UNREACHABLE
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.asksToLeaveRightAfter
+import dev.marzahn.gloriana.ui.testing.beforeTheNextState
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.inLibraryWithMainOnItsOwnThread
+import dev.marzahn.gloriana.ui.testing.keepShowing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -62,14 +63,8 @@ class SummaryViewModelTest {
   @AfterTest
   fun reset() = Dispatchers.resetMain()
 
-  private fun inLibraryWithMainOnItsOwnThread(test: (LiveLibrary) -> Unit) =
-    Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { mainThread ->
-      Dispatchers.setMain(mainThread)
-      LiveLibrary.use(block = test)
-    }
-
   private suspend fun SummaryViewModel.onBeforeTheNextState(vararg intents: SummaryIntent) =
-    withContext(Dispatchers.Main) { intents.forEach(::on) }
+    beforeTheNextState { intents.forEach(::on) }
 
   private suspend fun SummaryViewModel.shownWhen(holds: (SummaryPage) -> Boolean): SummaryPage =
     withTimeout(HANG_LIMIT) { state.first { it is SummaryUiState.Shown && holds(it.page) } }
@@ -144,53 +139,64 @@ class SummaryViewModelTest {
   @Test
   fun savingOrCancellingRightAfterTypingActsOnTheTextAsLastTyped() = inLibraryWithMainOnItsOwnThread { library ->
     LocalSummaryHost().use { host ->
-      runBlocking {
-        val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.viewModel<SummaryViewModel>()
-        vm.show(chatId)
-        val snippet = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single()
+      val (_, chatId) = seedSingleSnippetChat(library, host)
+      val vm = library.viewModel<SummaryViewModel>()
+      vm.show(chatId)
+      val snippet = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single()
 
-        vm.onBeforeTheNextState(SummaryIntent.StartEdit(snippet.id))
-        assertEquals(snippet.text, vm.shownWhen { it.edit?.snippetId == snippet.id }.edit?.typed)
+      vm.onBeforeTheNextState(SummaryIntent.StartEdit(snippet.id))
+      assertEquals(snippet.text, vm.shownWhen { it.edit?.snippetId == snippet.id }.edit?.typed)
 
-        vm.onBeforeTheNextState(SummaryIntent.TypeEdit("   "), SummaryIntent.SaveEdit)
-        assertEquals("   ", vm.shownWhen { it.edit?.emptyError == true }.edit?.typed)
+      vm.onBeforeTheNextState(SummaryIntent.TypeEdit("   "), SummaryIntent.SaveEdit)
+      assertEquals("   ", vm.shownWhen { it.edit?.emptyError == true }.edit?.typed)
 
-        vm.onBeforeTheNextState(SummaryIntent.TypeEdit(snippet.text))
-        vm.shownWhen { it.edit?.changed == false }
-        vm.onBeforeTheNextState(SummaryIntent.TypeEdit("Unsaved draft"), SummaryIntent.CancelEdit)
-        val asked = vm.shownWhen { it.confirm is SummaryConfirm.DiscardEdit }
-        assertEquals("Unsaved draft", asked.edit?.typed)
-      }
+      vm.onBeforeTheNextState(SummaryIntent.TypeEdit(snippet.text))
+      vm.shownWhen { it.edit?.changed == false }
+      vm.onBeforeTheNextState(SummaryIntent.TypeEdit("Unsaved draft"), SummaryIntent.CancelEdit)
+      val asked = vm.shownWhen { it.confirm is SummaryConfirm.DiscardEdit }
+      assertEquals("Unsaved draft", asked.edit?.typed)
+    }
+  }
+
+  @Test
+  fun leavingRightAfterTheFirstKeystrokeOfASnippetEditAsks() = inLibraryWithMainOnItsOwnThread { library ->
+    LocalSummaryHost().use { host ->
+      val (_, chatId) = seedSingleSnippetChat(library, host)
+      val vm = library.viewModel<SummaryViewModel>()
+      keepShowing(vm.state)
+      vm.show(chatId)
+      val snippet = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single()
+      vm.onBeforeTheNextState(SummaryIntent.StartEdit(snippet.id))
+      vm.shownWhen { it.edit?.snippetId == snippet.id }
+
+      asksToLeaveRightAfter(vm::losesEditsOnLeave) { vm.on(SummaryIntent.TypeEdit(snippet.text + "s")) }
     }
   }
 
   @Test
   fun savingASnippetEditMarksItsParentStale() = inLibraryWithMainOnItsOwnThread { library ->
     LocalSummaryHost().use { host ->
-      runBlocking {
-        val (_, chatId) = seedTwoLayerChat(library, host)
-        val vm = library.viewModel<SummaryViewModel>()
-        vm.show(chatId)
-        val initial = vm.shownWhen { it.layers.any { layer -> layer.layer == 1 } }
-        val parent = initial.layers.first { it.layer == 1 }.snippets.first()
-        val l0 = parent.sources.first()
-        assertNull(parent.staleCause)
+      val (_, chatId) = seedTwoLayerChat(library, host)
+      val vm = library.viewModel<SummaryViewModel>()
+      vm.show(chatId)
+      val initial = vm.shownWhen { it.layers.any { layer -> layer.layer == 1 } }
+      val parent = initial.layers.first { it.layer == 1 }.snippets.first()
+      val l0 = parent.sources.first()
+      assertNull(parent.staleCause)
 
-        vm.onBeforeTheNextState(SummaryIntent.StartEdit(l0.id))
-        vm.shownWhen { it.edit?.snippetId == l0.id }
-        vm.onBeforeTheNextState(SummaryIntent.TypeEdit("Edited source text"), SummaryIntent.SaveEdit)
-        val afterSave = vm.shownWhen {
-          it.edit == null && it.layers.first { l -> l.layer == 1 }.snippets.first().staleCause != null
-        }
-
-        val updatedParent = afterSave.layers.first { it.layer == 1 }.snippets.first()
-        assertEquals(parent.id, updatedParent.id)
-        assertEquals(StaleCause.Changed, updatedParent.staleCause)
-        val source = updatedParent.sources.single { it.id == l0.id }
-        assertEquals("Edited source text", source.text)
-        assertTrue(source.edited)
+      vm.onBeforeTheNextState(SummaryIntent.StartEdit(l0.id))
+      vm.shownWhen { it.edit?.snippetId == l0.id }
+      vm.onBeforeTheNextState(SummaryIntent.TypeEdit("Edited source text"), SummaryIntent.SaveEdit)
+      val afterSave = vm.shownWhen {
+        it.edit == null && it.layers.first { l -> l.layer == 1 }.snippets.first().staleCause != null
       }
+
+      val updatedParent = afterSave.layers.first { it.layer == 1 }.snippets.first()
+      assertEquals(parent.id, updatedParent.id)
+      assertEquals(StaleCause.Changed, updatedParent.staleCause)
+      val source = updatedParent.sources.single { it.id == l0.id }
+      assertEquals("Edited source text", source.text)
+      assertTrue(source.edited)
     }
   }
 

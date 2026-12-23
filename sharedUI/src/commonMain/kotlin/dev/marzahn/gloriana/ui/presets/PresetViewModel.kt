@@ -36,11 +36,13 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.new_preset
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.changedBy
 import dev.marzahn.gloriana.ui.state.defaultIdsOf
 import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -129,6 +131,8 @@ sealed interface PresetIntent {
     override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetWrapper && earlier.prompt == prompt
   }
 
+  class ChangeTags(val change: ListChange<String>) : OnPage
+
   data class AddGroup(val name: String, val above: Uuid?) : OnPage
 
   data object Save : OnPage
@@ -178,9 +182,7 @@ sealed interface PresetPageState {
 
     val content: PresetContent get() = preset.content
 
-    val hasChanges: Boolean get() = unsaved.hasChanges
-
-    val losesEditsOnLeave: Boolean get() = unsaved.losesEditsOnLeave
+    val hasChanges: Boolean get() = session.hasChanges
 
     val canSave: Boolean get() = session.canSave(route.edited)
 
@@ -251,10 +253,7 @@ class PresetViewModel(
     route.value = part.page
   }
 
-  fun contentNow(): PresetContent? {
-    val page = state.value as? PresetPageState.Shown ?: return null
-    return sessions.current(page.route.edited).unsaved?.draft?.content ?: page.content
-  }
+  fun contentNow(): PresetContent? = (state.value as? PresetPageState.Shown)?.let(::presetNow)?.content
 
   fun entryNow(entryId: Uuid): PresetEntry? = contentNow()?.entry(entryId)
 
@@ -274,6 +273,9 @@ class PresetViewModel(
     }
   }
 
+  private fun presetNow(page: PresetPageState.Shown): Preset =
+    sessions.current(page.route.edited).unsaved?.draft ?: page.preset
+
   private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
     reads.follow(id) {
       val defaults = defaultIdsOf(repository.presets(), lookup.default(), PresetSummary::id, PresetSummary::name)
@@ -288,6 +290,8 @@ class PresetViewModel(
     }
     when (intent) {
       is PresetIntent.Edit -> sessions.edit(edited, latest, intent)
+      is PresetIntent.ChangeTags -> presetNow(page).tags.changedBy(intent.change)
+        ?.let { sessions.edit(edited, latest, PresetIntent.SetTags(it)) }
       is PresetIntent.AddGroup ->
         sessions.edit(edited, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
       PresetIntent.Save -> commands.save(edited)
@@ -306,7 +310,8 @@ class PresetViewModel(
       PresetIntent.DismissImportNotes ->
         sessions.importNotes(stored.id, sessions.current(EditedPreset.Stored(stored.id)).importNotes?.withoutInfo())
       PresetIntent.DismissExportNote -> exports.runs.dismiss(stored.id)
-      is PresetIntent.Export -> if (!page.hasChanges) exports.start(stored.id, intent.target)
+      is PresetIntent.Export ->
+        if (!sessions.current(page.route.edited).hasChanges) exports.start(stored.id, intent.target)
     }
   }
 

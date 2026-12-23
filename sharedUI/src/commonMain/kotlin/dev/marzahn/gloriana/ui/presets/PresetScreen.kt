@@ -131,7 +131,7 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
     shownRoute = shown?.route?.let(part::onPage),
     leaving = PageLeaving(
       copy = leavingCopy.takeIf { part is PresetPageRoute },
-      losesEdits = { (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true },
+      losesEdits = { sessions.current(part.edited).losesEditsOnLeave },
       discard = { sessions.discard(part.edited) },
     ),
     onClose = { sessions.closed(part.edited) },
@@ -310,7 +310,7 @@ private fun ShownPage(
             label = stringResource(Res.string.field_tags),
             tags = page.preset.tags,
             knownTags = knownTags,
-            onChange = { actions.onIntent(PresetIntent.SetTags(it)) },
+            onChange = { actions.onIntent(PresetIntent.ChangeTags(it)) },
             enabled = !page.unsaved.isSaving,
           )
         },

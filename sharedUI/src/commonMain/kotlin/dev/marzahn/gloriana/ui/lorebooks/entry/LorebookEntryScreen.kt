@@ -71,7 +71,8 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
       filterCharacters = filterCharacters,
       knownTags = knownTags,
     ),
-    modifier,
+    entryNow = { viewModel.entryNow(route.entryId) },
+    modifier = modifier,
   )
 }
 
@@ -104,10 +105,16 @@ private fun LorebookEntrySkeleton(onLeave: () -> Unit, modifier: Modifier = Modi
 }
 
 @Composable
-internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, modifier: Modifier = Modifier) {
+internal fun LorebookEntryContent(
+  page: EntryPage,
+  actions: EntryPageActions,
+  entryNow: () -> LorebookEntry?,
+  modifier: Modifier = Modifier,
+) {
   val entry = page.entry
   val numbers = rememberEntryNumbers(entry.id, entry.fields, page.unsavedEdits)
-  val leave = { if (numbers.check(entry.fields)) actions.onLeave() }
+  val checkNumbers = { entryNow()?.let { numbers.check(it.fields) } ?: true }
+  val leave = { if (checkNumbers()) actions.onLeave() }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = numbers.anyBad(entry.fields),
@@ -126,7 +133,7 @@ internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, mo
       )
     },
     pinnedActions = PinnedActions(page.lorebookPage.session.notSaved) {
-      LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = { numbers.check(entry.fields) })
+      LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = checkNumbers)
     },
   ) { EntryPageBody(page, numbers, actions) }
 }
@@ -134,7 +141,9 @@ internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, mo
 @Composable
 private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: EntryPageActions) {
   val entry = page.entry
-  val input = EntryInput(entry.id, entry.fields, numbers) { actions.onIntent(LorebookIntent.Edit(it)) }
+  val input = EntryInput(entry.id, entry.fields, numbers) { change ->
+    actions.onIntent(LorebookIntent.ChangeEntry(entry.id, change))
+  }
   var unfolded by rememberSaveable(entry.id) { mutableStateOf(false) }
   LaunchedEffect(numbers.unfoldAsked) {
     if (numbers.unfoldAsked) {

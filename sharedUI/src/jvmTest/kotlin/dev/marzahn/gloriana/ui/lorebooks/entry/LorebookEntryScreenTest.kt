@@ -30,9 +30,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -49,7 +46,11 @@ import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.characters.fields.MACRO_ROW_TAG
+import dev.marzahn.gloriana.ui.lorebooks.EditedLorebook
+import dev.marzahn.gloriana.ui.lorebooks.LorebookCopy
+import dev.marzahn.gloriana.ui.lorebooks.LorebookEdit
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookSessions
 import dev.marzahn.gloriana.ui.lorebooks.entryRoute
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -61,11 +62,15 @@ import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.lorebook_add_entry
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_not_number
 import dev.marzahn.gloriana.ui.resources.picker_back
+import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.heldClick
+import dev.marzahn.gloriana.ui.testing.heldTyping
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
@@ -159,15 +164,9 @@ class LorebookEntryScreenTest {
   }
 
   private fun ComposeUiTest.showEntry(library: LiveLibrary, lorebook: Lorebook) {
-    val pageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     setContent {
       library.Show {
-        CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides pageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides rememberShellNavigator(Destination.Library)) {
           Box(Modifier.size(400.dp, 700.dp)) {
             GlorianaTheme(WidthClass.of(400.dp)) {
               WithoutSystemBars {
@@ -385,6 +384,65 @@ class LorebookEntryScreenTest {
 
       waitFor(hasSetTextAction() and hasText("4"))
       waitForNone(hasSetTextAction() and hasText("4a"))
+    }
+  }
+
+  private fun assertChecksTheEntryAsLastEntered(pressed: SemanticsMatcher) = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      val entry = lorebook.entries.single()
+      val sessions = library.koin.get<LorebookSessions>()
+      showEntry(library, lorebook)
+      replace("4", "4a")
+      pick("In the chat, at a depth", "Outlet")
+      waitForNone(hasText("4a"))
+      val press = heldClick(pressed and hasClickAction())
+
+      runOnIdle {
+        sessions.edit(
+          EditedLorebook.Stored(lorebook.id),
+          LorebookCopy(lorebook),
+          LorebookEdit.SetEntry(entry.id, entry.fields.copy(comment = "Wharf")),
+        )
+        press()
+      }
+
+      waitFor(hasText(text(Res.string.lorebook_entry_not_number)))
+      assertEquals(seeded, library.storedEntry(lorebook))
+    }
+  }
+
+  @Test
+  fun saveChecksTheDepthOfAnEntryJustPutBackInTheChat() =
+    assertChecksTheEntryAsLastEntered(hasText(text(Res.string.save)))
+
+  @Test
+  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered(hasText("Harbour"))
+
+  @Test
+  fun changesMadeInOneTurnAllHold() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      val sessions = library.koin.get<LorebookSessions>()
+      showEntry(library, lorebook)
+      tapNth(hasText("More settings") and hasClickAction())
+      val sources = listOf("Persona description", "Scenario").map { heldClick(toggle(it)) }
+      val triggers = listOf("Replies", "Swipes").map { heldClick(toggle(it)) }
+      val keys = heldTyping(hasSetTextAction() and hasText("Add a key"))
+      val groups = heldTyping(hasSetTextAction() and hasText("Add a group"))
+
+      runOnIdle {
+        (sources + triggers).forEach { it() }
+        listOf("pier,", "rope,").forEach(keys)
+        listOf("weather,", "tide,").forEach(groups)
+      }
+
+      val unsaved = checkNotNull(sessions.current(EditedLorebook.Stored(lorebook.id)).unsaved)
+      val fields = unsaved.draft.lorebook.entries.single().fields
+      assertEquals(setOf(ScanSource.PersonaDescription, ScanSource.Scenario), fields.alsoScans)
+      assertEquals(setOf("normal", "swipe"), fields.triggers.toSet())
+      assertEquals(listOf("anchor", "pier", "rope"), fields.keys)
+      assertEquals("weather,tide", fields.group)
     }
   }
 

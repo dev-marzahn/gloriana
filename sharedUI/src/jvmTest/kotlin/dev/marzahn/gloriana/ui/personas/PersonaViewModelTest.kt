@@ -82,7 +82,7 @@ class PersonaViewModelTest {
         val firstHash = assertNotNull(picked.fields.avatar)
         assertEquals(assets.pathOf(firstHash), picked.avatarPath)
         assertTrue(picked.canSave)
-        assertTrue(picked.losesEditsOnLeave)
+        assertTrue(picked.session.losesEditsOnLeave)
 
         page.on(PersonaIntent.PickAvatar(secondFile))
         val replaced = withTimeout(WAIT_MILLIS) {
@@ -134,24 +134,19 @@ class PersonaViewModelTest {
         val image = files.png("first.png", Color.GREEN)
         val route = PersonaRoute.New(Opening.fresh(UuidV7IdFactory))
         val page = library.viewModel<PersonaViewModel>()
+        val sessions = library.koin.get<PersonaSessions>()
         val collector = launch(Dispatchers.Main) { page.state.collect {} }
         page.show(route)
-        val initial = withTimeout(WAIT_MILLIS) {
-          page.state.first { it is PersonaPageState.Shown }
-        } as PersonaPageState.Shown
-        assertFalse(initial.losesEditsOnLeave)
+        withTimeout(WAIT_MILLIS) { page.state.first { it is PersonaPageState.Shown } }
+        assertFalse(sessions.current(route.edited).losesEditsOnLeave)
 
         page.on(PersonaIntent.PickAvatar(image))
-        val picked = withTimeout(WAIT_MILLIS) {
-          page.state.first { it is PersonaPageState.Shown && it.fields.avatar != null }
-        } as PersonaPageState.Shown
-        assertTrue(picked.losesEditsOnLeave)
+        withTimeout(WAIT_MILLIS) { page.state.first { it is PersonaPageState.Shown && it.fields.avatar != null } }
+        assertTrue(sessions.current(route.edited).losesEditsOnLeave)
 
         page.on(PersonaIntent.SetAvatar(null))
-        val removed = withTimeout(WAIT_MILLIS) {
-          page.state.first { it is PersonaPageState.Shown && it.fields.avatar == null }
-        } as PersonaPageState.Shown
-        assertFalse(removed.losesEditsOnLeave)
+        withTimeout(WAIT_MILLIS) { page.state.first { it is PersonaPageState.Shown && it.fields.avatar == null } }
+        assertFalse(sessions.current(route.edited).losesEditsOnLeave)
         collector.cancel()
       }
     }

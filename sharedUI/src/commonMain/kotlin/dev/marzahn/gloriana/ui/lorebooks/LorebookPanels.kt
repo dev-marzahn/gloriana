@@ -95,7 +95,7 @@ private fun LorebookPanel(page: LorebookPageState.Shown, editing: LorebookEditin
       label = stringResource(Res.string.field_tags),
       tags = page.tags,
       knownTags = editing.knownTags,
-      onChange = { onIntent(LorebookIntent.Edit(LorebookEdit.SetTags(it))) },
+      onChange = { onIntent(LorebookIntent.ChangeTags(it)) },
       enabled = enabled,
     )
   }

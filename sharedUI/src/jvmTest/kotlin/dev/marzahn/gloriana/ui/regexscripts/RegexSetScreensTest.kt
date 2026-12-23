@@ -10,7 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,7 +49,9 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_regex_set
+import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
+import dev.marzahn.gloriana.ui.testing.heldTyping
 import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -55,6 +60,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private val PHONE = 400.dp
+private const val NAME_ERROR = "Give the replacement a name."
+private const val FIND_ERROR = "Give it something to find."
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -199,38 +206,68 @@ class RegexSetScreensTest {
     assertEquals(RegexTiming.ReceiveAndEdit, chosen)
   }
 
-  @Test
-  fun replacementPageValidatesFieldsBeforeSave() = runComposeUiTest {
-    val scriptId = UuidV7IdFactory.newId()
+  private fun ComposeUiTest.showReplacement(
+    shown: RegexScript,
+    scriptNow: RegexScript = shown,
+    onIntent: (RegexSetIntent) -> Unit,
+  ) {
     val opening = Opening.fresh(UuidV7IdFactory)
-    val set = RegexSet(
-      id = opening.id,
-      name = "Formatting",
-      scripts = listOf(blankRegexScript(scriptId)),
-    )
-    val session = RegexSetSession(unsaved = dev.marzahn.gloriana.ui.state.UnsavedCopy.of(set))
-    val page = ReplacementPage(
-      setPage = RegexSetPageState.Shown(NewRegexSetRoute(opening), null, 0, session),
-      script = set.scripts.single(),
-    )
-    var saved = false
-
+    val set = RegexSet(id = opening.id, name = "Formatting", scripts = listOf(shown))
+    val session = RegexSetSession(unsaved = UnsavedCopy.of(set))
+    val setPage = RegexSetPageState.Shown(NewRegexSetRoute(opening), null, 0, session)
     setContent {
       TestShell(PHONE) {
         RegexReplacementContent(
-          page = page,
+          page = ReplacementPage(setPage, shown),
           onLeave = {},
-          onIntent = { if (it == RegexSetIntent.Save) saved = true },
+          onIntent = onIntent,
+          scriptNow = { scriptNow },
           validateFind = { FindRegexValidation.Valid },
           onExport = {},
         )
       }
     }
+  }
+
+  @Test
+  fun replacementPageValidatesFieldsBeforeSave() = runComposeUiTest {
+    val sent = mutableListOf<RegexSetIntent>()
+    showReplacement(blankRegexScript(UuidV7IdFactory.newId())) { sent += it }
 
     onNodeWithText("Save").performClick()
-    onNodeWithText("Give the replacement a name.").performScrollTo().assertIsDisplayed()
-    onNodeWithText("Give it something to find.").performScrollTo().assertIsDisplayed()
-    assertEquals(false, saved)
+    onNodeWithText(NAME_ERROR).performScrollTo().assertIsDisplayed()
+    onNodeWithText(FIND_ERROR).performScrollTo().assertIsDisplayed()
+    assertEquals(emptyList(), sent)
+  }
+
+  @Test
+  fun saveChecksTheReplacementAsLastEnteredAndNotAsShown() = runComposeUiTest {
+    val shown = blankRegexScript(UuidV7IdFactory.newId()).copy(scriptName = "Stars", findRegex = "/a/g")
+    val sent = mutableListOf<RegexSetIntent>()
+    showReplacement(shown, scriptNow = shown.copy(scriptName = "")) { sent += it }
+
+    onNodeWithText("Save").performClick()
+
+    onNodeWithText(NAME_ERROR).performScrollTo().assertIsDisplayed()
+    assertEquals(emptyList(), sent)
+  }
+
+  @Test
+  fun typingInTwoFieldsInOneTurnClearsBothTheirErrors() = runComposeUiTest {
+    showReplacement(blankRegexScript(UuidV7IdFactory.newId())) {}
+    onNodeWithText("Save").performClick()
+    waitForIdle()
+    val typeName = heldTyping(SemanticsMatcher.expectValue(SemanticsProperties.Error, NAME_ERROR))
+    val typeFind = heldTyping(SemanticsMatcher.expectValue(SemanticsProperties.Error, FIND_ERROR))
+
+    runOnIdle {
+      typeName("Stars")
+      typeFind("/a/g")
+    }
+
+    waitForIdle()
+    onAllNodesWithText(NAME_ERROR).assertCountEquals(0)
+    onAllNodesWithText(FIND_ERROR).assertCountEquals(0)
   }
 
   @Test

@@ -47,6 +47,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_remove_chip
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -62,16 +63,17 @@ private val SuggestionHeight = 40.dp
 
 internal class ChipsTyped(val chips: List<String>, val typing: String)
 
-internal fun chipsTyped(chips: List<String>, text: String): ChipsTyped {
+internal fun chipsTyped(text: String): ChipsTyped {
   val cut = text.lastIndexOf(CHIP_SEPARATOR)
-  if (cut < 0) return ChipsTyped(chips, text)
-  return ChipsTyped(chips.withChips(text.substring(0, cut)), text.substring(cut + 1))
+  if (cut < 0) return ChipsTyped(emptyList(), text)
+  return ChipsTyped(chipsIn(text.substring(0, cut)), text.substring(cut + 1))
 }
 
-internal fun List<String>.withChips(text: String): List<String> =
-  text.split(CHIP_SEPARATOR).map(String::trim).filter(String::isNotEmpty).fold(this) { chips, chip ->
-    if (chip in chips) chips else chips + chip
-  }
+internal fun chipsIn(text: String): List<String> =
+  text.split(CHIP_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
+
+internal fun List<String>.withChips(added: List<String>): List<String> =
+  added.fold(this) { chips, chip -> if (chip in chips) chips else chips + chip }
 
 internal fun suggestionsFor(typing: String, choices: List<String>, chips: List<String>): List<String> {
   val wanted = typing.trim()
@@ -90,7 +92,7 @@ internal class ChipFieldText(
 internal fun ChipField(
   text: ChipFieldText,
   chips: List<String>,
-  onChange: (List<String>) -> Unit,
+  onChange: (ListChange<String>) -> Unit,
   modifier: Modifier = Modifier,
   choices: List<String> = emptyList(),
 ) {
@@ -106,13 +108,13 @@ internal fun ChipField(
     ) {
       chips.forEachIndexed { index, chip ->
         Chip(chip, selected = typing.lastSelected && index == chips.lastIndex) {
-          onChange(typing.remove(chips, chip))
+          typing.remove(chip, onChange)
         }
       }
       ChipTypingField(text.placeholder, typing, chips, onChange)
     }
     suggestionsFor(typing.text, choices, chips).forEach { choice ->
-      Suggestion(choice) { onChange(typing.pick(chips, choice)) }
+      Suggestion(choice) { typing.pick(choice, onChange) }
     }
     FieldNote(text.hint?.let(::AnnotatedString), null)
   }
@@ -124,34 +126,29 @@ internal class ChipTyping {
   var lastSelected by mutableStateOf(false)
     private set
 
-  fun commit(chips: List<String>): List<String> {
+  fun commit(onChange: (ListChange<String>) -> Unit) = take(ChipsTyped(chipsIn(text), typing = ""), onChange)
+
+  fun type(value: String, onChange: (ListChange<String>) -> Unit) = take(chipsTyped(value), onChange)
+
+  fun pick(choice: String, onChange: (ListChange<String>) -> Unit) =
+    take(ChipsTyped(listOf(choice), typing = ""), onChange)
+
+  fun remove(chip: String, onChange: (ListChange<String>) -> Unit) {
     lastSelected = false
-    return chips.withChips(text).also { text = "" }
+    onChange { it - chip }
   }
 
-  fun type(chips: List<String>, value: String): List<String> {
-    lastSelected = false
-    val typed = chipsTyped(chips, value)
-    text = typed.typing
-    return typed.chips
-  }
-
-  fun remove(chips: List<String>, chip: String): List<String> {
-    lastSelected = false
-    return chips - chip
-  }
-
-  fun pick(chips: List<String>, choice: String): List<String> {
-    lastSelected = false
-    text = ""
-    return chips + choice
-  }
-
-  fun backspaceOnEmpty(chips: List<String>): List<String>? {
-    if (text.isNotEmpty() || chips.isEmpty()) return null
-    val next = if (lastSelected) chips.dropLast(1) else chips
+  fun backspaceOnEmpty(chips: List<String>, onChange: (ListChange<String>) -> Unit): Boolean {
+    if (text.isNotEmpty() || chips.isEmpty()) return false
+    if (lastSelected) onChange { it.dropLast(1) }
     lastSelected = !lastSelected
-    return next
+    return true
+  }
+
+  private fun take(typed: ChipsTyped, onChange: (ListChange<String>) -> Unit) {
+    lastSelected = false
+    text = typed.typing
+    if (typed.chips.isNotEmpty()) onChange { it.withChips(typed.chips) }
   }
 }
 
@@ -160,23 +157,20 @@ private fun FlowRowScope.ChipTypingField(
   placeholder: String,
   typing: ChipTyping,
   chips: List<String>,
-  onChange: (List<String>) -> Unit,
+  onChange: (ListChange<String>) -> Unit,
 ) {
-  fun changeTo(next: List<String>) {
-    if (next != chips) onChange(next)
-  }
   GlorianaTextField(
     typing.text,
-    { changeTo(typing.type(chips, it)) },
+    { typing.type(it, onChange) },
     Modifier
       .weight(1f)
       .widthIn(min = TypingLeast)
-      .onFocusChanged { if (!it.isFocused) changeTo(typing.commit(chips)) }
+      .onFocusChanged { if (!it.isFocused) typing.commit(onChange) }
       .onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         when (event.key) {
-          Key.Enter, Key.NumPadEnter -> true.also { changeTo(typing.commit(chips)) }
-          Key.Backspace -> typing.backspaceOnEmpty(chips)?.let(::changeTo) != null
+          Key.Enter, Key.NumPadEnter -> true.also { typing.commit(onChange) }
+          Key.Backspace -> typing.backspaceOnEmpty(chips, onChange)
           else -> false
         }
       },
@@ -186,7 +180,7 @@ private fun FlowRowScope.ChipTypingField(
       autoCorrectEnabled = false,
       imeAction = ImeAction.Done,
     ),
-    keyboardActions = KeyboardActions(onDone = { changeTo(typing.commit(chips)) }),
+    keyboardActions = KeyboardActions(onDone = { typing.commit(onChange) }),
   )
 }
 

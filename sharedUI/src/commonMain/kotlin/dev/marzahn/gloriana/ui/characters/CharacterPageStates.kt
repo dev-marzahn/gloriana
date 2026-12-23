@@ -62,17 +62,18 @@ internal class CharacterPageStates(
   ): CharacterPageState = when (all) {
     StoredValue.Loading -> CharacterPageState.Loading
     StoredValue.CouldNotLoad -> CharacterPageState.LorebooksNotLoaded
-    is StoredValue.Found ->
-      shownPage(edited, stored = null, session, session.unsaved?.draft ?: CharacterCopy.New, all.value)
+    is StoredValue.Found -> shownPage(edited, stored = null, session, all.value)
   }
 
   private fun shownPage(
     edited: EditedCharacter,
     stored: StoredPage?,
     session: CharacterSession,
-    copy: CharacterCopy,
     lorebooks: List<LorebookItem>,
-  ) = CharacterPageState.Shown(edited, stored, session, copy, copy.avatar?.let(assets::pathOf), lorebooks)
+  ): CharacterPageState.Shown {
+    val copy = session.currentCopy(stored?.storedCopy)
+    return CharacterPageState.Shown(edited, stored, session, copy, copy.avatar?.let(assets::pathOf), lorebooks)
+  }
 
   private class StoredParts(val export: ExportState?, val delete: DeleteState)
 
@@ -84,7 +85,7 @@ internal class CharacterPageStates(
   ): CharacterPageState {
     fun shown(readable: ReadableCharacter): CharacterPageState {
       val stored = StoredPage(readable.character, readable.links, parts.export, parts.delete)
-      return shownPage(edited, stored, session, session.unsaved?.draft ?: stored.storedCopy, readable.lorebooks)
+      return shownPage(edited, stored, session, readable.lorebooks)
     }
     return when (read.row) {
       StoredValue.Loading -> CharacterPageState.Loading

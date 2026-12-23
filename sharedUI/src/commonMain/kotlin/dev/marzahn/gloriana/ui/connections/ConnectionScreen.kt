@@ -127,7 +127,7 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
     route,
     PageLeaving(
       copy = shown?.let { connectionLeaveCopy(it) },
-      losesEdits = { shown?.unsaved?.losesEditsOnLeave == true },
+      losesEdits = viewModel::losesEditsOnLeave,
       discard = { viewModel.on(PageIntent.Discard) },
     ),
   )
