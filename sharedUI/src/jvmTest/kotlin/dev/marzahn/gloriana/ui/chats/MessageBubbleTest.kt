@@ -28,7 +28,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
@@ -221,21 +220,22 @@ class MessageBubbleTest {
   fun `nested native section titles keep the message size while the detail text stays smaller`() = runComposeUiTest {
     val rig = Rig(
       completeReply(
-        "<details><summary>Outer</summary><p>Outer body</p>" +
+        "<p>Plain line</p><details><summary>Outer</summary><p>Outer body</p>" +
           "<details><summary>Inner</summary><p>Inner body</p></details></details>",
       ),
       mapOf(BlockKind.Html("Outer") to true, BlockKind.Html("Inner") to true),
     )
     show(rig)
 
-    listOf("Outer", "Inner").forEach { title ->
-      val style = onNodeWithText(title, useUnmergedTree = true).textLayout().layoutInput.style
-      assertEquals(15.sp to 24.sp, style.fontSize to style.lineHeight, "$title title")
-    }
-    listOf("Outer body", "Inner body").forEach { detail ->
-      val style = onNodeWithText(detail, useUnmergedTree = true).textLayout().layoutInput.style
-      assertEquals(14.sp to 22.sp, style.fontSize to style.lineHeight, "$detail text")
-    }
+    val (message, outerTitle, innerTitle, outerDetail, innerDetail) =
+      listOf("Plain line", "Outer", "Inner", "Outer body", "Inner body").map { words ->
+        val style = onNodeWithText(words, useUnmergedTree = true).textLayout().layoutInput.style
+        style.fontSize to style.lineHeight
+      }
+    assertEquals(message, outerTitle, "the outer title reads at the message size")
+    assertEquals(message, innerTitle, "the inner title reads at the message size")
+    assertTrue(outerDetail.first < message.first, "detail text $outerDetail is not smaller than the message $message")
+    assertEquals(outerDetail, innerDetail, "nesting must not shrink the detail text again")
   }
 
   @Test

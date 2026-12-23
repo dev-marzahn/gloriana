@@ -132,13 +132,15 @@ class NavigationMotionSpecTest {
   @Test
   fun containerCornerShapeInterpolatesRadiusByHeight() {
     val density = Density(1f)
-    val shape = ContainerCornerShape(rowHeight = 72.dp, pageHeightPx = 872f, rowRadius = 10.dp)
+    val rowRadius = 10.dp
+    val shape = ContainerCornerShape(rowHeight = 72.dp, pageHeightPx = 872f, rowRadius = rowRadius)
 
     val atRow = assertIs<Outline.Rounded>(shape.createOutline(Size(400f, 72f), LayoutDirection.Ltr, density))
-    assertEquals(10f, atRow.roundRect.topLeftCornerRadius.x, 0.01f)
+    assertEquals(rowRadius.value, atRow.roundRect.topLeftCornerRadius.x, 0.01f)
 
-    val atMid = assertIs<Outline.Rounded>(shape.createOutline(Size(400f, 472f), LayoutDirection.Ltr, density))
-    assertEquals(5f, atMid.roundRect.topLeftCornerRadius.x, 0.01f)
+    val halfway = (72f + 872f) / 2
+    val atMid = assertIs<Outline.Rounded>(shape.createOutline(Size(400f, halfway), LayoutDirection.Ltr, density))
+    assertEquals(rowRadius.value / 2, atMid.roundRect.topLeftCornerRadius.x, 0.01f)
 
     assertIs<Outline.Rectangle>(shape.createOutline(Size(400f, 872f), LayoutDirection.Ltr, density))
 

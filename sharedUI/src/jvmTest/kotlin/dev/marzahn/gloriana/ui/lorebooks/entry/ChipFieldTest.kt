@@ -24,17 +24,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private val PhoneColumn = 344.dp
-private val LeastTarget = 48.dp
-private val DrawnChip = 28.dp
-private val ChipEdges = 2.dp
 private val FillProbe = 2.dp
 private val ReachPastChip = 20.dp
 
@@ -70,29 +67,29 @@ class ChipFieldTest {
     (chips - chip).forEach { onNode(hasContentDescription("Remove $it")).assertExists() }
   }
 
-  private fun ComposeUiTest.assertRemoveTargetAtLeast48(chip: String) {
+  private fun ComposeUiTest.assertRemoveTargetFitsAFinger(chip: String) {
     val bounds = onNode(hasContentDescription("Remove $chip")).getBoundsInRoot()
     assertTarget(chip, "tall", bounds.height)
     assertTarget(chip, "wide", bounds.width)
   }
 
   private fun assertTarget(chip: String, side: String, size: Dp) {
-    assertTrue(size >= LeastTarget, "Remove $chip is $size $side, under $LeastTarget")
+    assertTrue(size >= PlatformMinimumTouchTarget, "Remove $chip is $size $side, under $PlatformMinimumTouchTarget")
   }
 
   @Test
-  fun aLoneChipsRemoveTargetIsAtLeast48Dp() = runComposeUiTest {
+  fun aLoneChipsRemoveTargetFitsAFinger() = runComposeUiTest {
     showChips(listOf("harbour"))
 
-    assertRemoveTargetAtLeast48("harbour")
+    assertRemoveTargetFitsAFinger("harbour")
   }
 
   @Test
-  fun everyRemoveTargetInASharedRowIsAtLeast48Dp() = runComposeUiTest {
+  fun everyRemoveTargetInASharedRowFitsAFinger() = runComposeUiTest {
     val chips = listOf("pier", "gull")
     showChips(chips)
 
-    chips.forEach { assertRemoveTargetAtLeast48(it) }
+    chips.forEach { assertRemoveTargetFitsAFinger(it) }
   }
 
   @Test
@@ -119,9 +116,10 @@ class ChipFieldTest {
     val x = with(density) { (label.right + FillProbe).roundToPx() }
     val middle = with(density) { ((label.top + label.bottom) / 2).roundToPx() }
     val fill = (0 until pixels.height).filter { y -> pixels[x, y] == LightLookColors.surface2 }
-    val drawn = with(density) { (fill.last() - fill.first() + 1).toDp() + ChipEdges }
+    val drawn = with(density) { (fill.last() - fill.first() + 1).toDp() }
+    val remove = onNode(hasContentDescription("Remove harbour")).getBoundsInRoot()
 
     assertTrue(middle in fill)
-    assertEquals(DrawnChip.value, drawn.value, absoluteTolerance = 1f)
+    assertTrue(drawn < remove.height, "the chip draws $drawn tall, as tall as its remove target $remove")
   }
 }

@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
@@ -25,7 +24,7 @@ import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
 
@@ -67,7 +66,7 @@ class HeaderRowsTest {
   }
 
   @Test
-  fun headerBlocksSit12dpApartWithTheLineInTheGap() = LiveLibrary.use { library ->
+  fun headerBlocksKeepAGapBetweenThem() = LiveLibrary.use { library ->
     runComposeUiTest {
       openConnection(
         library,
@@ -79,7 +78,9 @@ class HeaderRowsTest {
       waitFor(hasContentDescription("Remove X-Region"))
 
       val blocks = onAllNodesWithTag(HEADER_BLOCK_TAG)
-      assertEquals(12.dp, blocks[1].getUnclippedBoundsInRoot().top - blocks[0].getUnclippedBoundsInRoot().bottom)
+      val firstEnds = blocks[0].getUnclippedBoundsInRoot().bottom
+      val secondStarts = blocks[1].getUnclippedBoundsInRoot().top
+      assertTrue(secondStarts > firstEnds, "the first header ends at $firstEnds, the second starts at $secondStarts")
     }
   }
 

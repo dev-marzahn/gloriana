@@ -51,6 +51,7 @@ import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.StubModelServer
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
@@ -218,7 +219,7 @@ class ChatSummaryUiTest {
     val dividerNode = divider.fetchSemanticsNode()
     assertEquals(Role.Button, dividerNode.config.getOrNull(SemanticsProperties.Role))
     assertEquals("Open the Summary", dividerNode.config.getOrNull(SemanticsActions.OnClick)?.label)
-    assertTrue(dividerBounds.height >= 48.dp)
+    assertTrue(dividerBounds.height >= PlatformMinimumTouchTarget)
 
     divider.performClick()
     assertEquals(1, recorded.openedSummary)

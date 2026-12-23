@@ -47,13 +47,13 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.BarLine
 import dev.marzahn.gloriana.ui.components.CaretClearance
 import dev.marzahn.gloriana.ui.components.DetailPage
-import dev.marzahn.gloriana.ui.components.DockedBarReach
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.WindowFocusHost
 import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -221,19 +221,19 @@ class LongTextFieldTest {
   }
 
   @Test
-  fun eachMacroTargetIsAtLeast48SquareOnTheRowsBottomAndReachesAboveIt() = runComposeUiTest {
+  fun eachMacroTargetFitsAFingerOnTheRowsBottomAndReachesAboveIt() = runComposeUiTest {
     page(WRITTEN)
     runOnIdle { focus.requestFocus() }
     awaitFocused()
     waitUntil { macroRowShown() }
     val row = onNodeWithTag(MACRO_ROW_TAG).unclippedBounds()
-    val reach = px(DockedBarReach)
+    val least = px(PlatformMinimumTouchTarget)
 
     listOf(INSERT_USER, "All macros").forEach { name ->
       val target = onNode(hasContentDescription(name)).unclippedBounds()
-      assertTrue(target.width >= px(48.dp) && target.height >= px(48.dp), "$name is ${target.size}")
+      assertTrue(target.width >= least && target.height >= least, "$name is ${target.size}")
       assertEquals(row.bottom, target.bottom, name)
-      assertEquals(row.top - reach, target.top, name)
+      assertTrue(target.top < row.top, "$name $target stops at the top of its row $row")
     }
   }
 

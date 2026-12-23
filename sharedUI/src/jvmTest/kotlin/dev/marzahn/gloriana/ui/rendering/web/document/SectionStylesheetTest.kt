@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.LookFonts
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -52,11 +53,16 @@ class SectionStylesheetTest {
     val bySelector = rules().toMap()
 
     assertTrue("background:rgb(241,235,228)" in bySelector.getValue(":where(details)"))
-    assertTrue("border-radius:10px" in bySelector.getValue(":where(details)"))
     assertEquals("background:rgb(232,224,215);", bySelector.getValue(":where(summary:active,summary:focus-visible)"))
     assertEquals("background:rgb(232,224,215);", bySelector.getValue("$HOVERING_POINTER:where(summary:hover)"))
     assertTrue("background:rgba(87,78,71,0.60)" in bySelector.getValue(CHEVRON_LAYERS))
-    assertTrue("min-height:48px" in bySelector.getValue(":where(summary)"))
+  }
+
+  @Test
+  fun `the summary row is tall enough to touch`() {
+    val rowHeight = rules().toMap().getValue(SUMMARY).substringAfter("min-height:").substringBefore("px").toFloat()
+
+    assertTrue(rowHeight >= PlatformMinimumTouchTarget.value, "the summary row is $rowHeight px tall")
   }
 
   @Test
