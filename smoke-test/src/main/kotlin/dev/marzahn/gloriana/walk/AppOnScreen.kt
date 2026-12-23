@@ -9,10 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
-import androidx.test.uiautomator.waitForStable
 
 private const val APP = "dev.marzahn.gloriana"
 private const val FILLED_LIBRARY = "dev.marzahn.gloriana.android.smoke.FilledLibraryActivity"
@@ -44,50 +42,72 @@ internal class AppOnScreen {
     instrumentation.context.startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 
-  fun waitFor(expected: BySelector): UiObject2 =
-    checkNotNull(device.wait(Until.findObject(expected.inApp()), STEP_TIMEOUT_MILLIS)) {
-      "$expected didn't show within $STEP_TIMEOUT_MILLIS ms"
-    }
+  fun waitFor(expected: BySelector) = lookUntil("$expected didn't show") { device.hasObject(expected.inApp()) }
 
-  fun waitUntilGone(left: BySelector) {
-    check(device.wait(Until.gone(left.inApp()), STEP_TIMEOUT_MILLIS)) {
-      "$left still showed after $STEP_TIMEOUT_MILLIS ms"
+  fun waitUntilGone(left: BySelector) = lookUntil("$left still showed") { !device.hasObject(left.inApp()) }
+
+  fun tap(target: BySelector) {
+    val place = Stillness<Rect>()
+    lookUntil("$target didn't show and hold still") {
+      val shown = device.findObject(target.inApp())
+      val still = place.holdsAt(shown?.visibleBounds)
+      if (still) shown?.click()
+      still
     }
   }
+
+  fun type(text: String, into: BySelector) = lookUntil("$into didn't show \"$text\"") {
+    val field = device.findObject(into.inApp())
+    val typed = field?.text == text
+    if (!typed) field?.text = text
+    typed
+  }
+
+  fun scrollUpTo(expected: BySelector) = scrollUpUntil("$expected didn't show", inView = expected) { true }
 
   fun scrollUpUntilDrawn(
     expected: BySelector,
     messageAbove: BySelector,
     drawn: (screen: Bitmap, place: Rect) -> Boolean,
-  ) {
-    val list = waitUntilStill(By.scrollable(true))
-    val drawnInFull = device.wait({ screen ->
-      val topInView = screen.hasObject(messageAbove.inApp())
-      if (!topInView) list.scroll(Direction.UP, SMALL_SCROLL)
-      val place = screen.findObject(expected.inApp())?.visibleBounds
-      val picture = instrumentation.uiAutomation.takeScreenshot()
-      topInView && place != null && picture != null && drawn(picture, place)
-    }, STEP_TIMEOUT_MILLIS)
-    check(drawnInFull) { "$expected wasn't drawn in full within $STEP_TIMEOUT_MILLIS ms" }
+  ) = scrollUpUntil("$expected wasn't drawn in full", inView = messageAbove) {
+    val place = device.findObject(expected.inApp())?.visibleBounds
+    val picture = instrumentation.uiAutomation.takeScreenshot()
+    place != null && picture != null && picture.covers(place) && drawn(picture, place)
   }
 
-  fun tap(target: BySelector) = waitUntilStill(target).click()
-
-  fun scrollUpTo(expected: BySelector): UiObject2 {
-    waitUntilStill(By.scrollable(true)).scrollUntil(Direction.UP, Until.findObject(expected.inApp()))
-    return waitFor(expected)
+  private fun scrollUpUntil(unmet: String, inView: BySelector, met: () -> Boolean) {
+    val messages = Stillness<List<Rect>>()
+    lookUntil(unmet) {
+      val reached = device.hasObject(inView.inApp())
+      if (!reached) scrollUpOnceStill(messages)
+      reached && met()
+    }
   }
 
-  private fun waitUntilStill(moving: BySelector): UiObject2 {
-    val shown = waitFor(moving)
-    val stable = shown.waitForStable(STEP_TIMEOUT_MILLIS, requireStableScreenshot = false)
-    check(!stable.isTimeout) { "$moving still moved after $STEP_TIMEOUT_MILLIS ms" }
-    return shown
+  private fun scrollUpOnceStill(messages: Stillness<List<Rect>>) {
+    val scrollables = device.findObjects(By.scrollable(true).inApp())
+    val list = scrollables.maxByOrNull { it.visibleBounds.height() }
+    val still = messages.holdsAt(list?.children?.map { it.visibleBounds })
+    if (still) list?.scroll(Direction.UP, SMALL_SCROLL)
   }
 
   fun back() {
     device.pressBack()
   }
 
+  private fun lookUntil(unmet: String, met: () -> Boolean) {
+    val metInTime = device.wait({ metUnlessReplaced(met) }, STEP_TIMEOUT_MILLIS)
+    check(metInTime) { "$unmet within $STEP_TIMEOUT_MILLIS ms" }
+  }
+
+  private fun metUnlessReplaced(met: () -> Boolean): Boolean =
+    try {
+      met()
+    } catch (_: StaleObjectException) {
+      false
+    }
+
   private fun BySelector.inApp(): BySelector = By.copy(this).pkg(APP)
 }
+
+private fun Bitmap.covers(place: Rect): Boolean = Rect(0, 0, width, height).contains(place)

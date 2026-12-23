@@ -74,7 +74,7 @@ class AppWalk {
   }
 
   private fun sendAMessage() = step("Send a message") {
-    waitFor(By.clazz("android.widget.EditText")).text = "Hello"
+    type("Hello", into = By.clazz("android.widget.EditText"))
     tap(By.desc("Send").enabled(true))
     waitFor(By.desc("You: Hello"))
     waitFor(By.desc("Mira Vale: $REPLY"))
