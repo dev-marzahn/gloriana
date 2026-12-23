@@ -69,6 +69,15 @@ internal class LongFieldDock {
   fun undock(field: DockedField) {
     if (docked === field) docked = null
   }
+
+  suspend fun keepCaretClear(distanceToClear: (DockedField) -> Float?, scrollBy: suspend (Float) -> Unit) {
+    snapshotFlow { docked }.collectLatest { field ->
+      if (field != null) {
+        snapshotFlow { distanceToClear(field) }
+          .collectLatest { distance -> if (distance != null && distance != 0f) scrollBy(distance) }
+      }
+    }
+  }
 }
 
 internal val LocalLongFieldDock = staticCompositionLocalOf<LongFieldDock?> { null }
@@ -86,8 +95,10 @@ internal fun LongFieldHost(
   val held = remember(dock, clearance) { HeldWhileDocked(dock, clearance) }
   val clearancePx = with(LocalDensity.current) { CaretClearance.toPx() }
   LaunchedEffect(dock, viewport, clearance, clearancePx, scroll) {
-    snapshotFlow { dock.docked?.let { field -> viewport.distanceToClear(field, clearance, clearancePx) } }
-      .collectLatest { distance -> if (distance != null && distance != 0f) scroll.animateScrollBy(distance) }
+    dock.keepCaretClear(
+      distanceToClear = { field -> viewport.distanceToClear(field, clearance, clearancePx) },
+      scrollBy = { distance -> scroll.animateScrollBy(distance) },
+    )
   }
   Column(modifier.imePadding()) {
     CompositionLocalProvider(LocalLongFieldDock provides dock, LocalBringIntoViewSpec provides held) {
