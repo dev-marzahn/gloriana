@@ -1,8 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -30,12 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,20 +46,13 @@ import dev.marzahn.gloriana.ui.resources.chat_no_greeting
 import dev.marzahn.gloriana.ui.resources.chat_no_greeting_hint
 import dev.marzahn.gloriana.ui.resources.ic_arrow_downward_20
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
-import dev.marzahn.gloriana.ui.resources.message_image
-import dev.marzahn.gloriana.ui.resources.message_speaker_you
-import dev.marzahn.gloriana.ui.resources.message_spoken
-import dev.marzahn.gloriana.ui.resources.reply_writing
-import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private const val BUBBLE_WIDTH_SHARE = 0.85f
-private val PartGap = 4.dp
 private val SkeletonBubbleHeight = 56.dp
 
 private fun bubbleMaxWidth(listWidth: Dp, gutter: Dp): Dp = (listWidth - gutter * 2) * BUBBLE_WIDTH_SHARE

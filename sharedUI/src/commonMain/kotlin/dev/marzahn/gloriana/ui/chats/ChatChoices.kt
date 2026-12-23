@@ -38,8 +38,8 @@ class ChatChoices(
   personas: PersonaPickerItems,
   private val presets: PresetRepository,
   private val presetLookup: PresetLookup,
-  private val connections: ConnectionRepository,
-  private val connectionLookup: ConnectionLookup,
+  connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
 ) {
   val lists: Flow<ChoiceLists> = combine(
     personas.items,

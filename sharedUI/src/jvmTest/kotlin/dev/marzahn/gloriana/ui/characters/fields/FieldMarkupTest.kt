@@ -143,7 +143,7 @@ class FieldMarkupTest {
     )
     assertEquals(
       listOf(FieldBlock.Image("u.png", "x")),
-      parseFieldMarkup("<a href=\"https://x.org\"><img src=\"u.png\" alt=\"x\"></a>"),
+      parseFieldMarkup("""<a href="https://x.org"><img src="u.png" alt="x"></a>"""),
     )
   }
 
@@ -151,14 +151,14 @@ class FieldMarkupTest {
   fun `an image in a heading stands on its own, and one in a summary stands above the fold`() {
     assertEquals(
       listOf(FieldBlock.Heading(2, listOf(Text("Title"))), FieldBlock.Image("u.png", "x")),
-      parseFieldMarkup("<h2>Title <img src=\"u.png\" alt=\"x\"></h2>"),
+      parseFieldMarkup("""<h2>Title <img src="u.png" alt="x"></h2>"""),
     )
     assertEquals(
       listOf(
         FieldBlock.Image("u.png", "x"),
         FieldBlock.Details(listOf(Text("More")), listOf(Paragraph(listOf(Text("Body"))))),
       ),
-      parseFieldMarkup("<details><summary>More <img src=\"u.png\" alt=\"x\"></summary>Body</details>"),
+      parseFieldMarkup("""<details><summary>More <img src="u.png" alt="x"></summary>Body</details>"""),
     )
   }
 
@@ -236,7 +236,8 @@ class FieldMarkupTest {
   fun `quotes, rules and code blocks`() {
     assertEquals(listOf(FieldBlock.Quote(paragraph(Text("said")))), parseFieldMarkup("> said"))
     assertEquals(listOf(FieldBlock.Rule), parseFieldMarkup("---"))
-    assertEquals(listOf(FieldBlock.Preformatted("<b>x</b>\n  y")), parseFieldMarkup("```\n<b>x</b>\n  y\n```"))
+    val fenced = listOf("```", "<b>x</b>", "  y", "```").joinToString("\n")
+    assertEquals(listOf(FieldBlock.Preformatted("<b>x</b>\n  y")), parseFieldMarkup(fenced))
     assertEquals(listOf(FieldBlock.Preformatted("keep  space")), parseFieldMarkup("<pre>keep  <b>space</b></pre>"))
   }
 
@@ -278,7 +279,7 @@ class FieldMarkupTest {
   fun `line breaks and paragraphs`() {
     assertEquals(
       listOf(Paragraph(listOf(Text("a"), Inline.LineBreak, Text("b"))), Paragraph(listOf(Text("c")))),
-      parseFieldMarkup("a\nb\n\nc"),
+      parseFieldMarkup(listOf("a", "b", "", "c").joinToString("\n")),
     )
     assertEquals(paragraph(Text("a"), Inline.LineBreak, Text("b")), parseFieldMarkup("a<br>b"))
   }

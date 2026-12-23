@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,6 +84,7 @@ import dev.marzahn.gloriana.ui.resources.regex_set_chats_count
 import dev.marzahn.gloriana.ui.resources.regex_set_no_name
 import dev.marzahn.gloriana.ui.resources.regex_set_panel
 import dev.marzahn.gloriana.ui.resources.regex_summaries_only_line
+import dev.marzahn.gloriana.ui.text.movedToPlace
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -94,7 +96,7 @@ private val ErrorIconSize = 16.dp
 private val WarningIconSize = 14.dp
 
 private val replacementRowHeight: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) 56.dp else 72.dp
+  @Composable @ReadOnlyComposable get() = if (GlorianaTheme.widthClass.pointerDense) 56.dp else 72.dp
 
 class RegexSetEditing(
   val nameFocus: FocusRequester,
@@ -197,14 +199,14 @@ private fun rememberScriptReorderState(
       override fun move(key: Uuid, step: Step) {
         val next = arranged.stepped(key, step) ?: return
         onReorder(next)
-        news = ReorderNews(movedFormat.format(name(key), next.indexOf(key) + 1, next.size), ++newsSerial)
+        news = ReorderNews(movedToPlace(movedFormat, name(key), next.indexOf(key) + 1, next.size), ++newsSerial)
       }
 
       override fun drop() {
         lift.drop(settleSpec)?.let { dropped ->
           onReorder(dropped.order)
           val place = dropped.order.indexOf(dropped.key) + 1
-          news = ReorderNews(movedFormat.format(name(dropped.key), place, dropped.order.size), ++newsSerial)
+          news = ReorderNews(movedToPlace(movedFormat, name(dropped.key), place, dropped.order.size), ++newsSerial)
         }
       }
     }

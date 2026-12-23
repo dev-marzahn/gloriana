@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import dev.marzahn.gloriana.ui.rendering.web.DEFAULT_DEVTOOLS_TIMEOUT
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -48,4 +49,5 @@ private suspend fun Deferred<Unit>.awaitAtMost(limit: Duration, wait: suspend (D
   }
 }
 
-private suspend fun waitInRealTime(duration: Duration) = withContext(Dispatchers.Default) { delay(duration) }
+private suspend fun waitInRealTime(duration: Duration, realTime: CoroutineDispatcher = Dispatchers.Default) =
+  withContext(realTime) { delay(duration) }

@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import dev.marzahn.gloriana.ui.state.update
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,7 +75,7 @@ class LeavingDuringASaveTest {
 
   private suspend fun CoroutineScope.whileAnotherSaveHoldsTheWrites(library: LiveLibrary, during: suspend () -> Unit) {
     library.writes.hold()
-    val other = launch(Dispatchers.IO) { library.created("Other") }
+    val other = asyncOnWorkerThread { library.created("Other") }
     library.writes.awaitCaught()
     during()
     library.writes.release()

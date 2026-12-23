@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,7 @@ import kotlin.uuid.Uuid
 private val LineIconSize = 16.dp
 
 private val entryRowHeight: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) 56.dp else 72.dp
+  @Composable @ReadOnlyComposable get() = if (GlorianaTheme.widthClass.pointerDense) 56.dp else 72.dp
 
 class LorebookEditing(
   val nameFocus: FocusRequester,

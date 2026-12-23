@@ -481,8 +481,8 @@ class LorebookEntryScreenTest {
       InstallBackInput(backInput)
       library.Show { Box(Modifier.size(400.dp, 900.dp)) { App() } }
     }
-    val library = text(Res.string.destination_library)
-    tapUnscrolled((hasText(library) or hasContentDescription(library)) and hasClickAction())
+    val libraryLabel = text(Res.string.destination_library)
+    tapUnscrolled((hasText(libraryLabel) or hasContentDescription(libraryLabel)) and hasClickAction())
     tapUnscrolled(hasText(text(Res.string.library_kind_lorebooks)) and hasClickAction())
     tapNth(hasText("Harbour") and hasClickAction())
     tapNth(hasText("Docks") and hasClickAction())

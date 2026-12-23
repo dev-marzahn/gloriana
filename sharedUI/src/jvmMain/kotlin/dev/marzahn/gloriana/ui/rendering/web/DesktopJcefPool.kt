@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,8 +42,9 @@ fun desktopJcefPool(
   gate: JavaScriptGate,
   sandboxDecision: DesktopSandboxPolicy.Decision = DesktopSandboxPolicy.resolveForInProcessApp(),
   capacity: Int = DesktopJcefConfig.DESKTOP_POOL_CAPACITY,
+  creation: CoroutineDispatcher = Dispatchers.IO,
 ): WebRendererPool<DesktopWebRenderer> = BoundedWebRendererPool(capacity) {
-  withContext(Dispatchers.IO) {
+  withContext(creation) {
     createDesktopWebRenderer(imageFetcher::fetch, gate, sandboxDecision)
   }
 }
@@ -52,11 +54,12 @@ internal suspend fun createDesktopWebRenderer(
   fetchImage: suspend (String, AllowedWebImages) -> ImageFetchResult,
   gate: JavaScriptGate,
   sandboxDecision: DesktopSandboxPolicy.Decision = DesktopSandboxPolicy.resolveForInProcessApp(),
+  imageFetches: CoroutineDispatcher = Dispatchers.IO,
   wrapResourceHandler: (CefResourceRequestHandler) -> CefResourceRequestHandler = { it },
 ): DesktopWebRenderer {
   val app = DesktopJcefApp.acquire(sandboxDecision)
   val client = app.createClient()
-  val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  val fetchScope = CoroutineScope(SupervisorJob() + imageFetches)
   var browser: CefBrowser? = null
   try {
     val requestState = DesktopRequestState()

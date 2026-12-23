@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -280,6 +281,7 @@ fun RunningDot(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun LineTone.color(): Color {
   val colors = GlorianaTheme.colors
   return when (this) {

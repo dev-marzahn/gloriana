@@ -412,8 +412,8 @@ class SectionTapsTest {
 
   private class CoordinatedDomFixture {
     private val html = "<style>.s{display:grid;}</style>" +
-      "<details class=\"s\"><summary>Status</summary>A</details>" +
-      "<details class=\"s\"><summary>Notebook</summary>B</details>"
+      """<details class="s"><summary>Status</summary>A</details>""" +
+      """<details class="s"><summary>Notebook</summary>B</details>"""
     private val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(html))
     val details = indexWebDetails(rendered.tree, "Details")
     val statusId = details.kinds.entries.single { it.value.summary == "Status" }.key
@@ -499,7 +499,7 @@ class SectionTapsTest {
     val notebookId get() = fixture.notebookId
     val dom get() = fixture.dom
     val reveal get() = fixture.reveal
-    var blockStates by mutableStateOf(mapOf<BlockKind, Boolean>())
+    var blockStates by mutableStateOf(emptyMap<BlockKind, Boolean>())
     var liveReveal by mutableStateOf<LiveReveal?>(null)
 
     @Composable

@@ -41,7 +41,6 @@ import dev.marzahn.gloriana.ui.resources.send_keys_unreadable_detail
 import dev.marzahn.gloriana.ui.resources.send_storage_full
 import dev.marzahn.gloriana.ui.resources.send_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid

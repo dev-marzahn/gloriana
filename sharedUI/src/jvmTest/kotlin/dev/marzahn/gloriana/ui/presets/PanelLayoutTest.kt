@@ -27,6 +27,13 @@ class PanelLayoutTest {
     PanelLayout(rows, hidden, rows.associate { it.id to ROW })
 
   @Test
+  fun eachRowBelongsToTheNearestGroupAboveItAndAGroupToItself() {
+    val rows = listOf(a, first, b, second, c)
+
+    assertEquals(listOf(a to null, first to first, b to first, second to second, c to second), rows.withOwners())
+  }
+
+  @Test
   fun topsFollowTheOrderAndSkipHiddenRows() {
     val panel = layout(listOf(a, first, b, c), hidden = setOf(b.id))
 

@@ -102,7 +102,7 @@ interface ConnectionSettingsAdapter<
   suspend fun persist(draft: Draft): SettingsSaveOutcome<Draft, Errors>
 }
 
-abstract class ConnectionSettingsViewModel<
+open class ConnectionSettingsViewModel<
   Stored : Any,
   Draft : Any,
   State : Any,
@@ -110,8 +110,8 @@ abstract class ConnectionSettingsViewModel<
   Errors : Any,
   Focus : Any,
   >(
-  private val connections: ConnectionRepository,
-  private val connectionLookup: ConnectionLookup,
+  connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
   private val messages: AppMessages,
   private val outlivingPage: ApplicationScope,
   sessions: SettingsPageSessions<Draft, Shown>,

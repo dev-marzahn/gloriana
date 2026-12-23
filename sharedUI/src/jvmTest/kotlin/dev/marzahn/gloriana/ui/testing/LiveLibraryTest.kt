@@ -18,12 +18,13 @@ import dev.marzahn.gloriana.ui.personas.PersonaViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.Koin
 import org.koin.dsl.module
@@ -59,7 +60,7 @@ private class LeftBehind(koin: Koin) {
   }
 }
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class LiveLibraryTest {
   @Test
   @HeavyUi
@@ -97,7 +98,7 @@ class LiveLibraryTest {
     LiveLibrary.use(extraModule = module { factory { EmptyViewModel() } }) { library ->
       val work = library.viewModel<EmptyViewModel>().viewModelScope
         .launch(thisThreadsEventLoop, CoroutineStart.UNDISPATCHED) { awaitCancellation() }
-      library.koin.get<ApplicationScope>().launch(Dispatchers.Unconfined) {
+      library.koin.get<ApplicationScope>().launch(UnconfinedTestDispatcher()) {
         try {
           awaitCancellation()
         } finally {

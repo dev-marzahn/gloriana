@@ -382,18 +382,18 @@ private fun SummaryFieldError.text(): String = when (this) {
 @Composable
 private fun previewText(preview: SummaryPreview): String {
   val firstCoverage = preview.layerCoverages.first()
-  var clauses = pluralStringResource(
+  val firstClause = pluralStringResource(
     Res.plurals.summary_preview_layer_zero,
     firstCoverage.toInt(),
     grouped(firstCoverage),
   )
-  for (layer in 1 until preview.layerCoverages.size) {
+  val clauses = (1 until preview.layerCoverages.size).fold(firstClause) { joined, layer ->
     val next = stringResource(
       Res.string.summary_preview_layer_deeper,
       layer,
       grouped(preview.layerCoverages[layer]),
     )
-    clauses = stringResource(Res.string.summary_preview_clause_join, clauses, next)
+    stringResource(Res.string.summary_preview_clause_join, joined, next)
   }
   return stringResource(
     Res.string.summary_preview,

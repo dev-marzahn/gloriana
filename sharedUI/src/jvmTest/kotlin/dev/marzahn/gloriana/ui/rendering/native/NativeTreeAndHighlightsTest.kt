@@ -6,7 +6,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
@@ -50,7 +49,7 @@ class NativeTreeAndHighlightsTest {
 
   private fun AnnotatedString.colorOf(part: String): Color? {
     val start = text.indexOf(part)
-    assertTrue(start >= 0, "missing \"$part\" in \"$text\"")
+    assertTrue(start >= 0, """missing "$part" in "$text"""")
     return spanStyles
       .filter { it.start <= start && start + part.length <= it.end }
       .map { it.item }
@@ -60,7 +59,7 @@ class NativeTreeAndHighlightsTest {
 
   private fun AnnotatedString.isItalic(part: String): Boolean {
     val start = text.indexOf(part)
-    assertTrue(start >= 0, "missing \"$part\" in \"$text\"")
+    assertTrue(start >= 0, """missing "$part" in "$text"""")
     return spanStyles
       .filter { it.start <= start && start + part.length <= it.end }
       .any { it.item.fontStyle == FontStyle.Italic }
@@ -161,6 +160,7 @@ class NativeTreeAndHighlightsTest {
     assertEquals(OrderedListType.LowerRoman, list.listType)
     assertEquals(null, list.items[0].markerValue)
     assertEquals(10, list.items[1].markerValue)
+    assertEquals(listOf(3, 10, 11), list.itemNumbers())
     assertEquals("iii.", formatOrderedMarker(3, OrderedListType.LowerRoman))
     assertEquals("x.", formatOrderedMarker(10, OrderedListType.LowerRoman))
     assertEquals("XI.", formatOrderedMarker(11, OrderedListType.UpperRoman))

@@ -60,8 +60,8 @@ class AndroidLivePageShrinkDeviceTest {
 
   @Test
   fun aLivePageFollowsTheDocumentShrinkingBelowItsViewportToItsOwnFractionalExtent() {
-    val markup = STYLED_SECTION + "<div class=\"tall\" style=\"height:1500px\"></div>" +
-      "<div style=\"height:10.4px\"></div>"
+    val markup = STYLED_SECTION +
+      """<div class="tall" style="height:1500px"></div><div style="height:10.4px"></div>"""
     val baseline = message.goLive(markup, JavaScriptPolicy(), LiveWebCoordinator())
     val page = message.livePage
     message.tapLiveSummary()

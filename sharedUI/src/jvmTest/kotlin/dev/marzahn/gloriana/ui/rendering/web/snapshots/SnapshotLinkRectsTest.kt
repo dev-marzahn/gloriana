@@ -53,11 +53,11 @@ class SnapshotLinkRectsTest {
   @Test
   fun parsesLinesAndFiltersNonHttpUrlsAndMalformedInput() {
     val raw = listOf(
-      "10\t20\t110\t50\t$sampleUrl",
-      "0\t0\t50\t50\tjavascript:alert(1)",
-      "0\t0\t50\t50\thttp:foo",
-      "10\t10\t10\t20\thttps://example.org/zero",
-    ).joinToString("\n")
+      listOf(10, 20, 110, 50, sampleUrl),
+      listOf(0, 0, 50, 50, "javascript:alert(1)"),
+      listOf(0, 0, 50, 50, "http:foo"),
+      listOf(10, 10, 10, 20, "https://example.org/zero"),
+    ).joinToString("\n") { fields -> fields.joinToString("\t") }
 
     val targets = SnapshotLinkRects.parseLines(raw, density = 2f)
     assertEquals(listOf(SnapshotLinkRect(sampleUrl, 20f, 40f, 220f, 100f)), targets.links)

@@ -38,9 +38,10 @@ import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
 
+@OptIn(ExperimentalCoroutinesApi::class)
 private class ViewModelFixture(directory: Path) : AutoCloseable {
   private val database = guardedGlorianaDatabase(directory)
-  private val scope = ApplicationScope(Dispatchers.Unconfined) { throw it }
+  private val scope = ApplicationScope(UnconfinedTestDispatcher()) { throw it }
   val buttons = ShortcutButtons(LibrarySettings(database, UpdatedAtClock()))
   val sessions = ShortcutSessions()
   val commands = ShortcutCommands(buttons, sessions, scope, AppMessages())

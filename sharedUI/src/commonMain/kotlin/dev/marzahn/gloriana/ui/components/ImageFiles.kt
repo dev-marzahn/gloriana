@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.marzahn.gloriana.ui.state.updateAndClaim
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,6 +128,7 @@ fun rememberRemoteImage(
 private fun rememberCachedImage(
   key: String?,
   maxSidePx: Int,
+  decoding: CoroutineDispatcher = Dispatchers.IO,
   decode: suspend (String) -> DecodeOutcome,
 ): State<ImageLoad> {
   val currentDecode by rememberUpdatedState(decode)
@@ -140,7 +142,7 @@ private fun rememberCachedImage(
       if (cached != null) {
         state.value = cached
       } else {
-        when (val outcome = withContext(Dispatchers.IO) { currentDecode(key) }) {
+        when (val outcome = withContext(decoding) { currentDecode(key) }) {
           is DecodeOutcome.Decoded -> {
             DecodedImageCache.putDecoded(key, maxSidePx, outcome.bitmap)
             state.value = ImageLoad.Ready(outcome.bitmap)

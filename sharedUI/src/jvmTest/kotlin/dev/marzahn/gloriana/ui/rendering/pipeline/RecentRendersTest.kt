@@ -2,13 +2,15 @@ package dev.marzahn.gloriana.ui.rendering.pipeline
 
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RecentRendersTest {
   private val chat = Chat(
     id = Uuid.random(),
@@ -28,7 +30,7 @@ class RecentRendersTest {
 
   @Test
   fun `a render is found again for the same inputs and for no others`() = runTest {
-    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+    val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher(testScheduler))
     val inputs = inputs("Harbour")
 
     val rendered = pipeline.render(inputs)

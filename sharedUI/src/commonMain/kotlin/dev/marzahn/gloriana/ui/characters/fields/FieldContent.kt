@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +68,7 @@ private fun FieldBlockView(block: FieldBlock, panel: Color, reading: TextStyle) 
 }
 
 @Composable
+@ReadOnlyComposable
 private fun headingStyle(level: Int): TextStyle {
   val material = GlorianaTheme.type.material
   val display = GlorianaTheme.fonts.display

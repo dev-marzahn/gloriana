@@ -11,11 +11,12 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,9 +37,10 @@ private class ScriptedStarts : ReplyStarts {
   override suspend fun retry(chatId: Uuid): ReplyStartResult = ReplyStartResult.NothingToRetry
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatSenderTest {
   private val job = SupervisorJob()
-  private val scope = CoroutineScope(job + Dispatchers.Unconfined)
+  private val scope = CoroutineScope(job + UnconfinedTestDispatcher())
   private val drafts = ChatDrafts()
   private val prompts = ChatPrompts(AppMessages())
   private val starts = ScriptedStarts()

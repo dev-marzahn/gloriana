@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -169,6 +170,7 @@ internal fun MessageBody(
 }
 
 @Composable
+@NonRestartableComposable
 private fun AsWrittenBody(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
   Text(text = text, style = style, color = color, modifier = modifier)
 }

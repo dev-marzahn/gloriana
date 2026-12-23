@@ -32,7 +32,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
@@ -68,7 +67,6 @@ import dev.marzahn.gloriana.ui.library.LibraryState
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
-import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.character_card_details
 import dev.marzahn.gloriana.ui.resources.character_dialogue
 import dev.marzahn.gloriana.ui.resources.character_greetings
@@ -96,7 +94,6 @@ import dev.marzahn.gloriana.ui.resources.delete_unread_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.field_assets
-import dev.marzahn.gloriana.ui.resources.field_creator_notes
 import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_examples
 import dev.marzahn.gloriana.ui.resources.field_greeting

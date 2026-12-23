@@ -18,9 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
-import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DefaultMark
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
@@ -37,7 +35,6 @@ import dev.marzahn.gloriana.ui.connections.TemplateRow
 import dev.marzahn.gloriana.ui.personas.NameProblem
 import dev.marzahn.gloriana.ui.personas.PersonaNameField
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_info_20

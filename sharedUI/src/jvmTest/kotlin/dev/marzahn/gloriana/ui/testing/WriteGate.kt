@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.testing
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -10,7 +11,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-class WriteGate(private val clock: Clock = Clock.System) : Clock {
+class WriteGate(
+  private val clock: Clock = Clock.System,
+  private val realTime: CoroutineDispatcher = Dispatchers.Default,
+) : Clock {
   @Volatile
   private var held: CountDownLatch? = null
 
@@ -23,7 +27,7 @@ class WriteGate(private val clock: Clock = Clock.System) : Clock {
 
   val writesCaught: Int get() = caught.get()
 
-  suspend fun awaitCaught() = withContext(Dispatchers.Default) {
+  suspend fun awaitCaught() = withContext(realTime) {
     withTimeout(CAUGHT_WAIT_MILLIS) { caughtSignal.await() }
   }
 

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +131,7 @@ private fun KindPickerRow(edgePadding: Dp, kindPicker: @Composable (edgePadding:
 }
 
 private val Destination.gapBelowReorderHint: Dp
-  @Composable get() = when (this) {
+  @Composable @ReadOnlyComposable get() = when (this) {
     Destination.Library -> GlorianaTheme.spacing.s12
     Destination.Chats, Destination.Settings -> GlorianaTheme.spacing.s8
   }

@@ -45,6 +45,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -140,9 +141,10 @@ class DesktopCoordinatedRevealJcefTest {
     onSnapHeight: (Int) -> Unit,
     onLiveHeight: (Int) -> Unit,
     onFrameDraw: () -> Unit,
+    realTime: CoroutineDispatcher = Dispatchers.Default,
   ) {
     val snapshotRenderer = remember { DesktopSnapshotRenderer(pool) }
-    val realTimeScope = rememberCoroutineScope { Dispatchers.Default }
+    val realTimeScope = rememberCoroutineScope { realTime }
     var open by remember { mutableStateOf(true) }
     val currentReveal = remember(realTimeScope) { SectionReveal(scope = realTimeScope, timeout = 10.seconds) }
     val pendingGen = remember { arrayOfNulls<SectionReveal.Generation>(1) }

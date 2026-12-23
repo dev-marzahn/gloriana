@@ -331,23 +331,21 @@ private fun TextPanel(
   val type = GlorianaTheme.type
   val spacing = GlorianaTheme.spacing
   val rows: List<@Composable () -> Unit> = if (entry.filledByApp) {
-    listOf(
-      {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s10)) {
-          Icon(
-            painterResource(Res.drawable.ic_auto_awesome),
-            null,
-            Modifier.size(FilledIconSize),
-            tint = colors.textMuted,
-          )
-          Text(
-            stringResource(Res.string.entry_filled_text, entry.filledWithText()),
-            style = type.material.bodyMedium,
-            color = colors.textMuted,
-          )
-        }
-      },
-    )
+    listOf {
+      Row(horizontalArrangement = Arrangement.spacedBy(spacing.s10)) {
+        Icon(
+          painterResource(Res.drawable.ic_auto_awesome),
+          null,
+          Modifier.size(FilledIconSize),
+          tint = colors.textMuted,
+        )
+        Text(
+          stringResource(Res.string.entry_filled_text, entry.filledWithText()),
+          style = type.material.bodyMedium,
+          color = colors.textMuted,
+        )
+      }
+    }
   } else {
     listOf(
       { EntryNameField(name, onName) },

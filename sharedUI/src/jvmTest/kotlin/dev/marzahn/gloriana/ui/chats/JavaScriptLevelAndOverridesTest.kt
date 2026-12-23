@@ -84,6 +84,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Files
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -97,13 +98,12 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 private const val JS_FIXTURE =
-  "<div id=\"js-panel\"><h3>Signal Counter</h3><p>Bells rung: <span id=\"bell-count\">0</span></p></div>" +
+  """<div id="js-panel"><h3>Signal Counter</h3><p>Bells rung: <span id="bell-count">0</span></p></div>""" +
     "<script>document.getElementById('bell-count').textContent='1';</script>"
 
 private const val NATIVE_FIXTURE = "The lantern glows steady."
 
-private fun jsonString(text: String): String =
-  "\"${text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+private fun jsonString(text: String): String = JsonPrimitive(text).toString()
 
 private enum class ScriptsLine { Hidden, Asks, Running }
 

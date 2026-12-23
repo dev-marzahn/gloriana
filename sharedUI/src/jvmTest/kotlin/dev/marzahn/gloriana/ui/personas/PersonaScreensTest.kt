@@ -87,7 +87,6 @@ import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.assertEvenGutters
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
-import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -143,11 +142,6 @@ class PersonaScreensTest {
   private suspend fun ComposeUiTest.pageMenu(name: String) {
     waitFor(menuOf(name).inDetailHeader())
     onNode(menuOf(name).inDetailHeader()).performClick()
-  }
-
-  private suspend fun ComposeUiTest.rowMenu(name: String) {
-    waitFor(menuOf(name).outsideDetailHeader())
-    onNode(menuOf(name).outsideDetailHeader()).performClick()
   }
 
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())

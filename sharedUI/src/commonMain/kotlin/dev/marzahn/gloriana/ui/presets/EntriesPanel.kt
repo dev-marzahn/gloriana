@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -38,7 +37,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -231,6 +229,11 @@ private fun ScrollPanelWhileDragging(
 private fun hiddenRows(rows: List<PresetRow>, hiddenGroups: Set<Uuid>): Set<Uuid> =
   hiddenGroups.flatMap { group -> rows.entriesUnder(group).map { it.id } }.toSet()
 
+internal fun List<PresetRow>.withOwners(): List<Pair<PresetRow, PresetGroup?>> {
+  val groupSoFar = runningFold<PresetRow, PresetGroup?>(null) { group, row -> row as? PresetGroup ?: group }
+  return zip(groupSoFar.drop(1))
+}
+
 @Composable
 private fun PanelBody(
   rows: List<PresetRow>,
@@ -248,10 +251,7 @@ private fun PanelBody(
           viewport.topOf(coordinates)?.toFloat()?.let(onRowsTop)
         },
       ) {
-        var group: PresetGroup? = null
-        rows.forEach { row ->
-          if (row is PresetGroup) group = row
-          val owner = group
+        rows.withOwners().forEach { (row, owner) ->
           key(row.id) {
             AnimatedRow(hidden = row.id in state.layout().hidden) { PanelRow(row, owner, state, actions) }
           }

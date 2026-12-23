@@ -15,9 +15,14 @@ class MessagePartsTest {
 
   @Test
   fun aMarkdownImageSplitsTheWordsAroundIt() {
+    val text = listOf(
+      "She shows a map.",
+      """![The old map](https://maps.example/old.png "Map")""",
+      "It is torn.",
+    ).joinToString("\n\n")
     assertEquals(
       listOf("She shows a map.", image("https://maps.example/old.png", "The old map"), "It is torn."),
-      partsOf("She shows a map.\n\n![The old map](https://maps.example/old.png \"Map\")\n\nIt is torn."),
+      partsOf(text),
     )
   }
 
@@ -25,7 +30,7 @@ class MessagePartsTest {
   fun anImgTagGivesItsSourceAndAltInEitherQuoteOrNone() {
     assertEquals(
       listOf(image("https://a.example/x.png", "A fox")),
-      partsOf("<img src=\"https://a.example/x.png\" alt=\"A fox\">"),
+      partsOf("""<img src="https://a.example/x.png" alt="A fox">"""),
     )
     assertEquals(
       listOf(image("data:image/png;base64,AAAA", "")),
@@ -38,7 +43,7 @@ class MessagePartsTest {
   fun anAltHoldingACloseAngleStaysOneImage() {
     assertEquals(
       listOf("Before", image("https://a.example/x.png", "a>b"), "after."),
-      partsOf("Before <img alt=\"a>b\" src=\"https://a.example/x.png\"> after."),
+      partsOf("""Before <img alt="a>b" src="https://a.example/x.png"> after."""),
     )
   }
 
@@ -52,7 +57,7 @@ class MessagePartsTest {
   fun onlyTheWhiteSpaceBesideAnImageIsTrimmed() {
     assertEquals(
       listOf("  Indented line.", image("a.png", "A"), "Then more.\n"),
-      partsOf("  Indented line.\n\n![A](a.png)\n\nThen more.\n"),
+      partsOf(listOf("  Indented line.", "![A](a.png)", "Then more.\n").joinToString("\n\n")),
     )
   }
 

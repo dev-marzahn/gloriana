@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -84,6 +85,7 @@ private fun CharacterSection(
 }
 
 @Composable
+@NonRestartableComposable
 internal fun OptionalField(label: String, hint: AnnotatedString? = null, field: @Composable () -> Unit) {
   LabelledField(label, hint = hint, optional = true, field = field)
 }

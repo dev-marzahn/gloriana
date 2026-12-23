@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveViewportSurface
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -36,6 +37,7 @@ class DesktopWebRenderer internal constructor(
   private val evaluateJavaScript: suspend () -> JavaScriptGateDecision,
   internal val devToolsTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
   private val resetTimeout: Duration = RESET_TIMEOUT,
+  private val decoding: CoroutineDispatcher = Dispatchers.IO,
   internal val executeDevToolsMethod: (String, String?) -> CompletableFuture<String>? = { method, params ->
     browser.devToolsClient?.executeDevToolsMethod(method, params)
   },
@@ -136,7 +138,7 @@ class DesktopWebRenderer internal constructor(
       attemptTimeout = attemptTimeout,
     )
     return DesktopJcefConfig.parseScreenshotPng(raw)?.let { bytes ->
-      withContext(Dispatchers.IO) { decodePngFrame(bytes) }
+      withContext(decoding) { decodePngFrame(bytes) }
     }
   }
 

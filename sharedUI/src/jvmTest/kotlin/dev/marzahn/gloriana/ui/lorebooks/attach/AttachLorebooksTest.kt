@@ -106,7 +106,7 @@ class AttachLorebooksTest {
   private suspend fun detachButton(name: String): SemanticsMatcher =
     hasContentDescription(getString(Res.string.attach_detach, name)) and hasClickAction()
 
-  private suspend fun ComposeUiTest.pickForCard(shown: String, picked: String) {
+  private fun ComposeUiTest.pickForCard(shown: String, picked: String) {
     val field = hasText(shown) and isTextField() and isEnabled()
     waitFor(field)
     onNode(field).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

@@ -33,9 +33,8 @@ import dev.marzahn.gloriana.ui.resources.link_prompt_open_failed
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.Dispatchers
+import dev.marzahn.gloriana.ui.testing.onWorkerThread
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
@@ -263,7 +262,7 @@ class OpenLinkPromptTest {
     waitForIdle()
     val handler = requireNotNull(webTapHandler)
     runBlocking {
-      withContext(Dispatchers.IO) {
+      onWorkerThread {
         handler("javascript:alert(1)")
         handler("file:///etc/passwd")
       }
@@ -272,7 +271,7 @@ class OpenLinkPromptTest {
     onNodeWithText(title).assertDoesNotExist()
 
     runBlocking {
-      withContext(Dispatchers.IO) {
+      onWorkerThread {
         handler(sampleUrl)
       }
     }

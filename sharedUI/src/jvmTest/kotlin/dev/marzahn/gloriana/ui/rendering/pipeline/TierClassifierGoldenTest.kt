@@ -76,7 +76,7 @@ class TierClassifierGoldenTest {
       "<table><caption>cap</caption><thead><tr><th>H</th></tr></thead>" +
         "<tbody><tr><td>D</td></tr></tbody><tfoot><tr><td>F</td></tr></tfoot></table>",
       "<details><summary>More</summary><p>Inside</p></details>",
-      "<img src=\"https://example.com/a.png\" alt=\"pic\">",
+      """<img src="https://example.com/a.png" alt="pic">""",
     )
 
     val seen = mutableSetOf<String>()
@@ -91,7 +91,7 @@ class TierClassifierGoldenTest {
 
   @Test
   fun `uppercase tags, attributes and css properties stay in tier 1`() {
-    val html = "<DIV STYLE=\"COLOR: RED; PADDING: 4px\" ALIGN=\"CENTER\" CLASS=\"card\">hi</DIV>"
+    val html = """<DIV STYLE="COLOR: RED; PADDING: 4px" ALIGN="CENTER" CLASS="card">hi</DIV>"""
     assertEquals(Tier.Native, classifyHtml(html))
   }
 
@@ -100,13 +100,13 @@ class TierClassifierGoldenTest {
     val cases = listOf(
       "<span style=\"color: red\">styled</span>",
       "<a href=\"https://example.com\">link</a>",
-      "<img src=\"https://example.com/a.png\" alt=\"a\" width=\"100\" height=\"80\">",
-      "<font color=\"#ff0000\" face=\"serif\" size=\"3\">text</font>",
+      """<img src="https://example.com/a.png" alt="a" width="100" height="80">""",
+      """<font color="#ff0000" face="serif" size="3">text</font>""",
       "<details open><summary>Title</summary><p>Body</p></details>",
-      "<ol start=\"3\" type=\"a\"><li value=\"4\">Item</li></ol>",
+      """<ol start="3" type="a"><li value="4">Item</li></ol>""",
       "<p align=\"center\">p</p>",
       "<div align=\"right\">div</div>",
-      "<table><tr><th align=\"left\">h</th><td align=\"center\">d</td></tr></table>",
+      """<table><tr><th align="left">h</th><td align="center">d</td></tr></table>""",
     )
 
     cases.forEach { html ->
@@ -188,9 +188,9 @@ class TierClassifierGoldenTest {
   fun `event handlers send the message to tier 2`() {
     val cases = listOf(
       "<p onclick=\"alert(1)\">hi</p>",
-      "<img src=\"https://example.com/a.png\" onerror=\"alert(1)\">",
+      """<img src="https://example.com/a.png" onerror="alert(1)">""",
       "<div ONMOUSEOVER=\"x()\">hi</div>",
-      "<a href=\"https://example.com\" onfocus=\"x()\">hi</a>",
+      """<a href="https://example.com" onfocus="x()">hi</a>""",
     )
 
     cases.forEach { html ->
@@ -208,8 +208,8 @@ class TierClassifierGoldenTest {
       "<frameset onload=\"alert(1)\"></frameset>",
       "<p>hi</p><frameset onload=\"alert(1)\">",
       "<body>hi</body>",
-      "<div>\n<3 <body onload=\"alert(1)\">",
-      "<\" <body onload=\"alert(1)\">",
+      "<div>\n" + """<3 <body onload="alert(1)">""",
+      """<" <body onload="alert(1)">""",
     )
 
     tier2Cases.forEach { html ->

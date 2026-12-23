@@ -254,7 +254,7 @@ fun WrappersPanel(page: PresetPageState.Shown, onOpen: (WrapperPrompt) -> Unit, 
   Panel(
     Res.drawable.ic_wrap_text,
     stringResource(Res.string.wrappers_panel),
-    WrapperPromptsInOrder.map { prompt -> { WrapperRow(prompt, wrappers[prompt], { onOpen(prompt) }) } },
+    WrapperPromptsInOrder.map { prompt -> { WrapperRow(prompt, wrappers[prompt]) { onOpen(prompt) } } },
     modifier,
   )
 }

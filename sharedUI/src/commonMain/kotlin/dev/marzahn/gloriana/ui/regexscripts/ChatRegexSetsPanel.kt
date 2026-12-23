@@ -98,6 +98,7 @@ import dev.marzahn.gloriana.ui.resources.regex_attach_replacements_attached
 import dev.marzahn.gloriana.ui.resources.regex_moved_chat_set
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements_on
+import dev.marzahn.gloriana.ui.text.movedToPlace
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import kotlinx.coroutines.flow.Flow
@@ -255,7 +256,7 @@ private fun rememberChatSetReorderState(
         val next = arranged.stepped(key, step) ?: return
         pendingOrder = next
         onReorder(next)
-        news = ReorderNews(movedFormat.format(name(key), next.indexOf(key) + 1, next.size), ++newsSerial)
+        news = ReorderNews(movedToPlace(movedFormat, name(key), next.indexOf(key) + 1, next.size), ++newsSerial)
       }
 
       override fun drop() {
@@ -263,7 +264,7 @@ private fun rememberChatSetReorderState(
           pendingOrder = dropped.order
           onReorder(dropped.order)
           val place = dropped.order.indexOf(dropped.key) + 1
-          news = ReorderNews(movedFormat.format(name(dropped.key), place, dropped.order.size), ++newsSerial)
+          news = ReorderNews(movedToPlace(movedFormat, name(dropped.key), place, dropped.order.size), ++newsSerial)
         }
       }
     }

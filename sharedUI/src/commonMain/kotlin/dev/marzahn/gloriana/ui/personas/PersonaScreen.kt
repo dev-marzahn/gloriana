@@ -61,8 +61,6 @@ import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.discard_new_persona
 import dev.marzahn.gloriana.ui.resources.discard_new_persona_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_persona_title
-import dev.marzahn.gloriana.ui.resources.folder_all_personas
-import dev.marzahn.gloriana.ui.resources.folder_at_top_personas
 import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.more_for
