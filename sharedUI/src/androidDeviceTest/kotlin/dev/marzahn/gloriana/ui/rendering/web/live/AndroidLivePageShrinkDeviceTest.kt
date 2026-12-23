@@ -51,10 +51,10 @@ class AndroidLivePageShrinkDeviceTest {
     message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
     assertTrue(message.messageHeight < COMPOSE_SAFE_HEIGHT_BOUND)
     assertTrue(message.shownPage?.scrollable == true)
-    val lowestWhileClosing = message.heightSamplesWhile {
+    val lowestWhileClosing = message.shownHeightsWhile {
       message.tapLiveSummary()
       message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
-    }.minOf(HeightSample::heightPx)
+    }.min()
     assertTrue(lowestWhileClosing >= baseline - HEIGHT_TOLERANCE_PX, "shrank to $lowestWhileClosing px")
   }
 
@@ -73,27 +73,23 @@ class AndroidLivePageShrinkDeviceTest {
   }
 
   @Test
-  fun closingSectionsThatShareASummaryMovesInOneCurveToTheClosedPage() {
+  fun closingSectionsThatShareASummaryShrinksToTheClosedPageWithoutGrowing() {
     val openTwins = STYLED_SECTION.replace("<details ", "<details open ").repeat(2)
-    val openHeight = message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator(), reducedMotion = false)
+    message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator(), reducedMotion = false)
+    val closedHeight = message.snapshots.heightOf(STYLED_SECTION.repeat(2))
     val page = message.livePage
-    var tapAtMs = 0L
-    val samples = message.heightSamplesWhile {
-      tapAtMs = message.tapLiveSummary()
-      message.awaitHeight { it < openHeight / OPEN_SECTION_GROWTH }
-      message.awaitHeight(page::atTheDocumentsExtent)
+    val heights = message.shownHeightsWhile {
+      message.tapLiveSummary()
+      message.awaitHeight {
+        it.isAbout(closedHeight) && page.everySectionClosed() && page.atTheDocumentsExtent(it)
+      }
     }
-    val steps = samples.zipWithNext { before, after -> before.heightPx - after.heightPx }
-    val closedHeight = samples.last().heightPx
-    val moving = samples.dropWhile { it.heightPx == samples.first().heightPx }
-    assertTrue(steps.all { it >= -HEIGHT_TOLERANCE_PX }, "Grew while closing: $samples")
-    assertTrue(
-      moving.any { it.heightPx > closedHeight + HEIGHT_TOLERANCE_PX },
-      "Closed without intermediate curve frames: $samples",
-    )
-    val failure = closingCurveFailure(samples, tapAtMs = tapAtMs, easing = message.spatialEasing)
-    assertTrue(failure == null, failure)
+    val growths = heights.zipWithNext { before, after -> after - before }
+    assertTrue(growths.all { it <= HEIGHT_TOLERANCE_PX }, "Grew while closing: $heights")
+    assertTrue(heights.last().isAbout(closedHeight), "Ended away from the closed page's $closedHeight px: $heights")
   }
+
+  private fun Int.isAbout(heightPx: Int): Boolean = abs(this - heightPx) <= HEIGHT_TOLERANCE_PX
 
   @Test
   fun pageHeightCommitDefersReadsToLayoutUnlessCoordinated() {

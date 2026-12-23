@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
 import kotlinx.coroutines.runBlocking
@@ -66,11 +68,11 @@ class AndroidSnapshotLinksDeviceTest {
 
   @Test
   fun linkReadTimeoutReturnsFailed(): Unit = runBlocking {
-    val result = renderResult(
-      markup = "<a href='https://example.org'>Link</a>",
-      linkEvalTimeout = Duration.ZERO,
-    )
-    assertIs<SnapshotResult.Failed>(result)
+    val onlyTheLinkReadExpires = UNLIMITED_SNAPSHOT_TIMEOUTS.copy(linkEval = Duration.ZERO)
+    val result = renderResult("<a href='https://example.org'>Link</a>") { pool ->
+      AndroidSnapshotRenderer(pool, timeouts = onlyTheLinkReadExpires) { it.awaitVisualState(Duration.INFINITE) }
+    }
+    assertEquals(SnapshotResult.Failed("Link extraction failed"), result)
   }
 
   private suspend fun render(markup: String): SnapshotBitmap =
@@ -78,7 +80,7 @@ class AndroidSnapshotLinksDeviceTest {
 
   private suspend fun renderResult(
     markup: String,
-    linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+    rendererFor: (WebRendererPool<AndroidWebRenderer>) -> AndroidSnapshotRenderer = { AndroidSnapshotRenderer(it) },
   ): SnapshotResult {
     val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
@@ -93,8 +95,7 @@ class AndroidSnapshotLinksDeviceTest {
 
     lateinit var result: SnapshotResult
     withLiveWebViewEnvironment { env ->
-      val snapshotRenderer = AndroidSnapshotRenderer(env.pool, linkEvalTimeout = linkEvalTimeout)
-      result = snapshotRenderer.render(
+      result = rendererFor(env.pool).render(
         SnapshotRequest(page = page, environment = environment, javaScriptRequested = false),
       )
     }

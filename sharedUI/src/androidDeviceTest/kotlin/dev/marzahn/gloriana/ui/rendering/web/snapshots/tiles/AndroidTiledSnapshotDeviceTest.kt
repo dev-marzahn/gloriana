@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles
 
-import android.webkit.WebView
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +14,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.UNLIMITED_SNAPSHOT_TIMEOUTS
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
@@ -36,7 +36,7 @@ private const val STRONG_CHANNEL_DELTA = 80
 private const val MODERATE_CHANNEL_DELTA = 40
 private const val LINK_COLOR_ARGB = 0xFF1A73E8.toInt()
 private const val TEXT_COLOR_ARGB = 0xFF111111.toInt()
-private const val POST_DRAW_SCROLLED_CALL = 2
+private val VISUAL_STATE_WAITS = listOf("initial", "offset", "scrolled", "drawn")
 
 @RunWith(AndroidJUnit4::class)
 class AndroidTiledSnapshotDeviceTest {
@@ -105,32 +105,23 @@ class AndroidTiledSnapshotDeviceTest {
     )
 
     withLiveWebViewEnvironment { env ->
-      assertTimeoutFails(env.pool, offsetRequest) { _, _ -> true }
-      assertTimeoutFails(env.pool, offsetRequest) { view, _ -> view.height > 1 && view.scrollY == 0 }
-      assertTimeoutFails(env.pool, offsetRequest) { view, _ -> view.scrollY > 0 }
-      var scrolledCalls = 0
-      assertTimeoutFails(env.pool, offsetRequest) { view, _ ->
-        view.scrollY > 0 && ++scrolledCalls == POST_DRAW_SCROLLED_CALL
+      VISUAL_STATE_WAITS.forEachIndexed { expiringWait, name ->
+        assertEquals(
+          SnapshotResult.Failed("Timed out waiting for $name visual state"),
+          rendererWithOnlyOneExpiringWait(env.pool, expiringWait).render(offsetRequest),
+        )
       }
     }
   }
 
-  private suspend fun assertTimeoutFails(
+  private fun rendererWithOnlyOneExpiringWait(
     pool: WebRendererPool<AndroidWebRenderer>,
-    request: SnapshotRequest,
-    shouldTimeOut: (WebView, Duration) -> Boolean,
-  ) {
-    var timedOut = false
-    val renderer = AndroidSnapshotRenderer(pool) { view, timeout ->
-      if (shouldTimeOut(view, timeout)) {
-        timedOut = true
-        false
-      } else {
-        view.awaitVisualState(timeout)
-      }
+    expiringWait: Int,
+  ): AndroidSnapshotRenderer {
+    var startedWaits = 0
+    return AndroidSnapshotRenderer(pool, timeouts = UNLIMITED_SNAPSHOT_TIMEOUTS) { view ->
+      view.awaitVisualState(if (startedWaits++ == expiringWait) Duration.ZERO else Duration.INFINITE)
     }
-    assertIs<SnapshotResult.Failed>(renderer.render(request))
-    assertTrue(timedOut)
   }
 
   private suspend fun renderSlice(
