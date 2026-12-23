@@ -2,10 +2,11 @@ package dev.marzahn.gloriana.logic.images
 
 import dev.marzahn.gloriana.logic.network.AddressCheck
 import dev.marzahn.gloriana.logic.network.CheckedSockets
+import dev.marzahn.gloriana.logic.network.httpEngine
 import dev.marzahn.gloriana.logic.network.isPrivate
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.Response
 import org.koin.core.module.Module
@@ -23,18 +24,17 @@ internal actual val imageHttpModule: Module = module {
 private val ImageRequestTimeout = 30.seconds
 
 internal fun publicImageClient(
+  resolver: Dns = Dns.SYSTEM,
   proxySelector: () -> ProxySelector? = ProxySelector::getDefault,
 ): HttpClient = HttpClient(
-  OkHttp.create {
-    config {
-      proxy(Proxy.NO_PROXY)
-      followSslRedirects(false)
-      socketFactory(CheckedSockets(PublicAddressesOnly))
-      addInterceptor(HttpsOnly)
-      addInterceptor(NotBehindASystemProxy(proxySelector))
-      addNetworkInterceptor(HttpsOnly)
-      addNetworkInterceptor(NotBehindASystemProxy(proxySelector))
-    }
+  httpEngine(resolver) {
+    proxy(Proxy.NO_PROXY)
+    followSslRedirects(false)
+    socketFactory(CheckedSockets(PublicAddressesOnly))
+    addInterceptor(HttpsOnly)
+    addInterceptor(NotBehindASystemProxy(proxySelector))
+    addNetworkInterceptor(HttpsOnly)
+    addNetworkInterceptor(NotBehindASystemProxy(proxySelector))
   },
 ) {
   install(HttpTimeout) { requestTimeoutMillis = ImageRequestTimeout.inWholeMilliseconds }

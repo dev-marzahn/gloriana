@@ -2,8 +2,10 @@ import com.android.build.api.variant.FilterConfiguration
 
 plugins {
   id("conventions.android-app")
+  id("conventions.android-smoke")
   alias(conventions.plugins.kotlin.compose)
   id("gloriana.android-app")
+  id("gloriana.offline-smoke")
   id("gloriana.detekt")
   id("gloriana.test-jvm")
   id("gloriana.no-http-logging")
