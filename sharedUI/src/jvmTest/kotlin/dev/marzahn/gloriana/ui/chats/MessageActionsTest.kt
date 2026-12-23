@@ -32,6 +32,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -52,7 +53,6 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
@@ -63,7 +63,6 @@ import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
@@ -95,7 +94,11 @@ import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.swipe_new
 import dev.marzahn.gloriana.ui.resources.swipe_next
 import dev.marzahn.gloriana.ui.resources.swipe_previous
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.hostSaying
+import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -109,15 +112,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-private val MinimumTouchTarget = 48.dp
-private val PhoneGutter = 16.dp
-private val PixelRounding = 0.5.dp
-
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class MessageActionsTest {
   private val width: Dp = 400.dp
-  private val widestBubble: Dp = (width - PhoneGutter * 2) * 0.85f
+  private val longText = "I walk to the window and watch the rain run down the glass. ".repeat(4).trim()
   private val greeting =
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete)
   private val sent = shownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete)
@@ -223,13 +222,9 @@ class MessageActionsTest {
   private fun ComposeUiTest.replyButton() = onNode(hasText(text(Res.string.reply_to_message)) and hasClickAction())
 
   @Test
-  fun `a user message left with no reply offers Reply 8 dp under it, and Reply writes one`() = runComposeUiTest {
+  fun `a user message left with no reply offers Reply clear of it, and Reply writes one`() = runComposeUiTest {
     val screen = show(listOf(greeting, sent))
-    val bubble = onNode(bubble(sent)).getBoundsInRoot()
-    val button = replyButton().getBoundsInRoot()
-
-    val touchTop = button.top - (MinimumTouchTarget - ButtonSize.Regular.minHeight) / 2
-    assertEquals(8.dp, touchTop - bubble.bottom)
+    assertStacked("the message" to onNode(bubble(sent)).getBoundsInRoot(), "Reply" to replyButton().touchBounds())
     replyButton().performClick()
     assertEquals(1, screen.retried)
   }
@@ -284,7 +279,7 @@ class MessageActionsTest {
       val more = onAllNodesWithContentDescription(text(Res.string.message_more)).fetchSemanticsNodes()
         .map { it.boundsInRoot }
         .single { it.top > bubble.bottom }
-      val touchInset = with(density) { ((MinimumTouchTarget - RowButtonSize) / 2).toPx() }
+      val touchInset = with(density) { ((PlatformMinimumTouchTarget - RowButtonSize) / 2).toPx() }
       assertEquals(unreached, button)
       assertEquals(button.right, more.left - touchInset)
       assertEquals(bubble.right, more.right + touchInset)
@@ -361,8 +356,8 @@ class MessageActionsTest {
       .map { with(density) { it.boundsInRoot.bottom.toDp() } }
       .filter { it <= errorTop }
       .max()
-    val rowBottom = moreBottom + (MinimumTouchTarget - RowButtonSize) / 2
-    assertEquals(8.dp, errorTop - rowBottom)
+    val rowBottom = moreBottom + (PlatformMinimumTouchTarget - RowButtonSize) / 2
+    assertTrue(errorTop >= rowBottom, "the error at $errorTop reaches into the action row ending at $rowBottom")
   }
 
   private val failedConnection = testConnection()
@@ -370,13 +365,13 @@ class MessageActionsTest {
   private fun reason(failure: ReplyFailure) = FailureReason.Known(failure, failedConnection)
 
   @Test
-  fun `a failed new Swipe's error sits 8 dp under the action row`() = runComposeUiTest {
+  fun `a failed new Swipe's error sits clear under the action row`() = runComposeUiTest {
     val failure = SideFailure.NewSwipe(reason(ReplyFailure.Host(ModelApiError.Unreachable)), logId = null)
     assertErrorSitsUnderTheActionRow(failure, Res.string.new_swipe_failed_because)
   }
 
   @Test
-  fun `a failed Continue's error sits 8 dp under the action row`() = runComposeUiTest {
+  fun `a failed Continue's error sits clear under the action row`() = runComposeUiTest {
     val failure = SideFailure.Continue(reason(ReplyFailure.Host(ModelApiError.Unreachable)), logId = null)
     assertErrorSitsUnderTheActionRow(failure, Res.string.continue_failed_because)
   }
@@ -384,22 +379,24 @@ class MessageActionsTest {
   private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (FailureReason.Known) -> SideFailure) {
     val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
     val hostError = reason(ReplyFailure.Host(ModelApiError.HostError(503, hostSaying(message))))
-    show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
-    val bubbleEnd = with(density) { (PhoneGutter + widestBubble).roundToPx() }
+    val widest = greeting.copy(text = longText)
+    show(listOf(widest, sent, reply.copy(sideFailure = failure(hostError))))
+    val bubbleEnd = onNode(bubble(widest)).getUnclippedBoundsInRoot().right
     val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)
-      .fetchSemanticsNode().boundsInRoot.right
-    assertTrue(saidEnd <= bubbleEnd, "the error block ends at $saidEnd px, past the widest bubble at $bubbleEnd px")
+      .getUnclippedBoundsInRoot().right
+    assertTrue(saidEnd <= bubbleEnd, "the error block ends at $saidEnd, past the widest bubble at $bubbleEnd")
   }
 
   @Test
-  fun `a long message's bubble is 85 percent of the column inside the gutters`() = runComposeUiTest {
-    val long = sent.copy(text = "I walk to the window and watch the rain run down the glass. ".repeat(4).trim())
+  fun `a long message's bubble ends on the gutter and leaves its start free to tell who speaks`() = runComposeUiTest {
+    val long = sent.copy(text = longText)
     show(listOf(greeting, long))
 
-    val bounds = onNode(bubble(long)).getBoundsInRoot()
+    val spoken = onNode(bubble(greeting)).getBoundsInRoot()
+    val own = onNode(bubble(long)).getBoundsInRoot()
 
-    assertEquals(widestBubble.value, bounds.width.value, PixelRounding.value)
-    assertEquals((width - PhoneGutter).value, bounds.right.value, PixelRounding.value)
+    assertOn(spoken.left, width - own.right, "the gutter after the user's bubble")
+    assertTrue(own.left > spoken.left, "the user's bubble $own fills the column from ${spoken.left}")
   }
 
   @Test

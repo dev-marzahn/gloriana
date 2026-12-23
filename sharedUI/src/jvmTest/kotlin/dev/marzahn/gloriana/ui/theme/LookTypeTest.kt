@@ -7,12 +7,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import dev.marzahn.elizabeth.ElizabethTokens as Tokens
 
 @OptIn(ExperimentalTestApi::class)
 class LookTypeTest {
@@ -79,32 +80,36 @@ class LookTypeTest {
 
   @Test
   fun messageTextKeepsOneSizeAtEveryWidth() {
-    WidthClass.entries.forEach { widthClass ->
-      val message = lookType(plainFonts, widthClass).message
-      assertEquals(plainFonts.display, message.fontFamily, widthClass.name)
-      assertEquals(Tokens.typeMessageTouchSize, message.fontSize, widthClass.name)
-      assertEquals(Tokens.typeMessageTouchLineHeight, message.lineHeight, widthClass.name)
+    val messages = WidthClass.entries.map { lookType(plainFonts, it).message }
+    assertEquals(1, messages.distinct().size, "$messages")
+  }
+
+  private val control = 32.dp
+  private val smallerBox = control - 8.dp
+  private val largerBox = control + 8.dp
+
+  @Test
+  fun aGapOnTouchWidthsCountsTheRoomATouchTargetLeavesAroundTheControl() {
+    val slack = (PlatformMinimumTouchTarget - control) / 2
+    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
+      listOf(0.dp, smallerBox, largerBox).forEach { minBoxSize ->
+        widthClass.assertGapCountsSlack(slack, minBoxSize)
+      }
     }
   }
 
   @Test
-  fun gapPastAccountsForTouchTargetSlackOnTouchWidths() {
-    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
-      assertEquals(0.dp, widthClass.gapPast(32.dp, 8.dp), widthClass.name)
-      assertEquals(4.dp, widthClass.gapPast(32.dp, 12.dp), widthClass.name)
-    }
-    assertEquals(8.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp))
-    assertEquals(12.dp, WidthClass.Expanded.gapPast(32.dp, 12.dp))
+  fun aGapOnExpandedCountsOnlyTheRoomALargerBoxLeavesAroundTheControl() {
+    WidthClass.Expanded.assertGapCountsSlack((largerBox - control) / 2, largerBox)
+    WidthClass.Expanded.assertGapCountsSlack(0.dp, smallerBox)
   }
 
-  @Test
-  fun gapPastAccountsForBoxMinimumWhenLargerThanControlAndTouchTarget() {
-    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
-      assertEquals(0.dp, widthClass.gapPast(32.dp, 8.dp, minBoxSize = 40.dp), widthClass.name)
-      assertEquals(4.dp, widthClass.gapPast(32.dp, 12.dp, minBoxSize = 40.dp), widthClass.name)
-    }
-    assertEquals(4.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp, minBoxSize = 40.dp))
-    assertEquals(0.dp, WidthClass.Expanded.gapPast(32.dp, 4.dp, minBoxSize = 40.dp))
-    assertEquals(8.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp, minBoxSize = 24.dp))
+  private fun WidthClass.assertGapCountsSlack(slack: Dp, minBoxSize: Dp) {
+    val extra = 4.dp
+    assertGap(extra, asked = slack + extra, minBoxSize)
+    assertGap(0.dp, asked = slack / 2, minBoxSize)
   }
+
+  private fun WidthClass.assertGap(expected: Dp, asked: Dp, minBoxSize: Dp) =
+    assertEquals(expected, gapPast(control, asked, minBoxSize), "$name, box $minBoxSize, asked for $asked")
 }

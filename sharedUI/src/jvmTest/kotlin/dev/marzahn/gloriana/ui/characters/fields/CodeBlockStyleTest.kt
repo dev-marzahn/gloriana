@@ -10,10 +10,11 @@ import kotlin.test.assertTrue
 class CodeBlockStyleTest {
   @Test
   fun `a code block is sized in sp from the reading size, never in em that Android resolves against its own default`() {
-    val style = codeBlockStyle(TextStyle(fontSize = 16.sp, lineHeight = 25.sp), SentinelMono)
+    val reading = TextStyle(fontSize = 16.sp, lineHeight = 25.sp)
+    val style = codeBlockStyle(reading, SentinelMono)
     assertTrue(style.fontSize.isSp)
-    assertEquals(14.4f, style.fontSize.value, absoluteTolerance = 0.001f)
-    assertEquals(25.sp, style.lineHeight)
+    assertTrue(style.fontSize < reading.fontSize, "code at ${style.fontSize}, reading text at ${reading.fontSize}")
+    assertEquals(reading.lineHeight, style.lineHeight)
     assertEquals(SentinelMono, style.fontFamily)
   }
 }

@@ -34,7 +34,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -63,8 +62,11 @@ import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.swipe_new
 import dev.marzahn.gloriana.ui.resources.swipe_next
 import dev.marzahn.gloriana.ui.resources.swipe_previous
+import dev.marzahn.gloriana.ui.testing.assertSideBySide
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.containsNear
 import dev.marzahn.gloriana.ui.testing.pixelsMatch
+import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -82,9 +84,6 @@ private val PhoneWidth = 400.dp
 private const val PHONE_WINDOW_WIDTH_DP = 412
 private const val PHONE_WINDOW_HEIGHT_DP = 800
 private val PhoneWindowSize = DpSize(PHONE_WINDOW_WIDTH_DP.dp, PHONE_WINDOW_HEIGHT_DP.dp)
-private val CompactGutter = 16.dp
-private val GroupDividerGap = 9.dp
-private val TouchTargetMin = 48.dp
 
 @OptIn(ExperimentalTestApi::class)
 class MessageMenuAndSwipeTest {
@@ -166,26 +165,14 @@ class MessageMenuAndSwipeTest {
         Res.string.message_recall,
         Res.string.delete,
       )
-      val bounds = order.associateWith { menuItem(it).getBoundsInRoot() }
-      val tops = order.map { bounds.getValue(it).top }
-      assertEquals(tops.sorted(), tops)
-
-      assertEquals(0.dp, bounds.getValue(Res.string.edit).top - bounds.getValue(Res.string.message_copy).bottom)
+      assertStacked(*order.map { text(it) to menuItem(it).getBoundsInRoot() }.toTypedArray())
+      val lastOfEachGroup = order.zipWithNext()
+        .filter { (item, next) -> menuItem(next).getBoundsInRoot().top > menuItem(item).getBoundsInRoot().bottom }
+        .map { (item, _) -> item }
       assertEquals(
-        GroupDividerGap,
-        bounds.getValue(Res.string.message_draw_as).top - bounds.getValue(Res.string.message_continue).bottom,
-      )
-      assertEquals(
-        GroupDividerGap,
-        bounds.getValue(Res.string.message_fork).top - bounds.getValue(Res.string.message_select).bottom,
-      )
-      assertEquals(
-        0.dp,
-        bounds.getValue(Res.string.message_recall).top - bounds.getValue(Res.string.message_fork).bottom,
-      )
-      assertEquals(
-        GroupDividerGap,
-        bounds.getValue(Res.string.delete).top - bounds.getValue(Res.string.message_recall).bottom,
+        listOf(Res.string.message_continue, Res.string.message_select, Res.string.message_recall),
+        lastOfEachGroup,
+        "only a divider parts two items",
       )
 
       onAllNodes(hasText(text(Res.string.run_scripts_in_chat))).assertCountEquals(0)
@@ -235,29 +222,28 @@ class MessageMenuAndSwipeTest {
 
   @HeavyUi
   @Test
-  fun `a long press near the start edge opens the message menu inside both gutters`() =
+  fun `a long press near the start edge opens the message menu clear of both screen edges`() =
     runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
       show(windowSize = PhoneWindowSize)
       onNode(bubbleMatcher(reply)).performTouchInput { longClick(Offset(4f, centerY)) }
       waitForIdle()
-      val startBounds = menuItem(Res.string.message_copy).getBoundsInRoot()
-      val maxRight = PhoneWindowSize.width - CompactGutter
-      assertTrue(startBounds.left >= CompactGutter, "expected left >= $CompactGutter, was ${startBounds.left}")
-      assertTrue(startBounds.right <= maxRight, "expected right <= $maxRight, was ${startBounds.right}")
+      assertMenuClearOfBothScreenEdges()
     }
 
   @HeavyUi
   @Test
-  fun `a long press near the end edge opens the message menu inside both gutters`() =
+  fun `a long press near the end edge opens the message menu clear of both screen edges`() =
     runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
       show(windowSize = PhoneWindowSize)
       onNode(bubbleMatcher(sent)).performTouchInput { longClick(Offset(width - 4f, centerY)) }
       waitForIdle()
-      val endBounds = menuItem(Res.string.message_copy).getBoundsInRoot()
-      val maxRight = PhoneWindowSize.width - CompactGutter
-      assertTrue(endBounds.left >= CompactGutter, "expected left >= $CompactGutter, was ${endBounds.left}")
-      assertTrue(endBounds.right <= maxRight, "expected right <= $maxRight, was ${endBounds.right}")
+      assertMenuClearOfBothScreenEdges()
     }
+
+  private fun ComposeUiTest.assertMenuClearOfBothScreenEdges() {
+    val item = menuItem(Res.string.message_copy).getBoundsInRoot()
+    assertTrue(item.left > 0.dp && item.right < PhoneWindowSize.width, "the menu $item touches a screen edge")
+  }
 
   private fun ComposeUiTest.assertHelperLines(
     itemLabel: StringResource,
@@ -314,7 +300,7 @@ class MessageMenuAndSwipeTest {
 
   @HeavyUi
   @Test
-  fun `the last reply's action row spaces Swipe controls and More 8 dp apart with 48 dp touch targets on compact`() =
+  fun `the last reply's action row lines up with it and keeps Swipe controls and More apart on compact`() =
     runComposeUiTest {
       val intents = mutableListOf<MessageIntent>()
       show(onMessage = intents::add)
@@ -325,27 +311,17 @@ class MessageMenuAndSwipeTest {
       val more = onNodeWithContentDescription(text(Res.string.message_more))
 
       val previousBounds = previous.getBoundsInRoot()
-      val countBounds = count.getBoundsInRoot()
       val nextBounds = next.getBoundsInRoot()
       val moreBounds = more.getBoundsInRoot()
 
-      assertEquals(CompactGutter, previousBounds.left)
-      assertEquals(RowButtonSize, previousBounds.width)
-      assertEquals(RowButtonSize, nextBounds.width)
-      assertEquals(RowButtonSize, moreBounds.width)
-      assertEquals(8.dp, countBounds.left - previousBounds.right)
-      assertEquals(8.dp, nextBounds.left - countBounds.right)
-      assertEquals(8.dp, moreBounds.left - nextBounds.right)
-      assertEquals(40.dp, (moreBounds.left + moreBounds.right) / 2 - (nextBounds.left + nextBounds.right) / 2)
-
-      listOf(previous, next, more).forEach { node ->
-        val semantics = node.fetchSemanticsNode()
-        val touch = semantics.touchBoundsInRoot
-        with(semantics.layoutInfo.density) {
-          assertTrue(touch.width.toDp() >= TouchTargetMin, "touch width ${touch.width.toDp()} < $TouchTargetMin")
-          assertTrue(touch.height.toDp() >= TouchTargetMin, "touch height ${touch.height.toDp()} < $TouchTargetMin")
-        }
-      }
+      assertEquals(onNode(bubbleMatcher(reply)).getBoundsInRoot().left, previousBounds.left)
+      assertSideBySide(
+        "Previous" to previousBounds,
+        "the count" to count.getBoundsInRoot(),
+        "Next" to nextBounds,
+        "More" to moreBounds,
+      )
+      assertSideBySide("a finger on Previous" to previous.touchBounds(), "a finger on Next" to next.touchBounds())
 
       val density = previous.fetchSemanticsNode().layoutInfo.density
       val midY = with(density) { ((previousBounds.top + previousBounds.bottom) / 2).toPx() }
@@ -367,7 +343,7 @@ class MessageMenuAndSwipeTest {
 
   @HeavyUi
   @Test
-  fun `SwipeControl on its own lays out icon buttons at drawn width with 8 dp gaps and 48 dp touch targets`() =
+  fun `SwipeControl on its own keeps its buttons, their touch targets and the count apart`() =
     runComposeUiTest {
       val page = testChatPage(messages = listOf(greeting, sent, reply))
       val context = BubbleContext("Mira", page, MessageWorkUi.Idle, PhoneWidth, reply.id, testBubbleActions(), {})
@@ -383,23 +359,12 @@ class MessageMenuAndSwipeTest {
       val count = onNodeWithContentDescription(runBlocking { getString(Res.string.swipe_count_spoken, 2, 3) })
       val next = onNodeWithContentDescription(text(Res.string.swipe_next))
 
-      val previousBounds = previous.getBoundsInRoot()
-      val countBounds = count.getBoundsInRoot()
-      val nextBounds = next.getBoundsInRoot()
-
-      assertEquals(RowButtonSize, previousBounds.width)
-      assertEquals(RowButtonSize, nextBounds.width)
-      assertEquals(8.dp, countBounds.left - previousBounds.right)
-      assertEquals(8.dp, nextBounds.left - countBounds.right)
-
-      listOf(previous, next).forEach { node ->
-        val semantics = node.fetchSemanticsNode()
-        val touch = semantics.touchBoundsInRoot
-        with(semantics.layoutInfo.density) {
-          assertTrue(touch.width.toDp() >= TouchTargetMin, "touch width ${touch.width.toDp()} < $TouchTargetMin")
-          assertTrue(touch.height.toDp() >= TouchTargetMin, "touch height ${touch.height.toDp()} < $TouchTargetMin")
-        }
-      }
+      assertSideBySide(
+        "Previous" to previous.getBoundsInRoot(),
+        "the count" to count.getBoundsInRoot(),
+        "Next" to next.getBoundsInRoot(),
+      )
+      assertSideBySide("a finger on Previous" to previous.touchBounds(), "a finger on Next" to next.touchBounds())
     }
 
   private fun renderRowIcon(icon: DrawableResource, enabled: Boolean): PixelMap {

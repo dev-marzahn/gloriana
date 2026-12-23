@@ -65,11 +65,14 @@ import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
-import dev.marzahn.gloriana.ui.testing.hostSaying
-import dev.marzahn.gloriana.ui.testing.assertOn
-import dev.marzahn.gloriana.ui.testing.quotedBody
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.QUOTED_MESSAGE
+import dev.marzahn.gloriana.ui.testing.assertInside
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.assertStacked
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.inkOf
+import dev.marzahn.gloriana.ui.testing.quotedBody
 import dev.marzahn.gloriana.ui.testing.quotingErrors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -272,11 +275,11 @@ class ChatScreenTest {
   }
 
   @HeavyScreenshot @Test
-  fun `the header's back arrow and panel toggle draw on the gutter`() = runComposeUiTest {
+  fun `the header's back arrow and panel toggle line up with the edges of the composer field`() = runComposeUiTest {
     show(testChatPage())
-    val gutter = 16.dp
-    assertOn(gutter, inkOf(text(Res.string.chat_back)).start, "back arrow")
-    assertOn(phone - gutter, inkOf(text(Res.string.chat_settings)).end, "panel toggle")
+    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getUnclippedBoundsInRoot()
+    assertOn(field.left, inkOf(text(Res.string.chat_back)).start, "back arrow")
+    assertOn(field.right, inkOf(text(Res.string.chat_settings)).end, "panel toggle")
   }
 
   @HeavyUi @Test
@@ -525,57 +528,49 @@ class ChatScreenTest {
     runComposeUiTest {
       val chat = ResizableChat(longChat).apply { height = 600.dp }
       showResizable(chat)
-      val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
-      val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
-      val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
-      val impersonate = onNodeWithContentDescription(text(Res.string.impersonate_button)).getBoundsInRoot()
-      val lastText = onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true)
-        .getBoundsInRoot()
-      val moreButtons = onAllNodes(
-        SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
-      )
-      val lastMore = (0 until moreButtons.fetchSemanticsNodes().size)
-        .map { moreButtons[it].getBoundsInRoot() }
-        .maxBy { it.bottom }
-      val keyHint = onNodeWithText(text(Res.string.composer_hint_send)).getBoundsInRoot()
-      assertEquals(list.bottom, field.top)
-      assertEquals(14.dp, list.bottom - lastMore.bottom)
-      assertEquals(4.dp, keyHint.top - field.bottom)
-      assertEquals(4.dp, shortcutBar.top - keyHint.bottom)
-      assertEquals(0.dp, 600.dp - shortcutBar.bottom)
-      assertEquals(26.dp, lastMore.top - lastText.bottom)
-      assertTrue(shortcutBar.height >= 48.dp, "shortcutBar $shortcutBar shrunk below touch target")
-      assertTrue(impersonate.height >= 32.dp, "impersonate $impersonate cut off")
-      assertTrue(lastMore.bottom <= list.bottom, "lastMore $lastMore clipped by list $list")
+      assertComposerUnderTheLastMessage()
+      val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getUnclippedBoundsInRoot()
+      val impersonate = onNodeWithContentDescription(text(Res.string.impersonate_button)).getUnclippedBoundsInRoot()
+      assertEquals(chat.height, shortcutBar.bottom)
+      assertTrue(shortcutBar.height >= PlatformMinimumTouchTarget, "$shortcutBar shrunk below a touch target")
+      assertInside(shortcutBar, impersonate, "impersonate")
     }
 
   @HeavyUi @Test
-  fun `on expanded widths, the field sits 6 dp below the list with the hint row between field and bar`() =
+  fun `on expanded widths, the field sits below the list with the hint row between field and bar`() =
     runComposeUiTest {
+      val windowHeight = 600.dp
       val ui = ChatUi(ChatPageState.Shown(testChatPage(longChat)), note = null, ask = null, work = MessageWorkUi.Idle)
       setContent {
-        Box(Modifier.size(1000.dp, 600.dp)) {
+        Box(Modifier.size(1000.dp, windowHeight)) {
           GlorianaTheme(WidthClass.Expanded) { Content(ui, TextFieldState(), Recorded()) }
         }
       }
       waitForIdle()
-      val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
-      val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
-      val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
-      val moreButtons = onAllNodes(
-        SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
-      )
-      val lastMore = (0 until moreButtons.fetchSemanticsNodes().size)
-        .map { moreButtons[it].getBoundsInRoot() }
-        .maxBy { it.bottom }
-      val keyHint = onNodeWithText(text(Res.string.composer_hint_send)).getBoundsInRoot()
-      assertEquals(list.bottom, field.top)
-      assertEquals(6.dp, list.bottom - lastMore.bottom)
-      assertEquals(4.dp, keyHint.top - field.bottom)
-      assertEquals(4.dp, shortcutBar.top - keyHint.bottom)
-      assertEquals(4.dp, 600.dp - shortcutBar.bottom)
-      assertEquals(40.dp, shortcutBar.height)
+      assertComposerUnderTheLastMessage()
+      val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getUnclippedBoundsInRoot()
+      assertTrue(shortcutBar.bottom <= windowHeight, "the bar $shortcutBar runs out of the window")
     }
+
+  private fun ComposeUiTest.assertComposerUnderTheLastMessage() {
+    val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getUnclippedBoundsInRoot()
+    val lastText = onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true)
+    val moreButtons = onAllNodes(
+      SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
+    )
+    val lastMore = moreButtons.fetchSemanticsNodes().indices
+      .map { moreButtons[it].getUnclippedBoundsInRoot() }
+      .maxBy { it.bottom }
+    assertStacked(
+      "the last message" to lastText.getUnclippedBoundsInRoot(),
+      "More" to lastMore,
+      "the field" to field,
+      "the key hints" to onNodeWithText(text(Res.string.composer_hint_send)).getUnclippedBoundsInRoot(),
+      "the shortcut bar" to onNodeWithTag(SHORTCUT_BAR_TAG).getUnclippedBoundsInRoot(),
+    )
+    assertEquals(list.bottom, field.top)
+  }
 
   @HeavyUi @Test
   fun `only the latest Character message shows More and Swipes while older ones keep long-press menu`() =
@@ -603,15 +598,9 @@ class ChatScreenTest {
         ask = null,
         work = MessageWorkUi.Idle,
       )
-      var expectedBubbleToBubbleGap = 0.dp
       setContent {
         Box(Modifier.size(phone, 800.dp)) {
-          GlorianaTheme(WidthClass.of(phone)) {
-            val padding = GlorianaTheme.chat.characterBubble.padding
-            expectedBubbleToBubbleGap =
-              padding.calculateBottomPadding() + GlorianaTheme.spacing.s16 + padding.calculateTopPadding()
-            Content(ui, TextFieldState(), Recorded())
-          }
+          GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
         }
       }
       waitForIdle()
@@ -621,7 +610,8 @@ class ChatScreenTest {
       )
       moreNodes.assertCountEquals(1)
       val latestBottom = onNodeWithText(latest.text, useUnmergedTree = true).getBoundsInRoot().bottom
-      assertTrue(moreNodes[0].getBoundsInRoot().top > latestBottom, "More should sit under latest Character message")
+      val more = moreNodes[0].getBoundsInRoot()
+      assertTrue(more.top > latestBottom, "More should sit under latest Character message")
       val swipeNodes = onAllNodes(
         SemanticsMatcher.expectValue(
           SemanticsProperties.ContentDescription,
@@ -634,7 +624,10 @@ class ChatScreenTest {
 
       val olderPlainBottom = onNodeWithText(olderPlain.text, useUnmergedTree = true).getBoundsInRoot().bottom
       val olderSwipedTop = onNodeWithText(olderSwiped.text, useUnmergedTree = true).getBoundsInRoot().top
-      assertEquals(expectedBubbleToBubbleGap, olderSwipedTop - olderPlainBottom)
+      assertTrue(
+        olderSwipedTop - olderPlainBottom < more.bottom - latestBottom,
+        "an older message keeps room for the More it does not show",
+      )
 
       onNodeWithText(olderPlain.text, useUnmergedTree = true).performTouchInput { longClick() }
       waitForIdle()

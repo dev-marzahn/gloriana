@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.ui.resources.setup_choose_name
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.math.abs
@@ -66,7 +67,7 @@ class WelcomeStepsTest {
       val badgeText = onNodeWithText(number, useUnmergedTree = true).getUnclippedBoundsInRoot()
       val titleBounds = onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot()
       val badgeCentre = (badgeText.top + badgeText.bottom) / 2
-      val titleFirstLineCentre = titleBounds.top + 12.dp
+      val titleFirstLineCentre = titleBounds.top + with(density) { textLayoutOf(title).getLineBottom(0).toDp() } / 2
       assertTrue(
         abs((badgeCentre - titleFirstLineCentre).value) <= 1f,
         "width=$width row $number: badge centre $badgeCentre vs title first-line centre $titleFirstLineCentre",

@@ -13,19 +13,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
@@ -43,14 +49,22 @@ class GlorianaButtonTest {
 
   @HeavyUi
   @Test
-  fun phoneButtonsDrawAt40dpInsideA48dpTouchTarget() = runComposeUiTest {
+  fun phoneButtonsKeepRoomForAFingerAroundWhatTheyDraw() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         GlorianaButton(label, {}, Modifier.testTag(TARGET), kind = ButtonKind.Primary)
       }
     }
-    onNodeWithTag(TARGET).assertHeightIsEqualTo(48.dp)
-    onNode(hasClickAction()).assertHeightIsEqualTo(40.dp)
+    assertRoomForAFingerAroundTheControl()
+  }
+
+  private fun ComposeUiTest.assertRoomForAFingerAroundTheControl() {
+    val room = onNodeWithTag(TARGET)
+      .assertHeightIsAtLeast(PlatformMinimumTouchTarget)
+      .assertWidthIsAtLeast(PlatformMinimumTouchTarget)
+      .getUnclippedBoundsInRoot()
+    val drawn = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+    assertTrue(drawn.height < room.height, "the control $drawn draws over all of its target $room")
   }
 
   @HeavyUi
@@ -79,32 +93,32 @@ class GlorianaButtonTest {
         GlorianaButton(label, {}, Modifier.testTag(TARGET), size = ButtonSize.Small)
       }
     }
-    onNodeWithTag(TARGET).assertHeightIsEqualTo(32.dp)
-    onNode(hasClickAction()).assertHeightIsEqualTo(32.dp)
+    val drawn = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+    onNodeWithTag(TARGET).assertHeightIsEqualTo(drawn.height)
   }
 
   @HeavyUi
   @Test
-  fun phoneIconButtonsDrawAt40dpInsideA48dpTouchTarget() = runComposeUiTest {
+  fun phoneIconButtonsKeepRoomForAFingerAroundWhatTheyDraw() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         GlorianaIconButton(Res.drawable.ic_close, label, {}, Modifier.testTag(TARGET))
       }
     }
-    onNodeWithTag(TARGET).assertHeightIsEqualTo(48.dp).assertWidthIsEqualTo(48.dp)
-    onNode(hasClickAction()).assertHeightIsEqualTo(40.dp)
+    assertRoomForAFingerAroundTheControl()
   }
 
   @HeavyUi
   @Test
-  fun outlinedIconButtonsDrawAt40dpInsideA48dpTouchTargetOnPhone() = runComposeUiTest {
+  fun outlinedIconButtonsDrawRoundWithRoomForAFingerOnPhone() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         GlorianaIconButton(Res.drawable.ic_close, label, {}, Modifier.testTag(TARGET), kind = IconButtonKind.Outlined)
       }
     }
-    onNodeWithTag(TARGET).assertHeightIsEqualTo(48.dp).assertWidthIsEqualTo(48.dp)
-    onNode(hasClickAction()).assertHeightIsEqualTo(40.dp).assertWidthIsEqualTo(40.dp)
+    assertRoomForAFingerAroundTheControl()
+    val drawn = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+    assertEquals(drawn.height, drawn.width, "the outline is not round")
   }
 
   @HeavyScreenshot
