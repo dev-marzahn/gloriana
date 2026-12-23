@@ -22,10 +22,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Panel
@@ -71,7 +71,7 @@ class LorebookEditing(
   val onIntent: (LorebookIntent) -> Unit,
   val onOpenEntry: (Uuid) -> Unit,
   val onAddEntry: () -> Unit,
-  val knownTags: List<TagWithCount> = emptyList(),
+  val knownTags: KnownTags = KnownTags.Loading,
 )
 
 @Composable

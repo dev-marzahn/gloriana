@@ -16,13 +16,14 @@ internal const val TAG_SEPARATOR = ','
 private const val MAX_SUGGESTIONS = 6
 
 sealed interface TagVocabulary {
-  val knownTags: List<TagWithCount>
+  val library: KnownTags
+  val knownTags: List<TagWithCount> get() = library.loadedTags.orEmpty()
 
   fun resolve(raw: String): String?
 
   fun isKnown(tag: String): Boolean
 
-  data class Open(override val knownTags: List<TagWithCount>) : TagVocabulary {
+  data class Open(override val library: KnownTags) : TagVocabulary {
     override fun resolve(raw: String): String? {
       val trimmed = raw.trim()
       val key = tagKey(trimmed)
@@ -34,11 +35,10 @@ sealed interface TagVocabulary {
   }
 
   data class LibraryOnly(
-    val loadedTags: List<TagWithCount>?,
+    override val library: KnownTags,
     val unknownTagMessage: String,
   ) : TagVocabulary {
-    override val knownTags: List<TagWithCount> = loadedTags.orEmpty()
-    val knownKeys: Set<String>? = loadedTags?.mapTo(hashSetOf()) { tagKey(it.tag.name) }
+    val knownKeys: Set<String>? = library.loadedTags?.mapTo(hashSetOf()) { tagKey(it.tag.name) }
 
     override fun resolve(raw: String): String? {
       val key = tagKey(raw)

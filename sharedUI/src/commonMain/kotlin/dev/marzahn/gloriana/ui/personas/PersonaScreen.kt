@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarImageFiles
 import dev.marzahn.gloriana.ui.components.AvatarSize
@@ -24,6 +23,7 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
@@ -189,7 +189,7 @@ internal fun PersonaPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
   folderName: String? = null,
-  knownTags: List<TagWithCount> = emptyList(),
+  knownTags: KnownTags = KnownTags.Loading,
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
