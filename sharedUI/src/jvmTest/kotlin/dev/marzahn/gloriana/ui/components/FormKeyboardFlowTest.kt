@@ -443,18 +443,17 @@ class FormKeyboardFlowTest {
     search.assertIsNotFocused()
   }
 
-  @Test
-  fun imeClosingImmediatelyAfterFocusNextClearsFocusAfterHandoffBound() = runComposeUiTest {
-    var rawImeVisible by mutableStateOf(false)
+  private fun ComposeUiTest.showForm(vararg fields: String, imeVisible: () -> Boolean) {
     setContent {
       Box(Modifier.size(400.dp, 600.dp)) {
         GlorianaTheme(WidthClass.Compact) {
           WindowFocusHost { host ->
-            CompositionLocalProvider(LocalImeVisible provides rawImeVisible) {
+            CompositionLocalProvider(LocalImeVisible provides imeVisible()) {
               FormScope {
                 Column(Modifier.fillMaxSize().then(host)) {
-                  GlorianaTextField(value = "first", onValueChange = {}, modifier = Modifier.testTag("first"))
-                  GlorianaTextField(value = "second", onValueChange = {}, modifier = Modifier.testTag("second"))
+                  fields.forEach { field ->
+                    GlorianaTextField(value = field, onValueChange = {}, modifier = Modifier.testTag(field))
+                  }
                 }
               }
             }
@@ -463,6 +462,12 @@ class FormKeyboardFlowTest {
       }
     }
     waitForIdle()
+  }
+
+  @Test
+  fun imeClosingImmediatelyAfterFocusNextClearsFocusAfterHandoffBound() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    showForm("first", "second") { rawImeVisible }
 
     val first = onNodeWithTag("first")
     val second = onNodeWithTag("second")
@@ -487,25 +492,35 @@ class FormKeyboardFlowTest {
   }
 
   @Test
+  fun keyboardThatHidesLateAfterNextAndComesBackKeepsTheNextFieldFocused() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    showForm("first", "second") { rawImeVisible }
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+
+    first.performClick()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeBy(200)
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(150)
+    second.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(300)
+    second.assertIsFocused()
+  }
+
+  @Test
   fun transientImeDipDuringFocusNextKeepsFocusAndLaterCloseClearsImmediately() = runComposeUiTest {
     var rawImeVisible by mutableStateOf(false)
-    setContent {
-      Box(Modifier.size(400.dp, 600.dp)) {
-        GlorianaTheme(WidthClass.Compact) {
-          WindowFocusHost { host ->
-            CompositionLocalProvider(LocalImeVisible provides rawImeVisible) {
-              FormScope {
-                Column(Modifier.fillMaxSize().then(host)) {
-                  GlorianaTextField(value = "first", onValueChange = {}, modifier = Modifier.testTag("first"))
-                  GlorianaTextField(value = "second", onValueChange = {}, modifier = Modifier.testTag("second"))
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-    waitForIdle()
+    showForm("first", "second") { rawImeVisible }
 
     val first = onNodeWithTag("first")
     val second = onNodeWithTag("second")
@@ -536,24 +551,7 @@ class FormKeyboardFlowTest {
   @Test
   fun overlappingFocusNextHandoffsKeepFocusUntilAllDipsSettle() = runComposeUiTest {
     var rawImeVisible by mutableStateOf(false)
-    setContent {
-      Box(Modifier.size(400.dp, 600.dp)) {
-        GlorianaTheme(WidthClass.Compact) {
-          WindowFocusHost { host ->
-            CompositionLocalProvider(LocalImeVisible provides rawImeVisible) {
-              FormScope {
-                Column(Modifier.fillMaxSize().then(host)) {
-                  GlorianaTextField(value = "first", onValueChange = {}, modifier = Modifier.testTag("first"))
-                  GlorianaTextField(value = "second", onValueChange = {}, modifier = Modifier.testTag("second"))
-                  GlorianaTextField(value = "third", onValueChange = {}, modifier = Modifier.testTag("third"))
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-    waitForIdle()
+    showForm("first", "second", "third") { rawImeVisible }
 
     val first = onNodeWithTag("first")
     val second = onNodeWithTag("second")
