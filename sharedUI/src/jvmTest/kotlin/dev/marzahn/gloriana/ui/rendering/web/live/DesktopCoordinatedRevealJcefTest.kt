@@ -142,9 +142,11 @@ class DesktopCoordinatedRevealJcefTest {
     onFrameDraw: () -> Unit,
   ) {
     val snapshotRenderer = remember { DesktopSnapshotRenderer(pool) }
-    val realTimeScope = rememberCoroutineScope { Dispatchers.Default }
+    val uiScope = rememberCoroutineScope()
     var open by remember { mutableStateOf(true) }
-    val currentReveal = remember(realTimeScope) { SectionReveal(scope = realTimeScope, timeout = 10.seconds) }
+    val currentReveal = remember(uiScope) {
+      SectionReveal(scope = uiScope, timeout = 10.seconds, timerContext = Dispatchers.Default)
+    }
     val pendingGen = remember { arrayOfNulls<SectionReveal.Generation>(1) }
     val anchor = remember(currentReveal) {
       object : SectionMoveAnchor {
