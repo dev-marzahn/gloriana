@@ -1,3 +1,4 @@
+import dev.marzahn.conventions.gradle.TestTiersExtension
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.JavaExec
 import org.gradle.api.tasks.testing.Test
@@ -42,16 +43,17 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     systemProperty("java.awt.headless", "true")
   }
 
-  tasks.withType<Test>().named { name -> IsolatedTests.entries.none { it.taskName == name } }.configureEach {
-    useJUnitPlatform {
-      IsolatedTests.entries.forEach { excludeTags(it.tag) }
-    }
+  extensions.configure<TestTiersExtension> {
+    ownTags.addAll(IsolatedTests.entries.map { it.tag })
   }
 
-  fun registerIsolated(tests: IsolatedTests, description: String, configure: Test.() -> Unit): TaskProvider<Test> {
-    val isolated = tasks.register<Test>(tests.taskName) {
+  fun registerIsolated(tests: IsolatedTests, description: String, configure: Test.() -> Unit): TaskProvider<Test> =
+    tasks.register<Test>(tests.taskName) {
       group = "verification"
       this.description = description
+      val fastTest = tasks.named<Test>("fastTest").get()
+      testClassesDirs = fastTest.testClassesDirs
+      classpath = fastTest.classpath
       useJUnitPlatform {
         includeTags(tests.tag)
       }
@@ -63,18 +65,6 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
       }
       configure()
     }
-    extensions.getByType<KotlinMultiplatformExtension>().targets.matching { it.name == "jvm" }.configureEach {
-      val testCompilation = compilations.named("test")
-      isolated.configure {
-        testClassesDirs = files(testCompilation.map { it.output.classesDirs })
-        classpath = files(
-          testCompilation.map { it.output.allOutputs },
-          testCompilation.map { it.runtimeDependencyFiles },
-        )
-      }
-    }
-    return isolated
-  }
 
   val jcefTestLockFile = File(jbrCacheDir, "jcef-test.lock")
   val jcefLiveTest = registerIsolated(
@@ -90,10 +80,6 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     "Runs the tests that open a real desktop window. Needs a display and fails without one.",
   ) {
     systemProperty("java.awt.headless", "false")
-  }
-
-  tasks.named("check") {
-    dependsOn(jcefLiveTest)
   }
 
   tasks.named("heavyTest") {

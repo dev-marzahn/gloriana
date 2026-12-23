@@ -28,6 +28,7 @@ dependencies {
   implementation(pluginArtifact(libs.plugins.ksp))
   implementation(pluginArtifact(libs.plugins.room))
   implementation(libs.asm.tree)
+  compileOnly(conventions.shared.plugins)
 
   testImplementation(gradleTestKit())
   testImplementation(conventions.shared.plugins)
