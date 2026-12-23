@@ -55,14 +55,11 @@ class SummaryViewModel(
   private val loadKey = MutableStateFlow<LoadKey?>(null)
   private val local = MutableStateFlow(LocalUi())
 
-  val state: StateFlow<SummaryUiState> = loadKey
-    .flatMapLatest { key ->
-      if (key == null) {
-        flowOf(SummaryUiState.Loading)
-      } else {
-        combine(source.observe(key.chatId), local, ::toUiState)
-      }
-    }
+  private val load: StateFlow<SummaryLoad> = loadKey
+    .flatMapLatest { key -> if (key == null) flowOf(SummaryLoad.Loading) else source.observe(key.chatId) }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, SummaryLoad.Loading)
+
+  val state: StateFlow<SummaryUiState> = combine(load, local, ::toUiState)
     .stateIn(viewModelScope, SharingStarted.Eagerly, SummaryUiState.Loading)
 
   fun show(chatId: Uuid) {
@@ -165,7 +162,7 @@ class SummaryViewModel(
     viewModelScope.launch { scheduler.regenerate(regen.snippetId) }
   }
 
-  private fun currentPage(): SummaryPage? = (state.value as? SummaryUiState.Shown)?.page
+  private fun currentPage(): SummaryPage? = (toUiState(load.value, local.value) as? SummaryUiState.Shown)?.page
 }
 
 private fun LocalUi.withTyped(text: String): LocalUi {
