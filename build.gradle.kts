@@ -5,6 +5,7 @@ plugins {
   id("conventions.android-smoke") apply false
   id("conventions.android-smoke-test") apply false
   id("conventions.kotlin-jvm") apply false
+  id("conventions.affected-check")
 }
 
 private val buildLogicCheck = gradle.includedBuild("build-logic").task(":check")

@@ -1,73 +1,40 @@
-name: nightly
-
+name: Nightly
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: '15 2 * * *'
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/nightly.yml"
-      - ".github/workflows/package-apps.yml"
-      - ".github/actions/setup/**"
-      - ".github/scripts/**"
-      - "build.gradle.kts"
-      - "androidApp/build.gradle.kts"
-      - "desktopApp/build.gradle.kts"
-
-permissions:
-  contents: read
-
 concurrency:
-  group: nightly-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: nightly
+  cancel-in-progress: false
 jobs:
   tests:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@104.0.0
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@107.0.0
     with:
-      heavy-test-task: heavyTest
-      lint-task: lint
       device-test-task: deviceTest
       device-api-levels: '[26, "37.0"]'
-      java-version: "25.0.5+8"
-
   version:
     needs: tests
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
-
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.0.0
   smoke:
     needs: tests
-    if: github.event_name != 'pull_request' && needs.tests.outputs.tested == 'true'
+    if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@104.0.0
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.0.0
     with:
       channel: nightly
       application-id: dev.marzahn.gloriana
-      smoke-task: ":smoke-test:connectedSmokeAndroidTest"
+      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
       monkey-events: 500
-      java-version: "25.0.5+8"
-
-  package-pr:
-    needs: [tests, version]
-    if: github.event_name == 'pull_request' && needs.tests.outputs.tested == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/package-apps.yml
-    with:
-      channel: nightly
-      version_label: ${{ needs.version.outputs.version }}
-
   package:
-    needs: [tests, version]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.tests.outputs.tested == 'true'
+    needs: version
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
@@ -80,17 +47,23 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
   publish:
-    needs: [tests, version, smoke, package]
-    if: >-
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-      && needs.tests.outputs.tested == 'true'
-      && needs.package.outputs.checked_attempt == github.run_attempt
+    needs: [version, smoke, package]
+    if: needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@104.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.0.0
     with:
       channel: nightly
       assets-artifact: release-assets
       built-version: ${{ needs.version.outputs.version }}
+  unpublished:
+    needs: [smoke, package, publish]
+    if: ${{ !cancelled() && needs.smoke.result == 'success' && needs.package.result == 'success' && needs.publish.result == 'skipped' }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo '::error::Nothing was published: the packages are from an earlier attempt. Use "Re-run all jobs".'
+          exit 1

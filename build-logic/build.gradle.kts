@@ -28,6 +28,7 @@ dependencies {
   implementation(pluginArtifact(libs.plugins.ksp))
   implementation(pluginArtifact(libs.plugins.room))
   implementation(libs.asm.tree)
+  compileOnly(conventions.shared.plugins)
 
   testImplementation(gradleTestKit())
   testImplementation(conventions.shared.plugins)
@@ -41,6 +42,7 @@ dependencies {
 val heavyTestsSource = layout.projectDirectory.file("../logicTesting/src/main/kotlin/dev/marzahn/gloriana/logic/testing/HeavyTests.kt").asFile
 val buildLogicBuildScript = layout.projectDirectory.file("build.gradle.kts").asFile
 val elizabethScript = layout.projectDirectory.file("elizabeth.sh").asFile
+val elizabethFiles = layout.projectDirectory.file("elizabeth.files").asFile
 
 val buildSlotDefaultCpus = 2
 val buildSlotTestForks = providers.environmentVariable("BUILD_SLOT_CPUS")
@@ -68,6 +70,6 @@ tasks.test {
   systemProperty("test.local.properties", layout.projectDirectory.file("../local.properties").asFile.absolutePath)
   systemProperty("test.heavy.tests.source", heavyTestsSource.absolutePath)
   systemProperty("test.build.logic.script", buildLogicBuildScript.absolutePath)
-  inputs.file(elizabethScript).withPropertyName("elizabethScript").withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs.files(elizabethScript, elizabethFiles).withPropertyName("elizabethScript").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("test.elizabeth.script", elizabethScript.absolutePath)
 }

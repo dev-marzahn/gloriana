@@ -7,6 +7,7 @@ plugins {
   id("gloriana.detekt")
   id("gloriana.test-jvm")
   id("gloriana.jcef")
+  id("gloriana.elizabeth")
 }
 
 compose.resources {
