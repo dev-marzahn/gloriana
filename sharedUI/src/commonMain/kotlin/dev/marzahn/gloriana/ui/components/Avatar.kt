@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -119,7 +120,7 @@ fun Avatar(
     ImageLoad.Loading -> Box(modifier.size(size.side).clip(shape).background(GlorianaTheme.colors.surface2))
     ImageLoad.Missing -> {
       val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
-      val initial = avatarInitial(name, Locale.current)
+      val initial = avatarInitial(name, LocalLocale.current)
       Box(modifier.size(size.side).clip(shape).background(brush), contentAlignment = Alignment.Center) {
         val scaled = Modifier.scaleWithContainer(size.side)
         if (initial == null) NoNameIcon(size.side / 2, scaled) else AvatarLetter(initial, size.side, scaled)

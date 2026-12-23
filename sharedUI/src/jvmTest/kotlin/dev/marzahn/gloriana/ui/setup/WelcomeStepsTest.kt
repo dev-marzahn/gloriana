@@ -3,12 +3,10 @@ package dev.marzahn.gloriana.ui.setup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -52,10 +50,7 @@ class WelcomeStepsTest {
 
     val row2Title = text(Res.string.setup_bring_character)
     val row2Line = text(Res.string.setup_bring_character_line)
-    val lineLayouts = mutableListOf<TextLayoutResult>()
-    onNodeWithText(row2Line, useUnmergedTree = true).fetchSemanticsNode()
-      .config[SemanticsActions.GetTextLayoutResult].action?.invoke(lineLayouts)
-    assertEquals(expectedRow2Lines, lineLayouts.single().lineCount, "width=$width row 2 body lines")
+    assertEquals(expectedRow2Lines, textLayoutOf(row2Line).lineCount, "width=$width row 2 body lines")
 
     val rows = listOf(
       "1" to text(Res.string.setup_connect_model),

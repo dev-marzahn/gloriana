@@ -18,6 +18,7 @@ import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -97,7 +98,7 @@ object AndroidDeadProxy {
     deadProxy = Process,
     clearProxy = ::clearAndAwait,
     setAcceptCookies = { accepted ->
-      runCatching { CookieManager.getInstance().setAcceptCookie(accepted) }
+      fallingBackTo(Unit) { CookieManager.getInstance().setAcceptCookie(accepted) }
     },
   )
 

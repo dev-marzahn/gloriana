@@ -225,7 +225,7 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val traversalZip =InMemoryPickedFile(
+      val traversalZip = InMemoryPickedFile(
         "escape.zip",
         CardFixtures.zip("../escape.txt" to "bad".encodeToByteArray()),
       )

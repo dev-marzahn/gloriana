@@ -1,9 +1,11 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
@@ -12,8 +14,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.KeepHeaderWhileSectionsMove
+import dev.marzahn.gloriana.ui.chats.OneScreenEitherWay
 import dev.marzahn.gloriana.ui.chats.SectionMoves
-import dev.marzahn.gloriana.ui.chats.rememberChatListState
 import dev.marzahn.gloriana.ui.chats.rememberSectionMoves
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
@@ -27,7 +29,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalFoundationApi::class)
 @HeavyUi
 class DesktopSectionTapMovesTest {
   private class VirtualTime {
@@ -55,10 +57,15 @@ class DesktopSectionTapMovesTest {
     val deadlines = MoveDeadlines(still = deadline, moving = 1.minutes)
     val row = Row()
     setContent {
-      val list = rememberChatListState()
+      val list = rememberLazyListState()
       row.moves = rememberSectionMoves(list)
       val scope = rememberCoroutineScope()
-      LazyColumn(Modifier.height(600.dp), state = list, reverseLayout = true) {
+      LazyColumn(
+        Modifier.height(600.dp),
+        state = list,
+        reverseLayout = true,
+        cacheWindow = OneScreenEitherWay,
+      ) {
         item(key = 0) {
           KeepHeaderWhileSectionsMove(row.moves, rowKey = 0) {
             val moving = SectionMoving(LocalSectionMoveAnchor.current)

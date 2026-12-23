@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.ui.components.LocalLongFieldDock
 import dev.marzahn.gloriana.ui.components.LongFieldDock
 import dev.marzahn.gloriana.ui.components.TextPlacement
 import dev.marzahn.gloriana.ui.components.focusOnceWindowFocused
+import dev.marzahn.gloriana.ui.components.rememberFieldText
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.launch
 
@@ -63,8 +64,7 @@ fun LongTextField(
   DisposableEffect(dock, docked) { onDispose { dock?.undock(docked) } }
   AtLabelEnd { PreviewButton(label, value) }
   GlorianaTextField(
-    editing.shown(value),
-    { changed ->
+    rememberFieldText(editing.shown(value)) { changed ->
       editing.value = changed
       if (changed.text != value) onValueChange(changed.text)
     },

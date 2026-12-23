@@ -20,8 +20,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import dev.marzahn.gloriana.logic.keys.NewPassphraseProblem
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.Confirmation
@@ -77,15 +75,16 @@ fun SecretField(
   placeholder: String? = null,
 ) {
   var shown by rememberSaveable { mutableStateOf(false) }
+  val swap = rememberFieldSwap(shown)
   GlorianaTextField(
     value = value.text,
     onValueChange = { onValueChange(SecretText(it)) },
     selectAll = selectAll,
-    modifier = modifier.fillMaxWidth(),
+    modifier = modifier.fillMaxWidth().then(swap.inputModifier),
     enabled = enabled,
     placeholder = placeholder,
     error = error,
-    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+    hidden = !shown,
     keyboardOptions = KeyboardOptions(
       keyboardType = KeyboardType.Password,
       autoCorrectEnabled = false,
@@ -97,11 +96,13 @@ fun SecretField(
       KeyboardActions.Default
     },
     trailing = {
-      GlorianaIconButton(
-        if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
-        if (shown) labels.hide else labels.show,
-        { shown = !shown },
-      )
+      swap.movingEnd {
+        GlorianaIconButton(
+          if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
+          if (shown) labels.hide else labels.show,
+          { shown = !shown },
+        )
+      }
     },
   )
 }

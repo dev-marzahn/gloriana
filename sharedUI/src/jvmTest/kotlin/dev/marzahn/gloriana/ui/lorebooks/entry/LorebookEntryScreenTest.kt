@@ -228,7 +228,7 @@ class LorebookEntryScreenTest {
     addChip("Add a key", "pier")
     replace("Docks", "Wharf")
     onNode(hasContentDescription("Content") and hasSetTextAction()).performScrollTo()
-      .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Gulls circle the masts.")) }
+      .performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString("Gulls circle the masts.")) }
     tapNth(tab("User"))
     replace("4", "8")
     replace("100", "120")

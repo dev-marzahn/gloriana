@@ -629,7 +629,7 @@ class ShortcutBarTest {
 
   private fun ComposeUiTest.scrollBarToEnd() {
     val range = bar().fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
-    bar().performSemanticsAction(SemanticsActions.ScrollBy) { it(range.maxValue(), 0f) }
+    bar().performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(range.maxValue(), 0f) }
     waitForIdle()
     assertEquals(range.maxValue(), range.value())
   }

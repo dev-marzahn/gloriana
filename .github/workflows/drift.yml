@@ -10,4 +10,4 @@ permissions:
 
 jobs:
   drift:
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@102.0.0
+    uses: dev-marzahn/conventions/.github/workflows/drift.yml@103.0.0

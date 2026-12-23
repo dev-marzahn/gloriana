@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
@@ -271,7 +272,7 @@ class LorebooksSearchAndFoldersTest {
     Dispatchers.setMain(swingWithVirtualDebounce)
     try {
       LiveLibrary.use { library ->
-        runComposeUiTest(effectContext = clock) { block(library) }
+        runComposeUiTest(ComposeUiTestConfig(effectContext = clock)) { block(library) }
       }
     } finally {
       Dispatchers.resetMain()

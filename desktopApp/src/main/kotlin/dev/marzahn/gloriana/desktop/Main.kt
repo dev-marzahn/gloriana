@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.desktop.di.DesktopJcefLifecycle
 import dev.marzahn.gloriana.desktop.di.desktopAppModule
 import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInProcesses
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
@@ -50,12 +51,12 @@ private fun startJcefOrLog(jcefLifecycle: DesktopJcefLifecycle, problemLog: Prob
 private fun registerRuntimeShutdownHook(hook: Thread): () -> Unit {
   val runtime = Runtime.getRuntime()
   runtime.addShutdownHook(hook)
-  return { runCatching { runtime.removeShutdownHook(hook) } }
+  return { fallingBackTo(Unit) { val _ = runtime.removeShutdownHook(hook) } }
 }
 
 private fun closeWithTimeout(jcefLifecycle: DesktopJcefLifecycle, timeoutMs: Long) {
   val worker = Thread(
-    { runCatching { runBlocking { jcefLifecycle.closeIfInitialized() } } },
+    { fallingBackTo(Unit) { runBlocking { jcefLifecycle.closeIfInitialized() } } },
     "gloriana-jcef-shutdown-worker",
   ).apply {
     isDaemon = true
@@ -83,7 +84,7 @@ internal fun launchDesktopApp(
 ) {
   val shutdownHook = Thread(
     {
-      runCatching(onShutdown)
+      fallingBackTo(Unit, onShutdown)
       closeWithTimeout(jcefLifecycle, shutdownCloseTimeoutMs)
     },
     "gloriana-jcef-shutdown",
@@ -95,7 +96,7 @@ internal fun launchDesktopApp(
     runUi()
   } finally {
     unregisterShutdownHook()
-    runCatching(onShutdown)
+    fallingBackTo(Unit, onShutdown)
     runBlocking { jcefLifecycle.closeIfInitialized() }
   }
 }

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.itempages
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,7 @@ class FocusOnceWhenNewTest {
         holder.SaveableStateProvider("item") {
           val focus = remember { FocusRequester() }
           FocusOnceWhenNew(isNew, focus)
-          BasicTextField("", {}, Modifier.focusRequester(focus))
+          BasicTextField(rememberTextFieldState(), Modifier.focusRequester(focus))
         }
       }
     }
@@ -67,7 +68,7 @@ class FocusOnceWhenNewTest {
     setContent {
       val focus = remember { FocusRequester() }
       FocusOnceWhenNew(isNew = false, focus = focus)
-      BasicTextField("", {}, Modifier.focusRequester(focus))
+      BasicTextField(rememberTextFieldState(), Modifier.focusRequester(focus))
     }
 
     waitForIdle()

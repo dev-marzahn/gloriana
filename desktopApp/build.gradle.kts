@@ -15,7 +15,8 @@ private val jbr = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()
 
 dependencies {
   implementation(projects.sharedUI)
-  implementation(compose.desktop.currentOs)
+  implementation(conventions.compose.ui)
+  implementation(conventions.compose.foundation)
   implementation(conventions.compose.components.resources)
   implementation(conventions.kotlinx.coroutines.swing)
   implementation(conventions.kotlinx.serialization.json)

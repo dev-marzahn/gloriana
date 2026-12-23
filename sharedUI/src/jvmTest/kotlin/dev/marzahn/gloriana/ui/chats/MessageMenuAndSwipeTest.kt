@@ -31,7 +31,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
@@ -66,6 +65,7 @@ import dev.marzahn.gloriana.ui.testing.assertSideBySide
 import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.containsNear
 import dev.marzahn.gloriana.ui.testing.pixelsMatch
+import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -253,10 +253,8 @@ class MessageMenuAndSwipeTest {
     val label = text(itemLabel)
     val expectedText = text(expectedResource)
     menuItem(itemLabel).assert(hasText(expectedText))
-    val layouts = mutableListOf<TextLayoutResult>()
-    onNode(hasText(expectedText) and hasAnySibling(hasText(label)), useUnmergedTree = true)
-      .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    val helperLayout = layouts.single()
+    val helper = onNode(hasText(expectedText) and hasAnySibling(hasText(label)), useUnmergedTree = true)
+    val helperLayout = helper.fetchSemanticsNode().textLayout()
     assertEquals(expectedLines, helperLayout.lineCount, "unexpected line count for '$expectedText'")
     for (line in 0 until helperLayout.lineCount) {
       val lineText = expectedText.substring(helperLayout.getLineStart(line), helperLayout.getLineEnd(line)).trim()

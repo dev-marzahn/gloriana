@@ -306,7 +306,7 @@ internal class LoopbackConnectionTrap : Closeable {
       while (true) {
         val socket = server.accept()
         accepted.incrementAndGet()
-        runCatching { socket.close() }
+        socket.close()
       }
     } catch (cause: SocketException) {
       if (!server.isClosed) throw cause
@@ -317,7 +317,7 @@ internal class LoopbackConnectionTrap : Closeable {
   val connectionCount: Int get() = accepted.get()
 
   override fun close() {
-    runCatching { server.close() }
+    server.close()
     listener.join(TRAP_JOIN_TIMEOUT_MS)
   }
 }

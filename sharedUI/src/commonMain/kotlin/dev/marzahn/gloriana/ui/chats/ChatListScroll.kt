@@ -1,13 +1,10 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -169,12 +166,6 @@ internal suspend fun LazyListState.glideToLatest(spec: AnimationSpec<Float>) {
   if (firstVisibleItemIndex > 0) scrollToItem(0, distance)
   animateScrollBy(-distance.toFloat(), spec)
 }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun rememberChatListState(): LazyListState = rememberLazyListState(
-  cacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f) },
-)
 
 @Composable
 internal fun rememberSectionMoves(list: LazyListState, reducedMotion: Boolean = false): SectionMoves {

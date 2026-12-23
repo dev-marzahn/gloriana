@@ -14,4 +14,4 @@ fun sliderShowing(name: String, state: String): SemanticsMatcher =
   sliderNamed(name) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
 
 fun SemanticsNodeInteraction.setProgress(value: Float): SemanticsNodeInteraction =
-  performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+  performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(value) }

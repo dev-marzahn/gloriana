@@ -173,7 +173,7 @@ class AndroidSnapshotRenderer internal constructor(
     val fallbackHeightPx = ceil(environment.fontSizeCssPx * environment.density).toInt()
     return SnapshotHeightSettler.settleContentHeight(
       contentHeightCss = webView::getContentHeight,
-      nextFrame = { waitForVisualState(webView, VISUAL_STATE_TIMEOUT) },
+      nextFrame = { val _ = waitForVisualState(webView, VISUAL_STATE_TIMEOUT) },
       density = environment.density,
       fallbackHeightPx = fallbackHeightPx,
     )

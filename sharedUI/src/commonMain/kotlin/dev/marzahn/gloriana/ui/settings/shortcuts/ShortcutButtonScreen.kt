@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.components.rememberFieldText
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -295,8 +296,7 @@ private fun ShortcutTextField(
     error = error,
   ) {
     GlorianaTextField(
-      shown,
-      { changed ->
+      rememberFieldText(shown) { changed ->
         edited = changed
         val caretOffset = changed.caretOffset()
         when {

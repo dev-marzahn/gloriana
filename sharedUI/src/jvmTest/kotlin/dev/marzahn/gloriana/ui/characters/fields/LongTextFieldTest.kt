@@ -40,7 +40,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -54,6 +53,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -104,7 +104,7 @@ class LongTextFieldTest {
     waitUntil { onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
   private fun ComposeUiTest.select(range: TextRange) {
-    field().performSemanticsAction(SemanticsActions.SetSelection) { it(range.start, range.end, false) }
+    field().performSemanticsAction(SemanticsActions.SetSelection) { val _ = it(range.start, range.end, false) }
   }
 
   private fun ComposeUiTest.px(dp: Dp): Float = with(density) { dp.toPx() }
@@ -114,9 +114,7 @@ class LongTextFieldTest {
 
   private fun ComposeUiTest.caretBottomInRoot(): Float {
     val node = field().fetchSemanticsNode()
-    val layouts = mutableListOf<TextLayoutResult>()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    val layout = layouts.single()
+    val layout = node.textLayout()
     val evenPadding = (node.size.height - layout.size.height) / 2f
     return node.positionInRoot.y + evenPadding + layout.getCursorRect(selection().end).bottom
   }
@@ -128,7 +126,7 @@ class LongTextFieldTest {
     page(WRITTEN)
 
     field().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(WRITTEN)))
-    field().performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Rewritten.")) }
+    field().performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString("Rewritten.")) }
     assertEquals("Rewritten.", text)
   }
 
@@ -288,7 +286,7 @@ class LongTextFieldTest {
     page(" \n ")
 
     onNode(hasContentDescription("Preview $LABEL")).assertIsNotEnabled()
-    field().performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(WRITTEN)) }
+    field().performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString(WRITTEN)) }
     onNode(hasContentDescription("Preview $LABEL")).assertIsEnabled()
   }
 

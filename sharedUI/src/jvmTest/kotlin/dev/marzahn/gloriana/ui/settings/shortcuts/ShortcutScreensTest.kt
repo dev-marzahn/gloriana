@@ -276,7 +276,7 @@ class ShortcutScreensTest {
       type(LABEL_FIELD, "OOC")
       type(TEXT_FIELD, "(OOC: )")
       onAllNodes(hasSetTextAction())[TEXT_FIELD].performSemanticsAction(SemanticsActions.SetSelection) {
-        it(6, 6, false)
+        val _ = it(6, 6, false)
       }
       waitForIdle()
       tap(Res.string.save)

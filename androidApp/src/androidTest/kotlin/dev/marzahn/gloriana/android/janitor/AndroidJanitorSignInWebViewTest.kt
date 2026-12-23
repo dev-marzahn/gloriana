@@ -280,7 +280,7 @@ private class LoopbackHtmlServer(
   val baseUrl: String = "http://127.0.0.1:${serverSocket.localPort}"
 
   override fun close() {
-    runCatching { serverSocket.close() }
+    serverSocket.close()
     worker.join(1_000L)
   }
 }

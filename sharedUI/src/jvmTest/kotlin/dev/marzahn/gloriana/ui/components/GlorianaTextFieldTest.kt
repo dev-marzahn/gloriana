@@ -6,7 +6,11 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties.EditableText
+import androidx.compose.ui.semantics.SemanticsProperties.Text as SpokenText
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -54,6 +59,24 @@ class GlorianaTextFieldTest {
     val plain = onNodeWithTag(FIELD).getUnclippedBoundsInRoot()
     onNodeWithTag(WITH_SUFFIX).assertHeightIsEqualTo(plain.height)
     onNodeWithTag(WITH_TRAILING).assertHeightIsEqualTo(plain.height)
+  }
+
+  @Test
+  fun aHiddenSecretIsReadAloudAsBulletsOnly() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        GlorianaTextField(
+          value = "text",
+          onValueChange = {},
+          modifier = Modifier.testTag(FIELD),
+          hidden = true,
+          trailing = { Text("x") },
+        )
+      }
+    }
+    onNodeWithTag(FIELD).assert(SemanticsMatcher.expectValue(EditableText, AnnotatedString("••••")))
+    onNode(SemanticsMatcher.expectValue(SpokenText, listOf(AnnotatedString("text"))), useUnmergedTree = true)
+      .assertDoesNotExist()
   }
 
   @Test

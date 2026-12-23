@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,21 +77,22 @@ fun SearchField(
   }
   val outlineColor = if (focused && enabled) colors.accent else colors.borderStrong.disabledUnless(enabled)
   val outline by animateLookColor(outlineColor)
+  val text = rememberFieldText(query, onQueryChange)
   BasicTextField(
-    value = query,
-    onValueChange = onQueryChange,
+    state = text.state,
     modifier = modifier
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(SEARCH_FIELD_TEST_TAG)
       .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus),
     enabled = enabled,
-    singleLine = true,
+    inputTransformation = text.reportsTyping,
+    lineLimits = TextFieldLineLimits.SingleLine,
     textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),
     cursorBrush = SolidColor(colors.accent),
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
+    onKeyboardAction = { submitSearch() },
     interactionSource = interactionSource,
-    decorationBox = { field ->
+    decorator = { field ->
       SearchFieldFrame(query, placeholder, density, enabled, outline, onQueryChange, field)
     },
   )
