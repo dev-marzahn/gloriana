@@ -148,7 +148,7 @@ class FailedReadsShowTheErrorStateTest {
     failed: S,
     isShown: (S) -> Boolean,
     retry: () -> Unit,
-  ) = runBlocking {
+  ) = runBlocking<Unit> {
     hideColumnsOf(table)
     RecordedFallbacks().use { fallbacks ->
       withTimeout(WAIT_MILLIS) { states.first { it == failed } }
