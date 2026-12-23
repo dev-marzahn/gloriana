@@ -46,12 +46,27 @@ internal class EntryInput(
   val entryId: Uuid,
   val fields: LorebookEntryFields,
   val numbers: EntryNumbers,
+  val enabled: Boolean,
   val edit: (EntryChange) -> Unit,
 ) {
   fun <V> type(entry: EntryNumber<V>, text: String) {
     val read = entry.number.typed(text)
     if (read is ReadField.Value) edit { entry.field.set(this, read.value) }
   }
+}
+
+@Composable
+internal fun EntryTextField(
+  text: String,
+  input: EntryInput,
+  withText: LorebookEntryFields.(String) -> LorebookEntryFields,
+) {
+  GlorianaTextField(
+    text,
+    { typed -> input.edit { withText(typed) } },
+    Modifier.fillMaxWidth(),
+    enabled = input.enabled,
+  )
 }
 
 @Composable
@@ -115,6 +130,7 @@ internal fun <V> NumberField(
       number.text,
       { input.type(entry, it) },
       Modifier.width(if (text.suffix == null) NumberWidth else NumberWithSuffixWidth).focusWhenAsked(number),
+      enabled = input.enabled,
       placeholder = text.placeholder,
       error = error,
       suffix = text.suffix,

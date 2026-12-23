@@ -165,6 +165,7 @@ class AndroidLiveWebViewHost(
         onCleanup = { renderer -> withContext(mainDispatcher) { detachFromParent(renderer.webView) } },
         onStateChange = { latestCallback(it) },
         releasePolicy = LiveReleasePolicy.Discard,
+        pageProcess = { it.renderProcess },
       )
     }
     return activeRenderer

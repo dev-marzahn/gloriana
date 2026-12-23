@@ -110,6 +110,7 @@ class FormKeyboardFlowTest {
       modelListNote = null,
       isIdle = true,
       canEdit = true,
+      refusedEdits = 0,
     )
   }
 

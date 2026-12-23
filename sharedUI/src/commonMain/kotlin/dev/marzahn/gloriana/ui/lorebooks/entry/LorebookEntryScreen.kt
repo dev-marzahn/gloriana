@@ -142,7 +142,7 @@ internal fun LorebookEntryContent(
 @Composable
 private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: EntryPageActions) {
   val entry = page.entry
-  val input = EntryInput(entry.id, entry.fields, numbers) { change ->
+  val input = EntryInput(entry.id, entry.fields, numbers, enabled = !page.lorebookPage.session.isSaving) { change ->
     actions.onIntent(LorebookIntent.ChangeEntry(entry.id, change))
   }
   var unfolded by rememberSaveable(entry.id) { mutableStateOf(false) }

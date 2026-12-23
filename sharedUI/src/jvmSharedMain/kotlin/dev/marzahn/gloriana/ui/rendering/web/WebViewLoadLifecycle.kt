@@ -2,17 +2,17 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import kotlin.time.Duration
 
 internal interface WebViewLoadClient {
-  val renderProcessGone: Boolean
+  val renderProcess: Job
   var onPageFinished: ((String?) -> Unit)?
-  var onRenderProcessGone: (() -> Unit)?
 }
 
 internal class WebViewLoadController(
@@ -26,10 +26,10 @@ internal class WebViewLoadController(
     javaScriptRequested: Boolean,
     onLinkTap: ((String) -> Unit)?,
   ) {
-    if (client.renderProcessGone) return
+    if (!client.renderProcess.isActive) return
     val allowJs = resolveAllowJs(javaScriptRequested)
     withContext(mainDispatcher) {
-      if (client.renderProcessGone) return@withContext
+      if (!client.renderProcess.isActive) return@withContext
       applyLoad(page, allowJs, onLinkTap)
     }
   }
@@ -40,37 +40,22 @@ internal class WebViewLoadController(
     timeout: Duration,
     onLinkTap: ((String) -> Unit)? = null,
   ): Boolean {
-    if (client.renderProcessGone) return false
+    if (!client.renderProcess.isActive) return false
     val allowJs = resolveAllowJs(javaScriptRequested)
     return withContext(mainDispatcher) {
-      if (client.renderProcessGone) return@withContext false
+      if (!client.renderProcess.isActive) return@withContext false
+      val finished = CompletableDeferred<Unit>()
+      client.onPageFinished = { url -> if (url == WebDocument.DOCUMENT_URL) finished.complete(Unit) }
       try {
+        applyLoad(page, allowJs, onLinkTap)
         withTimeoutOrNull(timeout) {
-          suspendCancellableCoroutine { continuation ->
-            client.onPageFinished = { url ->
-              if (url == WebDocument.DOCUMENT_URL && continuation.isActive) {
-                client.onPageFinished = null
-                client.onRenderProcessGone = null
-                continuation.resume(true)
-              }
-            }
-            client.onRenderProcessGone = {
-              if (continuation.isActive) {
-                client.onPageFinished = null
-                client.onRenderProcessGone = null
-                continuation.resume(false)
-              }
-            }
-            continuation.invokeOnCancellation {
-              client.onPageFinished = null
-              client.onRenderProcessGone = null
-            }
-            applyLoad(page, allowJs, onLinkTap)
+          select {
+            client.renderProcess.onJoin { false }
+            finished.onAwait { true }
           }
         } == true
       } finally {
         client.onPageFinished = null
-        client.onRenderProcessGone = null
       }
     }
   }

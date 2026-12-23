@@ -40,6 +40,7 @@ internal data class PageSession(
   val test: TestOutcome? = null,
   val note: PageNote? = null,
   val modelListNote: ModelListNote? = null,
+  val refusedEdits: Int = 0,
 ) : OutlivesItsPage<PageSession> {
   val loaded: LoadedPage?
     get() = (stored as? StoredValue.Found)?.let { found ->
@@ -221,6 +222,7 @@ internal class PageWork(
   private fun edit(edit: PageIntent.Edit) {
     val page = context.page() ?: return
     if (context.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
+      session.update { it.copy(refusedEdits = it.refusedEdits + 1) }
       askToUnlock(AfterUnlock.Edit(edit))
     } else {
       applyEdit(edit)

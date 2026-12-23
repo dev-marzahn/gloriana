@@ -21,8 +21,10 @@ import dev.marzahn.gloriana.ui.rendering.links.MessageLinkUrl
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.SectionWebView
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,8 +50,8 @@ class AndroidWebRenderer internal constructor(
   override val javaScriptEnabled: Boolean
     get() = jsEnabled
 
-  internal val isRenderProcessGone: Boolean
-    get() = client.renderProcessGone
+  internal val renderProcess: Job
+    get() = client.renderProcess
 
   override suspend fun load(
     page: WebPage,
@@ -69,7 +71,7 @@ class AndroidWebRenderer internal constructor(
   override suspend fun reset() {
     withContext(mainDispatcher) {
       clearSession()
-      check(!client.renderProcessGone) { "WebView render process exited" }
+      check(renderProcess.isActive) { "WebView render process exited" }
       webView.settings.javaScriptEnabled = false
       webView.setBackgroundColor(Color.TRANSPARENT)
       webView.setLayerType(View.LAYER_TYPE_NONE, null)
@@ -120,14 +122,12 @@ internal class PoolWebViewClient(
 ) : WebViewClient(), WebViewLoadClient {
   @Volatile private var currentLoad: ActiveDocumentLoad? = null
   @Volatile override var onPageFinished: ((String?) -> Unit)? = null
-  @Volatile override var renderProcessGone: Boolean = false
-  @Volatile override var onRenderProcessGone: (() -> Unit)? = null
+  override val renderProcess: CompletableJob = Job()
   @Volatile var onBeforeRespond: (() -> Unit)? = null
 
   fun clear() {
     currentLoad = null
     onPageFinished = null
-    onRenderProcessGone = null
   }
 
   fun beginLoad(page: WebPage, allowJs: Boolean, linkTap: ((String) -> Unit)?) {
@@ -156,8 +156,7 @@ internal class PoolWebViewClient(
   }
 
   override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-    renderProcessGone = true
-    onRenderProcessGone?.invoke()
+    renderProcess.complete()
     return true
   }
 
@@ -225,7 +224,7 @@ fun androidWebViewPool(
     capacity = capacity,
     gate = gate,
     deadProxy = deadProxy,
-    matches = { renderer, dark -> renderer.dark == dark && !renderer.isRenderProcessGone },
+    matches = { renderer, dark -> renderer.dark == dark && renderer.renderProcess.isActive },
   ) { dark, evaluateJavaScript ->
     withContext(mainDispatcher) {
       if (slowWholeDocumentDrawEnabled.compareAndSet(false, true)) {

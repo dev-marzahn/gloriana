@@ -67,9 +67,10 @@ fun GlorianaTextField(
   suffix: String? = null,
   trailing: (@Composable () -> Unit)? = null,
   selectAll: Boolean = false,
+  answer: PageAnswer = PageAnswer.Later(),
 ) {
   GlorianaTextField(
-    text = rememberFieldText(value, onValueChange, selectAll),
+    text = rememberFieldText(value, onValueChange, answer, selectAll),
     modifier = modifier,
     enabled = enabled,
     readOnly = readOnly,
@@ -166,11 +167,11 @@ private fun FieldInput(
   frame: TextFieldDecorator,
   modifier: Modifier = Modifier,
 ) {
-  val undoing = modifier.reportingUndo(text, editable = enabled && !readOnly)
+  val typing = modifier.reportingUndo(text, editable = enabled && !readOnly).noticingFocus(text)
   if (hidden) {
     BasicSecureTextField(
       state = text.state,
-      modifier = undoing.readAloudAsBullets(text.state),
+      modifier = typing.readAloudAsBullets(text.state),
       enabled = enabled,
       readOnly = readOnly,
       inputTransformation = text.reportsTyping,
@@ -185,7 +186,7 @@ private fun FieldInput(
   } else {
     BasicTextField(
       state = text.state,
-      modifier = undoing,
+      modifier = typing,
       enabled = enabled,
       readOnly = readOnly,
       inputTransformation = text.reportsTyping,

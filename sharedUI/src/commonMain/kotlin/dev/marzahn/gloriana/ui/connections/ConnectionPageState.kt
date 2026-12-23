@@ -168,6 +168,7 @@ sealed interface ConnectionPageState {
     val modelListNote: ModelListNote?,
     val isIdle: Boolean,
     val canEdit: Boolean,
+    val refusedEdits: Int,
   ) : ConnectionPageState {
     val form: ConnectionForm get() = unsaved.draft
 
