@@ -1,46 +1,125 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.ClearOfEdges
+import dev.marzahn.gloriana.ui.components.awaitFocus
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.long_field_macro_spoken
 import dev.marzahn.gloriana.ui.resources.long_field_macros_title
+import dev.marzahn.gloriana.ui.theme.FocusRingExtent
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
 private val RowHeight = 48.dp
 
+internal enum class PickerOpening { ByPointer, ByKeyboard }
+
 @Composable
-internal fun MacroPicker(groups: List<MacroGroup>, onInsert: (FieldMacro) -> Unit, onDismiss: () -> Unit) {
-  val spacing = GlorianaTheme.spacing
+internal fun MacroPicker(
+  groups: List<MacroGroup>,
+  opening: PickerOpening,
+  onInsert: (FieldMacro) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val rows = remember(groups) { MacroRowsFocus(groups.flatMap(MacroGroup::macros)) }
   PickerDialog(onDismiss) { frame ->
+    if (opening == PickerOpening.ByKeyboard) FocusFirstRow(rows)
     PickerHeader(stringResource(Res.string.long_field_macros_title), frame.exit, onDismiss)
-    LazyColumn(
-      Modifier.weight(1f).fillMaxWidth(),
-      contentPadding = PaddingValues(start = spacing.s8, end = spacing.s8, bottom = spacing.s16),
+    MacroList(groups, rows, onInsert, Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun FocusFirstRow(rows: MacroRowsFocus) {
+  val window = LocalWindowInfo.current
+  val inputModes = LocalInputModeManager.current
+  LaunchedEffect(rows) {
+    window.awaitFocus()
+    inputModes.requestInputMode(InputMode.Keyboard)
+    rows.focusFirst()
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MacroList(
+  groups: List<MacroGroup>,
+  rows: MacroRowsFocus,
+  onInsert: (FieldMacro) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val spacing = GlorianaTheme.spacing
+  val ring = with(LocalDensity.current) { FocusRingExtent.toPx() }
+  val clearOfEdges = remember(ring) { ClearOfEdges(ring) }
+  CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfEdges) {
+    Column(
+      modifier
+        .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
+        .padding(start = spacing.s8, end = spacing.s8, bottom = spacing.s16),
     ) {
       groups.forEach { group ->
-        item(key = group.heading.key) { MacroHeading(stringResource(group.heading)) }
-        items(group.macros, key = FieldMacro::written) { macro -> MacroPickerRow(macro) { onInsert(macro) } }
+        MacroHeading(stringResource(group.heading))
+        group.macros.forEach { macro -> MacroPickerRow(macro, { onInsert(macro) }, rows.focusOf(macro)) }
       }
     }
+  }
+}
+
+private class MacroRowsFocus(private val macros: List<FieldMacro>) {
+  private val requesters = macros.map { FocusRequester() }
+
+  fun focusFirst() {
+    requesters.first().requestFocus()
+  }
+
+  fun focusOf(macro: FieldMacro): Modifier {
+    val row = macros.indexOf(macro)
+    return Modifier.focusRequester(requesters[row]).onKeyEvent { event ->
+      val target = if (event.type == KeyEventType.KeyDown) rowReachedBy(event.key, row) else null
+      target?.let { requesters[it].requestFocus() } != null
+    }
+  }
+
+  private fun rowReachedBy(key: Key, from: Int): Int? = when (key) {
+    Key.DirectionUp -> (from - 1).coerceAtLeast(0)
+    Key.DirectionDown -> (from + 1).coerceAtMost(macros.lastIndex)
+    Key.MoveHome -> 0
+    Key.MoveEnd -> macros.lastIndex
+    else -> null
   }
 }
 
@@ -56,14 +135,14 @@ private fun MacroHeading(text: String) {
 }
 
 @Composable
-private fun MacroPickerRow(macro: FieldMacro, onClick: () -> Unit) {
+private fun MacroPickerRow(macro: FieldMacro, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
   val meaning = stringResource(macro.meaning)
   val spoken = stringResource(Res.string.long_field_macro_spoken, macro.spokenName(), meaning)
   Column(
-    Modifier
+    modifier
       .fillMaxWidth()
       .tappable(GlorianaTheme.shapes.control, onClick = onClick)
       .clearAndSetSemantics { contentDescription = spoken }
