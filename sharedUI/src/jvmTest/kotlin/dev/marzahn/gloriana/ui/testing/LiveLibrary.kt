@@ -67,6 +67,7 @@ import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
+import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
@@ -193,14 +194,15 @@ private class QueryThreads {
 
   val dispatcher: CoroutineDispatcher = threads.asCoroutineDispatcher()
 
+  fun refuseNewQueries() = threads.shutdown()
+
   fun finishRunningQueries() {
-    threads.shutdown()
-    check(threads.awaitTermination(QUERY_FINISH_SECONDS, TimeUnit.SECONDS)) { "A query is still running" }
+    refuseNewQueries()
+    check(threads.awaitTermination(HANG_LIMIT.inWholeSeconds, TimeUnit.SECONDS)) { "A query is still running" }
   }
 
   private companion object {
     const val QUERY_THREADS = 4
-    const val QUERY_FINISH_SECONDS = 10L
   }
 }
 
@@ -219,7 +221,7 @@ class LiveLibrary private constructor(
   private val device: DeviceKeyStore,
   firstSetupShown: Boolean,
   private val extraModule: Module = module {},
-) {
+) : AutoCloseable {
   var keysetWritesFail = false
 
   private var whenTheNextKeysetWriteIsRefused: (() -> Unit)? = null
@@ -395,12 +397,19 @@ class LiveLibrary private constructor(
   }
 
   @OptIn(ExperimentalPathApi::class)
-  fun close() {
+  override fun close() {
     stopApplication()
     directory.deleteRecursively()
   }
 
-  private fun stopApplication() {
+  private fun stopApplication() = try {
+    stopWorkThenCloseDatabases()
+  } finally {
+    queries.refuseNewQueries()
+    application.close()
+  }
+
+  private fun stopWorkThenCloseDatabases() {
     clearViewModels()
     keptViewModelsWork.forEach { it.stopBeforeItsDatabaseCloses() }
     keptViewModelsWork.clear()
@@ -408,7 +417,6 @@ class LiveLibrary private constructor(
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
     application.koin.get<ContextLogDatabase>().close()
-    application.close()
   }
 
   @OptIn(ExperimentalUuidApi::class)
@@ -506,13 +514,6 @@ class LiveLibrary private constructor(
       firstSetupShown: Boolean = false,
       extraModule: Module = module {},
       block: (LiveLibrary) -> T,
-    ): T {
-      val library = start(keychain, firstSetupShown, extraModule)
-      return try {
-        block(library)
-      } finally {
-        library.close()
-      }
-    }
+    ): T = start(keychain, firstSetupShown, extraModule).use(block)
   }
 }

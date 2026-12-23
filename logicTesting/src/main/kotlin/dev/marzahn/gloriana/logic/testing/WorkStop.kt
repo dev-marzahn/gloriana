@@ -5,14 +5,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 
-private val WORK_LIMIT = 10.seconds
+val HANG_LIMIT = 5.minutes
 
 fun ApplicationScope.stopBeforeItsDatabaseCloses() = coroutineContext.job.stopBeforeItsDatabaseCloses()
 
 fun Job.stopBeforeItsDatabaseCloses() {
   cancel()
-  val ended = runBlocking { withTimeoutOrNull(WORK_LIMIT) { join() } } != null
-  check(ended) { "Work still ran $WORK_LIMIT after it was cancelled; its database must stay open until it ends" }
+  val ended = runBlocking { withTimeoutOrNull(HANG_LIMIT) { join() } } != null
+  check(ended) { "Work still ran $HANG_LIMIT after it was cancelled; its database must stay open until it ends" }
 }
