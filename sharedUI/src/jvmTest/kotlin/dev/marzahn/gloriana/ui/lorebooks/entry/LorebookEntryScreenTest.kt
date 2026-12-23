@@ -13,7 +13,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -91,6 +94,7 @@ import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val CHANCE = 40
+private const val ATTEMPTS = 2
 
 private val seeded = LorebookEntryFields(
   keys = listOf("anchor"),
@@ -369,6 +373,23 @@ class LorebookEntryScreenTest {
       replace("Docksx", "Docks")
 
       waitFor(hasSetTextAction() and hasText("12a"))
+    }
+  }
+
+  @Test
+  fun everyRefusedNumberTakesFocusBackToItsField() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      showEntry(library, library.storedLorebook())
+      replace("100", "12a")
+      val refused = onNode(hasSetTextAction() and hasText("12a"))
+
+      repeat(ATTEMPTS) {
+        onNode(hasSetTextAction() and hasText("Docks")).requestFocus()
+        refused.assertIsNotFocused()
+
+        tapUnscrolled(hasText("Harbour") and hasClickAction())
+        refused.assertIsFocused()
+      }
     }
   }
 

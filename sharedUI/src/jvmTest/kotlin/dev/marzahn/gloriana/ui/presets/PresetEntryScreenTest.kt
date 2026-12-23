@@ -11,6 +11,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
@@ -67,6 +70,7 @@ import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val EDITED_DEPTH = 7
+private const val ATTEMPTS = 2
 
 private const val DEEP_PRESET =
   """{"prompts": [
@@ -200,6 +204,31 @@ class PresetEntryScreenTest {
       }
     }
   }
+
+  private fun assertEveryRefusalFocuses(stored: String, refused: String, otherField: String) = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val preset = library.deepPreset()
+      showEntry(library, PresetEntryRoute(PresetRoute(preset.id), preset.content.entries.last().id))
+      replace(stored, refused)
+      val field = onNode(hasSetTextAction() and hasText(refused))
+
+      repeat(ATTEMPTS) {
+        onNode(hasSetTextAction() and hasText(otherField)).requestFocus()
+        field.assertIsNotFocused()
+
+        tap(hasText(preset.name) and hasClickAction(), inScroll = false)
+        field.assertIsFocused()
+      }
+    }
+  }
+
+  @Test
+  fun everyRefusedNameTakesFocusBackToItsField() =
+    assertEveryRefusalFocuses(stored = "Auxiliary Prompt", refused = "   ", otherField = "4")
+
+  @Test
+  fun everyRefusedDepthTakesFocusBackToItsField() =
+    assertEveryRefusalFocuses(stored = "4", refused = "4a", otherField = "Auxiliary Prompt")
 
   @Test
   fun savingPutsTheStoredDepthBackInPlaceOfABadOne() = runComposeUiTest {
