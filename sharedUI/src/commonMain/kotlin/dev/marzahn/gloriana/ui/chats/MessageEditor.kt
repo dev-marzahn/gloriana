@@ -26,6 +26,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
+import dev.marzahn.gloriana.ui.components.isCommandPressed
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.edit_empty

@@ -166,10 +166,11 @@ private fun FieldInput(
   frame: TextFieldDecorator,
   modifier: Modifier = Modifier,
 ) {
+  val undoing = modifier.reportingUndo(text, editable = enabled && !readOnly)
   if (hidden) {
     BasicSecureTextField(
       state = text.state,
-      modifier = modifier.readAloudAsBullets(text.state),
+      modifier = undoing.readAloudAsBullets(text.state),
       enabled = enabled,
       readOnly = readOnly,
       inputTransformation = text.reportsTyping,
@@ -184,7 +185,7 @@ private fun FieldInput(
   } else {
     BasicTextField(
       state = text.state,
-      modifier = modifier,
+      modifier = undoing,
       enabled = enabled,
       readOnly = readOnly,
       inputTransformation = text.reportsTyping,

@@ -64,9 +64,9 @@ fun LongTextField(
   DisposableEffect(dock, docked) { onDispose { dock?.undock(docked) } }
   AtLabelEnd { PreviewButton(label, value) }
   GlorianaTextField(
-    rememberFieldText(editing.shown(value)) { changed ->
-      editing.value = changed
-      if (changed.text != value) onValueChange(changed.text)
+    rememberFieldText(editing.shown(value)) { edit ->
+      editing.value = edit.after
+      edit.newText?.let(onValueChange)
     },
     modifier
       .fillMaxWidth()

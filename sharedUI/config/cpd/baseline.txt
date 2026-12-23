@@ -210,7 +210,6 @@
 194e96673bb95b4dbb9831856bcf332c6a5201e277a8279928de17cbb161a992 30 src/commonMain/kotlin/dev/marzahn/gloriana/ui/bulkimport/BulkSamplerOfferQueue.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/bulkimport/BulkSamplerOfferQueueState.kt
 19786fad2fd2fbb1d28854a2e0a2b4a74cd84534e9f71996272d47d98a95bdc1 31 src/commonMain/kotlin/dev/marzahn/gloriana/ui/connections/ModelSettingsViewModel.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/settings/SettingsPageSession.kt
 19b207d34a25ba788c1ec5e53f7d5adb43ae543fbc12deac9e8d51713d94235a 32 src/commonMain/kotlin/dev/marzahn/gloriana/ui/janitor/JanitorBrowseHeader.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/janitor/JanitorBrowseScreen.kt
-19dd07527e42214c140fb3e46e2b90876b32a0be9326edd8ff908418bb840660 17 src/commonMain/kotlin/dev/marzahn/gloriana/ui/characters/fields/LongTextField.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/components/FieldText.kt
 19ff8747dc49886e7bde2a70f5f6e17e2f62277110099c5d005156b00ba184d3 18 src/commonMain/kotlin/dev/marzahn/gloriana/ui/lorebooks/LorebooksList.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/regexscripts/RegexSetsList.kt
 1a0ff006f26a7313590d2675611213e8275d060275bee4cf463b4b770f7bfab7 25 src/commonMain/kotlin/dev/marzahn/gloriana/ui/presets/EntryRows.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/setup/SetupCharacterSteps.kt
 1a2c656c7720ba0c029b1c647cda5311d89c9e131291c37a0ca45c19a1dc6c08 22 src/commonMain/kotlin/dev/marzahn/gloriana/ui/lorebooks/LorebooksViewModel.kt, src/commonMain/kotlin/dev/marzahn/gloriana/ui/personas/PersonasViewModel.kt

@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.ui.components.MenuGroup
+import dev.marzahn.gloriana.ui.components.isCommandPressed
 import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res

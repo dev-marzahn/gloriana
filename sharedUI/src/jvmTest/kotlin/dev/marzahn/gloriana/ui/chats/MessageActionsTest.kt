@@ -97,6 +97,7 @@ import dev.marzahn.gloriana.ui.resources.swipe_previous
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertStacked
+import dev.marzahn.gloriana.ui.testing.commandKey
 import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -693,8 +694,6 @@ class MessageActionsTest {
     bubble.performKeyInput { pressKey(Key.DirectionLeft) }
     assertEquals(MessageIntent.ShowSwipe(reply.id, 2), screen.sent.last())
   }
-
-  private val commandKey = if (commandKeyIsMeta) Key.MetaLeft else Key.CtrlLeft
 
   @Test
   fun `a right-click opens the actions list where the pointer is`() = runComposeUiTest {

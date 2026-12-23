@@ -296,12 +296,13 @@ private fun ShortcutTextField(
     error = error,
   ) {
     GlorianaTextField(
-      rememberFieldText(shown) { changed ->
-        edited = changed
-        val caretOffset = changed.caretOffset()
+      rememberFieldText(shown) { edit ->
+        edited = edit.after
+        val caretOffset = edit.after.caretOffset()
+        val newText = edit.newText
         when {
-          changed.text != fields.text -> onEdit(ShortcutEdit.SetText(changed.text, caretOffset))
-          caretOffset != fields.caretOffset -> onEdit(ShortcutEdit.SetCaret(caretOffset))
+          newText != null -> onEdit(ShortcutEdit.SetText(newText, caretOffset))
+          caretOffset != edit.before.caretOffset() -> onEdit(ShortcutEdit.SetCaret(caretOffset))
         }
       },
       Modifier.fillMaxWidth().focusRequester(focusRequester),

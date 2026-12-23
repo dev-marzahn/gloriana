@@ -83,7 +83,8 @@ fun SearchField(
     modifier = modifier
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(SEARCH_FIELD_TEST_TAG)
-      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus),
+      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus)
+      .reportingUndo(text, editable = enabled),
     enabled = enabled,
     inputTransformation = text.reportsTyping,
     lineLimits = TextFieldLineLimits.SingleLine,

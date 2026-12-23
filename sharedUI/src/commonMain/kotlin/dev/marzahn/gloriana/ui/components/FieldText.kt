@@ -13,26 +13,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 
+internal data class FieldEdit(val before: TextFieldValue, val after: TextFieldValue) {
+  val newText: String? get() = after.text.takeIf { it != before.text }
+}
+
 @Stable
-class FieldText internal constructor(initial: TextFieldValue, private var onEdit: (TextFieldValue) -> Unit) {
+class FieldText internal constructor(initial: TextFieldValue, private var onEdit: (FieldEdit) -> Unit) {
   internal val state = TextFieldState(initial.text, initial.selection)
   internal val reportsTyping = InputTransformation { report(TextFieldValue(toString(), selection)) }
   internal val shown: TextFieldValue get() = TextFieldValue(state.text.toString(), state.selection)
   private var known = shown
 
-  internal fun follow(shown: TextFieldValue, owned: TextFieldValue, onEdit: (TextFieldValue) -> Unit) {
+  internal fun take(step: UndoStep) {
+    when (step) {
+      UndoStep.Undo -> state.undoState.undo()
+      UndoStep.Redo -> state.undoState.redo()
+    }
+    if (shown != known) report(shown)
+  }
+
+  internal fun follow(shown: TextFieldValue, owned: TextFieldValue, onEdit: (FieldEdit) -> Unit) {
     this.onEdit = onEdit
-    val undoneOrRedone = shown != known
+    val unreported = shown != known
     when {
       shown == owned.withoutComposition() -> known = shown
-      undoneOrRedone -> report(shown)
+      unreported -> report(shown)
       else -> show(owned)
     }
   }
 
   private fun report(edited: TextFieldValue) {
+    val edit = FieldEdit(before = known, after = edited)
     known = edited
-    onEdit(edited)
+    onEdit(edit)
   }
 
   private fun show(owned: TextFieldValue) {
@@ -47,10 +60,10 @@ class FieldText internal constructor(initial: TextFieldValue, private var onEdit
 private fun TextFieldValue.withoutComposition() = TextFieldValue(text, selection)
 
 @Composable
-internal fun rememberFieldText(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit): FieldText {
-  val field = remember { FieldText(value, onValueChange) }
+internal fun rememberFieldText(value: TextFieldValue, onEdit: (FieldEdit) -> Unit): FieldText {
+  val field = remember { FieldText(value, onEdit) }
   val shown = field.shown
-  SideEffect { field.follow(shown, value, onValueChange) }
+  SideEffect { field.follow(shown, value, onEdit) }
   return field
 }
 
@@ -65,8 +78,8 @@ internal fun rememberFieldText(
   }
   val shown = if (edited.text == value) edited else TextFieldValue(value, TextRange(value.length))
   LaunchedEffect(selectAll) { if (selectAll) edited = TextFieldValue(value, TextRange(0, value.length)) }
-  return rememberFieldText(shown) { changed ->
-    edited = changed
-    if (changed.text != value) onValueChange(changed.text)
+  return rememberFieldText(shown) { edit ->
+    edited = edit.after
+    edit.newText?.let(onValueChange)
   }
 }
