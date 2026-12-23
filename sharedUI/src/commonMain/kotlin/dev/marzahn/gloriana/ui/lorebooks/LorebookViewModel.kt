@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlacesReads
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
@@ -21,10 +23,12 @@ import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.changedBy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -39,12 +43,18 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
+typealias EntryChange = LorebookEntryFields.() -> LorebookEntryFields
+
 sealed interface LorebookIntent {
   sealed interface OnPage : LorebookIntent
 
   sealed interface OnStored : OnPage
 
   data class Edit(val edit: DraftEdit<LorebookCopy>) : OnPage
+
+  class ChangeTags(val change: ListChange<String>) : OnPage
+
+  class ChangeEntry(val entryId: Uuid, val change: EntryChange) : OnPage
 
   data object Save : OnPage
 
@@ -92,11 +102,9 @@ sealed interface LorebookPageState {
 
     val shownName: String get() = draft.name.trim().ifEmpty { savedName.orEmpty() }
 
-    val hasChanges: Boolean get() = session.unsaved?.hasChanges == true
+    val hasChanges: Boolean get() = session.hasChanges
 
     val canSave: Boolean get() = session.canSave(route.edited)
-
-    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
   }
 }
 
@@ -142,7 +150,8 @@ class LorebookViewModel(
 
   fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
 
-  fun losesEditsOnLeave(): Boolean = (state.value as? LorebookPageState.Shown)?.losesEditsOnLeave == true
+  fun entryNow(entryId: Uuid): LorebookEntry? =
+    (state.value as? LorebookPageState.Shown)?.let(::copyNow)?.lorebook?.entries?.firstOrNull { it.id == entryId }
 
   fun addEntry(): LorebookEntryRoute? {
     val page = state.value as? LorebookPageState.Shown ?: return null
@@ -167,8 +176,14 @@ class LorebookViewModel(
     val edited = page.route.edited
     when (intent) {
       is LorebookIntent.Edit -> sessions.edit(edited, latestStored(page), intent.edit)
+      is LorebookIntent.ChangeTags -> copyNow(page)?.tags?.changedBy(intent.change)
+        ?.let { sessions.edit(edited, latestStored(page), LorebookEdit.SetTags(it)) }
+      is LorebookIntent.ChangeEntry -> entryNow(intent.entryId)?.fields
+        ?.let { fields -> intent.change(fields).takeIf { it != fields } }
+        ?.let { sessions.edit(edited, latestStored(page), LorebookEdit.SetEntry(intent.entryId, it)) }
       LorebookIntent.Save -> commands.save(edited)?.let { nameFocus.trySend(Unit) }
-      is LorebookIntent.OnStored -> page.stored?.let { onStored(it, page.hasChanges, intent) }
+      is LorebookIntent.OnStored ->
+        page.stored?.let { onStored(it, sessions.current(edited).hasChanges, intent) }
     }
   }
 
@@ -181,6 +196,9 @@ class LorebookViewModel(
       LorebookIntent.DismissExportNote -> exports.runs.dismiss(stored.id)
     }
   }
+
+  private fun copyNow(page: LorebookPageState.Shown): LorebookCopy? =
+    sessions.current(page.route.edited).unsaved?.draft ?: latestStored(page)
 
   private fun latestStored(page: LorebookPageState.Shown): LorebookCopy? =
     (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.storedCopy

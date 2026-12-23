@@ -138,7 +138,7 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
     draftNow = { viewModel.entryNow(route.entryId)?.text },
   )
   val fields = remember(depth, name) { PresetEntryFields(depth, name) }
-  val checkFields = { entry?.let(fields::check) ?: true }
+  val checkFields = { viewModel.entryNow(route.entryId)?.let(fields::check) ?: true }
   val leave = { if (checkFields()) navigator.pop(route.from.destination) }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -161,7 +161,7 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
     },
     headerActions = { EntryMenu(entry, viewModel::on) },
     pinnedActions = PinnedActions(page.session.notSaved) {
-      PresetSaveRow(page, viewModel::on, beforeSave = { fields.check(entry) })
+      PresetSaveRow(page, viewModel::on, beforeSave = checkFields)
     },
   ) {
     EntryPage(

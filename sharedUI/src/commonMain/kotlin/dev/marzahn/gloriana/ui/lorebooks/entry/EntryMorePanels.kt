@@ -205,7 +205,7 @@ private fun MatchingPanel(input: EntryInput) {
             optional = true,
           ),
           fields.secondaryKeys,
-          { keys -> input.edit { copy(secondaryKeys = keys) } },
+          { change -> input.edit { copy(secondaryKeys = change(secondaryKeys)) } },
         )
       },
       { KeyLogicField(input) },
@@ -225,7 +225,7 @@ private fun MatchingPanel(input: EntryInput) {
           stringResource(Res.string.lorebook_entry_also_search),
           alsoSearchOrder.map { CheckOption(it, stringResource(it.label)) },
           fields.alsoScans,
-          { sources -> input.edit { copy(alsoScans = sources) } },
+          { source, on -> input.edit { copy(alsoScans = alsoScans.with(source, on)) } },
         )
       },
     ),
@@ -353,7 +353,7 @@ private fun InclusionGroupPanel(input: EntryInput) {
             optional = true,
           ),
           fields.groups,
-          { groups -> input.edit { withGroups(groups) } },
+          { change -> input.edit { changingGroups(change) } },
         )
       },
       {
@@ -423,7 +423,7 @@ private fun FiltersPanel(
           label = stringResource(Res.string.lorebook_entry_character_tags),
           tags = filter.tags,
           vocabulary = vocabulary,
-          onChange = { tags -> input.edit { copy(characterFilter = characterFilter.withTags(tags)) } },
+          onChange = { change -> input.edit { changingFilterTags(change) } },
           hint = tagsHint,
         )
       },
@@ -432,7 +432,7 @@ private fun FiltersPanel(
           stringResource(Res.string.lorebook_entry_sent_on),
           EntryTrigger.entries.map { CheckOption(it, stringResource(it.label)) },
           fields.pickedTriggers,
-          { picked -> input.edit { withTriggers(picked) } },
+          { trigger, on -> input.edit { withTriggers(pickedTriggers.with(trigger, on)) } },
           hint = stringResource(Res.string.lorebook_entry_sent_on_hint),
           optional = true,
         )

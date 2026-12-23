@@ -250,6 +250,7 @@ class LorebookEntryCharacterTagsTest {
             LorebookEntryContent(
               page = page,
               actions = EntryPageActions(knownTags = KnownTags.Loading),
+              entryNow = { entry },
             )
           }
         }

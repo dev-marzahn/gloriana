@@ -143,7 +143,7 @@ private fun PrivatePanel(page: PersonaPageState.Shown, editing: PersonaFieldEdit
           label = stringResource(Res.string.field_tags),
           tags = page.copy.tags,
           knownTags = editing.knownTags,
-          onChange = { editing.onIntent(PersonaIntent.SetTags(it)) },
+          onChange = { editing.onIntent(PersonaIntent.ChangeTags(it)) },
           enabled = enabled,
         )
       },

@@ -37,13 +37,25 @@ class TagVocabularyTest {
 
     val state = TagsInputState().apply { typing = "zzzq" }
     var committed: List<String>? = null
-    state.commit("zzzq", emptyList(), vocabulary) { committed = it }
+    state.commit("zzzq", vocabulary) { change -> committed = change(emptyList()) }
     assertEquals("zzzq", state.typing)
     assertEquals(null, committed)
 
-    state.commit("fantasy", emptyList(), vocabulary) { committed = it }
+    state.commit("fantasy", vocabulary) { change -> committed = change(emptyList()) }
     assertEquals("", state.typing)
     assertEquals(listOf("Fantasy"), committed)
+  }
+
+  @Test
+  fun twoTagsTypedInARowAreBothAddedToTheTagsAsLastEntered() {
+    val vocabulary = TagVocabulary.Open(known)
+    val state = TagsInputState()
+    var tags = listOf("Mystery")
+
+    handleTypedTagValue(state, "fantasy,", vocabulary) { change -> tags = change(tags) }
+    handleTypedTagValue(state, "Sea,", vocabulary) { change -> tags = change(tags) }
+
+    assertEquals(listOf("Mystery", "Fantasy", "Sea"), tags)
   }
 
   @Test

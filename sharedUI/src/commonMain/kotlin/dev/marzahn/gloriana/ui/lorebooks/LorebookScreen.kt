@@ -102,7 +102,7 @@ internal fun rememberLorebookPage(route: LorebookPart): LorebookViewModel {
     shownRoute = shown?.route?.let(route::onPage),
     leaving = PageLeaving(
       copy = leavingCopy.takeIf { route is LorebookPageRoute },
-      losesEdits = viewModel::losesEditsOnLeave,
+      losesEdits = { sessions.current(route.edited).losesEditsOnLeave },
       discard = { sessions.discard(route.edited) },
     ),
     onClose = { sessions.closed(route.edited) },

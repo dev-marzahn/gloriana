@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_tune
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -39,6 +40,7 @@ class CharacterFieldEditing(
   val name: FieldInView,
   val depth: FieldInView,
   val onEdit: (CharacterEdit) -> Unit,
+  val onChangeTags: (ListChange<String>) -> Unit,
   val onAddGreeting: (GreetingList) -> Int?,
   val onAvatar: (PickedFile) -> Unit,
   val onRetry: () -> Unit,

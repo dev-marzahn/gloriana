@@ -19,14 +19,18 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookLinks
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.ui.components.KnownTags
+import dev.marzahn.gloriana.ui.components.formatTagsText
 import dev.marzahn.gloriana.ui.components.knownTagsIn
+import dev.marzahn.gloriana.ui.components.parseTagsText
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.changedBy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -87,8 +91,6 @@ sealed interface CharacterPageState {
     val canSave: Boolean get() = session.canSave(edited, partial)
 
     val hasChanges: Boolean get() = session.unsaved?.hasChanges == true
-
-    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
   }
 }
 
@@ -155,9 +157,15 @@ class CharacterViewModel(
     sessions.edit(page.edited, page.stored?.storedCopy, edit)
   }
 
+  fun changeTags(change: ListChange<String>) {
+    val page = state.value as? CharacterPageState.Shown ?: return
+    val copy = sessions.current(page.edited).currentCopy(page.stored?.storedCopy)
+    parseTagsText(copy.tagsText).changedBy(change)?.let { edit(CharacterEdit.SetTags(formatTagsText(it))) }
+  }
+
   fun addGreeting(list: GreetingList): Int? {
     val page = state.value as? CharacterPageState.Shown ?: return null
-    val key = page.copy.newGreetingKey
+    val key = sessions.current(page.edited).currentCopy(page.stored?.storedCopy).newGreetingKey
     edit(CharacterEdit.AddGreeting(list, key))
     return key
   }
@@ -177,10 +185,4 @@ class CharacterViewModel(
   }
 
   fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
-
-  fun losesEditsOnLeave(edited: EditedCharacter): Boolean = sessions.current(edited).losesEditsOnLeave
-
-  fun discard(edited: EditedCharacter) = sessions.discard(edited)
-
-  fun closed(edited: EditedCharacter) = sessions.closed(edited)
 }

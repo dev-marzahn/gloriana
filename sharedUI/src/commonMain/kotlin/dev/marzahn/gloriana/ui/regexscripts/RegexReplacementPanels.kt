@@ -65,7 +65,9 @@ internal fun FindAndReplacePanel(
   enabled: Boolean,
   nameFocus: FocusRequester,
   findFocus: FocusRequester,
-  onUpdate: (RegexScript) -> Unit,
+  onUpdate: (ScriptChange) -> Unit,
+  onNameChange: (String) -> Unit,
+  onFindChange: (String) -> Unit,
   onTrimChange: (String) -> Unit,
 ) {
   Panel(
@@ -73,8 +75,8 @@ internal fun FindAndReplacePanel(
     stringResource(Res.string.regex_panel_find_and_replace),
     listOf(
       { OnSettingRow(script, enabled, onUpdate) },
-      { ReplacementNameRow(script, errors.nameMissing, enabled, nameFocus, onUpdate) },
-      { FindFieldRow(script, errors, enabled, findFocus, onUpdate) },
+      { ReplacementNameRow(script, errors.nameMissing, enabled, nameFocus, onNameChange) },
+      { FindFieldRow(script, errors, enabled, findFocus, onFindChange) },
       { ReplaceFieldRow(script, enabled, onUpdate) },
       { TrimFieldRow(trimText, enabled, onTrimChange) },
     ),
@@ -82,13 +84,13 @@ internal fun FindAndReplacePanel(
 }
 
 @Composable
-private fun OnSettingRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScript) -> Unit) {
+private fun OnSettingRow(script: RegexScript, enabled: Boolean, onUpdate: (ScriptChange) -> Unit) {
   SettingRow(
     stringResource(Res.string.regex_field_on),
     AnnotatedString(stringResource(Res.string.regex_field_on_hint)),
     error = null,
   ) {
-    GlorianaSwitch(!script.disabled, { on -> onUpdate(script.copy(disabled = !on)) }, enabled = enabled)
+    GlorianaSwitch(!script.disabled, { on -> onUpdate { it.copy(disabled = !on) } }, enabled = enabled)
   }
 }
 
@@ -98,13 +100,13 @@ private fun ReplacementNameRow(
   missing: Boolean,
   enabled: Boolean,
   nameFocus: FocusRequester,
-  onUpdate: (RegexScript) -> Unit,
+  onNameChange: (String) -> Unit,
 ) {
   val error = if (missing) stringResource(Res.string.regex_error_no_name) else null
   LabelledField(stringResource(Res.string.field_name), error = error) {
     GlorianaTextField(
       script.scriptName,
-      { onUpdate(script.copy(scriptName = it)) },
+      onNameChange,
       Modifier.fillMaxWidth().focusRequester(nameFocus),
       enabled = enabled,
       error = error,
@@ -119,7 +121,7 @@ private fun FindFieldRow(
   errors: ReplacementErrors,
   enabled: Boolean,
   findFocus: FocusRequester,
-  onUpdate: (RegexScript) -> Unit,
+  onFindChange: (String) -> Unit,
 ) {
   val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono)
   val error = when {
@@ -135,7 +137,7 @@ private fun FindFieldRow(
   ) {
     GlorianaTextField(
       script.findRegex,
-      { onUpdate(script.copy(findRegex = it)) },
+      onFindChange,
       Modifier.fillMaxWidth().focusRequester(findFocus),
       enabled = enabled,
       error = error,
@@ -153,7 +155,7 @@ private fun describeFindProblem(problem: FindRegexProblem): String = when (probl
 }
 
 @Composable
-private fun ReplaceFieldRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScript) -> Unit) {
+private fun ReplaceFieldRow(script: RegexScript, enabled: Boolean, onUpdate: (ScriptChange) -> Unit) {
   val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono)
   LabelledField(
     stringResource(Res.string.regex_field_replace),
@@ -161,7 +163,7 @@ private fun ReplaceFieldRow(script: RegexScript, enabled: Boolean, onUpdate: (Re
   ) {
     GlorianaTextField(
       script.replaceString,
-      { onUpdate(script.copy(replaceString = it)) },
+      { replacement -> onUpdate { it.copy(replaceString = replacement) } },
       Modifier.fillMaxWidth(),
       enabled = enabled,
       singleLine = false,
@@ -192,7 +194,7 @@ private fun TrimFieldRow(trimText: String, enabled: Boolean, onTrimChange: (Stri
 internal fun WhereItRunsPanel(
   script: RegexScript,
   enabled: Boolean,
-  onUpdate: (RegexScript) -> Unit,
+  onUpdate: (ScriptChange) -> Unit,
   onOpenTiming: () -> Unit,
 ) {
   val chatSettingsEnabled = enabled && !script.summarisationOnly
@@ -208,7 +210,7 @@ internal fun WhereItRunsPanel(
 }
 
 @Composable
-private fun RunsInRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScript) -> Unit) {
+private fun RunsInRow(script: RegexScript, enabled: Boolean, onUpdate: (ScriptChange) -> Unit) {
   val segments = listOf(
     Segment(false, stringResource(Res.string.regex_runs_in_chat)),
     Segment(true, stringResource(Res.string.regex_runs_in_summaries)),
@@ -222,7 +224,7 @@ private fun RunsInRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScr
     SegmentedControl(
       segments = segments,
       selected = script.summarisationOnly,
-      onSelect = { summariesOnly -> onUpdate(script.copy(summarisationOnly = summariesOnly)) },
+      onSelect = { summariesOnly -> onUpdate { it.copy(summarisationOnly = summariesOnly) } },
       width = SegmentWidth.Filling,
       enabled = enabled,
     )
@@ -230,7 +232,7 @@ private fun RunsInRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScr
 }
 
 @Composable
-private fun RunsOnRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScript) -> Unit) {
+private fun RunsOnRow(script: RegexScript, enabled: Boolean, onUpdate: (ScriptChange) -> Unit) {
   LabelledField(stringResource(Res.string.regex_runs_on)) {
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
       RegexPlacementOrder.forEach { placement ->
@@ -245,7 +247,7 @@ private fun PlacementCheckbox(
   placement: RegexPlacement,
   script: RegexScript,
   enabled: Boolean,
-  onUpdate: (RegexScript) -> Unit,
+  onUpdate: (ScriptChange) -> Unit,
 ) {
   val checked = placement.code in script.placement
   val colors = GlorianaTheme.colors
@@ -257,14 +259,7 @@ private fun PlacementCheckbox(
         value = checked,
         enabled = enabled,
         role = Role.Checkbox,
-        onValueChange = { next ->
-          val updated = if (next) {
-            if (placement.code in script.placement) script.placement else script.placement + placement.code
-          } else {
-            script.placement.filterNot { it == placement.code }
-          }
-          onUpdate(script.copy(placement = updated))
-        },
+        onValueChange = { next -> onUpdate { it.runningOn(placement, next) } },
       )
       .padding(vertical = GlorianaTheme.spacing.s6),
     verticalAlignment = Alignment.CenterVertically,

@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 
 typealias FormChange = (ConnectionForm) -> ConnectionForm
 
+internal class LoadedPage(val saved: Connection?, val form: ConnectionForm)
+
 internal data class PageSession(
   val stored: StoredRow<ShownConnection> = StoredValue.Loading,
   val unsaved: UnsavedCopy<ConnectionForm>? = null,
@@ -39,6 +41,11 @@ internal data class PageSession(
   val note: PageNote? = null,
   val modelListNote: ModelListNote? = null,
 ) : OutlivesItsPage<PageSession> {
+  val loaded: LoadedPage?
+    get() = (stored as? StoredValue.Found)?.let { found ->
+      unsaved?.let { LoadedPage(found.value.connection, it.draft) }
+    }
+
   override val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = activity == PageActivity.Idle && !isSaving
@@ -65,12 +72,13 @@ internal class PageContext(
   val session: StateCell<PageSession> =
     whole.part(ConnectionSession::page) { current, page -> current.copy(page = page) }
 
-  fun page(): ConnectionPageState.Shown? = state.value as? ConnectionPageState.Shown
+  val secrets: SecretsState? get() = (state.value as? ConnectionPageState.Shown)?.secrets
 
-  fun idlePage(): ConnectionPageState.Shown? = pageWhen { it.isIdle }
+  fun page(): LoadedPage? = session.value.loaded
 
-  fun pageWhen(startable: (ConnectionSession) -> Boolean): ConnectionPageState.Shown? =
-    page()?.takeIf { startable(whole.value) }
+  fun idlePage(): LoadedPage? = pageWhen { it.isIdle }
+
+  fun pageWhen(startable: (ConnectionSession) -> Boolean): LoadedPage? = page()?.takeIf { startable(whole.value) }
 
   fun launchWhenIdle(start: (PageSession) -> PageSession, work: suspend () -> Unit) =
     launchWhen({ it.isIdle }, start, work)
@@ -212,7 +220,7 @@ internal class PageWork(
 
   private fun edit(edit: PageIntent.Edit) {
     val page = context.page() ?: return
-    if (page.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
+    if (context.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
       askToUnlock(AfterUnlock.Edit(edit))
     } else {
       applyEdit(edit)
