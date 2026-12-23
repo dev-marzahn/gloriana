@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -50,6 +53,7 @@ import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.summary_chat_read_only
+import dev.marzahn.gloriana.ui.resources.summary_countdown_messages
 import dev.marzahn.gloriana.ui.resources.summary_countdown_overdue
 import dev.marzahn.gloriana.ui.resources.summary_status_overdue
 import dev.marzahn.gloriana.ui.resources.summary_edit_empty
@@ -529,13 +533,13 @@ class SummaryScreenTest {
   }
 
   @Test
-  fun settingsButtonSitsAtTheEndOfTheStatusPanelRowAtCompactWidth() = runComposeUiTest {
+  fun settingsSitsUnderTheStatusTextsSoTheCountdownFitsOneLineOnAPhone() = runComposeUiTest {
     setContent {
       GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
         Box(Modifier.size(360.dp, SCREEN_HEIGHT)) {
           SummaryContent(
             SummaryUiState.Shown(
-              samplePage(chatId = UuidV7IdFactory.newId(), readOnly = true, countedMessages = 8),
+              samplePage(chatId = UuidV7IdFactory.newId(), countedMessages = 8),
             ),
             SummaryActions({}, {}, {}, {}, {}),
           )
@@ -545,24 +549,38 @@ class SummaryScreenTest {
 
     val settingsLabel = runBlocking { getString(Res.string.destination_settings) }
     val countText = runBlocking { getPluralString(Res.plurals.summary_verbatim_count, 8, 8) }
-    val subtitleText = runBlocking { getString(Res.string.summary_chat_read_only) }
+    val countdownText = runBlocking { getPluralString(Res.plurals.summary_countdown_messages, 25, 25) }
     val settingsBounds = onNode(hasText(settingsLabel) and hasClickAction()).getBoundsInRoot()
-    val countBounds = onNodeWithText(countText).getBoundsInRoot()
-    val subtitleBounds = onNodeWithText(subtitleText).getBoundsInRoot()
-    val subtitleLayout = textLayoutOf(subtitleText)
+    val countdownBounds = onNodeWithText(countdownText).getBoundsInRoot()
 
+    assertEquals(1, textLayoutOf(countText).lineCount)
+    assertEquals(1, textLayoutOf(countdownText).lineCount)
     assertTrue(
-      subtitleLayout.lineCount > 1,
-      "Expected subtitle to wrap beside Settings at 360 dp, got ${subtitleLayout.lineCount} line(s)",
+      settingsBounds.top >= countdownBounds.bottom,
+      "Settings ($settingsBounds) should sit under the countdown ($countdownBounds)",
     )
-    assertTrue(
-      settingsBounds.left >= countBounds.right && settingsBounds.left >= subtitleBounds.right,
-      "Settings ($settingsBounds) should sit to the right of count ($countBounds) and subtitle ($subtitleBounds)",
-    )
-    assertTrue(
-      settingsBounds.top < subtitleBounds.bottom && settingsBounds.bottom > countBounds.top,
-      "Settings ($settingsBounds) should share the row with count ($countBounds) and subtitle ($subtitleBounds)",
-    )
+  }
+
+  @Test
+  fun theStatusPanelTakesTheHeightItsSkeletonHeldOnAPhone() = assertSkeletonHoldsPanelHeight(WidthClass.Compact)
+
+  @Test
+  fun theStatusPanelTakesTheHeightItsSkeletonHeldOnAWideWindow() = assertSkeletonHoldsPanelHeight(WidthClass.Expanded)
+
+  private fun assertSkeletonHoldsPanelHeight(widthClass: WidthClass) = runComposeUiTest {
+    val page = samplePage(chatId = UuidV7IdFactory.newId())
+    setContent {
+      GlorianaTheme(dark = false, widthClass = widthClass) {
+        Column(Modifier.width(SCREEN_WIDTH)) {
+          SummaryStatusPanel(page, onOpenSettings = {}, Modifier.testTag("panel"))
+          SummaryStatusSkeleton(Modifier.testTag("skeleton"))
+        }
+      }
+    }
+
+    val panel = onNodeWithTag("panel").getBoundsInRoot().height
+    val skeleton = onNodeWithTag("skeleton").getBoundsInRoot().height
+    assertEquals(panel.value, skeleton.value, absoluteTolerance = 1f)
   }
 }
 
@@ -649,7 +667,7 @@ private fun samplePage(
     messagesUntilCut = 33 - countedMessages,
     tokenLimit = null,
     tokensUntilCut = null,
-    cutDue = false,
+    cutDue = countedMessages >= 33,
     snippetCount = layers.sumOf { it.snippets.size },
     lastCoveredPosition = null,
   ),

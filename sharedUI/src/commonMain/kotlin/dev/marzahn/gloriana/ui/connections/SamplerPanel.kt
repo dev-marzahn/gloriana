@@ -3,13 +3,13 @@ package dev.marzahn.gloriana.ui.connections
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.ui.components.InfoLine
+import dev.marzahn.gloriana.ui.components.MutedLine
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.sampler_kept
 import dev.marzahn.gloriana.ui.resources.samplers_pick_format
@@ -53,9 +53,4 @@ private fun FormatSamplers(editing: FormEditing, format: ApiFormat) {
       InfoLine(stringResource(Res.string.sampler_kept, stringResource(sampler.label), stringResource(format.label)))
     }
   }
-}
-
-@Composable
-private fun MutedLine(text: String) {
-  Text(text, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
 }

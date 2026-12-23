@@ -275,7 +275,7 @@ class PresetCommandsTest {
     commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
-    val page: PresetViewModel = library.koin.get()
+    val page: PresetViewModel = library.viewModel()
 
     val shown = runBlocking(Dispatchers.Main) {
       page.show(route)

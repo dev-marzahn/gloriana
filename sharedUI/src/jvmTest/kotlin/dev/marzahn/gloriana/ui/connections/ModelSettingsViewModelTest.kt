@@ -38,7 +38,7 @@ class ModelSettingsViewModelTest {
   @Test
   fun anOpenPageFollowsAWriteFromElsewhereUnderItsEdits() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<ModelSettingsViewModel>()
+      val page = library.viewModel<ModelSettingsViewModel>()
       page.shownWhen { true }
       page.edit(Sampler.TopK, "40")
 
@@ -54,7 +54,7 @@ class ModelSettingsViewModelTest {
   @Test
   fun aSaveLeavesNothingToSave() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<ModelSettingsViewModel>()
+      val page = library.viewModel<ModelSettingsViewModel>()
       page.shownWhen { true }
       page.edit(Sampler.Temperature, "0.70")
 
@@ -69,7 +69,7 @@ class ModelSettingsViewModelTest {
   @Test
   fun aDiscardDuringASaveThatThenFailsKeepsWhatWasBeingSaved() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<ModelSettingsViewModel>()
+      val page = library.viewModel<ModelSettingsViewModel>()
       page.shownWhen { true }
       page.edit(Sampler.Temperature, "0.7")
       library.refuseChangesTo("library_settings")

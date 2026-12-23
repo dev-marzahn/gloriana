@@ -55,7 +55,7 @@ class ChatSummaryAndForkViewModelTest {
   fun resetMainDispatcher() = Dispatchers.resetMain()
 
   private fun createViewModel(library: LiveLibrary): ChatViewModel =
-    library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+    library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
 
   private suspend fun ChatViewModel.awaitUi(predicate: (ChatUi) -> Boolean): ChatUi =
     withTimeout(WAIT_MILLIS) { ui.first(predicate) }
@@ -155,6 +155,11 @@ class ChatSummaryAndForkViewModelTest {
         val dismissedUi = vm.awaitUi { it.state.page?.summary?.shownFailure == null }
         assertEquals(SummaryCountdownState.Overdue, dismissedUi.state.page?.summary?.countdown)
 
+        settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 10))
+        vm.awaitUi { it.state.page?.summary?.countdown is SummaryCountdownState.Counting }
+        settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
+        vm.awaitUi { it.state.page?.summary?.countdown == SummaryCountdownState.Overdue }
+
         status.set(200)
         vm.on(ChatIntent.TrySummaryNow)
         val recovered = vm.awaitUi { it.state.page?.summary?.snippetCount == 2 }
@@ -199,7 +204,7 @@ class ChatSummaryAndForkViewModelTest {
         val presets = library.koin.get<PresetRepository>()
         val replies = library.koin.get<ReplyWriter>()
         val vm = createViewModel(library)
-        val summaryVm = library.koin.get<SummaryViewModel>()
+        val summaryVm = library.viewModel<SummaryViewModel>()
         val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
         vm.show(id)
         summaryVm.show(id)

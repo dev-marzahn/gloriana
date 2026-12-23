@@ -74,7 +74,7 @@ class ConnectionViewModelTest {
     headers: List<HeaderDraft> = emptyList(),
   ): ConnectionViewModel {
     val saved = library.created(name, headers = headers)
-    val page = library.koin.get<ConnectionViewModel>()
+    val page = library.viewModel<ConnectionViewModel>()
     launch(Dispatchers.Main) { page.state.collect {} }
     page.show(ConnectionRoute.Saved(saved.id))
     withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.Shown } }
@@ -134,7 +134,7 @@ class ConnectionViewModelTest {
   }
 
   private suspend fun CoroutineScope.summariesShownFor(library: LiveLibrary, id: Uuid): SummariesOnDelete {
-    val page = library.koin.get<ConnectionViewModel>()
+    val page = library.viewModel<ConnectionViewModel>()
     launch(Dispatchers.Main) { page.state.collect {} }
     page.show(ConnectionRoute.Saved(id))
     val shown = withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.Shown } }
@@ -213,7 +213,7 @@ class ConnectionViewModelTest {
     runBlocking {
       val first = shownPage(library, "Work")
       first.on(PageIntent.Edit(FormField.Name) { it.copy(name = "Home") })
-      val second = library.koin.get<ConnectionViewModel>()
+      val second = library.viewModel<ConnectionViewModel>()
       launch(Dispatchers.Main) { second.state.collect {} }
 
       second.show(ConnectionRoute.Saved(library.connections().single().id))
@@ -232,7 +232,7 @@ class ConnectionViewModelTest {
   fun anEqualRouteShownAgainWithoutTheEditsKeepsTheReplay() = LiveLibrary.use { library ->
     runBlocking {
       val saved = library.created("Work")
-      val page = library.koin.get<ConnectionViewModel>()
+      val page = library.viewModel<ConnectionViewModel>()
       launch(Dispatchers.Main) { page.state.collect {} }
       val late = PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") }
       page.show(ConnectionRoute.Saved(saved.id, editsDuringItsFirstSave = listOf(late)))
@@ -338,7 +338,7 @@ class ConnectionViewModelTest {
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
       val page = with(library.koin) {
-        ConnectionViewModel(get(), get(), get(), countingVault, get(), get(), get(), get(), get())
+        library.kept(ConnectionViewModel(get(), get(), get(), countingVault, get(), get(), get(), get(), get()))
       }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))
@@ -412,7 +412,7 @@ class ConnectionViewModelTest {
   fun aConnectionCreatedForAChatIsSavedToThatChatWithNoChatPageOpen() = LiveLibrary.use { library ->
     runBlocking {
       val chatId = library.startedChat(connected = false)
-      val creating = library.koin.get<ConnectionViewModel>()
+      val creating = library.viewModel<ConnectionViewModel>()
       launch(Dispatchers.Main) { creating.state.collect {} }
       val opening = Opening.fresh(UuidV7IdFactory)
       creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, opening, AfterSave.UseInChat(chatId)))
@@ -437,7 +437,7 @@ class ConnectionViewModelTest {
   fun aConnectionThatCouldNotBeSetOnItsChatOpensAndSaysSo() = LiveLibrary.use { library ->
     runBlocking {
       val chatId = library.startedChat(connected = false)
-      val creating = library.koin.get<ConnectionViewModel>()
+      val creating = library.viewModel<ConnectionViewModel>()
       launch(Dispatchers.Main) { creating.state.collect {} }
       val opening = Opening.fresh(UuidV7IdFactory)
       creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, opening, AfterSave.UseInChat(chatId)))
@@ -464,7 +464,7 @@ class ConnectionViewModelTest {
   @Test
   fun anEditMadeWhileANewConnectionsFirstSaveIsHeldReachesItsSavedPage() = LiveLibrary.use { library ->
     runBlocking {
-      val creating = library.koin.get<ConnectionViewModel>()
+      val creating = library.viewModel<ConnectionViewModel>()
       launch(Dispatchers.Main) { creating.state.collect {} }
       creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(UuidV7IdFactory)))
       withTimeout(WAIT_MILLIS) { creating.state.first { it is ConnectionPageState.Shown } }
@@ -491,7 +491,7 @@ class ConnectionViewModelTest {
       assertFalse(opening.canEdit)
       creating.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-after") })
 
-      val savedPage = library.koin.get<ConnectionViewModel>()
+      val savedPage = library.viewModel<ConnectionViewModel>()
       launch(Dispatchers.Main) { savedPage.state.collect {} }
       savedPage.show(route)
       val shown = savedPage.settled { it.saved != null }

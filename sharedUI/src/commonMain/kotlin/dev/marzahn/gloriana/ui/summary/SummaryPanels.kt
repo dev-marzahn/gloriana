@@ -18,15 +18,21 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.ui.chats.PresetLeftOutLine
+import dev.marzahn.gloriana.ui.chats.SummaryCountdownState
+import dev.marzahn.gloriana.ui.chats.countdownLine
 import dev.marzahn.gloriana.ui.chats.logId
+import dev.marzahn.gloriana.ui.chats.stateWhen
 import dev.marzahn.gloriana.ui.chats.summaryFailureReason
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.EmptyState
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.InfoLine
 import dev.marzahn.gloriana.ui.components.InfoTone
+import dev.marzahn.gloriana.ui.components.LabelEdge
+import dev.marzahn.gloriana.ui.components.MutedLine
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -35,6 +41,8 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.centredOnFirstLineOf
+import dev.marzahn.gloriana.ui.components.drawnLineHeightOf
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -48,9 +56,6 @@ import dev.marzahn.gloriana.ui.resources.ic_tune_20
 import dev.marzahn.gloriana.ui.resources.ic_warning
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.summary_chat_read_only
-import dev.marzahn.gloriana.ui.resources.summary_countdown_due
-import dev.marzahn.gloriana.ui.resources.summary_countdown_messages
-import dev.marzahn.gloriana.ui.resources.summary_countdown_writing
 import dev.marzahn.gloriana.ui.resources.summary_empty_heading
 import dev.marzahn.gloriana.ui.resources.summary_empty_text
 import dev.marzahn.gloriana.ui.resources.summary_empty_text_due
@@ -74,7 +79,6 @@ import kotlin.uuid.Uuid
 
 private val StatusIconSize = 20.dp
 private val OverdueIconSize = 14.dp
-private val SkeletonStatusHeight = 72.dp
 private val SkeletonSnippetHeight = 148.dp
 
 @Composable
@@ -87,57 +91,58 @@ internal fun SummaryStatusPanel(
   val spacing = GlorianaTheme.spacing
   PanelFrame(modifier) {
     Row(
-      Modifier.fillMaxWidth().padding(start = spacing.s16, top = spacing.s14, end = spacing.s8, bottom = spacing.s14),
-      verticalAlignment = Alignment.CenterVertically,
+      Modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s14),
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
     ) {
+      val firstLine = GlorianaTheme.type.material.bodyLarge
       Icon(
         painterResource(Res.drawable.ic_summarize_20),
         contentDescription = null,
-        modifier = Modifier.size(StatusIconSize),
+        modifier = Modifier.centredOnFirstLineOf(firstLine).size(StatusIconSize),
         tint = colors.textMuted,
       )
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-        val count = page.countdown.countedMessages
-        Text(
-          pluralStringResource(Res.plurals.summary_verbatim_count, count, count),
-          style = GlorianaTheme.type.material.bodyLarge,
-          color = colors.text,
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s10)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+          val count = page.countdown.countedMessages
+          Text(
+            pluralStringResource(Res.plurals.summary_verbatim_count, count, count),
+            style = firstLine,
+            color = colors.text,
+          )
+          StatusSubtitle(page)
+        }
+        GlorianaButton(
+          stringResource(Res.string.destination_settings),
+          onOpenSettings,
+          kind = ButtonKind.Ghost,
+          icon = Res.drawable.ic_tune_20,
+          labelEdge = LabelEdge.FlushStart,
         )
-        StatusSubtitle(page)
       }
-      GlorianaButton(
-        stringResource(Res.string.destination_settings),
-        onOpenSettings,
-        kind = ButtonKind.Ghost,
-        icon = Res.drawable.ic_tune_20,
-      )
     }
   }
 }
 
 @Composable
+internal fun SummaryStatusSkeleton(modifier: Modifier = Modifier) {
+  val settingsButton = GlorianaTheme.widthClass.targetBox(ButtonSize.Regular.minHeight)
+  val spacing = GlorianaTheme.spacing
+  val type = GlorianaTheme.type.material
+  val texts = drawnLineHeightOf(type.bodyLarge) + spacing.s6 + drawnLineHeightOf(type.bodyMedium)
+  val panelHeight = spacing.s14 + texts + spacing.s10 + settingsButton + spacing.s14
+  SkeletonBlock(modifier.fillMaxWidth().height(panelHeight), on = SkeletonSurface.Raised)
+}
+
+@Composable
 private fun StatusSubtitle(page: SummaryPage) {
-  val colors = GlorianaTheme.colors
-  val bodyMedium = GlorianaTheme.type.material.bodyMedium
-  when {
-    page.readOnly -> Text(
-      stringResource(Res.string.summary_chat_read_only),
-      style = bodyMedium,
-      color = colors.textMuted,
-    )
-    page.running -> RunningLine(stringResource(Res.string.summary_countdown_writing))
-    page.chatFailure != null && page.countdown.cutDueByCount -> OverdueLine()
-    page.countdown.cutDueByCount -> Text(
-      stringResource(Res.string.summary_countdown_due),
-      style = bodyMedium,
-      color = colors.textMuted,
-    )
-    else -> Text(
-      countdownText(page.countdown),
-      style = bodyMedium,
-      color = colors.textMuted,
-    )
+  if (page.readOnly) {
+    MutedLine(stringResource(Res.string.summary_chat_read_only))
+    return
+  }
+  when (val countdown = page.countdown.stateWhen(running = page.running, failed = page.chatFailure != null)) {
+    SummaryCountdownState.Writing -> RunningLine(countdownLine(countdown))
+    SummaryCountdownState.Overdue -> OverdueLine()
+    SummaryCountdownState.Due, is SummaryCountdownState.Counting -> MutedLine(countdownLine(countdown))
   }
 }
 
@@ -160,12 +165,6 @@ private fun OverdueLine() {
       color = colors.dangerText,
     )
   }
-}
-
-@Composable
-private fun countdownText(countdown: SummaryCountdown): String {
-  val remaining = countdown.messagesUntilCut.coerceAtLeast(1)
-  return pluralStringResource(Res.plurals.summary_countdown_messages, remaining, remaining)
 }
 
 internal class FailureRetryAction(
@@ -290,10 +289,10 @@ internal fun PresetLeftOutWarning(
 
 @Composable
 internal fun SummaryEmptyState(countdown: SummaryCountdown, snippetMessages: Int, modifier: Modifier = Modifier) {
-  val text = if (countdown.cutDueByCount) {
+  val text = if (countdown.cutDue) {
     stringResource(Res.string.summary_empty_text_due, snippetMessages)
   } else {
-    val remaining = countdown.messagesUntilCut.coerceAtLeast(1)
+    val remaining = countdown.messagesUntilCut
     pluralStringResource(Res.plurals.summary_empty_text, remaining, remaining, snippetMessages)
   }
   EmptyState(
@@ -307,7 +306,7 @@ internal fun SummarySkeleton(modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   Skeleton(modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
-      SkeletonBlock(Modifier.fillMaxWidth().height(SkeletonStatusHeight), on = SkeletonSurface.Raised)
+      SummaryStatusSkeleton()
       SkeletonBlock(Modifier.fillMaxWidth().height(SkeletonSnippetHeight), on = SkeletonSurface.Raised)
       SkeletonBlock(Modifier.fillMaxWidth().height(SkeletonSnippetHeight), on = SkeletonSurface.Raised)
     }

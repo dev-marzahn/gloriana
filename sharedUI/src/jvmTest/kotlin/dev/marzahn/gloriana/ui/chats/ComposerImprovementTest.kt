@@ -162,7 +162,7 @@ class ComposerImprovementTest {
   ): Opened {
     val id = chatId ?: library.startedChat(connected = connected)
     val saved = SavedStateHandle()
-    val chat = library.koin.get<ChatViewModel> { parametersOf(saved) }
+    val chat = library.viewModel<ChatViewModel> { parametersOf(saved) }
     backgroundScope.launch(Dispatchers.Main) { chat.ui.collect {} }
     chat.show(id)
     val opened = Opened(chat, id, saved, library)

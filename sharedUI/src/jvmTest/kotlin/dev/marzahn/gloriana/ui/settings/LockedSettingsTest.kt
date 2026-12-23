@@ -63,13 +63,13 @@ class LockedSettingsTest {
   fun notNowLeavesTheVaultLockedAndOpensTheShell() = LiveLibrary.use(NoKeychain) { library ->
     runBlocking {
       library.lockedWith("Work")
-      val gate = library.koin.get<KeysGateViewModel>()
+      val gate = library.viewModel<KeysGateViewModel>()
       withTimeout(WAIT_MILLIS) { gate.gate.first { it is KeysGate.Unlocking } }
 
       gate.on(GateIntent.NotNow)
 
       assertEquals(KeysGate.Open, gate.gate.value)
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
       coroutineContext.cancelChildren()
@@ -81,7 +81,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work", "Home", plain = "Local")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work", "Home") } }
 
@@ -103,10 +103,10 @@ class LockedSettingsTest {
         library.created("Work", KeyInput.Entered("sk-made-up"))
         library.passphraseKeysetReadable(false)
         library.restart()
-        val gate = library.koin.get<KeysGateViewModel>()
+        val gate = library.viewModel<KeysGateViewModel>()
         withTimeout(WAIT_MILLIS) { gate.gate.first { it == KeysGate.CouldNotCheck } }
         gate.on(GateIntent.NotNow)
-        val settings = library.koin.get<SettingsViewModel>()
+        val settings = library.viewModel<SettingsViewModel>()
         launch(Dispatchers.Main) { settings.state.collect {} }
         withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
 
@@ -130,7 +130,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
 
@@ -152,7 +152,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.holding == 1 } }
 
@@ -177,7 +177,7 @@ class LockedSettingsTest {
       library.damagePassphraseKeyset()
       library.restartWithConnectionsUnreadable()
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
 
       settings.on(SettingsIntent.AskToUnlock)
@@ -196,7 +196,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
 
       settings.on(SettingsIntent.AskToUnlock)
