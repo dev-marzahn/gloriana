@@ -117,6 +117,17 @@ parameter with a default value and the types the test lists pass without one. It
   (`ChatRepository`) or an implementation defined by its interface;
 - a wrong `get()` in a `single { … }` lambda, since it doesn't run them.
 
+Code that runs on `Dispatchers.IO`, `Dispatchers.Default` or `Dispatchers.Unconfined` takes it as the default value of a
+`CoroutineDispatcher` parameter named after the work it runs:
+`private val fileWrites: CoroutineDispatcher = Dispatchers.IO`. The default value means it needs no Koin definition.
+Typed detekt (`InjectDispatcher`) fails on any of the three named inside a function body. In a test, pass a dispatcher on
+the `runTest` scheduler, such as `StandardTestDispatcher(testScheduler)`. Use a real thread only where the test needs
+one, for example because the code blocks its thread; `sharedUI`'s tests have `onWorkerThread` and `asyncOnWorkerThread`
+(`ui/testing/WorkerThread.kt`) for that.
+
+A function body may name `Dispatchers.Main` directly. A test replaces it with `Dispatchers.setMain`, and calls
+`Dispatchers.resetMain` when it ends.
+
 A feature whose implementation is shared JVM code (`jvmShared`) exposes its Koin module to common code through one
 `internal expect val` (`cardFilesModule`, `vaultModule`, `debugModule`).
 
@@ -428,8 +439,13 @@ Neither `check` nor `fastCheck` runs Lint.
 - detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
   project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
   `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
-  file's allowlist; and the file switches off rules the project doesn't follow. Existing detekt findings are recorded
-  per module and source set in `<module>/detekt-baseline-*.xml`.
+  file's allowlist; and `LongParameterList` is off. Existing detekt findings are recorded per module and source set in
+  `<module>/detekt-baseline-*.xml`.
+- A `LaunchedEffect` that calls nothing suspending fails typed detekt (`UnnecessaryLaunchedEffect`). Use a `SideEffect`
+  with keys instead. It runs before layout, so for work that needs the content laid out, such as a focus request, use
+  `Modifier.focusOnceLaidOut` or `Modifier.onceLaidOut` (`ui/components/OnceLaidOut.kt`).
+- Typed detekt can wrongly report `RedundantSuspendModifier` or `UnsafeCast` on code that passes `X.serializer()` to a
+  call, because it doesn't resolve that function. Pass `serializer<X>()` there instead.
 - A test that asserts on time it measured (`MeasuredTimeAssertion`) or waits on the real clock (`RealTimeWait`) fails
   typed detekt: in `check` and `fastCheck` for a module's JVM test, in `detektNonDebug` for a device test. Assert what
   the code did, and wait for a signal such as a `Flow`, a latch or Compose's `waitUntil`, or use virtual time in
