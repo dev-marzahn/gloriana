@@ -51,7 +51,7 @@ class AndroidTiledSnapshotDeviceTest {
       widthPx = TEST_WIDTH_PX,
       loadImages = false,
     )
-    val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
+    val page = WebDocument.build(rendered.tree, SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB))
 
     withLiveWebViewEnvironment { env ->
       val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
@@ -96,7 +96,7 @@ class AndroidTiledSnapshotDeviceTest {
       widthPx = TEST_WIDTH_PX,
       loadImages = false,
     )
-    val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
+    val page = WebDocument.build(rendered.tree, SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB))
     val offsetRequest = SnapshotRequest(
       page = page,
       environment = environment,

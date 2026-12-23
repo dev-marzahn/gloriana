@@ -14,29 +14,18 @@ object WebDocument {
   const val MIME_TYPE: String = "text/html"
   const val ENCODING: String = "utf-8"
 
-  val ContentSecurityPolicy: String =
-    "default-src 'none'; " +
-      "sandbox allow-scripts; " +
-      "script-src 'unsafe-inline'; " +
-      "style-src 'unsafe-inline' $ASSET_ORIGIN; " +
-      "img-src $ASSET_ORIGIN data:; " +
-      "font-src $ASSET_ORIGIN; " +
-      "media-src $ASSET_ORIGIN; " +
-      "connect-src 'none'; " +
-      "frame-src 'none'; " +
-      "child-src 'none'; " +
-      "object-src 'none'; " +
-      "base-uri 'none'; " +
-      "form-action 'none'"
-
   val Headers: Map<String, String> = mapOf(
-    "Content-Security-Policy" to ContentSecurityPolicy,
+    ContentSecurityPolicy.Document.header,
     "X-DNS-Prefetch-Control" to "off",
   )
 
   val StartScript: String = WEB_START_SCRIPT
 
-  fun build(tree: RenderTree, headStyle: String = "", javaScriptRequested: Boolean = tree.containsScript): WebPage {
+  fun build(
+    tree: RenderTree,
+    headStyle: HeadStyle? = null,
+    javaScriptRequested: Boolean = tree.containsScript,
+  ): WebPage {
     val copy = tree.freshDocument()
     stripForbiddenElements(copy)
     if (!javaScriptRequested) highlightMessage(copy)
@@ -48,7 +37,7 @@ object WebDocument {
   }
 }
 
-private fun wrapDocument(bodyHtml: String, headStyle: String): String {
-  val headContent = if (headStyle.isEmpty()) "" else "<style>$headStyle</style>"
+private fun wrapDocument(bodyHtml: String, headStyle: HeadStyle?): String {
+  val headContent = headStyle?.let { "<style>${it.css}</style>" }.orEmpty()
   return "<!DOCTYPE html><html><head>$headContent</head><body>$bodyHtml</body></html>"
 }

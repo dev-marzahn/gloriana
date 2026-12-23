@@ -19,13 +19,29 @@ class SnapshotDocumentTest {
     widthPx = 400,
     loadImages = false,
   )
-  private val css = SnapshotDocument.baseStylesheet(environment, textColorArgb = 0xFF1B1B1B.toInt())
+  private val headStyle = SnapshotDocument.headStyle(environment, textColorArgb = 0xFF1B1B1B.toInt())
 
   @Test
-  fun `the base stylesheet carries the theme's dialogue and narration colours after the section rules`() {
+  fun `the head style carries the theme's dialogue and narration colours after the section rules`() {
+    val css = headStyle.css
+
     assertTrue(":where(.gl-dialogue){color:${CssColor.of(theme.highlights.dialogueArgb)};}" in css)
     assertTrue(":where(.gl-narration){color:${CssColor.of(theme.highlights.narrationArgb)};font-style:italic;}" in css)
     assertTrue(css.indexOf(":where(.gl-dialogue)") > css.indexOf(":where(details)"))
+  }
+
+  @Test
+  fun `a dark theme asks the browser for its dark colour scheme`() {
+    val darkEnvironment = environment.copy(theme = theme.copy(dark = true))
+
+    val css = SnapshotDocument.headStyle(darkEnvironment, textColorArgb = 0xFFF1EBE4.toInt()).css
+
+    assertTrue(":root{color-scheme:dark;}" in css)
+  }
+
+  @Test
+  fun `a whole-number font size is written without a decimal`() {
+    assertTrue("font-size:16px;line-height:1.5;" in headStyle.css)
   }
 
   @Test
@@ -36,7 +52,7 @@ class SnapshotDocumentTest {
       ),
     ).tree
 
-    val page = WebDocument.build(tree, css)
+    val page = WebDocument.build(tree, headStyle)
     val document = Ksoup.parse(page.html)
 
     assertEquals(listOf("Mira waits."), document.select("span.gl-narration").map { it.text() })

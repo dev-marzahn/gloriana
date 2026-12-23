@@ -14,28 +14,11 @@ class WebDocumentTest {
     assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html)).tree
 
   @Test
-  fun headersCarryTheExactCspAndDnsPrefetchControl() {
-    val origin = WebDocument.ASSET_ORIGIN
-    val expectedCsp =
-      "default-src 'none'; " +
-        "sandbox allow-scripts; " +
-        "script-src 'unsafe-inline'; " +
-        "style-src 'unsafe-inline' $origin; " +
-        "img-src $origin data:; " +
-        "font-src $origin; " +
-        "media-src $origin; " +
-        "connect-src 'none'; " +
-        "frame-src 'none'; " +
-        "child-src 'none'; " +
-        "object-src 'none'; " +
-        "base-uri 'none'; " +
-        "form-action 'none'"
-
+  fun headersCarryOnlyThePolicyAndDnsPrefetchControl() {
     assertEquals("https://assets.gloriana.invalid", WebDocument.ASSET_ORIGIN)
     assertEquals("https://assets.gloriana.invalid/document.html", WebDocument.DOCUMENT_URL)
-    assertEquals(expectedCsp, WebDocument.Headers["Content-Security-Policy"])
     assertEquals("off", WebDocument.Headers["X-DNS-Prefetch-Control"])
-    assertEquals(2, WebDocument.Headers.size)
+    assertEquals(setOf("Content-Security-Policy", "X-DNS-Prefetch-Control"), WebDocument.Headers.keys)
   }
 
   @Test

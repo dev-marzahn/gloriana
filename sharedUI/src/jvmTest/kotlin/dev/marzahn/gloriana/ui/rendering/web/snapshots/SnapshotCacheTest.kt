@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import androidx.compose.ui.graphics.ImageBitmap
-import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
-import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
-import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -235,19 +232,5 @@ class SnapshotCacheTest {
   fun `android budget is a quarter of memoryClass in bytes`() {
     assertEquals(48L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(192))
     assertEquals(64L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(256))
-  }
-
-  @Test
-  fun `WebDocument build embeds SnapshotDocument base stylesheet in head`() {
-    val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown("<p>Hello</p>"))
-    val env = baseEnv.copy(theme = darkTheme, fontSizeCssPx = 18f)
-    val css = SnapshotDocument.baseStylesheet(env, charTextColor)
-    val page = WebDocument.build(parsed.tree, headStyle = css)
-
-    assertTrue(page.html.startsWith("<!DOCTYPE html><html><head><style>"))
-    assertTrue("color-scheme:dark" in page.html)
-    assertTrue("font-size:18px" in page.html)
-    assertTrue("</style></head><body>" in page.html)
-    assertTrue("<p>Hello</p>" in page.html)
   }
 }

@@ -321,17 +321,6 @@ class JavaScriptGateTest {
   }
 
   @Test
-  fun probeHeadersDeriveFromDocumentCspOverridingOnlyFrameDirectives() {
-    val probeCsp = AndroidWebViewSelfProbe.ProbeHeaders["Content-Security-Policy"]
-    assertEquals(AndroidWebViewSelfProbe.ProbeContentSecurityPolicy, probeCsp)
-    assertTrue(probeCsp!!.contains("sandbox allow-scripts;"))
-    assertTrue(probeCsp.contains("frame-src about:;"))
-    assertTrue(probeCsp.contains("child-src about:;"))
-    assertFalse(probeCsp.contains("frame-src 'none'"))
-    assertFalse(probeCsp.contains("child-src 'none'"))
-  }
-
-  @Test
   fun selfProbeDetectsLeakedApisInMainAndAboutBlankChildFrame() = runBlocking {
     val app = koinApplication { modules(scriptEngineModule) }
     try {

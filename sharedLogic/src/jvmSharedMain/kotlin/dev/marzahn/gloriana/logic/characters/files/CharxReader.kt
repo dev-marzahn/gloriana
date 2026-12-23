@@ -9,11 +9,14 @@ import dev.marzahn.gloriana.logic.characters.SizeLimit
 import dev.marzahn.gloriana.logic.characters.card.CardAssetEntry
 import dev.marzahn.gloriana.logic.characters.card.CardJsonRead
 import dev.marzahn.gloriana.logic.characters.card.ParsedCard
-import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
+import dev.marzahn.gloriana.logic.files.JudgedZipEntry
 import dev.marzahn.gloriana.logic.files.ZipArchive
+import dev.marzahn.gloriana.logic.files.ZipEntryCap
 import dev.marzahn.gloriana.logic.files.ZipEntryInfo
+import dev.marzahn.gloriana.logic.files.ZipEntryPolicy
+import dev.marzahn.gloriana.logic.files.ZipEntryVerdict
+import dev.marzahn.gloriana.logic.files.ZipLimits
 import dev.marzahn.gloriana.logic.files.ZipPath
-import dev.marzahn.gloriana.logic.files.expandsTooMuch
 import java.nio.file.Path
 
 private const val CARD_ENTRY = "card.json"
@@ -81,19 +84,25 @@ internal object ZipCheck {
 
   class Safe(val byPath: Map<String, ZipEntryInfo>) : Result
 
+  private val policy = ZipEntryPolicy(capsByPath = mapOf(CARD_ENTRY to ZipEntryCap(ZipLimits.CARD_JSON_BYTES)))
+
   fun check(all: List<ZipEntryInfo>): Result {
-    val paths = all.map { it to ZipPath.of(it.name) }
-    val cardEntries = paths.filter { (_, path) -> path == CARD_ENTRY }.map { it.first }
-    val tooLarge = listOfNotNull(
-      SizeLimit.CardJson.takeIf { cardEntries.any { it.size > JSON_FILE_LIMIT_BYTES } },
-      SizeLimit.ZipEntryCount.takeIf { all.size > CardLimits.ZIP_ENTRIES },
-      SizeLimit.ZipEntrySize.takeIf { all.any { it.size > CardLimits.ZIP_ENTRY_BYTES } },
-    )
+    val judged = policy.judgeUnlessAnyIsUnsafe(all) ?: return Refused(ImportFailure.Unsafe)
+    val exceeded = exceededLimit(judged)
+    return if (exceeded != null) {
+      Refused(ImportFailure.TooLarge(exceeded))
+    } else {
+      Safe(judged.associate { it.verdict.path to it.entry })
+    }
+  }
+
+  private fun exceededLimit(judged: List<JudgedZipEntry<ZipEntryVerdict.Contained>>): SizeLimit? {
+    val tooLarge = judged.filter { it.verdict.exceedsCap }
     return when {
-      paths.any { (entry, path) -> path == null || expandsTooMuch(entry.size, entry.compressedSize) } ->
-        Refused(ImportFailure.Unsafe)
-      tooLarge.isNotEmpty() -> Refused(ImportFailure.TooLarge(tooLarge.first()))
-      else -> Safe(paths.mapNotNull { (entry, path) -> path?.let { it to entry } }.toMap())
+      tooLarge.any { it.verdict.path == CARD_ENTRY } -> SizeLimit.CardJson
+      policy.hasTooManyEntries(judged.size) -> SizeLimit.ZipEntryCount
+      tooLarge.isNotEmpty() -> SizeLimit.ZipEntrySize
+      else -> null
     }
   }
 }
