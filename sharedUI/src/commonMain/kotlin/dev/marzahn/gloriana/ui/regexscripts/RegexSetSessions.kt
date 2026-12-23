@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.regexscripts
 
+import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.ui.lists.HoldsItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWork
@@ -25,7 +26,7 @@ data class RegexSetSession(
   val invalidDepthFields: Set<Pair<Uuid, DepthBound>> = emptySet(),
   val notSaved: SaveFailure? = null,
   val saved: Boolean = false,
-  val skippedImportFiles: List<String> = emptyList(),
+  val skippedImportFiles: List<SkippedRegexZipEntry> = emptyList(),
   val rejectedJsonFile: String? = null,
 ) : HoldsItemWork<RegexSetSession>, HoldsUnsavedCopy {
   val invalidDepthScriptIds: Set<Uuid> get() = invalidDepthFields.mapTo(HashSet()) { it.first }
@@ -61,9 +62,9 @@ private val StoredRegexSets = StoredKeys<EditedRegexSet>(EditedRegexSet::Stored)
 class RegexSetImportNotes internal constructor(
   private val sessions: KeyedSessions<EditedRegexSet, RegexSetSession>,
 ) {
-  fun setSkippedImportFiles(id: Uuid, names: List<String>) {
-    if (names.isEmpty()) return
-    sessions.update(EditedRegexSet.Stored(id)) { it.copy(skippedImportFiles = names) }
+  fun setSkippedImportFiles(id: Uuid, skippedFiles: List<SkippedRegexZipEntry>) {
+    if (skippedFiles.isEmpty()) return
+    sessions.update(EditedRegexSet.Stored(id)) { it.copy(skippedImportFiles = skippedFiles) }
   }
 
   fun dismissSkippedImportFiles(edited: EditedRegexSet) = sessions.update(edited) {
