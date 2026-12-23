@@ -5,6 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class HostMessageTest {
+  private val noSecrets = Scrubber(emptySet())
+
+  private fun messageIn(body: String): String? = hostMessageOf(body, noSecrets::scrub)
+
   @Test
   fun aJsonBodyGivesTheFirstStringOfErrorMessageMessageDetailOrError() {
     val bodies = mapOf(
@@ -15,47 +19,47 @@ class HostMessageTest {
       """{"error":"quota exceeded"}""" to "quota exceeded",
     )
 
-    bodies.forEach { (body, said) -> assertEquals(said, hostMessageOf(body), body) }
+    bodies.forEach { (body, said) -> assertEquals(said, messageIn(body), body) }
   }
 
   @Test
   fun aJsonBodyWithoutThoseStringsSaysNothing() {
     listOf("""{"error":{"code":500}}""", """{"message":""}""", """[{"message":"in a list"}]""", "{}").forEach {
-      assertNull(hostMessageOf(it), it)
+      assertNull(messageIn(it), it)
     }
   }
 
   @Test
   fun aShortPlainTextBodyIsSaidWithItsWhiteSpaceFolded() {
     val body = "  Upstream model\n\tis overloaded,   try later\n"
-    assertEquals("Upstream model is overloaded, try later", hostMessageOf(body))
+    assertEquals("Upstream model is overloaded, try later", messageIn(body))
   }
 
   @Test
   fun aPlainTextBodyOverThreeHundredCharactersSaysNothing() {
     val atLimit = "a".repeat(PLAIN_HOST_MESSAGE_MAX_CHARACTERS)
 
-    assertEquals(atLimit, hostMessageOf(atLimit))
-    assertNull(hostMessageOf(atLimit + "a"))
+    assertEquals(atLimit, messageIn(atLimit))
+    assertNull(messageIn(atLimit + "a"))
   }
 
   @Test
   fun anHtmlPageSaysNothing() {
-    assertNull(hostMessageOf("<!DOCTYPE html><html><body><h1>502 Bad Gateway</h1></body></html>"))
-    assertNull(hostMessageOf("<html><body>Error</body></html>"))
+    assertNull(messageIn("<!DOCTYPE html><html><body><h1>502 Bad Gateway</h1></body></html>"))
+    assertNull(messageIn("<html><body>Error</body></html>"))
   }
 
   @Test
   fun aBlankBodySaysNothing() {
-    assertNull(hostMessageOf(" \n "))
+    assertNull(messageIn(" \n "))
   }
 
   @Test
   fun everyFailureWithABodySaysTheHostsMessage() {
-    val body = """{"error":{"message":"no such model"}}"""
+    val said = noSecrets.errorBody("""{"error":{"message":"no such model"}}""")
 
-    assertEquals("no such model", ModelApiError.HostError(404, body).hostMessage())
-    assertEquals("no such model", ModelApiError.KeyRejected(401, body).hostMessage())
-    assertEquals("no such model", ModelApiError.RateLimited(body, null).hostMessage())
+    assertEquals("no such model", ModelApiError.HostError(404, said).hostMessage)
+    assertEquals("no such model", ModelApiError.KeyRejected(401, said).hostMessage)
+    assertEquals("no such model", ModelApiError.RateLimited(said, null).hostMessage)
   }
 }

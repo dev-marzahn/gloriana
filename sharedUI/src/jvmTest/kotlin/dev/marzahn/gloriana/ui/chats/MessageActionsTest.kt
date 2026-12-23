@@ -97,6 +97,7 @@ import dev.marzahn.gloriana.ui.resources.swipe_previous
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertStacked
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -377,7 +378,7 @@ class MessageActionsTest {
 
   private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (FailureReason.Known) -> SideFailure) {
     val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
-    val hostError = reason(ReplyFailure.Host(ModelApiError.HostError(503, message)))
+    val hostError = reason(ReplyFailure.Host(ModelApiError.HostError(503, hostSaying(message))))
     val widest = greeting.copy(text = longText)
     show(listOf(widest, sent, reply.copy(sideFailure = failure(hostError))))
     val bubbleEnd = onNode(bubble(widest)).getUnclippedBoundsInRoot().right

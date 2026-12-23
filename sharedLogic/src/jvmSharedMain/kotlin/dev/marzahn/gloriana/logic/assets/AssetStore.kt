@@ -4,13 +4,11 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.channels.Channels
 import java.nio.channels.FileChannel
-import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import dev.marzahn.gloriana.logic.storage.createDirectoriesDurably
 import dev.marzahn.gloriana.logic.storage.moveDurably
 import java.nio.file.StandardOpenOption
-import java.nio.file.attribute.FileTime
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 import kotlin.io.path.getLastModifiedTime
@@ -55,12 +53,7 @@ internal class AssetStore(libraryDirectory: LibraryDirectory) : AssetFiles {
   fun commit(staged: StagedAsset) = storeIo {
     val target = fileOf(staged.hash)
     target.parent.createDirectoriesDurably()
-    try {
-      staged.file.moveDurably(target)
-    } catch (_: FileAlreadyExistsException) {
-      Files.deleteIfExists(staged.file)
-      Files.setLastModifiedTime(target, FileTime.fromMillis(System.currentTimeMillis()))
-    }
+    staged.file.moveDurably(target)
   }
 
   fun storedFiles(): List<StoredAssetFile> = storeIo {

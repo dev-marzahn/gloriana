@@ -8,8 +8,10 @@ private val closingEvents = setOf("message_delta", "message_stop")
 
 internal data object AnthropicMessages : ApiFormat {
   override val path = "messages"
+  override val keyHeader = "x-api-key"
+  override val fixedHeaders = setOf(ANTHROPIC_VERSION_HEADER)
 
-  override fun key(headers: Headers): String? = headers["x-api-key"]?.takeIf(String::isNotEmpty)
+  override fun key(headers: Headers): String? = headers[keyHeader]?.takeIf(String::isNotEmpty)
 
   override fun whole(reply: Reply, request: ModelRequest): String = wireJson.encodeToString(
     AnthropicMessage.serializer(),

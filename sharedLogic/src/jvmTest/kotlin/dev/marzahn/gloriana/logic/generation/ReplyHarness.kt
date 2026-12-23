@@ -329,6 +329,9 @@ internal class ReplyHarness(
     return library.started(library.newChat(character).copy(connectionId = connectionId))
   }
 
+  suspend fun chatThatTimesOut(description: String = ""): Chat =
+    chat("delay-3000", streaming = false, description = description, fields = { it.copy(timeoutSeconds = 1) })
+
   suspend fun connected(
     mode: String = "normal",
     format: ApiFormat = ApiFormat.OpenAiChatCompletions,
@@ -339,7 +342,7 @@ internal class ReplyHarness(
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Uuid {
     val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
-    val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
+    val fields = fields(made.fields.copy(streaming = streaming))
     return connections.created(made.copy(fields = fields)).id
   }
 

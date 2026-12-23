@@ -233,7 +233,7 @@ class ReplyWriterTest {
 
   @Test
   fun aStoppedRetryOfAFailedReplyShowsTheFailureAgain() = runBlocking {
-    val chat = harness.chat("delay-3000", streaming = false)
+    val chat = harness.chatThatTimesOut()
     val replyId = harness.sent(chat.id)
     val failed = assertIs<LiveReply.Failed>(harness.settled(chat.id))
 

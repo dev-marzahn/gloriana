@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.stubhost.PartKind.REFUSAL
 import dev.marzahn.gloriana.stubhost.PartKind.TEXT
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import org.junit.jupiter.api.DynamicTest
@@ -32,10 +33,15 @@ class EveryModeTest {
     val mode: String,
     val expected: Expected,
     val key: String? = MARKER_KEY,
+    val customHeaders: Map<String, String> = emptyMap(),
     val startPause: Duration = Duration.ZERO,
     val eventPause: Duration = Duration.ZERO,
   ) {
-    val name = if (key == null) "$mode without a key" else mode
+    val name = listOfNotNull(
+      mode,
+      "without a key".takeIf { key == null },
+      "with custom headers".takeIf { customHeaders.isNotEmpty() },
+    ).joinToString(" ")
   }
 
   private val plainAnswer = answer(ReceivedTokens(10, 10, 20, 0), ReceivedPart(TEXT, PLAIN_REPLY))
@@ -57,6 +63,29 @@ class EveryModeTest {
     Case("500", Expected.Error(HttpStatusCode.InternalServerError, "The stub host fails every request on this path.")),
     Case("key-echo", Expected.Error(HttpStatusCode.Unauthorized, "The key $MARKER_KEY is not valid.")),
     Case("key-echo", Expected.Error(HttpStatusCode.Unauthorized, "No key was sent."), key = null),
+    Case(
+      "key-echo",
+      Expected.Error(
+        HttpStatusCode.Unauthorized,
+        "The key $MARKER_KEY is not valid. Custom headers: MARKER-ORG, Bearer MARKER-PROXY",
+      ),
+      customHeaders = markerHeaders,
+    ),
+    Case(
+      "key-echo-429",
+      Expected.Error(
+        HttpStatusCode.TooManyRequests,
+        "No key was sent. Custom headers: MARKER-ORG, Bearer MARKER-PROXY",
+      ),
+      key = null,
+      customHeaders = markerHeaders,
+    ),
+    Case(
+      "key-echo",
+      Expected.Error(HttpStatusCode.Unauthorized, "No key was sent. Custom headers: Basic MARKER-LOGIN"),
+      key = null,
+      customHeaders = mapOf(HttpHeaders.Authorization to "Basic MARKER-LOGIN"),
+    ),
     Case("delay-$PAUSE_MS", plainAnswer, startPause = PAUSE_MS.milliseconds),
     Case("slow-$PAUSE_MS", plainAnswer, eventPause = PAUSE_MS.milliseconds),
   )
@@ -81,7 +110,7 @@ class EveryModeTest {
     ) { record ->
       startTheHost()
       val path = "/${case.mode}/v1/${reader.format.path}"
-      val headers = listOfNotNull(case.key?.let(reader::keyHeader)).toMap()
+      val headers = listOfNotNull(case.key?.let(reader::keyHeader)).toMap() + case.customHeaders
       val response = client.send(path, reader.request(streams).toString(), headers)
       val body = response.bodyAsText()
 
@@ -114,6 +143,7 @@ class EveryModeTest {
 
   private companion object {
     const val MARKER_KEY = "MARKER-KEY-every-mode"
+    val markerHeaders = mapOf("X-Org" to "MARKER-ORG", "X-Proxy-Auth" to "Bearer MARKER-PROXY")
     const val PAUSE_MS = 160
     const val STATUS = "The scene goes on.\n\n<details><summary>Status</summary>Health: 10/10\nMood: calm</details>"
 

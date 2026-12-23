@@ -71,6 +71,16 @@ class ModelListTest {
   }
 
   @Test
+  fun `a custom anthropic-version beside an OpenAI key is echoed in the OpenAI shape`() = stubHostTest(folder) {
+    val sent = mapOf(HttpHeaders.Authorization to "Bearer MARKER-LIST-3", "anthropic-version" to "MARKER-VERSION")
+
+    val error = parseObject(list("key-echo", anthropic = false, headers = sent).bodyAsText()).obj("error")
+
+    assertEquals("invalid_api_key", error.text("code"))
+    assertEquals("The key MARKER-LIST-3 is not valid. Custom headers: MARKER-VERSION", error.text("message"))
+  }
+
+  @Test
   fun `the list request is recorded with its query`() = stubHostTest(folder) { record ->
     client.get("/normal/v1/models?limit=1000")
 

@@ -84,6 +84,52 @@ class AddTagsFoldersAndFavouritesMigrationTest {
     }
   }
 
+  @Test
+  fun tagsComeFromTheCardsOwnJsonOnlyWhereTheKeptOnesCannotBeRead() = runTest {
+    val card = """{"spec":"chara_card_v3","data":{"name":"A","tags":["In data"]},"tags":["At root"]}"""
+    val cases = listOf(
+      Triple("{}", card, emptyList()),
+      Triple("""{"tags":["Kept"],"source":["b"],"creationDate":5}""", card, listOf("Kept")),
+      Triple("""{"tags":["Kept",2]}""", card, listOf("In data")),
+      Triple("""{"tags":null}""", card, listOf("In data")),
+      Triple("", card, listOf("In data")),
+      Triple("", """{"data":{"name":"A","tags":["In data"]},"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"spec":null,"data":{"name":"A","tags":["In data"]},"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"spec":"x","data":{"name":5,"tags":["In data"]},"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"spec":"x","data":["name"],"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"tags":["One",2,null,["x"],"Two \"q\" é\u00e9"]}""", listOf("One", "Two \"q\" éé")),
+      Triple("", """{"tags":["One"],"depth":NaN}""", listOf("One")),
+      Triple("", """{"tags":"One"}""", emptyList()),
+      Triple("", """[{"tags":["One"]}]""", emptyList()),
+    )
+    val ids = cases.map { Uuid.random() }
+    val harness = MigrationHarness(dataDirectory)
+    harness.createAt(version = 19) { connection ->
+      cases.zip(ids).forEachIndexed { index, (case, id) ->
+        val (keptFields, cardJson) = case
+        insertCharacter(connection, id.toHexString(), "A", keptFields, cardJson, importedAt = index.toLong())
+      }
+    }
+
+    harness.migrateToLatest { database ->
+      cases.zip(ids).forEach { (case, id) ->
+        val (keptFields, cardJson, expected) = case
+        assertEquals(expected, characterTagsOf(database, id), "$keptFields $cardJson")
+      }
+    }
+  }
+
+  private suspend fun characterTagsOf(database: GlorianaDatabase, id: Uuid): List<String> =
+    database.useReaderConnection { connection ->
+      connection.usePrepared(
+        "SELECT name FROM item_tags JOIN tags ON tags.id = tagId " +
+          "WHERE itemKind = 'character' AND itemId = ? ORDER BY position",
+      ) { statement ->
+        statement.bindBlob(1, id.toByteArray())
+        buildList { while (statement.step()) add(statement.getText(0)) }
+      }
+    }
+
   private fun seedVersionNineteen(connection: SQLiteConnection) {
     insertCharacter(
       connection,

@@ -30,6 +30,7 @@ private const val ONLY_PART = 0
 
 internal data object OpenAiResponses : ApiFormat {
   override val path = "responses"
+  override val keyHeader = BEARER_HEADER
 
   override fun key(headers: Headers): String? = bearerToken(headers)
 

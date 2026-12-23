@@ -26,7 +26,7 @@ internal fun modelListFailure(error: ModelApiError): ProbeResult<List<HostModel>
 
 internal fun modelListOf(text: String, scrubber: Scrubber): ProbeResult<List<HostModel>> {
   val entries = parsedObject(text)?.get("data") as? JsonArray
-    ?: return ProbeResult.Failed(ModelApiError.HostError(status = null, body = scrubber.scrub(text)))
+    ?: return ProbeResult.Failed(scrubber.errorSaidIn(text))
   val models = entries.filterIsInstance<JsonObject>().mapNotNull(::hostModel)
   return ProbeResult.Done(models.distinctBy { it.id })
 }

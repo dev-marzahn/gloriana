@@ -4,16 +4,21 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
+import dev.marzahn.gloriana.logic.connection.api.HostErrorBody
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import kotlin.test.assertTrue
 
 const val QUOTED_MESSAGE = "The key ••• is not valid."
-const val QUOTED_BODY = """{"error":{"message":"$QUOTED_MESSAGE","code":"invalid_api_key"}}"""
+
+val quotedBody = HostErrorBody(
+  text = """{"error":{"message":"$QUOTED_MESSAGE","code":"invalid_api_key"}}""",
+  message = QUOTED_MESSAGE,
+)
 
 val quotingErrors: List<ModelApiError> = listOf(
-  ModelApiError.KeyRejected(401, QUOTED_BODY),
-  ModelApiError.RateLimited(QUOTED_BODY, retryAfterSeconds = null),
-  ModelApiError.HostError(500, QUOTED_BODY),
+  ModelApiError.KeyRejected(401, quotedBody),
+  ModelApiError.RateLimited(quotedBody, retryAfterSeconds = null),
+  ModelApiError.HostError(500, quotedBody),
 )
 
 @OptIn(ExperimentalTestApi::class)

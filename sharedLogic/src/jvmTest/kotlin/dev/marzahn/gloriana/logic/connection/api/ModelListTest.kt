@@ -88,14 +88,15 @@ class ModelListTest {
 
   @Test
   fun only404405And501MeanNoList() {
+    val nothingSaid = HostErrorBody("", message = null)
     listOf(404, 405, 501).forEach { status ->
-      assertEquals(noneListed, modelListFailure(ModelApiError.HostError(status, "")), "$status")
+      assertEquals(noneListed, modelListFailure(ModelApiError.HostError(status, nothingSaid)), "$status")
     }
     listOf(
-      ModelApiError.HostError(400, ""),
-      ModelApiError.HostError(500, ""),
-      ModelApiError.HostError(null, ""),
-      ModelApiError.KeyRejected(403, ""),
+      ModelApiError.HostError(400, nothingSaid),
+      ModelApiError.HostError(500, nothingSaid),
+      ModelApiError.HostError(null, nothingSaid),
+      ModelApiError.KeyRejected(403, nothingSaid),
       ModelApiError.Unreachable,
     ).forEach { error -> assertEquals(ProbeResult.Failed(error), modelListFailure(error), "$error") }
   }
