@@ -244,6 +244,7 @@ class BundledLicencesTest {
       "androidx-test-runner",
       "androidx-test-orchestrator",
       "androidx-test-services",
+      "androidx-test-uiautomator",
       "asm-tree",
       "konsist",
       "kotest-property",

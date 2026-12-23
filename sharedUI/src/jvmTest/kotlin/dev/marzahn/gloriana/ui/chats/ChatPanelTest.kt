@@ -315,6 +315,7 @@ class ChatPanelTest {
       fun uiState() = onUiThread { escapeReachedRoot to toggles.calls.toList() }
 
       awaitUntil("the standing panel shows") { shows(thisChat) }
+      focus(text(Res.string.context_logs))
 
       pressKey(KeyEvent.VK_ESCAPE)
       awaitUntil("Escape was processed") {

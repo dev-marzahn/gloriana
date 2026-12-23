@@ -27,7 +27,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@104.0.0
     with:
       heavy-test-task: heavyTest
       lint-task: lint
@@ -40,7 +40,7 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
 
   package-pr:
     needs: [tests, version]
@@ -76,7 +76,7 @@ jobs:
       && needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@104.0.0
     with:
       channel: nightly
       assets-artifact: release-assets

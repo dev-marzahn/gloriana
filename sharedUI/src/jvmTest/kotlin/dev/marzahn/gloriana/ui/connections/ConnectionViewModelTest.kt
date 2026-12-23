@@ -27,10 +27,12 @@ import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.resources.snack_saved_not_set_on_chat
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
+import dev.marzahn.gloriana.ui.testing.textsQueuedOnceDone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +46,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -58,7 +59,6 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
-private const val QUIET_MILLIS = 500L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectionViewModelTest {
@@ -112,9 +112,8 @@ class ConnectionViewModelTest {
       library.writes.awaitCaught()
       library.writes.release()
 
-      val messages = library.koin.get<AppMessages>().messages
-      withTimeout(WAIT_MILLIS) { messages.first() }
-      assertNull(withTimeoutOrNull(QUIET_MILLIS) { messages.first() })
+      val said = library.koin.get<AppMessages>().textsQueuedOnceDone(library.koin.get())
+      assertEquals(listOf(getString(Res.string.snack_deleted, "Work")), said)
       assertEquals(emptyList(), library.connections())
       coroutineContext.cancelChildren()
     }

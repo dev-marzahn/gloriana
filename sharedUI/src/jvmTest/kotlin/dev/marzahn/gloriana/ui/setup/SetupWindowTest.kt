@@ -48,7 +48,9 @@ class SetupWindowTest {
       withDesktopWindow(WorkbenchWindow, app) {
         click(text(Res.string.setup_begin))
         click(A_TEMPLATE)
-        awaitUntil("the Connection page shows Back to setup") { shows(text(Res.string.back_to_setup)) }
+        awaitUntil("the Connection page replaces the step") {
+          shows(text(Res.string.back_to_setup)) && !shows(text(Res.string.setup_back))
+        }
         test(Opened(library, checkNotNull(shown)))
       }
     }
