@@ -13,6 +13,8 @@ import androidx.compose.ui.input.pointer.isMetaPressed
 
 internal expect val commandKeyIsMeta: Boolean
 
+internal expect val altBackspaceUndoes: Boolean
+
 internal val KeyEvent.isCommandPressed: Boolean get() = if (commandKeyIsMeta) isMetaPressed else isCtrlPressed
 
 internal val PointerKeyboardModifiers.isCommandPressed: Boolean
