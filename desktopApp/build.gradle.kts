@@ -91,6 +91,8 @@ tasks.withType<AbstractJPackageTask>()
     }
   }
 
+registerPackageReleaseLzxMsi(jbr)
+
 tasks.withType<JavaExec>().named { it == "run" }.configureEach {
   systemProperty("gloriana.debuggable", "true")
 }

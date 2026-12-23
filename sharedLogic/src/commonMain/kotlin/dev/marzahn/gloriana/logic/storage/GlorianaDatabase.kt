@@ -167,10 +167,10 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun folderDao(): FolderDao
 
   internal abstract fun searchDao(): SearchDao
-}
 
-internal fun GlorianaDatabase.libraryItemTables(): LibraryItemTables =
-  libraryItemTables(characterDao(), personaDao(), lorebookDao(), presetDao())
+  internal fun libraryItemTables(): LibraryItemTables =
+    libraryItemTables(characterDao(), personaDao(), lorebookDao(), presetDao())
+}
 
 internal val migrations: List<Migration> =
   listOf(

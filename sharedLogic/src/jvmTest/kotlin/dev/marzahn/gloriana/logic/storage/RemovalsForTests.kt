@@ -47,7 +47,7 @@ internal fun GlorianaDatabase.chatLorebookFork(): ChatLorebookFork =
   ChatLorebookForks(lorebookAttachmentDao())
 
 internal fun GlorianaDatabase.renderingStateRemoval(clock: UpdatedAtClock): RenderingStateRemoval =
-  RenderingStateRemovals(this, renderingStorageDao(), clock, Tombstones(this, clock))
+  RenderingStateRemovals(renderingStorageDao(), clock, Tombstones(this, clock))
 
 internal fun GlorianaDatabase.chatRenderingFork(): ChatRenderingFork =
   ChatRenderingForks(renderingStorageDao(), UuidV7IdFactory)
@@ -59,7 +59,7 @@ internal fun GlorianaDatabase.chatRegexSetFork(): ChatRegexSetFork =
   ChatRegexSetForks(regexSetDao())
 
 internal fun GlorianaDatabase.messageSnippetChanges(clock: UpdatedAtClock): MessageSnippetChanges =
-  SnippetStaleness(this, snippetDao(), clock)
+  SnippetStaleness(snippetDao(), clock, Tombstones(this, clock))
 
 internal fun GlorianaDatabase.variableRowWrites(clock: UpdatedAtClock) =
   VariableRowWrites(this, variableDao(), ChatLookup(chatDao()), UuidV7IdFactory, clock, Tombstones(this, clock))

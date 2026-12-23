@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.lorebook.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
@@ -30,7 +30,7 @@ internal class LorebookWrites(
   ): LorebookSaveResult = database.writeTransaction {
     refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
       val now = clock.now()
-      val resolvedFolder = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Lorebook, it) }
+      val resolvedFolder = database.folderHolding(LibraryItemKind.Lorebook, folderId)
       dao.insert(
         lorebook.toEntity(
           createdAt = now,

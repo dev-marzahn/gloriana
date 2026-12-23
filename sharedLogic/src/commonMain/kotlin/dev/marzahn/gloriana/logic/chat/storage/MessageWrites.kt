@@ -7,12 +7,12 @@ import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.RecallResult
 import dev.marzahn.gloriana.logic.chat.RecallUndo
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
 import dev.marzahn.gloriana.logic.storage.MessageSnippetChanges
 import dev.marzahn.gloriana.logic.storage.RenderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlin.uuid.Uuid
@@ -22,6 +22,7 @@ internal class MessageWrites(
   private val dao: ChatDao,
   private val snippets: MessageSnippetChanges,
   private val rendering: RenderingStateRemoval,
+  private val tombstones: Tombstones,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
   private val editTransform: MessageEditTransform,
@@ -150,13 +151,8 @@ internal class MessageWrites(
     dao.insertMessages(messages)
     faults.reached(ChatWritePoint.RecalledMessagesWritten)
     dao.insertSwipes(swipes)
-    dropTombstones(MessagesEntityType, messages.map { it.id })
-    dropTombstones(SwipesEntityType, swipes.map { it.id })
-  }
-
-  private suspend fun dropTombstones(entityType: EntityType, ids: List<Uuid>) {
-    val tombstones = database.tombstoneDao()
-    ids.map(RowKey::Row).chunked(KEYS_PER_QUERY).forEach { chunk -> tombstones.drop(entityType.name, chunk) }
+    tombstones.drop(MessagesEntityType, messages.map { RowKey.Row(it.id) })
+    tombstones.drop(SwipesEntityType, swipes.map { RowKey.Row(it.id) })
   }
 }
 

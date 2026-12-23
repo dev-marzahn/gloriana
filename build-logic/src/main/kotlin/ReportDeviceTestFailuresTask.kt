@@ -1,6 +1,8 @@
 import org.gradle.api.Action
 import org.gradle.api.DefaultTask
+import org.gradle.api.Project
 import org.gradle.api.Task
+import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
@@ -8,6 +10,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
+import org.gradle.kotlin.dsl.register
 import org.w3c.dom.Element
 import org.w3c.dom.NodeList
 import org.xml.sax.ErrorHandler
@@ -259,5 +262,20 @@ abstract class ReportDeviceTestFailuresTask : DefaultTask() {
   private fun logUnreadable(error: Throwable) {
     val errorType = error::class.java.simpleName.ifEmpty { UNKNOWN_FAILURE }
     logger.lifecycle("Device test report unreadable ($errorType)")
+  }
+}
+
+internal fun Project.configureDeviceTestFailureReport(
+  taskName: String,
+  resultsDir: Provider<Directory>,
+) {
+  val runMarkerFile = layout.buildDirectory.file("tmp/reportDeviceTestFailures/run-start.marker")
+  val reportDeviceTestFailures = tasks.register<ReportDeviceTestFailuresTask>("reportDeviceTestFailures") {
+    this.resultsDir.set(resultsDir)
+    runStartMarker.set(runMarkerFile)
+  }
+  tasks.matching { it.name == taskName }.configureEach {
+    doFirst(RecordDeviceTestRunStartAction(runMarkerFile))
+    finalizedBy(reportDeviceTestFailures)
   }
 }

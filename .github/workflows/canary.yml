@@ -10,7 +10,17 @@ on:
       - ".github/actions/setup/**"
       - ".github/scripts/**"
       - "androidApp/build.gradle.kts"
+      - "build-logic/settings.gradle.kts"
+      - "build-logic/src/main/kotlin/JbrRuntime.kt"
+      - "build-logic/src/main/kotlin/LzxMsi.kt"
+      - "build-logic/src/main/kotlin/StripJarSignatures.kt"
+      - "build-logic/src/main/kotlin/gloriana.compose.gradle.kts"
+      - "build-logic/src/main/kotlin/gloriana.jcef.gradle.kts"
       - "desktopApp/build.gradle.kts"
+      - "desktopApp/packaging/**"
+      - "desktopApp/proguard-rules.pro"
+      - "gradle/libs.versions.toml"
+      - "settings.gradle.kts"
 
 permissions:
   contents: read
