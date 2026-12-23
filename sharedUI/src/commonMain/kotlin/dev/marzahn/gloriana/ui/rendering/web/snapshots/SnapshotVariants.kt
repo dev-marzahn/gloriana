@@ -4,8 +4,8 @@ import dev.marzahn.gloriana.ui.rendering.blocks.WebDetails
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
+import dev.marzahn.gloriana.ui.rendering.web.document.HeadStyle
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
-import dev.marzahn.gloriana.ui.rendering.web.document.SectionStylesheet
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.AsyncLazy
@@ -18,17 +18,17 @@ internal class SnapshotVariant(
   val key: SnapshotKey,
   val choices: Map<String, Boolean>,
   private val tree: RenderTree,
-  private val stylesheet: String,
+  private val headStyle: HeadStyle,
 ) {
-  private val page = AsyncLazy { build(stylesheet) }
+  private val page = AsyncLazy { build(headStyle) }
 
   suspend fun page(): WebPage = page.get()
 
   suspend fun livePage(motion: SectionMotion?): WebPage =
-    if (motion == null) page() else build(stylesheet + SectionStylesheet.motionCss(motion))
+    if (motion == null) page() else build(headStyle.copy(sectionMotion = motion))
 
-  private suspend fun build(headStyle: String): WebPage =
-    withContext(Dispatchers.Default) { WebDocument.build(tree, headStyle, key.javaScriptRequested) }
+  private suspend fun build(style: HeadStyle): WebPage =
+    withContext(Dispatchers.Default) { WebDocument.build(tree, style, key.javaScriptRequested) }
 }
 
 internal class SnapshotVariants(
@@ -45,8 +45,8 @@ internal class SnapshotVariants(
   fun variant(choices: Map<String, Boolean>): SnapshotVariant {
     val tree = details.withChoices(choices)
     val hash = if (tree === rendered.tree) rendered.htmlHash else sha256Hex(tree.html)
-    val stylesheet = SnapshotDocument.baseStylesheet(environment, messageKey.textColorArgb)
-    return SnapshotVariant(messageKey.copy(htmlHash = hash), choices, tree, stylesheet)
+    val headStyle = SnapshotDocument.headStyle(environment, messageKey.textColorArgb)
+    return SnapshotVariant(messageKey.copy(htmlHash = hash), choices, tree, headStyle)
   }
 
   fun tapped(towards: Map<String, Boolean>) {

@@ -177,8 +177,7 @@ internal class PoolWebViewClient(
       )
     }.toAndroidResponse().apply {
       if (load?.allowScripts != true && request.url.toString() == WebDocument.DOCUMENT_URL) {
-        val policy = WebDocument.ContentSecurityPolicy + ", script-src 'none'"
-        responseHeaders = responseHeaders + ("Content-Security-Policy" to policy)
+        responseHeaders = responseHeaders + AndroidWebViewHardening.ScriptsRefusedPolicy.header
       }
     }
   }
