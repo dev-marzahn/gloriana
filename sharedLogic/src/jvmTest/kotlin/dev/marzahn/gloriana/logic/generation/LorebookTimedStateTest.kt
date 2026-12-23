@@ -62,7 +62,7 @@ class LorebookTimedStateTest {
   @Test
   fun aFailedReplyLeavesTheTimedStateAsItWas() = runBlocking {
     ReplyHarness(directory).use { harness ->
-      val chat = harness.chat("delay-3000", streaming = false)
+      val chat = harness.chatThatTimesOut()
       harness.lorebooks.created(world)
       val ended = listOf(LorebookTimedState(sticky.id, TimedEffect.Sticky, 0, 1, protected = false))
       assertEquals(TimedStateReplaceResult.Replaced, harness.lorebooks.timedStates.replace(chat.id, ended))
