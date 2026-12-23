@@ -229,6 +229,37 @@ class PassphraseVaultTest {
   }
 
   @Test
+  fun aResetThatCantEraseTheJanitorKeySaysTheKeysWereErasedAndCanBeRunAgain() = runTest {
+    val key = passphraseSet("forgotten").sealed(apiKey(connection), "sk-before-reset")
+    val eraseBlocker = Files.createDirectories(keysetFile.resolveSibling(JANITOR_KEY_FILE).resolve("blocker"))
+    val failing = vaults.start()
+
+    assertEquals(ErasingResult.KeysErasedKeysetKept, failing.reset("new passphrase".passphrase()))
+    assertEquals(PassphraseResult.Accepted, failing.unlock("forgotten".passphrase()))
+    assertEquals(OpenResult.Missing, failing.open(apiKey(connection), key))
+
+    Files.delete(eraseBlocker)
+    assertEquals(ErasingResult.Done, vaults.start().reset("new passphrase".passphrase()))
+    assertEquals(PassphraseResult.Accepted, vaults.start().unlock("new passphrase".passphrase()))
+  }
+
+  @Test
+  fun aResetThatFailsBeforeAnyKeyIsErasedChangesNothing() = runTest {
+    val key = passphraseSet().sealed(apiKey(connection), "sk-kept")
+    val restarted = vaults.start()
+    val directory = keysetFile.parent.toFile()
+    assertTrue(directory.setWritable(false))
+    try {
+      assertEquals(ErasingResult.NothingChanged, restarted.reset("new passphrase".passphrase()))
+    } finally {
+      directory.setWritable(true)
+    }
+
+    assertEquals(PassphraseResult.Accepted, restarted.unlock("correct horse".passphrase()))
+    assertEquals("sk-kept", restarted.opened(apiKey(connection), key))
+  }
+
+  @Test
   fun aLockedVaultAsksForThePassphraseNotANewOne() = runTest {
     passphraseSet()
 
