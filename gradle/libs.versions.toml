@@ -19,7 +19,7 @@ konsist = "0.18.1"
 kotest = "6.2.7"
 kotlinx-benchmark = "0.5.0"
 ksoup = "0.2.6"
-ksp = "2.3.14"
+ksp = "2.3.16"
 quickjs-kt = "1.1.0"
 test-max-heap = "768m"
 
