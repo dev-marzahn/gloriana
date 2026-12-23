@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.search.ChatSearchHit
 import dev.marzahn.gloriana.logic.search.ChatSearchQuery
+import dev.marzahn.gloriana.ui.testing.TestViewModels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,7 @@ class ChatsViewModelTest {
   private var picturesMade = 0
   private val assets = AssetFiles { picturesMade++; "avatars/${it.hex}" }
   private val drafts = ChatDrafts()
+  private val viewModels = TestViewModels()
 
   private fun typed(chatId: Uuid, text: String) {
     drafts.field(chatId).setTextAndPlaceCursorAtEnd(text)
@@ -58,7 +60,10 @@ class ChatsViewModelTest {
   fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
   @AfterTest
-  fun reset() = Dispatchers.resetMain()
+  fun reset() {
+    viewModels.stop()
+    Dispatchers.resetMain()
+  }
 
   private fun chat(text: LatestText?, state: SwipeState = SwipeState.Complete) = ChatSummary(
     id = Uuid.random(),
@@ -72,7 +77,7 @@ class ChatsViewModelTest {
   private fun rowsOf(vararg chats: ChatSummary, check: suspend (ChatsViewModel) -> Unit) = runBlocking {
     source.characters.value = listOf(wren)
     source.chats.value = chats.toList()
-    val model = ChatsViewModel(source, assets, drafts)
+    val model = viewModels.keep(ChatsViewModel(source, assets, drafts))
     val collecting = launch(Dispatchers.Main) { model.state.collect {} }
     check(model)
     collecting.cancel()

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.settings.shortcuts
 
+import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
@@ -7,12 +8,16 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.state.SaveFailure
+import dev.marzahn.gloriana.ui.testing.TestViewModels
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -39,8 +44,12 @@ private class ViewModelFixture(directory: Path) : AutoCloseable {
   val buttons = ShortcutButtons(LibrarySettings(database, UpdatedAtClock()))
   val sessions = ShortcutSessions()
   val commands = ShortcutCommands(buttons, sessions, scope, AppMessages())
-  val viewModel = ShortcutButtonViewModel(buttons, sessions, commands)
-  private val collector = scope.launch { viewModel.state.collect {} }
+  private val viewModels = TestViewModels()
+  val viewModel = viewModels.keep(ShortcutButtonViewModel(buttons, sessions, commands))
+
+  init {
+    scope.launch { viewModel.state.collect {} }
+  }
 
   suspend fun openNew(): ShortcutButtonRoute.New {
     val route = ShortcutButtonRoute.New(Opening.fresh(UuidV7IdFactory))
@@ -65,8 +74,8 @@ private class ViewModelFixture(directory: Path) : AutoCloseable {
       .let { assertIs<ShortcutPageState.Shown>(it) }
 
   override fun close() {
-    collector.cancel()
-    scope.cancel()
+    viewModels.stop()
+    scope.stopBeforeItsDatabaseCloses()
     database.close()
   }
 }
@@ -81,6 +90,16 @@ class ShortcutButtonViewModelTest {
 
   @AfterEach
   fun reset() = Dispatchers.resetMain()
+
+  @Test
+  fun theViewModelsWorkHasEndedOnceItsFixtureHasClosed() = runBlocking {
+    val thisThreadsEventLoop = coroutineContext.minusKey(Job)
+    val work = ViewModelFixture(directory).use { fixture ->
+      fixture.viewModel.viewModelScope
+        .launch(thisThreadsEventLoop, CoroutineStart.UNDISPATCHED) { awaitCancellation() }
+    }
+    assertTrue(work.isCompleted)
+  }
 
   @Test
   fun savingKeepsTheCaretOffset() = runBlocking {

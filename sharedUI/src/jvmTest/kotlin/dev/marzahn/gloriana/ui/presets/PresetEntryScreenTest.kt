@@ -23,9 +23,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.Preset
@@ -101,18 +98,12 @@ class PresetEntryScreenTest {
   }
 
   private fun ComposeUiTest.showEntry(library: LiveLibrary, route: PresetEntryRoute): ShellNavigator {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         remember(navigator) { navigator.push(route, Destination.Library) }
-        CompositionLocalProvider(
-          LocalShellNavigator provides navigator,
-          LocalViewModelStoreOwner provides freshPageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides navigator) {
           Box(Modifier.size(400.dp, 900.dp)) {
             GlorianaTheme(WidthClass.of(400.dp)) {
               WithoutSystemBars { PresetEntryScreen(route) }

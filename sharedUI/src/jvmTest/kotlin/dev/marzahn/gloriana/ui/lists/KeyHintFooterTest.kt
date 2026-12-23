@@ -27,9 +27,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.personas.Persona
@@ -129,15 +126,11 @@ class KeyHintFooterTest {
   }
 
   private fun ComposeUiTest.showPersonasPaneWithAPageOpen(library: LiveLibrary, personas: List<Persona>) {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     val open = WorkbenchPanes(listOf(NavEntry<NavKey>(PersonaRoute.Saved(Uuid.random())) { Text("open") }))
     setContent {
       library.Show {
         CompositionLocalProvider(
           LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides freshPageStore,
           LocalWorkbenchPanes provides open,
         ) {
           Box(Modifier.size(EXPANDED_WIDTH, WINDOW_HEIGHT)) {
