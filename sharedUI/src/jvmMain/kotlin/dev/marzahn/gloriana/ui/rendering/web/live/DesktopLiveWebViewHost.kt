@@ -48,7 +48,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
 import kotlinx.coroutines.channels.ReceiveChannel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
@@ -70,7 +69,8 @@ import java.awt.event.KeyEvent as AwtKeyEvent
 private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
 private val LIVE_PAINT_TIMEOUT: Duration = 5.seconds
 private val UNSETTLED_FRAME_RECHECK: Duration = 150.milliseconds
-private val LIVE_TOGGLE_PATIENCE: Duration = 5.seconds
+internal val LIVE_TOGGLE_PATIENCE: Duration = 5.seconds
+private const val MAX_PAGE_REREADS = 4
 private const val PIXELS_PER_SCROLL_UNIT = 40f
 
 internal class WheelDeltaAccumulator(
@@ -132,8 +132,7 @@ class DesktopLiveWebViewHost internal constructor(
     DisposableEffect(moving) { onDispose(moving::end) }
     SideEffect {
       moving.anchor = anchor
-      moving.show(pageHeightPx)
-      if (settled) moving.endOnceMoved()
+      moving.showDrawn(pageHeightPx, settled)
     }
 
     DesktopLiveSessionEffect(
@@ -207,19 +206,31 @@ internal class DesktopLiveSession(
     }
   }
 
-  private sealed interface LastTap {
-    class Pending : LastTap
+  private sealed interface TapPhase {
+    data object Pending : TapPhase
 
-    class AwaitingToggle(val opens: Boolean, val decidedAt: TimeMark) : LastTap
+    class AwaitingToggle(val opens: Boolean, val decidedAt: TimeMark) : TapPhase
 
-    data object Shown : LastTap
+    data object JustShown : TapPhase
+
+    data object Shown : TapPhase
+  }
+
+  private class LastTap(var phase: TapPhase) {
+    val answered = CompletableDeferred<Unit>()
+
+    fun reportShowing(): TapShowing = when (phase) {
+      TapPhase.Pending, is TapPhase.AwaitingToggle -> TapShowing.NotYet
+      TapPhase.JustShown -> TapShowing.JustShown.also { phase = TapPhase.Shown }
+      TapPhase.Shown -> TapShowing.Shown
+    }
   }
 
   var renderer by mutableStateOf<DesktopWebRenderer?>(null)
   internal var onCoordinatedRepaint: (() -> Unit)? = null
   private var drawing by mutableStateOf(Drawing(frame = null, settled = true))
   private val lock = Any()
-  private var lastTap: LastTap = LastTap.Shown
+  private var lastTap = LastTap(TapPhase.Shown)
   private var staged: CoordinatedStage? = null
 
   val frame: ImageBitmap? get() = drawing.frame
@@ -250,7 +261,8 @@ internal class DesktopLiveSession(
       if (staged !== stage) return@synchronized false
       staged = null
       if (bitmap != null) {
-        lastTap = LastTap.Shown
+        lastTap.phase = TapPhase.JustShown
+        lastTap.answered.complete(Unit)
         drawing = Drawing(bitmap, settled = true)
         true
       } else {
@@ -272,65 +284,63 @@ internal class DesktopLiveSession(
     drawing = Drawing(initial, drawing.settled)
   }
 
-  fun tapped(tap: SectionTap) {
-    val pending = LastTap.Pending()
+  fun tapped(tap: SectionTap): Deferred<Unit> {
+    val next = LastTap(TapPhase.Pending)
     synchronized(lock) {
-      lastTap = pending
+      lastTap.answered.cancel()
+      lastTap = next
       drawing = Drawing(drawing.frame, settled = false)
     }
-    tap.whenDecided { decided(pending, tap.section) }
+    tap.whenDecided { decided(next, tap.section) }
+    return next.answered
   }
 
-  private fun decided(pending: LastTap.Pending, hit: SectionHit?) = synchronized(lock) {
-    if (lastTap !== pending) return@synchronized
-    lastTap = if (hit == null) LastTap.Shown else LastTap.AwaitingToggle(opens = !hit.open, decidedAt = clock.markNow())
-  }
-
-  suspend fun showsLastTap(evaluate: suspend (String) -> String?): Boolean {
-    val toggle = synchronized(lock) { lastTap as? LastTap.AwaitingToggle ?: return lastTap is LastTap.Shown }
-    val shown = toggle.decidedAt.elapsedNow() >= LIVE_TOGGLE_PATIENCE ||
-      evaluate(SectionTapScripts.showsTapped(toggle.opens)) == true.toString()
-    return synchronized(lock) {
-      if (shown && lastTap === toggle) lastTap = LastTap.Shown
-      lastTap is LastTap.Shown
+  private fun decided(tap: LastTap, hit: SectionHit?) = synchronized(lock) {
+    if (tap.phase != TapPhase.Pending) return@synchronized
+    tap.phase = if (hit == null) {
+      TapPhase.JustShown
+    } else {
+      TapPhase.AwaitingToggle(opens = !hit.open, decidedAt = clock.markNow())
     }
   }
+
+  suspend fun lastTapShowing(evaluate: suspend (String) -> String?): TapShowing {
+    val toggle = synchronized(lock) { lastTap.phase as? TapPhase.AwaitingToggle }
+    val toggleShown = toggle != null && showsToggle(toggle, evaluate)
+    return synchronized(lock) {
+      if (toggleShown && lastTap.phase === toggle) lastTap.phase = TapPhase.JustShown
+      lastTap.reportShowing()
+    }
+  }
+
+  private suspend fun showsToggle(toggle: TapPhase.AwaitingToggle, evaluate: suspend (String) -> String?): Boolean =
+    toggle.decidedAt.elapsedNow() >= LIVE_TOGGLE_PATIENCE ||
+      evaluate(SectionTapScripts.showsTapped(toggle.opens)) == true.toString()
 
   fun drawn(
     shown: ImageBitmap?,
-    resized: Boolean,
+    page: PageFollow,
     lastTapShown: Boolean,
     forStage: CoordinatedStage? = null,
   ) {
     val painted = synchronized(lock) {
       val activeStage = staged
       if (activeStage != null) {
-        if (activeStage === forStage && !resized && shown != null) {
+        if (activeStage === forStage && page == PageFollow.Still && shown != null) {
           activeStage.ready.complete(shown)
         }
         return@synchronized false
       }
-      drawing = Drawing(shown ?: drawing.frame, settled = !resized && lastTapShown && lastTap is LastTap.Shown)
+      val tapShown = lastTapShown && lastTap.phase == TapPhase.Shown
+      val settled = tapShown && page == PageFollow.Still
+      val heightChanged = shown != null && shown.height != drawing.frame?.height
+      drawing = Drawing(shown ?: drawing.frame, settled)
+      if (settled || (tapShown && heightChanged)) lastTap.answered.complete(Unit)
       shown != null
     }
     if (painted) onFramePainted()
   }
 }
-
-internal fun SectionMoving.onTap(
-  scope: CoroutineScope,
-  deadlines: MoveDeadlines,
-  wait: suspend (Duration) -> Unit = ::waitInRealTime,
-  pageTapped: (SectionTap) -> Unit = {},
-  shownHeightPx: () -> Int,
-): (SectionTap) -> Unit = { tap ->
-  pageTapped(tap)
-  val move = start(shownHeightPx())
-  tap.whenDecided { if (tap.section == null) move.end() }
-  scope.launch { deadlines.endInTime(move, wait) }
-}
-
-private suspend fun waitInRealTime(duration: Duration) = withContext(Dispatchers.Default) { delay(duration) }
 
 @Composable
 private fun DesktopLiveSessionEffect(
@@ -393,8 +403,17 @@ interface LiveViewportSurface {
   fun invalidate()
 }
 
-internal suspend fun LiveViewportSurface.measurePageHeightCss(): Int? =
-  PageExtent.wholeCssPx(evaluate(PageExtent.READ))
+internal enum class TapShowing {
+  NotYet,
+  JustShown,
+  Shown,
+}
+
+internal enum class PageFollow {
+  Still,
+  Resized,
+  Unread,
+}
 
 internal class ReceivedFrame(
   val raw: RawPaintFrame,
@@ -441,22 +460,24 @@ internal class LiveFrameFollower(
   private suspend fun show(received: ReceivedFrame) {
     val raw = received.raw
     val stage = received.forStage
-    val lastTapShown = session.showsLastTap(surface::evaluate)
+    val tapShowing = session.lastTapShowing(surface::evaluate)
+    if (tapShowing == TapShowing.JustShown) viewport.renewAttempts()
+    val lastTapShown = tapShowing != TapShowing.NotYet
     if (viewport.matches(raw)) {
-      val resized = viewport.followPage(surface)
+      val page = viewport.followPage(surface)
       val bitmap = if (session.isStaging) {
-        if (!resized) raw.toImageBitmap() else null
+        if (page == PageFollow.Still) raw.toImageBitmap() else null
       } else {
-        raw.takeIf { hold.shows(resized) }?.toImageBitmap()
+        raw.takeIf { hold.shows(resized = page == PageFollow.Resized) }?.toImageBitmap()
       }
-      session.drawn(shown = bitmap, resized = resized, lastTapShown = lastTapShown, forStage = stage)
+      session.drawn(shown = bitmap, page = page, lastTapShown = lastTapShown, forStage = stage)
     } else {
-      session.drawn(shown = null, resized = true, lastTapShown = lastTapShown, forStage = stage)
+      session.drawn(shown = null, page = PageFollow.Resized, lastTapShown = lastTapShown, forStage = stage)
     }
   }
 
   private suspend fun repaintAtPageHeight() {
-    if (!viewport.followPage(surface)) surface.invalidate()
+    if (viewport.followPage(surface) != PageFollow.Resized) surface.invalidate()
   }
 }
 
@@ -480,6 +501,7 @@ internal class LiveViewportSize(environment: SnapshotEnvironment, initialHeightP
     limit = (liveHeightLimit(surfaceWidth) / density).toInt().coerceAtLeast(1),
     toggles = toggles,
   )
+  private var remainingRereads = MAX_PAGE_REREADS
   private val logicalHeight get() = sizing.current
   private val heightPx get() = ceil(logicalHeight * density).toInt()
 
@@ -489,12 +511,27 @@ internal class LiveViewportSize(environment: SnapshotEnvironment, initialHeightP
     surface.configureViewport(logicalWidth, logicalHeight, density)
   }
 
-  suspend fun followPage(surface: LiveViewportSurface): Boolean {
-    val pageHeight = surface.measurePageHeightCss()
-    if (pageHeight == null || !sizing.follow(pageHeight)) return false
-    applyTo(surface)
-    surface.invalidate()
-    return true
+  fun renewAttempts() {
+    sizing.renewResizes()
+    remainingRereads = MAX_PAGE_REREADS
+  }
+
+  private fun followUnread(): PageFollow {
+    if (remainingRereads == 0) return PageFollow.Still
+    remainingRereads--
+    return PageFollow.Unread
+  }
+
+  suspend fun followPage(surface: LiveViewportSurface): PageFollow {
+    val extent = surface.evaluate(PageExtent.READ) ?: return followUnread()
+    remainingRereads = MAX_PAGE_REREADS
+    val pageHeight = PageExtent.wholeCssPx(extent)
+    val resized = pageHeight != null && sizing.follow(pageHeight)
+    if (resized) {
+      applyTo(surface)
+      surface.invalidate()
+    }
+    return if (resized) PageFollow.Resized else PageFollow.Still
   }
 
   suspend fun capturePaint(renderer: DesktopWebRenderer): ImageBitmap? = renderer.capturePaint(

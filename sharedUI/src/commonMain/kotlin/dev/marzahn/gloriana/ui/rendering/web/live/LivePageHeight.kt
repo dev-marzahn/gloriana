@@ -200,9 +200,13 @@ internal class LivePageHeight(
   fun snapTo(heightPx: Int) {
     pendingSurfaceHeight = null
     closing = null
+    renewResizes()
+    current = heightPx.coerceIn(1, limit)
+  }
+
+  fun renewResizes() {
     rejectedHeight = null
     leaveMotion()
-    current = heightPx.coerceIn(1, limit)
   }
 
   fun close(closedPagePx: Int, easing: CssEasing?, move: SectionMove): LiveClose {
