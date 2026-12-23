@@ -20,7 +20,6 @@ import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.libraryItemTables
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.tags.storage.ITEM_TAGS_TABLE
 import dev.marzahn.gloriana.logic.tags.storage.TAGS_TABLE

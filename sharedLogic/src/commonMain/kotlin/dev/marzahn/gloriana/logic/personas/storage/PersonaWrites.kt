@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.logic.personas.storage
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
@@ -64,7 +64,7 @@ internal class PersonaWrites(
     tagNames: List<String> = emptyList(),
   ): Uuid =
     database.writeTransaction {
-      val resolvedFolder = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Persona, it) }
+      val resolvedFolder = database.folderHolding(LibraryItemKind.Persona, folderId)
       dao.insert(fields.toEntity(id, dao.nextPosition(), clock.updatedAt(previous = null), folderId = resolvedFolder))
       faults.reached(PersonaWritePoint.InsertRowWritten)
       links.inSaveOf(id)

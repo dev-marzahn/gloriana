@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.rendering.storage
 
 import dev.marzahn.gloriana.logic.storage.EntityType
-import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
 import dev.marzahn.gloriana.logic.storage.RecalledRenderingUndo
 import dev.marzahn.gloriana.logic.storage.RenderingStateRemoval
@@ -11,7 +10,6 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import kotlin.uuid.Uuid
 
 internal class RenderingStateRemovals(
-  private val database: GlorianaDatabase,
   private val dao: RenderingStorageDao,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
@@ -41,10 +39,7 @@ internal class RenderingStateRemovals(
     return RecalledRenderingUndo {
       val now = clock.now()
       dao.upsertMessageTierOverrides(removed.map { it.copy(updatedAt = clock.updatedAt(it.updatedAt, now)) })
-      val tombstoneDao = database.tombstoneDao()
-      removed.map { RowKey.Row(it.id) }.chunked(KEYS_PER_QUERY).forEach { chunk ->
-        tombstoneDao.drop(MESSAGE_TIER_OVERRIDES_TABLE, chunk)
-      }
+      tombstones.drop(MessageTierOverridesEntityType, removed.map { RowKey.Row(it.id) })
     }
   }
 
