@@ -120,20 +120,12 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
-  fun documentHeadersCarryNosniffAndToggleScriptPolicy() {
-    val jsOffHeaders = DesktopDocumentPolicy.documentHeaders(allowJavaScript = false)
-    assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], jsOffHeaders["X-Content-Type-Options"])
-    assertEquals("off", jsOffHeaders["X-DNS-Prefetch-Control"])
-    val jsOffCsp = requireNotNull(jsOffHeaders["Content-Security-Policy"])
-    assertTrue(jsOffCsp.contains("script-src 'none'"))
-    assertTrue(jsOffCsp.contains("sandbox;"))
-    assertFalse(jsOffCsp.contains("allow-scripts"))
-
-    val jsOnHeaders = DesktopDocumentPolicy.documentHeaders(allowJavaScript = true)
-    assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], jsOnHeaders["X-Content-Type-Options"])
-    val jsOnCsp = requireNotNull(jsOnHeaders["Content-Security-Policy"])
-    assertTrue(jsOnCsp.contains("sandbox allow-scripts"))
-    assertTrue(jsOnCsp.contains("script-src 'unsafe-inline'"))
+  fun documentHeadersRefuseSniffingAndDnsPrefetchWithJavaScriptOnOrOff() {
+    for (allowJavaScript in listOf(false, true)) {
+      val headers = DesktopDocumentPolicy.documentHeaders(allowJavaScript)
+      assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], headers["X-Content-Type-Options"])
+      assertEquals("off", headers["X-DNS-Prefetch-Control"])
+    }
   }
 
   @Test

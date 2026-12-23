@@ -1,7 +1,13 @@
 package dev.marzahn.gloriana.logic.files
 
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.CRC32
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 internal object ZipFixtures {
   const val CENTRAL_HEADER_SIGNATURE = 0x02014b50
@@ -13,8 +19,19 @@ internal object ZipFixtures {
   const val CENTRAL_NAME_LENGTH_OFFSET = 28
   const val CENTRAL_HEADER_SIZE = 46
   const val LOCAL_FLAGS_OFFSET = 6
+  const val LOCAL_SIZE_OFFSET = 22
   const val FLAG_ENCRYPTED = 0x0001
   const val FLAG_UTF8 = 0x0800
+  private const val END_OF_DIRECTORY_SIGNATURE = 0x06054b50
+  private const val END_OF_DIRECTORY_SIZE = 22
+  private const val END_DIRECTORY_SIZE_OFFSET = 12
+  private const val END_DIRECTORY_START_OFFSET = 16
+  private const val ZIP64_END_SIGNATURE = 0x06064b50
+  private const val ZIP64_END_SIZE = 56
+  private const val ZIP64_END_LEADING_BYTES = 12L
+  private const val ZIP64_LOCATOR_SIGNATURE = 0x07064b50
+  private const val ZIP64_LOCATOR_SIZE = 20
+  private const val ZIP64_VERSION: Short = 45
   private const val UNSIGNED_SHORT_MASK = 0xFFFF
   private const val MAX_UNSIGNED_INT = 0xFFFF_FFFFL
 
@@ -67,6 +84,58 @@ internal object ZipFixtures {
       buffer.putInt(position + CENTRAL_COMPRESSED_SIZE_OFFSET, compressedSize.toUInt().toInt())
     }
     buffer.putInt(position + CENTRAL_SIZE_OFFSET, size.toUInt().toInt())
+  }
+
+  fun withUnderstatedEntry(
+    honest: List<Pair<String, ByteArray>>,
+    understated: Pair<String, ByteArray>,
+    declaredSize: Long,
+  ): ByteArray {
+    val (name, content) = understated
+    val deflated = ByteArrayOutputStream().also { out ->
+      DeflaterOutputStream(out, Deflater(Deflater.DEFAULT_COMPRESSION, true)).use { it.write(content) }
+    }.toByteArray()
+    val archive = ByteArrayOutputStream().also { out ->
+      ZipOutputStream(out).use { zip ->
+        val entry = ZipEntry(name).apply {
+          size = content.size.toLong()
+          compressedSize = deflated.size.toLong()
+          crc = CRC32().apply { update(content) }.value
+        }
+        zip.putNextEntry(entry)
+        zip.write(content)
+        for ((honestName, honestContent) in honest) {
+          zip.putNextEntry(ZipEntry(honestName))
+          zip.write(honestContent)
+        }
+      }
+    }.toByteArray()
+    ByteBuffer.wrap(archive).order(ByteOrder.LITTLE_ENDIAN).putInt(LOCAL_SIZE_OFFSET, declaredSize.toInt())
+    return declareSizes(archive, name, declaredSize)
+  }
+
+  fun claimEntryCount(archive: ByteArray, entryCount: Long): ByteArray {
+    val endOfDirectoryAt = archive.size - END_OF_DIRECTORY_SIZE
+    val endOfDirectory = ByteBuffer.wrap(archive, endOfDirectoryAt, END_OF_DIRECTORY_SIZE).slice()
+      .order(ByteOrder.LITTLE_ENDIAN)
+    require(endOfDirectory.getInt(0) == END_OF_DIRECTORY_SIGNATURE) { "expected an archive without a comment" }
+    val zip64Records = ByteBuffer.allocate(ZIP64_END_SIZE + ZIP64_LOCATOR_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+      .putInt(ZIP64_END_SIGNATURE)
+      .putLong(ZIP64_END_SIZE - ZIP64_END_LEADING_BYTES)
+      .putShort(ZIP64_VERSION)
+      .putShort(ZIP64_VERSION)
+      .putInt(0)
+      .putInt(0)
+      .putLong(entryCount)
+      .putLong(entryCount)
+      .putLong(endOfDirectory.getInt(END_DIRECTORY_SIZE_OFFSET).toLong())
+      .putLong(endOfDirectory.getInt(END_DIRECTORY_START_OFFSET).toLong())
+      .putInt(ZIP64_LOCATOR_SIGNATURE)
+      .putInt(0)
+      .putLong(endOfDirectoryAt.toLong())
+      .putInt(1)
+      .array()
+    return archive.copyOf(endOfDirectoryAt) + zip64Records + archive.copyOfRange(endOfDirectoryAt, archive.size)
   }
 
   fun setCentralEncrypted(archive: ByteArray, entryName: String): ByteArray =

@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.storage.androidGlorianaDatabase
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
+import dev.marzahn.gloriana.ui.rendering.web.document.HeadStyle
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.Dispatchers
@@ -223,7 +224,7 @@ internal fun loadTestResource(path: String): String = checkNotNull(
   LiveWebViewEnvironment::class.java.getResourceAsStream(path),
 ) { "Missing test resource: $path" }.bufferedReader().use { it.readText() }
 
-internal fun buildWebPageFromMarkdown(markdown: String, headStyle: String = ""): WebPage {
+internal fun buildWebPageFromMarkdown(markdown: String, headStyle: HeadStyle? = null): WebPage {
   val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markdown))
   assertEquals(Tier.Web, rendered.tier)
   return WebDocument.build(rendered.tree, headStyle)

@@ -1,12 +1,12 @@
 package dev.marzahn.gloriana.logic.tavo
 
-import dev.marzahn.gloriana.logic.characters.files.CardLimits
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
 import dev.marzahn.gloriana.logic.characters.files.SourceReadException
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.characters.files.asSourceStream
 import dev.marzahn.gloriana.logic.files.ByteSource
 import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
+import dev.marzahn.gloriana.logic.files.JudgedZipEntry
 import dev.marzahn.gloriana.logic.files.LimitedRead
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
@@ -14,9 +14,11 @@ import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.files.ZipArchive
-import dev.marzahn.gloriana.logic.files.ZipEntryInfo
+import dev.marzahn.gloriana.logic.files.ZipEntryCap
+import dev.marzahn.gloriana.logic.files.ZipEntryPolicy
+import dev.marzahn.gloriana.logic.files.ZipEntryVerdict
+import dev.marzahn.gloriana.logic.files.ZipLimits
 import dev.marzahn.gloriana.logic.files.ZipPath
-import dev.marzahn.gloriana.logic.files.expandsTooMuch
 import dev.marzahn.gloriana.logic.files.readWithin
 import java.io.IOException
 import java.io.InputStream
@@ -25,27 +27,26 @@ import java.util.zip.ZipInputStream
 private const val BACKUP_INFO_ENTRY = "backup_info.txt"
 internal const val OBJECTBOX_DATA_ENTRY = "objectbox/data.mdb"
 private const val CHARACTER_CARDS_PREFIX = "CharacterCards/"
-private const val BACKUP_INFO_LIMIT_BYTES = 64L * 1024L
-private const val DEFAULT_MAX_DATABASE_BYTES = 512L * 1024L * 1024L
-private const val DEFAULT_MAX_ARCHIVE_BYTES = 2L * 1024L * 1024L * 1024L
 private const val DRAIN_BUFFER_BYTES = 64 * 1024
 
 internal data class TavoArchiveLimits(
-  val maxEntryBytes: Long = CardLimits.ZIP_ENTRY_BYTES,
-  val maxDatabaseBytes: Long = DEFAULT_MAX_DATABASE_BYTES,
-  val maxArchiveBytes: Long = DEFAULT_MAX_ARCHIVE_BYTES,
-  val maxBackupInfoBytes: Long = BACKUP_INFO_LIMIT_BYTES,
-) {
-  fun maxBytesFor(normalizedPath: String?): Long = when (normalizedPath) {
-    BACKUP_INFO_ENTRY -> maxBackupInfoBytes
-    OBJECTBOX_DATA_ENTRY -> maxDatabaseBytes
-    else -> maxEntryBytes
-  }
-}
+  val maxEntryBytes: Long = ZipLimits.ENTRY_BYTES,
+  val maxDatabaseBytes: Long = ZipLimits.TAVO_DATABASE_BYTES,
+  val maxArchiveBytes: Long = ZipLimits.TAVO_UNPACKED_BYTES,
+)
 
 internal class JvmTavoBackupOpener(
   private val limits: TavoArchiveLimits = TavoArchiveLimits(),
 ) : TavoBackupOpener {
+  private val policy = ZipEntryPolicy(
+    maxEntries = ZipLimits.TAVO_ENTRIES,
+    maxEntryBytes = limits.maxEntryBytes,
+    capsByPath = mapOf(
+      BACKUP_INFO_ENTRY to ZipEntryCap(ZipLimits.TAVO_INFO_BYTES),
+      OBJECTBOX_DATA_ENTRY to ZipEntryCap(limits.maxDatabaseBytes, limitsExpansion = false),
+    ),
+  )
+
   override fun open(file: PickedFile, onEntriesScanned: (Int) -> Unit): TavoBackupOpenResult =
     if (file is SeekablePickedFile) {
       when (val seekable = file.openSeekable()) {
@@ -78,33 +79,27 @@ internal class JvmTavoBackupOpener(
   }
 
   private fun openFromSeekable(zip: ZipArchive): TavoBackupOpenResult {
-    val entries = classifyEntries(zip.entries)
+    val judged = zip.entries.map(policy::judge)
+    val entries = classifyEntries(judged)
     val infoEntry = entries.firstOrNull { !it.isDirectory && it.path == BACKUP_INFO_ENTRY }
     return when {
-      entries.any { !it.isDirectory && it.size > limits.maxBytesFor(it.path) } ->
+      policy.hasTooManyEntries(judged.size) || judged.any { it.verdict.exceedsCap } ->
         TavoBackupOpenResult.Failed(TavoBackupProblem.Unsafe)
       infoEntry == null -> TavoBackupOpenResult.Failed(TavoBackupProblem.NotATavoBackup)
       infoEntry.unsafe -> TavoBackupOpenResult.Failed(TavoBackupProblem.Unsafe)
       else -> validateInfo(
-        zip.declaredContent(zip.entries[infoEntry.index]).use { readBackupInfoText(it, limits.maxBackupInfoBytes) },
-      ) { info ->
-        SeekableTavoArchive(zip, info, entries, limits)
-      }
+        zip.declaredContent(zip.entries[infoEntry.index]).use { it.readBytes().decodeToString() },
+        entries,
+        SeekableTavoEntries(zip),
+      )
     }
   }
 
-  private fun classifyEntries(rawEntries: List<ZipEntryInfo>): List<TavoArchiveEntry> {
+  private fun classifyEntries(judged: List<JudgedZipEntry<ZipEntryVerdict>>): List<TavoArchiveEntry> {
     val seen = mutableSetOf<String>()
-    return rawEntries.mapIndexed { index, entry ->
-      buildArchiveEntry(
-        index,
-        entry.name,
-        ZipPath.of(entry.name),
-        entry.size,
-        entry.compressedSize,
-        entry.isDirectory,
-        seen,
-      )
+    return judged.mapIndexed { index, judgedEntry ->
+      val entry = judgedEntry.entry
+      buildArchiveEntry(index, entry.name, judgedEntry.verdict, entry.size, entry.isDirectory, seen)
     }
   }
 
@@ -113,9 +108,8 @@ internal class JvmTavoBackupOpener(
       OpenedFile.Unavailable -> TavoBackupOpenResult.Failed(TavoBackupProblem.CantBeOpened)
       is OpenedFile.Opened -> when (val scan = scanSequential(opened.source, onEntriesScanned)) {
         is SequentialScan.Failed -> TavoBackupOpenResult.Failed(scan.problem)
-        is SequentialScan.Scanned -> validateInfo(scan.infoText) { info ->
-          SequentialTavoArchive(file, info, scan.entries, limits)
-        }
+        is SequentialScan.Scanned ->
+          validateInfo(scan.infoText, scan.entries, SequentialTavoEntries(file, scan.entries))
       }
     }
 
@@ -135,10 +129,11 @@ internal class JvmTavoBackupOpener(
     var infoProblem: TavoBackupProblem? = null
     var totalBytes = 0L
     var entry = zip.nextEntry
-    while (entry != null) {
-      val normalized = ZipPath.of(entry.name)
-      val isInfo = normalized == BACKUP_INFO_ENTRY && !entry.isDirectory && infoText == null && infoProblem == null
-      val allowedBytes = minOf(limits.maxBytesFor(normalized), limits.maxArchiveBytes - totalBytes)
+    while (entry != null && !policy.hasTooManyEntries(entries.size + 1)) {
+      val path = ZipPath.of(entry.name)
+      val isInfo = path == BACKUP_INFO_ENTRY && !entry.isDirectory && infoText == null && infoProblem == null
+      val declaredSize = entry.size.takeIf { it >= 0L }
+      val allowedBytes = minOf(policy.readableBytes(path, declaredSize), limits.maxArchiveBytes - totalBytes)
       val payload = readSequentialPayload(zip, isInfo, allowedBytes, drainBuffer)
         ?: return SequentialScan.Failed(TavoBackupProblem.Unsafe)
       if (isInfo) infoText = payload.infoText
@@ -147,9 +142,8 @@ internal class JvmTavoBackupOpener(
       val classified = buildArchiveEntry(
         entries.size,
         entry.name,
-        normalized,
+        policy.verdictOn(entry.name, payload.inflatedBytes, entry.compressedSize),
         payload.inflatedBytes,
-        entry.compressedSize,
         entry.isDirectory,
         seen,
       )
@@ -158,26 +152,33 @@ internal class JvmTavoBackupOpener(
       onEntriesScanned(entries.size)
       entry = zip.nextEntry
     }
-    return sequentialScanResult(entries, infoText, infoProblem)
+    val readWholeArchive = entry == null
+    return if (readWholeArchive) {
+      sequentialScanResult(entries, infoText, infoProblem)
+    } else {
+      SequentialScan.Failed(TavoBackupProblem.Unsafe)
+    }
   }
 
   private fun buildArchiveEntry(
     index: Int,
     rawName: String,
-    normalized: String?,
+    verdict: ZipEntryVerdict,
     size: Long,
-    compressedSize: Long,
     isDirectory: Boolean,
     seen: MutableSet<String>,
-  ) = TavoArchiveEntry(
-    index = index,
-    path = normalized,
-    characterCardName = characterCardName(rawName, normalized, isDirectory),
-    size = size,
-    isDirectory = isDirectory,
-    unsafe = isUnsafeEntry(normalized, size, compressedSize, limits),
-    duplicate = normalized != null && !isDirectory && !seen.add(normalized),
-  )
+  ): TavoArchiveEntry {
+    val path = verdict.path
+    return TavoArchiveEntry(
+      index = index,
+      path = path,
+      characterCardName = characterCardName(rawName, path, isDirectory),
+      size = size,
+      isDirectory = isDirectory,
+      unsafe = verdict is ZipEntryVerdict.Unsafe,
+      duplicate = path != null && !isDirectory && !seen.add(path),
+    )
+  }
 
   private fun sequentialScanResult(
     entries: List<TavoArchiveEntry>,
@@ -191,16 +192,17 @@ internal class JvmTavoBackupOpener(
   }
 
   private fun validateInfo(
-    text: String?,
-    create: (TavoBackupInfo) -> TavoBackupArchive,
+    text: String,
+    entries: List<TavoArchiveEntry>,
+    content: TavoEntryContent,
   ): TavoBackupOpenResult {
-    val info = text?.let(::parseTavoBackupInfo)
+    val info = parseTavoBackupInfo(text)
     return when {
       info == null -> TavoBackupOpenResult.Failed(TavoBackupProblem.Damaged)
       info.isNewerThanSupported -> TavoBackupOpenResult.Failed(
         TavoBackupProblem.NewerFormat(info.databaseFormat, info.minimumRestoreVersion),
       )
-      else -> TavoBackupOpenResult.Opened(create(info))
+      else -> TavoBackupOpenResult.Opened(OpenedTavoArchive(info, entries, limits.maxDatabaseBytes, content))
     }
   }
 }
@@ -211,18 +213,6 @@ private sealed interface SequentialScan {
   class Failed(val problem: TavoBackupProblem) : SequentialScan
 }
 
-private fun isUnsafeEntry(
-  normalized: String?,
-  size: Long,
-  compressedSize: Long,
-  limits: TavoArchiveLimits,
-): Boolean = when {
-  normalized == null -> true
-  size > limits.maxBytesFor(normalized) -> true
-  normalized == OBJECTBOX_DATA_ENTRY -> false
-  else -> expandsTooMuch(size, compressedSize)
-}
-
 private fun characterCardName(rawName: String, normalized: String?, isDirectory: Boolean): String? {
   if (isDirectory) return null
   val candidate = normalized ?: rawName.replace('\\', '/')
@@ -231,12 +221,6 @@ private fun characterCardName(rawName: String, normalized: String?, isDirectory:
     ?.removePrefix(CHARACTER_CARDS_PREFIX)
     ?.takeIf { it.isNotEmpty() }
 }
-
-private fun readBackupInfoText(input: InputStream, maxBytes: Long): String? =
-  when (val read = readWithin(maxBytes, input::read)) {
-    LimitedRead.TooLarge -> null
-    is LimitedRead.Read -> read.bytes.decodeToString()
-  }
 
 private class SequentialPayload(val inflatedBytes: Long, val infoText: String? = null)
 
@@ -270,13 +254,22 @@ private fun cappedReadLength(requested: Int, remaining: Long): Int {
   return minOf(requested.toLong(), maxStep).toInt()
 }
 
-private class SeekableTavoArchive(
-  private val zip: ZipArchive,
+private interface TavoEntryContent : AutoCloseable {
+  fun openEntry(entry: TavoArchiveEntry): OpenedFile
+}
+
+private class OpenedTavoArchive(
   override val info: TavoBackupInfo,
   override val entries: List<TavoArchiveEntry>,
-  limits: TavoArchiveLimits,
+  override val maxDatabaseBytes: Long,
+  private val content: TavoEntryContent,
 ) : TavoBackupArchive {
-  override val maxDatabaseBytes = limits.maxDatabaseBytes
+  override fun openEntry(entry: TavoArchiveEntry): OpenedFile = content.openEntry(entry)
+
+  override fun close() = content.close()
+}
+
+private class SeekableTavoEntries(private val zip: ZipArchive) : TavoEntryContent {
   override fun openEntry(entry: TavoArchiveEntry): OpenedFile {
     val raw = zip.entries.getOrNull(entry.index) ?: return OpenedFile.Unavailable
     return try {
@@ -291,22 +284,18 @@ private class SeekableTavoArchive(
   override fun close() = zip.close()
 }
 
-private class SequentialTavoArchive(
+private class SequentialTavoEntries(
   private val file: PickedFile,
-  override val info: TavoBackupInfo,
-  override val entries: List<TavoArchiveEntry>,
-  private val limits: TavoArchiveLimits,
-) : TavoBackupArchive {
-  override val maxDatabaseBytes = limits.maxDatabaseBytes
+  private val entries: List<TavoArchiveEntry>,
+) : TavoEntryContent {
   private var stream: ZipInputStream? = null
   private var nextIndex = 0
 
   override fun openEntry(entry: TavoArchiveEntry): OpenedFile {
     if (entry.index < nextIndex) resetStream()
     val zip = ensureStream() ?: return OpenedFile.Unavailable
-    val maxBytes = limits.maxBytesFor(entry.path)
     return if (advanceTo(zip, entry.index)) {
-      OpenedFile.Opened(entrySource(zip, maxBytes))
+      OpenedFile.Opened(entrySource(zip, maxBytes = entry.size))
     } else {
       OpenedFile.Unavailable
     }
@@ -325,8 +314,7 @@ private class SequentialTavoArchive(
       if (atTarget) {
         reached = true
       } else {
-        val skipCap = limits.maxBytesFor(entries.getOrNull(currentIndex)?.path)
-        if (drainWithin(zip, skipCap, drainBuffer) == null) {
+        if (drainWithin(zip, entries[currentIndex].size, drainBuffer) == null) {
           resetStream()
           return false
         }
