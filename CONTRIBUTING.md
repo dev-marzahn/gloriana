@@ -46,9 +46,8 @@ Each module's code lives under its own package root, so a test can tell the modu
 root sits inside `sharedLogic`'s, and the generated `ElizabethTokens.kt` in `sharedUI` keeps `dev.marzahn.elizabeth`.
 
 - `sharedLogic` (`dev.marzahn.gloriana.logic`): the domain and everything below it (storage, networking), with no
-  Compose. One package per feature, each holding its domain types, use cases and storage. A feature's Room entities
-  and DAOs stay inside it: other features see its repositories and domain types only, so a feature can change its
-  tables without touching another feature's code.
+  Compose. One package per feature, each holding its domain types, use cases and storage. [Storage](#storage) says what
+  one feature may use of another's.
 - `sharedUI` (`dev.marzahn.gloriana.ui`): Compose screens grouped by feature. ViewModels expose screen state through
   `StateFlow`. Register Navigation 3 routes in `navigation/BackStack.kt` for back stack restoration. `theme` holds
   the look, `components` the shared composables and `navigation` the app shell.
@@ -78,7 +77,7 @@ Where the JanitorAI import fixtures come from is in
 Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multiplatform, Android (including
 [release signing](#releases)) and JVM builds, detekt, copy-paste detection (CPD), Android Lint and test tiers. Keep
 Gloriana-specific settings in the `gloriana.*` plugins in `build-logic`: `gloriana.android-app` (AndroidX Test
-Orchestrator, device-test timeout/watchdog, and stripping APK dependency and release VCS metadata),
+Orchestrator, device-test timeout, failure reporting and watchdog, and stripping dependency and release VCS metadata),
 `gloriana.device-tests` (library device-test timeout, failure reporting and watchdog), `gloriana.compose`,
 `gloriana.koin`, `gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned
 JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
@@ -99,13 +98,21 @@ run on the JVM only and make the Android plugin warn.
 
 Koin, one module per layer: `logicModule` (`sharedLogic`), `uiModule` (`sharedUI`) and each app's platform module.
 Each app has one app module (`androidAppModule`, `desktopAppModule`) that includes all three; the app starts Koin with
-it, and a `verify()` test per platform (`AndroidGraphTest`, `DesktopGraphTest`) checks that every definition in it
-resolves. `sharedUI` applies the Koin compiler plugin and uses its DSL (`viewModel<LibraryViewModel>()`), which wires
+it. `sharedUI` applies the Koin compiler plugin and uses its DSL (`viewModel<LibraryViewModel>()`), which wires
 constructors at compile time; `sharedLogic` and the apps don't apply it and call constructors in `single { … }`
-lambdas, which the `verify()` tests read. The plugin's own graph check is off (`compileSafety = false` in
-`gloriana.koin`): it can't follow modules declared in other Gradle modules, so the `verify()` tests are the graph
-check. A feature whose implementation is shared JVM code (`jvmShared`) exposes its Koin module to common code
-through one `internal expect val` (`cardFilesModule`, `vaultModule`, `debugModule`).
+lambdas. The plugin's own graph check is off (`compileSafety = false` in `gloriana.koin`): it can't follow modules
+declared in other Gradle modules, so a `verify()` test per platform (`AndroidGraphTest`, `DesktopGraphTest`) is the
+graph check.
+
+`verify()` checks that the parameters of each defined type's public constructors have a definition. A `String`, a
+parameter with a default value and the types the test lists pass without one. It misses:
+
+- every dependency of a type with no public constructor, such as a class with an `internal constructor`
+  (`ChatRepository`) or an implementation defined by its interface;
+- a wrong `get()` in a `single { … }` lambda, since it doesn't run them.
+
+A feature whose implementation is shared JVM code (`jvmShared`) exposes its Koin module to common code through one
+`internal expect val` (`cardFilesModule`, `vaultModule`, `debugModule`).
 
 Debuggable-build hooks live in `logic.debug`: `DebugHooks` reads `debug/hooks.properties` in the library directory
 (nothing in a release build)
@@ -147,12 +154,15 @@ Storage conventions:
   To record `deletedAt` too, read `now()` once and pass it to `updatedAt(previous, now)`.
 - **Transactions.** Group writes that must succeed together in one `immediateTransaction` on the writer connection.
   `BulkBatchWriter` commits each batch separately, so earlier batches can survive a failed import.
-- **Tombstones.** In the delete transaction, pass `Tombstones.record` an `EntityType` and one or more row keys.
+- **Tombstones.** In the delete transaction, pass `Tombstones.record` an `EntityType` and one or more row keys, or
+  write the tombstones in a DAO query with `INSERT_TOMBSTONES` and `OR_RENEW_TOMBSTONES`.
   Include join rows, with their ids in column order. Recording the same key again updates its tombstone.
   Drop the corresponding tombstones when undoing a deletion.
-- **A feature's entities and DAOs stay in its package** (`dev.marzahn.gloriana.logic.<feature>`); other code sees its
-  repositories and domain types. Outside the feature, only `GlorianaDatabase` in `logic.storage` lists them, and each
-  feature binds its own DAOs in its own Koin module. `FeatureBoundaryTest` (Konsist) enforces it.
+- **Keep a feature's entities and DAOs in its package** (`dev.marzahn.gloriana.logic.<feature>`); use its repositories
+  and domain types from other code, so a feature can change its tables without touching another feature's code. Outside
+  the feature, list them only in `GlorianaDatabase` in `logic.storage`. Bind a DAO that Koin injects in its feature's
+  own module. `FeatureBoundaryTest` (Konsist) fails on code that names another feature's entity or DAO type; it doesn't
+  see a call such as `database.folderDao()`, which names no type.
 - **Every schema change is a migration with its test.** Bump `DATABASE_VERSION`, keep the exported schema in
   `sharedLogic/schemas`, add the migration to `migrations`, and test it with `MigrationHarness`: `createAt` the
   previous version and write rows, then `migrateToLatest` and read them back through the DAOs. Never
@@ -262,18 +272,18 @@ Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing e
   key a reset or Start over erased reads as missing after a restart too, without a send failing first.
   `Connection.secretsState` turns the findings and the vault state into what a row or page shows. A count of
   Connections holding keys (the reset and Start over warnings) uses `KeyFindings.countHolding`, which leaves out
-  values a reset or Start over already erased. `prepare(KeysOpening.IfPassphraseProtected)` opens only a passphrase
+  values `findings` lists as missing. `prepare(KeysOpening.IfPassphraseProtected)` opens only a passphrase
   keyset (no keychain is asked) and leaves a device keyset closed; the keys gate calls it at launch and asks for the
   passphrase whenever the keys are passphrase-protected. `prepare(KeysOpening.IfStored)` checks for a Connection data key or a
   Janitor session key. If either exists or the check fails, the vault tries to open the stored keyset.
-- At start (`DataKeysSweptAtStart`, through `prepare(KeysOpening.IfPassphraseProtected)`) the vault removes every data key whose
-  Connection `StoredConnections` (bound in
-  `connectionsModule`) doesn't list, so a crash between a delete and its `erase` still erases the key. The same sweep
-  deletes a stored JanitorAI session whose key file is gone. If the ids or the files can't be read or written, the
-  sweep fails nothing and runs again at the vault's next call, until the first `seal` or JanitorAI session save of the
-  run, after which it waits for the next start. Neither `erase` nor the sweep opens the keyset; `erase` answers
-  `KeyFileResult.Unavailable` when the file can't be written. Distinguish `OpenResult.Missing` from
-  `OpenResult.Blocked` and check `why` for `Locked`, `Unreadable` or `Unavailable`.
+- At start (`DataKeysSweptAtStart`, through `prepare(KeysOpening.IfPassphraseProtected)`) the vault removes every data
+  key whose Connection `StoredConnections` (bound in `connectionsModule`) doesn't list, so a crash between a delete and
+  its `erase` still erases the key. The same sweep deletes a stored JanitorAI session whose key file is gone. If the ids
+  or the files can't be read or written, the sweep fails nothing and runs again at the next `prepare`, `seal`, `open`,
+  `erase` or JanitorAI session call, until the first `seal` or JanitorAI session save of the run, after which it waits
+  for the next start. Neither `erase` nor the sweep opens the keyset; `erase` answers `KeyFileResult.Unavailable` when
+  the file can't be written. Distinguish `OpenResult.Missing` from `OpenResult.Blocked` and check `why` for `Locked`,
+  `Unreadable` or `Unavailable`.
 - One app instance per library. A second desktop instance on the same library can sweep the data key of a Connection
   the first is still saving, so that value reads as missing.
 - The vault stores `keys/keyset-device.json` or `keys/keyset-passphrase.json`. The device file names the key in
@@ -417,9 +427,9 @@ Neither `check` nor `fastCheck` runs Lint.
   they share with desktop, and the app. It skips the desktop target and test sources.
 
 Start with the narrowest task that covers your change, such as `./gradlew :sharedUI:jvmTest --tests '*TopLevelScreenTest'`
-or `./gradlew :desktopApp:detekt`. Use `./gradlew heavyTest` for the heavy tier alone. The Konsist architecture rules
-run in `:sharedLogic:archTest` (part of `check` and `fastCheck`), so `:sharedLogic:jvmTest` reruns only on
-`sharedLogic`'s own inputs.
+or `./gradlew :desktopApp:detektMain`. Use `./gradlew heavyTest` for the heavy tier alone. The Konsist architecture
+rules read every module's sources, so they run in their own task, `:sharedLogic:archTest` (part of `check` and
+`fastCheck`): a change in `sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
 
 Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). The JVM conventions cap parallel test forks at
 half that budget, rounded up. `jvmJcefTest` uses one fork.
@@ -427,8 +437,9 @@ half that budget, rounded up. `jvmJcefTest` uses one fork.
 To run the instrumented tests for `androidApp`, `sharedLogic` and `sharedUI`, connect an Android device or
 start an emulator, then run `./gradlew deviceTest` from the repo root. Each device test carries a 90-second
 `AndroidJUnitRunner` timeout (`timeout_msec=90000`), and `build-logic` adds a watchdog that dumps device state and
-fails a device-test task still running after 10 minutes. For `sharedLogic` and `sharedUI`, it also reports the failed
-tests in the build log.
+fails a device-test task still running after 10 minutes. For all three modules, the build log names each failed test
+from the run's XML reports, with its exception type and, when the stack trace has one, the project file and line:
+`Device test failure: <class>#<method> (<exception type>) at <file>:<line>`. It leaves out the exception's message.
 
 The nightly and release workflows run the device tests on emulators. Both workflows fail before publication
 if a device test or heavy JVM test fails or Android Lint reports an error.
@@ -450,8 +461,8 @@ Mark a heavy test class or function with an annotation from `dev.marzahn.glorian
 - `@HeavySlow` for other slow tests.
 
 Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`
-excludes `heavy` and `jcef-live`; `heavyTest` includes `heavy` and runs `:sharedUI:jvmJcefTest`; `check` runs every
-JVM test in both tiers.
+excludes `heavy` and, in `sharedUI`, `jcef-live`; `heavyTest` includes `heavy` and runs `:sharedUI:jvmJcefTest`;
+`check` runs every JVM test in both tiers.
 
 `./gradlew checkScreenTestsAreHeavy` (part of `check` and `fastCheck`) fails on a JVM test that draws Compose UI but
 would run in the fast tier. It names each test and the line that draws. Add `@HeavyUi` to the test function, or to its
