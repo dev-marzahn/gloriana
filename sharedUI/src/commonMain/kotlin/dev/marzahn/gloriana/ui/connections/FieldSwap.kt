@@ -9,31 +9,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 
 @Stable
 internal class FieldSwap {
-  private val input = FocusRequester()
+  val input = FocusRequester()
   private val end = FocusRequester()
-  private var focusedPart by mutableStateOf<FocusRequester?>(null)
+  var focusedPart by mutableStateOf<FocusRequester?>(null)
+    private set
 
   val movingEnd = movableContentOf { content: @Composable () -> Unit ->
     Box(Modifier.focusRequester(end)) { content() }
   }
 
-  fun inputModifier(shown: Boolean): Modifier {
-    val partFocusedBefore = focusedPart
-    return Modifier
-      .onceLaidOut(shown) { partFocusedBefore?.requestFocus() }
-      .onFocusChanged { state ->
-        focusedPart = when {
-          state.isFocused -> input
-          state.hasFocus -> end
-          else -> null
-        }
-      }
-      .focusRequester(input)
+  fun noticeFocus(state: FocusState) {
+    focusedPart = when {
+      state.isFocused -> input
+      state.hasFocus -> end
+      else -> null
+    }
   }
+}
+
+internal fun Modifier.keepingFocus(swap: FieldSwap, shown: Boolean): Modifier {
+  val partFocusedBefore = swap.focusedPart
+  return onceLaidOut(shown) { partFocusedBefore?.requestFocus() }
+    .onFocusChanged(swap::noticeFocus)
+    .focusRequester(swap.input)
 }
