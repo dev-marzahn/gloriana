@@ -7,6 +7,7 @@ plugins {
 android {
   namespace = "dev.marzahn.gloriana.walk"
   targetProjectPath = projects.androidApp.path
+  testOptions.animationsDisabled = true
 }
 
 dependencies {

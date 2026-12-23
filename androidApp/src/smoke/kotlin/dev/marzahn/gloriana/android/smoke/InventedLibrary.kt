@@ -40,7 +40,7 @@ private val InventedKinds = setOf(
   BulkItemKind.Chat,
 )
 
-private val InventedConnection =ConnectionDraft(
+private val InventedConnection = ConnectionDraft(
   fields = ConnectionFields(
     name = "Practice Host",
     format = ApiFormat.OpenAiChatCompletions,
