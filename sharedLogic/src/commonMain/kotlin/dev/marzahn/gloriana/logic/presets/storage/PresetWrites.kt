@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.presets.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -108,7 +108,7 @@ internal class PresetWrites(
     folderId: Uuid? = null,
   ) {
     val now = clock.now()
-    val validFolderId = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Preset, it) }
+    val validFolderId = database.folderHolding(LibraryItemKind.Preset, folderId)
     dao.insert(
       PresetEntity(
         id = id,

@@ -1,4 +1,5 @@
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
@@ -6,6 +7,8 @@ import java.io.File
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -53,14 +56,28 @@ class AndroidAppPluginTest {
 
     File(projectDir, "build.gradle.kts").writeText(
       """
+      import com.android.build.gradle.internal.tasks.DeviceProviderInstrumentTestTask
+
       plugins {
         id("conventions.android-app")
-        id("gloriana.android-app")
+        id("gloriana.android-app") apply false
       }
 
       android {
         namespace = "dev.marzahn.gloriana.fixture.app"
       }
+
+      val fixtureReport = providers.gradleProperty("fixtureReport")
+      tasks.withType<DeviceProviderInstrumentTestTask>().configureEach {
+        val report = fixtureReport
+        val reportFile = resultsDir.file("TEST-fixture.xml")
+        doFirst {
+          report.orNull?.let { reportFile.get().asFile.writeText(it) }
+          throw GradleException("ORIGINAL_DEVICE_TEST_FAILURE")
+        }
+      }
+      apply(plugin = "gloriana.android-app")
+      configurations.configureEach { withDependencies { clear() } }
 
       tasks.register("printReleaseSigning") {
         val signingConfig = android.buildTypes.getByName("release").signingConfig
@@ -126,6 +143,44 @@ class AndroidAppPluginTest {
     val output = runPrintReleaseSigning(emptyMap())
 
     assertContains(output, "RELEASE_SIGNING_NAME=none")
+  }
+
+  @Test
+  fun failedDeviceTestIsNamedOnlyInTheRunThatReportedIt() {
+    val appBuildTasks = scheduledTasks("connectedDebugAndroidTest", "--dry-run") -
+      setOf(":connectedDebugAndroidTest", ":reportDeviceTestFailures")
+    val deviceTestArguments = listOf("connectedDebugAndroidTest", "--configuration-cache") +
+      appBuildTasks.flatMap { listOf("--exclude-task", it) }
+    listOf("debug", "androidTest/debug").forEach { File(projectDir, "build/outputs/apk/$it").mkdirs() }
+    val report =
+      "<testsuites><testsuite><testcase name=\"launches\" classname=\"dev.marzahn.gloriana.android.LaunchTest\">" +
+        "<failure>java.lang.AssertionError: secret chat text\n" +
+        "\tat dev.marzahn.gloriana.android.LaunchTest.launches(LaunchTest.kt:42)</failure></testcase></testsuite></testsuites>"
+
+    val reportedRun = failDeviceTests(deviceTestArguments + "-PfixtureReport=$report")
+    assertContains(
+      reportedRun,
+      "Device test failure: dev.marzahn.gloriana.android.LaunchTest#launches (java.lang.AssertionError) at LaunchTest.kt:42",
+    )
+    assertFalse(reportedRun.contains("secret chat text"))
+
+    val runWithoutReport = failDeviceTests(deviceTestArguments)
+    assertContains(runWithoutReport, "Reusing configuration cache.")
+    assertTrue(File(projectDir, "build").walk().any { it.name == "TEST-fixture.xml" })
+    assertFalse(runWithoutReport.contains("Device test failure:"))
+  }
+
+  private fun failDeviceTests(arguments: List<String>): String {
+    val result = GradleRunner.create()
+      .withProjectDir(projectDir)
+      .withPluginClasspath()
+      .withArguments(arguments)
+      .buildAndFail()
+
+    assertContains(result.output, "ORIGINAL_DEVICE_TEST_FAILURE")
+    assertEquals(TaskOutcome.FAILED, result.task(":connectedDebugAndroidTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, result.task(":reportDeviceTestFailures")?.outcome)
+    return result.output
   }
 
   private fun signingEnv(keystorePath: String): Map<String, String> = mapOf(

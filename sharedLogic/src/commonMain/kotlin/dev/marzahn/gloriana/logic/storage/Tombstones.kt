@@ -39,6 +39,12 @@ class Tombstones(private val database: GlorianaDatabase, private val clock: Upda
       }
     }
   }
+
+  suspend fun drop(entityType: EntityType, keys: List<RowKey>) {
+    database.writeTransaction {
+      keys.chunked(KEYS_PER_QUERY).forEach { chunk -> database.tombstoneDao().drop(entityType.name, chunk) }
+    }
+  }
 }
 
 @Entity(tableName = TOMBSTONES_TABLE, primaryKeys = ["entityType", "rowKey"])

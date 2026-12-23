@@ -31,7 +31,6 @@ import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.buildGlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.libraryItemTables
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.storage.TagWrites
