@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TagVocabularyTest {
-  private val known = listOf(TagWithCount(Tag(UuidV7IdFactory.newId(), "Fantasy"), count = 2))
+  private val known = KnownTags.Loaded(listOf(TagWithCount(Tag(UuidV7IdFactory.newId(), "Fantasy"), count = 2)))
 
   @Test
   fun openVocabularyAddsCanonicalOrNewTagAndShowsAddNewOption() {
@@ -25,7 +25,7 @@ class TagVocabularyTest {
 
   @Test
   fun libraryOnlyVocabularyRejectsUnknownTagsAndKeepsTypedInputOnCommit() {
-    val vocabulary = TagVocabulary.LibraryOnly(loadedTags = known, unknownTagMessage = "Not a Tag in your library")
+    val vocabulary = TagVocabulary.LibraryOnly(library = known, unknownTagMessage = "Not a Tag in your library")
     assertEquals(emptyList(), addTagNormalized(emptyList(), "zzzq", vocabulary))
     assertEquals(listOf("Fantasy"), addTagNormalized(emptyList(), "  fantasy ", vocabulary))
     assertFalse(vocabulary.isKnown("Imported"))
@@ -48,7 +48,7 @@ class TagVocabularyTest {
 
   @Test
   fun unloadedLibraryOnlyVocabularyTreatsExistingTagsAsKnownUntilLoaded() {
-    val loading = TagVocabulary.LibraryOnly(loadedTags = null, unknownTagMessage = "Not a Tag in your library")
+    val loading = TagVocabulary.LibraryOnly(KnownTags.Loading, unknownTagMessage = "Not a Tag in your library")
     assertTrue(loading.isKnown("Fantasy"))
   }
 }

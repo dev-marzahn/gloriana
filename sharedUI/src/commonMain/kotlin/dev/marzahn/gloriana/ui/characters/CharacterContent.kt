@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
@@ -23,6 +22,7 @@ import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ImageLoad
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
@@ -113,7 +113,7 @@ internal fun CharacterContent(
   from: LibraryPageFrom = LibraryPageFrom.Library,
   focus: PageFocus = remember { PageFocus() },
   backLabel: String? = null,
-  knownTags: List<TagWithCount> = emptyList(),
+  knownTags: KnownTags = KnownTags.Loading,
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
@@ -195,7 +195,7 @@ private fun ShownBody(
   notices: CharacterNotices?,
   actions: PageActions,
   focus: PageFocus,
-  knownTags: List<TagWithCount>,
+  knownTags: KnownTags,
 ) {
   val spacing = GlorianaTheme.spacing
   if (notices != null) {

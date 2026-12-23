@@ -7,11 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.characters.fields.FieldMacros
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelAudience
@@ -42,7 +42,7 @@ class CharacterFieldEditing(
   val onAddGreeting: (GreetingList) -> Int?,
   val onAvatar: (PickedFile) -> Unit,
   val onRetry: () -> Unit,
-  val knownTags: List<TagWithCount> = emptyList(),
+  val knownTags: KnownTags = KnownTags.Loading,
 )
 
 internal class PanelInput(val page: CharacterPageState.Shown, val editing: CharacterFieldEditing) {
