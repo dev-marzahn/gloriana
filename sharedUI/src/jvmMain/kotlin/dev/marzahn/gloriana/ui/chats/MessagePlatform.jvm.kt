@@ -9,6 +9,4 @@ internal actual fun plainTextClip(text: String): ClipEntry = ClipEntry(StringSel
 
 internal actual val copyShowsItsOwnConfirmation: Boolean = false
 
-internal actual val commandKeyIsMeta: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")
-
 internal actual val keyboardAndPointerFirst: Boolean = true
