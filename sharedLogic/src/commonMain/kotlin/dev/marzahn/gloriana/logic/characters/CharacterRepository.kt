@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.storage.TagLinkStore
 import dev.marzahn.gloriana.logic.storage.nameThenIdComparator
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -34,8 +35,10 @@ class CharacterRepository internal constructor(
   private val cardLorebooks: CardLorebookStore,
   private val tags: TagLinkStore,
   private val problemLog: ProblemLog,
+  private val cardFiles: CoroutineDispatcher = Dispatchers.IO,
 ) {
-  private val importer = CharacterCardImporter(dao, writes, reader, hold, assetLock, cardLorebooks, problemLog)
+  private val importer =
+    CharacterCardImporter(dao, writes, reader, hold, assetLock, cardLorebooks, problemLog, cardFiles)
 
   fun characters(): Flow<List<CharacterSummary>> = dao.summaries().map { rows -> rows.map { it.toSummary() } }
 
@@ -91,7 +94,7 @@ class CharacterRepository internal constructor(
     val exportTags = tags.tagNamesOf(LibraryItemKind.Character, id)
     return rows.storedCard(exportTags)
       ?.let { card ->
-        withContext(Dispatchers.IO) { writer.write(card, cardLorebooks.cardBook(id), exportTags, format, destination) }
+        withContext(cardFiles) { writer.write(card, cardLorebooks.cardBook(id), exportTags, format, destination) }
       }
       ?: ExportResult.NotSaved(ExportProblem.StoredCardUnreadable)
   }

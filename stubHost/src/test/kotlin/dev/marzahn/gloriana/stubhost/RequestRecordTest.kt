@@ -3,11 +3,9 @@ package dev.marzahn.gloriana.stubhost
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.contentType
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,7 +57,7 @@ class RequestRecordTest {
   @Test
   fun `a record file that already exists is appended to`() = runBlocking {
     val file = folder.resolve("record.jsonl")
-    Files.writeString(file, "{\"earlier\":true}\n")
+    Files.writeString(file, """{"earlier":true}""" + "\n")
     RequestRecord.open(file, clock).append("GET", "/normal/v1/models", "limit=1000", emptyMap(), "")
     assertEquals(
       listOf(
@@ -76,14 +74,12 @@ class RequestRecordTest {
     val record = RequestRecord.open(folder.resolve("record.jsonl"), clock)
     val count = 48
     val largeHeader = "y".repeat(LARGER_THAN_ONE_WRITE)
-    val readsWereWhole = withContext(Dispatchers.Default) {
-      val appends = (1..count).map { n ->
-        async { record.append("POST", "/n/$n", "", mapOf("x" to listOf(largeHeader)), "{}") }
-      }
-      val readers = (1..count).map { async { holdsOnlyWholeLines(record.read()) } }
-      appends.awaitAll()
-      readers.awaitAll()
+    val appends = (1..count).map { n ->
+      async { record.append("POST", "/n/$n", "", mapOf("x" to listOf(largeHeader)), "{}") }
     }
+    val readers = (1..count).map { async { holdsOnlyWholeLines(record.read()) } }
+    appends.awaitAll()
+    val readsWereWhole = readers.awaitAll()
     assertEquals(List(count) { true }, readsWereWhole, "every read ends between lines and parses")
     val paths = record.read().lines().filter(String::isNotEmpty).map { parseObject(it).text("path") }
     assertEquals((1..count).map { "/n/$it" }.toSet(), paths.toSet())

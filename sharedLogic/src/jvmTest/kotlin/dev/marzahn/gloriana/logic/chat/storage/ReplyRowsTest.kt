@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.chat.GREETING_POSITION
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
-import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir

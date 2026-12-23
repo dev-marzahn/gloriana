@@ -41,7 +41,7 @@ class FolderRepository internal constructor(
       "SELECT folderId, COUNT(*) AS itemCount FROM $table WHERE folderId IS NOT NULL GROUP BY folderId",
     )
     return database.invalidationTracker.createFlow(table, emitInitialState = true).map {
-      dao.folderItemCounts(query).associate { it.folderId to it.itemCount }
+      dao.folderItemCounts(query).associate { count -> count.folderId to count.itemCount }
     }
   }
 

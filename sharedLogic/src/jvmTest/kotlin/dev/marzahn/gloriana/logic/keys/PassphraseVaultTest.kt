@@ -168,7 +168,8 @@ class PassphraseVaultTest {
   @Test
   fun aHeaderWithABadSaltIsDamaged() = runTest {
     passphraseSet()
-    Files.writeString(keysetFile, Files.readString(keysetFile).replace(Regex("\"salt\":\"[^\"]*\""), "\"salt\":\"!!\""))
+    val badSalt = Files.readString(keysetFile).replace(Regex(""""salt":"[^"]*""""), """"salt":"!!"""")
+    Files.writeString(keysetFile, badSalt)
 
     assertEquals(VaultState.PassphraseDamaged, vaults.start().prepare())
   }
@@ -361,7 +362,7 @@ class PassphraseVaultTest {
     vaults.start(cost = Argon2idCost.Default).setPassphrase("correct horse".passphrase())
 
     val header = Files.readAllLines(keysetFile).first()
-    assertTrue(header.contains("\"memoryKib\":65536,\"iterations\":3,\"lanes\":1"), header)
+    assertTrue(header.contains(""""memoryKib":65536,"iterations":3,"lanes":1"""), header)
     assertEquals(PassphraseResult.Accepted, vaults.start().unlock("correct horse".passphrase()))
   }
 }

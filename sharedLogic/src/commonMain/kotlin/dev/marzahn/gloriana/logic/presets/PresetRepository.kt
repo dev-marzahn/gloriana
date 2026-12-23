@@ -4,7 +4,7 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.writeAll
-import dev.marzahn.gloriana.logic.files.writeOnIo
+import dev.marzahn.gloriana.logic.files.writeInBackground
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonWriter
 import dev.marzahn.gloriana.logic.presets.storage.DecodedPreset
 import dev.marzahn.gloriana.logic.presets.storage.DefaultPreset
@@ -69,7 +69,8 @@ class PresetRepository internal constructor(
     when (val decoded = dao.rows(id)?.decoded()) {
       null -> PresetExportResult.Gone
       DecodedPreset.Unreadable -> PresetExportResult.Unreadable
-      is DecodedPreset.Readable -> destination.writeOnIo { sink -> sink.writeAll(decoded.encoded()) }.asPresetExport()
+      is DecodedPreset.Readable ->
+        destination.writeInBackground { sink -> sink.writeAll(decoded.encoded()) }.asPresetExport()
     }
 }
 

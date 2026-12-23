@@ -64,7 +64,7 @@ class JanitorSupabaseSessionParserTest {
 
   @Test
   fun parsesScriptResultJsonStringAndRejectsNull() {
-    val raw = "\"{\\\"access_token\\\":\\\"tok-script\\\",\\\"expires_at\\\":1922222222}\""
+    val raw = """"{\"access_token\":\"tok-script\",\"expires_at\":1922222222}""""
     assertEquals(
       JanitorSession("tok-script", 1_922_222_222L),
       JanitorSupabaseSessionParser.parseFromScriptResult(raw),

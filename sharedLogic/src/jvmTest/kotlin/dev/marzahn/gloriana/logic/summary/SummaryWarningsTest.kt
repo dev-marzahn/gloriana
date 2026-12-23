@@ -80,7 +80,7 @@ class SummaryWarningsTest {
     )
     val ids = legacyJsonNames.map { UuidV7IdFactory.newId() }
     val rawJson = ids.zip(legacyJsonNames).joinToString(prefix = "{", postfix = "}") { (id, name) ->
-      "\"$id\":\"$name\""
+      """"$id":"$name""""
     }
     val decoded = Json.decodeFromString(SummaryWarningsSetting.serializer, rawJson)
     settings.update(SummaryWarningsSetting) { SettingChange.Write(decoded, Unit) }

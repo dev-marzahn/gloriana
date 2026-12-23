@@ -11,6 +11,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.serializer
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -90,8 +91,7 @@ internal class JanitorHiddenDefinitionProbe(
     apiBase: Url,
     bearerToken: String,
   ): JanitorOutcome<Pair<JanitorWrapper, Boolean>> {
-    val dummyUrl = apiUrl(apiBase, "hampter", "characters", DUMMY_WRAPPER_CHARACTER_ID)
-    val dummyOutcome = when (val fetched = http.getJson(dummyUrl, bearerToken, JanitorCharacterDto.serializer())) {
+    val dummyOutcome = when (val fetched = http.character(apiBase, DUMMY_WRAPPER_CHARACTER_ID, bearerToken)) {
       is JanitorOutcome.Failed -> mapDummyGoneToUnreadable(fetched)
       is JanitorOutcome.Success -> fetched
     }
@@ -160,14 +160,14 @@ internal class JanitorHiddenDefinitionProbe(
     bearerToken: String,
   ): JanitorOutcome<String> {
     val createBody = janitorJson.encodeToString(
-      CreateChatRequestDto.serializer(),
+      serializer<CreateChatRequestDto>(),
       CreateChatRequestDto(expectedCharacterId),
     )
     return http.postJson(
       url = apiUrl(apiBase, "hampter", "chats"),
       token = bearerToken,
       jsonBody = createBody,
-      serializer = CreateChatResponseDto.serializer(),
+      serializer = serializer<CreateChatResponseDto>(),
     ).flatMap { dto ->
       val id = dto.chatId?.takeIf(String::isNotBlank)
         ?: dto.id?.takeIf(String::isNotBlank)
@@ -201,7 +201,7 @@ internal class JanitorHiddenDefinitionProbe(
     bearerToken: String,
   ): JanitorOutcome<Unit> {
     val msgBody = janitorJson.encodeToString(
-      ProbeMessageRequestDto.serializer(),
+      serializer<ProbeMessageRequestDto>(),
       ProbeMessageRequestDto(chatId = chatId, characterId = expectedCharacterId, message = nonce),
     )
     return http.postUnit(apiUrl(apiBase, "hampter", "chats", chatId, "messages"), bearerToken, msgBody)
@@ -215,7 +215,7 @@ internal class JanitorHiddenDefinitionProbe(
     url = apiUrl(apiBase, "generateAlpha"),
     token = bearerToken,
     jsonBody = buildGenerateAlphaPayload(chatPayload),
-    serializer = GenerateAlphaResponseDto.serializer(),
+    serializer = serializer<GenerateAlphaResponseDto>(),
   ).flatMap { dto ->
     val prompt = dto.messages.orEmpty()
       .firstOrNull { it.role == "system" }

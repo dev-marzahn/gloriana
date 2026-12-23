@@ -12,7 +12,6 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatCharacterEntity
 import dev.marzahn.gloriana.logic.chat.storage.ChatEntity
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
-import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.fixtures.ExpectedSearchQuery
 import dev.marzahn.gloriana.logic.fixtures.ImportSearchFixtures

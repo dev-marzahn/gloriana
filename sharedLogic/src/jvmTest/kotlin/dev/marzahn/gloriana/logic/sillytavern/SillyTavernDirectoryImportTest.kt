@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.sillytavern
 
-import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.bulkimport.BulkFileClassifier
@@ -59,8 +58,7 @@ import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.tagKey
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import dev.marzahn.gloriana.logic.tasks.scheduledTaskRunner
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -559,14 +557,15 @@ class SillyTavernDirectoryImportTest {
   @Test
   fun autoDetectedSillyTavernFolderReportsSillyTavernSourceKindInTaskState() = runTest {
     SillyTavernHarness(directory.resolve("auto-kind")).use { harness ->
+      val bulkImports = harness.bulkImports(scheduledTaskRunner(ControllableKeepAlive()))
       val job = assertNotNull(
-        harness.bulkImports.start(
+        bulkImports.start(
           BulkImportSource.Folder(DesktopPickedFolder(ImportSearchFixtures.sillyTavernDataDir)),
         ),
       )
       job.join()
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
-        harness.bulkImports.state.value,
+        bulkImports.state.value,
       )
       assertEquals(BulkSourceKind.SillyTavernDataFolder, finished.meta)
     }
@@ -753,7 +752,6 @@ class SillyTavernDirectoryImportTest {
 private class SillyTavernHarness(directory: Path) : AutoCloseable {
   val chats = ChatLibrary(directory)
   val lorebooks = LorebookLibrary(chats)
-  private val appScope = ApplicationScope(Dispatchers.Default) {}
   private val problemLog = ProblemLog { message, cause -> chats.characters.problems += message to cause }
   private val updatedAt = UpdatedAtClock(chats.clock)
   private val tombstones = Tombstones(chats.database, updatedAt)
@@ -841,14 +839,7 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
     assetLock = chats.characters.lock,
   )
 
-  val bulkImports = BulkImports(
-    importer = importer,
-    runner = TaskRunner(appScope, ControllableKeepAlive()),
-    log = problemLog,
-  )
+  fun bulkImports(runner: TaskRunner) = BulkImports(importer, runner, problemLog)
 
-  override fun close() {
-    appScope.cancel()
-    chats.close()
-  }
+  override fun close() = chats.close()
 }

@@ -11,7 +11,6 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import dev.marzahn.gloriana.logic.variables.Variables
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -42,7 +41,7 @@ private data class CapturedRegexCase(
 )
 
 class RegexScriptRunnerTest {
-  private val engine = QuickJsScriptEngine(Dispatchers.Default)
+  private val engine = QuickJsScriptEngine()
 
   private fun macros(
     charName: String = "Scout",
@@ -179,7 +178,7 @@ class RegexScriptRunnerTest {
   @Test
   fun replacementSupportsNumberedNamedMatchMacroTrimStringsAndMacros() = withMatcher { matcher ->
     val numberedAndTrim = script(
-      findRegex = "/\\[(\\w+):([^\\]]+)\\]/g",
+      findRegex = """/\[(\w+):([^\]]+)\]/g""",
       replaceString = "{{user}} sees $1={{MATCH}} ($2)",
       trimStrings = listOf("extra ", "{{char}}"),
     )

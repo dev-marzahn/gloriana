@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.contextlog
 
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded

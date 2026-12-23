@@ -13,7 +13,7 @@ val storageModule = module {
   includes(regexScriptsStorageModule, renderingStorageModule, tagsModule)
   single<IdFactory> { UuidV7IdFactory }
   single { UpdatedAtClock() }
-  single { ApplicationScope { stopApp(it) } } onClose { it?.cancel() }
+  single { ApplicationScope(onFailure = ::stopApp) } onClose { it?.cancel() }
   single(createdAtStart = true) { DatabaseOpenedAtStart(get(), get()) }
   single { Tombstones(get(), get()) }
   single<LibraryItemTables> { get<GlorianaDatabase>().libraryItemTables() }

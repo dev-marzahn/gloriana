@@ -97,7 +97,7 @@ internal fun <T : Any> pagedQuery(
   loadPage: suspend (limit: Int, offset: Int) -> List<T>,
 ): Flow<PagingData<T>> = channelFlow {
   val active = ActiveSource<T>()
-  val watch = TableWatch(this, invalidationTracker.createFlow(*tables, emitInitialState = true)) {
+  val watch = TableWatch(this, invalidationTracker.createFlow(tables = tables, emitInitialState = true)) {
     active.current?.invalidate()
   }
   val pager = Pager(

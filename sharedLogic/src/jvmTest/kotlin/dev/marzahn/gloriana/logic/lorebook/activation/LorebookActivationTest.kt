@@ -22,7 +22,6 @@ import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.RegexOutcome
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -55,7 +54,7 @@ private fun message(role: MessageRole, hidden: Boolean = false) = ChatMessage(
   failedNewSwipe = null,
 )
 
-private val scripts = QuickJsScriptEngine(Dispatchers.Default)
+private val scripts = QuickJsScriptEngine()
 
 private val limitNoKeyReaches = 1.hours
 

@@ -21,7 +21,7 @@ class MacroExample private constructor(
       name: String,
       separator: String,
       first: String,
-      vararg rest: String,
+      rest: List<String> = emptyList(),
       following: String = "",
     ): MacroExample {
       val opening = "{{$name$separator"
@@ -32,6 +32,8 @@ class MacroExample private constructor(
 }
 
 val OriginalPrompt: MacroExample = MacroExample.bare("original")
+
+private val otherChoices = listOf("b", "c")
 
 enum class CoreMacro(val example: MacroExample) : MacroMeaning {
   CharacterName(MacroExample.bare("char")),
@@ -44,8 +46,8 @@ enum class CoreMacro(val example: MacroExample) : MacroMeaning {
   Time(MacroExample.bare("time")),
   Date(MacroExample.bare("date")),
   Weekday(MacroExample.bare("weekday")),
-  Random(MacroExample.called("random", ARGUMENT_SEPARATOR, "a", "b", "c")),
-  Pick(MacroExample.called("pick", ARGUMENT_SEPARATOR, "a", "b", "c")),
+  Random(MacroExample.called("random", ARGUMENT_SEPARATOR, "a", otherChoices)),
+  Pick(MacroExample.called("pick", ARGUMENT_SEPARATOR, "a", otherChoices)),
   Roll(MacroExample.called("roll", ":", "1d6")),
   Newline(MacroExample.bare("newline")),
   Trim(MacroExample.bare("trim")),

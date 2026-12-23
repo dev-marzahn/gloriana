@@ -14,9 +14,6 @@ import dev.marzahn.gloriana.logic.characters.ImportedCard
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.personas.PersonaImportResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
 
 internal suspend fun importCharacters(state: SillyTavernRunState, settings: SillyTavernSettings) {
   val total = state.layout.characters.size
@@ -33,7 +30,7 @@ private suspend fun readAndImportCharacter(
 ) {
   val fileName = entry.relativePath.substringAfterLast('/')
   val fileStem = stripFileExtension(fileName)
-  when (val readResult = withContext(Dispatchers.IO) { state.stores.cardReader.read(entry.file) }) {
+  when (val readResult = state.readCard(entry)) {
     is CardFileRead.Failed -> {
       state.recordNotImportedCharacter(fileStem)
       state.fail(entry.relativePath, BulkItemKind.Character, readResult.reason.toBulkFailure())
@@ -83,7 +80,7 @@ private suspend fun commitAndWriteCharacter(
   decision: ImportDecision,
   extraTags: List<String>,
 ) {
-  val commitFailure = withContext(Dispatchers.IO) { state.stores.characters.commitCardAssets(card) }
+  val commitFailure = state.stores.characters.commitCardAssets(card)
   if (commitFailure != null) {
     state.recordNotImportedCharacter(fileStem, cardName)
     state.fail(entry.relativePath, BulkItemKind.Character, commitFailure.toBulkFailure())

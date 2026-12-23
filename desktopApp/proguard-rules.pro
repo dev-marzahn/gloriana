@@ -44,4 +44,3 @@
 }
 -keep class dev.marzahn.gloriana.desktop.janitor.** extends org.cef.handler.** { *; }
 -keep class dev.marzahn.gloriana.desktop.janitor.** implements org.cef.handler.** { *; }
--keep class dev.marzahn.gloriana.desktop.janitor.** implements org.cef.callback.** { *; }

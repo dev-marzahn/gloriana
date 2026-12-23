@@ -119,15 +119,20 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
 private val UNREADABLE =
   ExportResult.NotSaved(ExportProblem(ExportFailure.StoredFileUnreadable, incompleteFileLeft = false))
 
-@Suppress("TooGenericExceptionCaught")
 private fun storedFilesRead(write: () -> Unit) {
   try {
     write()
-  } catch (failure: Exception) {
-    val storedFileFailed = failure is StoreIoException || failure is StorageFullException || failure is DamagedFile
-    throw if (storedFileFailed) ExportContentFailure(ExportFailure.StoredFileUnreadable, failure) else failure
+  } catch (failure: StoreIoException) {
+    failAsUnreadable(failure)
+  } catch (failure: StorageFullException) {
+    failAsUnreadable(failure)
+  } catch (failure: DamagedFile) {
+    failAsUnreadable(failure)
   }
 }
+
+private fun failAsUnreadable(cause: Exception): Nothing =
+  throw ExportContentFailure(ExportFailure.StoredFileUnreadable, cause)
 
 private fun CharacterAsset.uriOrNull() = (source as? AssetSource.Uri)?.uri
 

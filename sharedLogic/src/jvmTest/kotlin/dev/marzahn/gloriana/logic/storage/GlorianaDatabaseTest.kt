@@ -44,7 +44,7 @@ class GlorianaDatabaseTest {
         storageModule,
         module {
           single { desktopGlorianaDatabase(dataDirectory) }
-          single { ApplicationScope { failures += it } }
+          single { ApplicationScope(onFailure = failures::add) }
         },
       )
     }

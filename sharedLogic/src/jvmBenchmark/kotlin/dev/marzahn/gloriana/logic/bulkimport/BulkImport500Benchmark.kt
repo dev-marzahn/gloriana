@@ -41,7 +41,6 @@ import kotlinx.benchmark.Setup
 import kotlinx.benchmark.State
 import kotlinx.benchmark.TearDown
 import kotlinx.benchmark.Warmup
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
@@ -89,7 +88,7 @@ class BulkImport500Benchmark {
   @Benchmark
   fun import500PngCharacterCards(): Int = runBlocking {
     val runDir = Files.createTempDirectory(tempDir, "run-")
-    val scope = ApplicationScope(Dispatchers.Default) {}
+    val scope = ApplicationScope {}
     val koin = koinApplication {
       modules(
         logicModule,

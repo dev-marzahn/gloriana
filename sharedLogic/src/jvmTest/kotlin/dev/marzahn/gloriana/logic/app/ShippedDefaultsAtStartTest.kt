@@ -95,7 +95,9 @@ class ShippedDefaultsAtStartTest {
       }
       openerBlocked.await()
       val heldOpen = module {
-        single(createdAtStart = true) { DatabaseOpenedAtStart(get(), ApplicationScope(opener) { throw it }) }
+        single(createdAtStart = true) {
+          DatabaseOpenedAtStart(get(), ApplicationScope(opener) { failure -> throw failure })
+        }
       }
       started(Faults.None, extra = heldOpen).use { app ->
         val shipped = app.koin.get<ShippedDefaultsAtStart>().written

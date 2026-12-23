@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.chat.ImportedMessage
 import dev.marzahn.gloriana.logic.chat.ImportedSwipe
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.chatFingerprint
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -18,6 +19,7 @@ import kotlin.uuid.Uuid
 internal class TavoChatImporter(
   private val chats: ChatRepository,
   private val chatImport: ChatImport,
+  private val databaseReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun importAll(
     database: TavoDatabase,
@@ -59,7 +61,7 @@ internal class TavoChatImporter(
     state: TavoRunState,
   ) {
     val messages = try {
-      withContext(Dispatchers.IO) { readChatMessages(context.database, work, inputs.characterIds, state) }
+      withContext(databaseReads) { readChatMessages(context.database, work, inputs.characterIds, state) }
     } catch (_: CorruptObjectBoxException) {
       state.failed += TavoFailedItem(work.label, TavoItemKind.Chat, TavoItemFailure.Damaged)
       return

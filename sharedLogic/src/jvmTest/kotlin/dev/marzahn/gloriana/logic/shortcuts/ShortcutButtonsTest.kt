@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-private val sceneBreak = ShortcutFields("Scene break", "\n\n* * *\n\n")
+private val sceneBreak = ShortcutFields("Scene break", listOf("", "* * *", "").joinToString("\n\n"))
 private val ooc = ShortcutFields("OOC", "(OOC: ")
 private val slower = ShortcutFields("Slower", "Take it slower. ")
 

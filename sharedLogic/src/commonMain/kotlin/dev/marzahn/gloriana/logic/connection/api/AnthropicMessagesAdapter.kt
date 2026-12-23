@@ -42,7 +42,8 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
   override fun sent(section: PromptSection) = TextSection(section.role, section.spoken)
 
   override fun openingTurn(sections: List<PromptSection>) =
-    TextSection(PromptRole.User, OPENING_USER_TURN).takeIf { sections.all { it.role == PromptRole.System } }
+    TextSection(PromptRole.User, OPENING_USER_TURN)
+      .takeIf { sections.all { section -> section.role == PromptRole.System } }
 
   override fun streamReader(scrubber: Scrubber): StreamReader = AnthropicStream(scrubber)
 

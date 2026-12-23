@@ -277,7 +277,7 @@ class PromptAssemblyTest {
 
     val merged = assertIs<CountedSection.Merged>(prompt.sections.first())
     assertEquals(
-      System to "First preset\nSecond preset\nNote lore\nNote for Ada\nDepth lore",
+      System to listOf("First preset", "Second preset", "Note lore", "Note for Ada", "Depth lore").joinToString("\n"),
       merged.section.role to merged.section.text,
     )
     assertEquals(
@@ -326,8 +326,15 @@ class PromptAssemblyTest {
   fun eachExampleBlockGetsItsOwnHeadingAndASectionPerSpeakerTurn() {
     val character = CharacterFields(
       name = "Ada",
-      exampleMessages = "<start>\n{{user}}: One\n{{char}}: Two\nmore\n<START>\n\n" +
-        "<START>Notes only<START>{{char}}: Three",
+      exampleMessages = """
+        <start>
+        {{user}}: One
+        {{char}}: Two
+        more
+        <START>
+
+        <START>Notes only<START>{{char}}: Three
+      """.trimIndent(),
     )
 
     val sections = assembledPrompt(character, listOf(marker("dialogueExamples"))).promptSections
@@ -362,7 +369,8 @@ class PromptAssemblyTest {
       message(MessageRole.User, "Verbatim 4", position = 4),
       message(MessageRole.Character, "Verbatim 5", position = 5),
     )
-    val expectedSummary = "Layer 2 oldest.\n\nLayer 1 stale.\n\nLayer 0 older.\n\nLayer 0 newer."
+    val summaries = listOf("Layer 2 oldest.", "Layer 1 stale.", "Layer 0 older.", "Layer 0 newer.")
+    val expectedSummary = summaries.joinToString("\n\n")
 
     val withSummary = assembledPrompt(
       CharacterFields(name = "Ada"),

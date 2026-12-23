@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJson
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJsonRead
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -23,8 +24,9 @@ sealed interface RegexScriptFileRead {
 
 class RegexScriptFileReader internal constructor(
   private val ids: IdFactory,
+  private val fileReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
-  suspend fun read(file: PickedFile): RegexScriptFileRead = withContext(Dispatchers.IO) {
+  suspend fun read(file: PickedFile): RegexScriptFileRead = withContext(fileReads) {
     when (val opened = failingAs<OpenedFile>(OpenedFile.Unavailable) { file.open() }) {
       OpenedFile.Unavailable -> RegexScriptFileRead.NotRegexScripts
       is OpenedFile.Opened -> opened.source.use { source ->

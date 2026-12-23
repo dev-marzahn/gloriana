@@ -43,7 +43,6 @@ import kotlinx.benchmark.OutputTimeUnit
 import kotlinx.benchmark.Scope
 import kotlinx.benchmark.State
 import kotlinx.benchmark.Warmup
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.uuid.Uuid
 
@@ -135,7 +134,7 @@ private fun message(index: Int) = ChatMessage(
 class PromptAssemblyBenchmark {
   private val assembly = PromptAssembly(
     LocalTokenCounter(JTokkitTokens(CountCache(NOTHING_CACHED))),
-    EjsRenderer(QuickJsScriptEngine(Dispatchers.Default), ResourceEjsLibrary),
+    EjsRenderer(QuickJsScriptEngine(), ResourceEjsLibrary),
   )
   private val source = PromptSource(
     CharacterFields(

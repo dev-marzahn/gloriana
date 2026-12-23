@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.fileNameBase
 import dev.marzahn.gloriana.logic.files.writeAll
-import dev.marzahn.gloriana.logic.files.writeOnIo
+import dev.marzahn.gloriana.logic.files.writeInBackground
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJson
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
@@ -43,7 +43,7 @@ class RegexSetExport internal constructor(
       StoredSetRead.Unreadable -> RegexSetExportResult.Unreadable
       is StoredSetRead.Found -> {
         val entries = zipEntriesFor(stored.set)
-        destination.writeOnIo { sink -> zipWriter.write(entries, sink) }.asExportResult()
+        destination.writeInBackground { sink -> zipWriter.write(entries, sink) }.asExportResult()
       }
     }
 
@@ -54,7 +54,7 @@ class RegexSetExport internal constructor(
       is StoredSetRead.Found -> {
         val script = stored.set.scripts.firstOrNull { it.id == scriptId } ?: return RegexSetExportResult.Gone
         val bytes = RegexScriptJson.toJson(script).encodeToByteArray()
-        destination.writeOnIo { sink -> sink.writeAll(bytes) }.asExportResult()
+        destination.writeInBackground { sink -> sink.writeAll(bytes) }.asExportResult()
       }
     }
 

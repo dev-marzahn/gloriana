@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
 import dev.marzahn.gloriana.logic.files.ZipFixtures
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
+import dev.marzahn.gloriana.logic.tasks.scheduledTaskRunner
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -420,7 +421,7 @@ class BulkImportCorpusTest {
     var batchSaves = 0
     val faults = Faults { point ->
       if (point == BulkImportWritePoint.AfterItemSavedInBatch && ++batchSaves == 2) {
-        throw IllegalStateException("unexpected crash")
+        error("unexpected crash")
       }
     }
     BulkImportHarness(
@@ -439,13 +440,14 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val job = assertNotNull(harness.bulkImports.start(BulkImportSource.Folder(folder)))
+      val bulkImports = harness.bulkImports(scheduledTaskRunner(ControllableKeepAlive()))
+      val job = assertNotNull(bulkImports.start(BulkImportSource.Folder(folder)))
       job.join()
 
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
-        harness.bulkImports.state.value,
+        bulkImports.state.value,
       )
-      val failed = assertIs<ImportOutcome.Failed<BulkImportReport, BulkImportProblem>>(finished.outcome)
+      val failed= assertIs<ImportOutcome.Failed<BulkImportReport, BulkImportProblem>>(finished.outcome)
       assertEquals(BulkImportProblem.CouldNotSave, failed.problem)
       val partial = assertNotNull(failed.partialReport)
       assertEquals(1, partial.imported.size)
@@ -474,17 +476,19 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val job = assertNotNull(harness.bulkImports.start(BulkImportSource.Folder(folder)))
-      val waiting = harness.bulkImports.state.first { state ->
+      val keepAlive = ControllableKeepAlive()
+      val bulkImports = harness.bulkImports(scheduledTaskRunner(keepAlive))
+      val job = assertNotNull(bulkImports.start(BulkImportSource.Folder(folder)))
+      val waiting = bulkImports.state.first { state ->
         state is ImportTaskState.Running && state.question != null
       } as ImportTaskState.Running
       assertEquals("01-mara.png", waiting.question?.fileName)
 
-      harness.keepAlive.losses?.backgroundTimeRanOut()
+      assertNotNull(keepAlive.losses).backgroundTimeRanOut()
       job.join()
 
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
-        harness.bulkImports.state.value,
+        bulkImports.state.value,
       )
       val cut = assertIs<ImportOutcome.Cut<BulkImportReport>>(finished.outcome)
       assertTrue(cut.report.failed.isNotEmpty())
@@ -504,21 +508,22 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val job = assertNotNull(harness.bulkImports.start(BulkImportSource.Folder(folder)))
+      val bulkImports = harness.bulkImports(scheduledTaskRunner(ControllableKeepAlive()))
+      val job = assertNotNull(bulkImports.start(BulkImportSource.Folder(folder)))
       job.join()
 
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
-        harness.bulkImports.state.value,
+        bulkImports.state.value,
       )
-      val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(finished.outcome)
+      val completed= assertIs<ImportOutcome.Completed<BulkImportReport>>(finished.outcome)
       assertEquals(2, completed.report.imported.size)
       assertEquals(1, completed.report.samplerOffers.size)
       val offer = completed.report.samplerOffers.single()
       assertEquals("compass", offer.presetName)
       assertEquals(0.85, offer.samplers.onConnection.temperature)
 
-      harness.bulkImports.dismiss()
-      assertEquals(ImportTaskState.Idle, harness.bulkImports.state.value)
+      bulkImports.dismiss()
+      assertEquals(ImportTaskState.Idle, bulkImports.state.value)
     }
   }
 
@@ -535,13 +540,14 @@ class BulkImportCorpusTest {
         ),
       )
 
-      val job = assertNotNull(harness.bulkImports.start(BulkImportSource.Folder(folder)))
-      harness.bulkImports.state.first { it is ImportTaskState.Running && it.question != null }
-      harness.bulkImports.answer(AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Copy, forTheRestOfThePick = false))
+      val bulkImports = harness.bulkImports(scheduledTaskRunner(ControllableKeepAlive()))
+      val job = assertNotNull(bulkImports.start(BulkImportSource.Folder(folder)))
+      bulkImports.state.first { it is ImportTaskState.Running && it.question != null }
+      bulkImports.answer(AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Copy, forTheRestOfThePick = false))
       job.join()
 
       val finished = assertIs<ImportTaskState.Finished<BulkSourceKind, BulkImportReport, BulkImportProblem>>(
-        harness.bulkImports.state.value,
+        bulkImports.state.value,
       )
       val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(finished.outcome)
       assertEquals(2, harness.characters.list().size)
