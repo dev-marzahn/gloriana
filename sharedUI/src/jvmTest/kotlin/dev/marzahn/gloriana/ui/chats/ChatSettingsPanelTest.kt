@@ -353,11 +353,20 @@ class ChatSettingsPanelTest {
   }
 
   @Test
-  fun `the Summary row's countdown fits one line in the panel of a 360 dp phone`() = runComposeUiTest {
-    val summary = ChatSummaryUi.Empty.copy(countdown = SummaryCountdownState.Counting(24, tokensUntilCut = null))
-    show(ada.copy(summary = summary), windowWidth = 360.dp, width = 360.dp * 0.88f)
+  fun `the Summary row's countdown fits one line in the panel of a 360 dp phone`() {
+    val lines = mapOf(
+      SummaryCountdownState.Counting(24, tokensUntilCut = null) to "First Snippet in 24 messages",
+      SummaryCountdownState.Due to "First Snippet after next message",
+      SummaryCountdownState.Overdue to "First Snippet overdue",
+    )
+    lines.forEach { (countdown, line) ->
+      runComposeUiTest {
+        val summary = ChatSummaryUi.Empty.copy(countdown = countdown)
+        show(ada.copy(summary = summary), windowWidth = 360.dp, width = 360.dp * 0.88f)
 
-    assertEquals(1, textLayoutOf("First Snippet in 24 messages").lineCount)
+        assertEquals(1, textLayoutOf(line).lineCount, line)
+      }
+    }
   }
 
   @Test
