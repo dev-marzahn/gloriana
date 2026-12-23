@@ -12,9 +12,46 @@
   `gloriana.debuggable=true`; a packaged app never sets it.
 - Android: `./gradlew :androidApp:installDebug` with a device or emulator attached, then open Gloriana. The debug
   build installs as `dev.marzahn.gloriana.debug`, beside a release install of `dev.marzahn.gloriana`.
+- The [smoke build](#the-smoke-build): the shrunk Android app on invented data.
 
 For the [Android backup policy](README.md#privacy), see `allowBackup` and the backup and data extraction rules
 in the manifest.
+
+### The smoke build
+
+The smoke build is the release app, shrunk by the same rules, with these differences:
+
+- It is signed with the debug key but has the release's application id, `dev.marzahn.gloriana`. If a release, canary or
+  nightly is installed, uninstall it first, which deletes its library. Uninstall the smoke build before you go back.
+- It has no network permission. The `checkSmokeManifestIsOffline` task fails the build if one comes back.
+- A fake model inside the app gives every message the same reply. It speaks only streamed OpenAI Chat Completions, so a
+  Connection with another format or with streaming off gets an error.
+- It can start on an invented library: a Character, Persona, Lorebook, Preset, Connection and chat.
+
+Build the APKs, then install the one for your device's ABI:
+
+```sh
+./gradlew :androidApp:assembleSmoke
+adb install -r androidApp/build/outputs/apk/smoke/androidApp-arm64-v8a-smoke.apk
+```
+
+After a fresh install, open Gloriana from the launcher to start with an empty library. To start with the invented one,
+run this instead:
+
+```sh
+adb shell am start -n dev.marzahn.gloriana/.android.smoke.FilledLibraryActivity
+```
+
+The app keeps its library between starts. To choose again, clear its data with
+`adb shell pm clear dev.marzahn.gloriana`. Always clear it before you start the invented library over one of your own:
+
+- If any of your chats has a Connection, the app opens your library without the invented one.
+- If you have a Connection or a chat, but no chat has a Connection, the app stops with "The invented library is only
+  partly filled". It also stops this way after an interrupted filling.
+- If you have neither, the invented library is added to what is there.
+
+The fakes and the invented library are in `androidApp/src/smoke`. Give an invented Connection a reserved host name such
+as `host.example`, and put no web links in the library: a link opens in the device's browser, which has a network.
 
 ## Releases
 
@@ -57,6 +94,8 @@ root sits inside `sharedLogic`'s, and the generated `ElizabethTokens.kt` in `sha
   `sharedUI`.
 - `logicTesting` (`dev.marzahn.gloriana.logic.testing`): test helpers shared by the other modules' tests, and the
   heavy-tier annotations (see [Test tiers](#test-tiers)).
+- `smoke-test` (`dev.marzahn.gloriana.walk`): [the walk](#the-walk), a test that uses the
+  [smoke build](#the-smoke-build) from outside, as a user would.
 - `stubHost` (`dev.marzahn.gloriana.stubhost`): a test host for AI provider requests, used by tests and QA. Never part
   of an app. Its [README](stubHost/README.md) says how to run it.
 - `detektRules` (`dev.marzahn.gloriana.detekt`): the project's own detekt rules, run on every other module.
@@ -83,9 +122,10 @@ Orchestrator, device-test timeout, failure reporting and watchdog, and stripping
 JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
 `~/.gradle/gloriana-jbr/` on first configuration so fresh checkouts build with the configuration cache on),
 `gloriana.detekt` (adds the project's own rules from `detektRules`), `gloriana.no-http-logging` (see
-[Logs, keys and chats](#logs-keys-and-chats)), `gloriana.benchmark` (kotlinx-benchmark, for `sharedLogic`) and
-`gloriana.test-jvm` (sets the test heap, caps parallel test forks using `BUILD_SLOT_CPUS` and adds
-`checkScreenTestsAreHeavy`, see [Test tiers](#test-tiers)).
+[Logs, keys and chats](#logs-keys-and-chats)), `gloriana.offline-smoke` (keeps network permissions out of the
+[smoke build](#the-smoke-build)), `gloriana.smoke-test` (adds `fastCheck` to the `smoke-test` module),
+`gloriana.benchmark` (kotlinx-benchmark, for `sharedLogic`) and `gloriana.test-jvm` (sets the test heap, caps parallel
+test forks using `BUILD_SLOT_CPUS` and adds `checkScreenTestsAreHeavy`, see [Test tiers](#test-tiers)).
 
 All targets compile to Java 17 bytecode. In common and Android code, use APIs available on Android 8 (API 26).
 A method can compile against the JDK but fail on an older phone. The shared `NewApi` rule in detekt flags calls
@@ -104,7 +144,10 @@ run on the JVM only and make the Android plugin warn.
 
 Koin, one module per layer: `logicModule` (`sharedLogic`), `uiModule` (`sharedUI`) and each app's platform module.
 Each app has one app module (`androidAppModule`, `desktopAppModule`) that includes all three; the app starts Koin with
-it. `sharedUI` applies the Koin compiler plugin and uses its DSL (`viewModel<LibraryViewModel>()`), which wires
+it. The Android app adds `fakeModules()`, which each build type defines in its own source set: empty in debug and
+release, the fake model and the invented library in the [smoke build](#the-smoke-build).
+
+`sharedUI` applies the Koin compiler plugin and uses its DSL (`viewModel<LibraryViewModel>()`), which wires
 constructors at compile time; `sharedLogic` and the apps don't apply it and call constructors in `single { … }`
 lambdas. The plugin's own graph check is off (`compileSafety = false` in `gloriana.koin`): it can't follow modules
 declared in other Gradle modules, so a `verify()` test per platform (`AndroidGraphTest`, `DesktopGraphTest`) is the
@@ -366,6 +409,10 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
   (`readEventData`), because Ktor's SSE plugin ends its flow quietly on a read error. The Connection's timeout is the
   connect and idle timeout, with no total timeout, and no redirect is followed. A request that isn't a chat reply (a
   model list) is built with `hostRequest` and sent through it too.
+- Build every HTTP client, for models or anything else, on `httpEngine` (`logic.network`). When Android refuses a name
+  lookup, as it does in an app without network permission, a plain OkHttp client crashes the app; `httpEngine` turns
+  the refusal into an unknown host. `SharedHttpEngineTest` fails on production code outside `logic.network` that
+  imports Ktor's OkHttp engine or `OkHttpClient`.
 - Read a body that isn't an event stream with `readAtMost` (`logic.files`), never without a limit. It rethrows the
   cause of a connection that broke off, so a partial body is `Unreachable` or `Timeout` and never taken as whole. A
   whole reply or model list over 16 MiB (`WHOLE_REPLY_MAX_BYTES`) is a `HostError`.
@@ -418,9 +465,9 @@ except the tests that open a [desktop window](#desktop-window-tests). For the PR
 **Typed detekt is split by variant.** `check` and `fastCheck` run it on the Android app's debug variant and its unit
 tests, the Android code of `sharedLogic` and `sharedUI`, and the JVM code of every [module](#modules): main, tests, the
 benchmark and Compose's `dev` compilations. `./gradlew detektNonDebug` runs it on the modules' other variants: the
-app's release variant and the device tests of `androidApp`, `sharedLogic` and `sharedUI`. The
-[nightly and release workflows](#ci) run `detektNonDebug`, so run it yourself after changing a device test. No task runs
-detekt on `build-logic`, which is a separate build.
+app's release and smoke variants, [the walk](#the-walk) and the device tests of `androidApp`, `sharedLogic` and
+`sharedUI`. The [nightly and release workflows](#ci) run `detektNonDebug`, so run it yourself after changing a device
+test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-logic`, which is a separate build.
 
 **Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
 Neither `check` nor `fastCheck` runs Lint.
@@ -526,6 +573,33 @@ heavy tier. Both open real windows on your screen and fail without a display. So
 their window doesn't get the keyboard focus, so leave the windows alone while they run. On Linux without a display,
 run the command under `xvfb-run`, as CI does.
 
+### The walk
+
+The walk opens the [smoke build](#the-smoke-build) on an empty library and checks that the welcome screen shows. Then
+it opens the invented library and goes through the main screens. `AppWalk.kt` in `smoke-test` lists its steps, and
+`AppOnScreen.kt` does the waiting and tapping. The `smoke` job of `canary.yml` and `nightly.yml` runs it on API 37
+before they [publish](#ci).
+
+**No pull request check runs the walk.** It finds things by their labels and by the invented library's names and
+counts, such as "5 entries · 5 on". If you change one that it uses, change `AppWalk.kt` in the same pull request.
+Otherwise the walk fails on `main`, and canary and nightly publish nothing until it is fixed.
+
+To run the walk on a pushed branch, start `canary.yml` there. A canary started by hand runs the walk but packages and
+publishes nothing:
+
+```sh
+gh workflow run canary.yml --ref <branch>
+```
+
+To run it on a connected device or emulator, use `./gradlew :smoke-test:connectedSmokeAndroidTest`. It installs the
+smoke build and clears its data, so uninstall a release build first. When the run ends, passed or failed, Gradle
+uninstalls the app, including a smoke build you installed by hand. Animations are off during the run.
+
+If the job fails, the run's summary says what failed, with the stack trace of a crash. The logs and the R8 mapping are
+in the run's artifact, `smoke-canary-api-37.0` or `smoke-nightly-api-37.0`. The conventions explain
+[how to read the crash and find the commit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-smoke-job-fails)
+and [how a smoke build and its walk are set up](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#the-smoke-build).
+
 ## CI
 
 GitHub Actions uses the shared `.github/actions/setup` action and runs the workflows in `.github/workflows`:
@@ -534,26 +608,37 @@ GitHub Actions uses the shared `.github/actions/setup` action and runs the workf
 | --- | --- | --- |
 | `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison and `fastCheck` (with skipped tests in the run summary) |
 | `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
-| `canary.yml` | Push to `main` | Package and publish the rolling `canary` prerelease without waiting for nightly |
-| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, `detektNonDebug`, emulator device tests and packaging for the rolling `nightly` prerelease |
+| `canary.yml` | Push to `main`, or manual dispatch on any branch for [the walk](#the-walk) alone | The walk and packaging for the rolling `canary` prerelease, without waiting for nightly |
+| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, `detektNonDebug`, emulator device tests, the walk, random events and packaging for the rolling `nightly` prerelease |
 | `release.yml` | Tag matching `v[0-9]*.[0-9]*.[0-9]*` | Verify `gloriana.version`, run or reuse the publication checks, rebuild and publish the versioned release |
 
 If a nightly passed on the same commit, the scheduled nightly skips it and the release workflow reuses that
 result instead of rerunning the checks. To rebuild the same commit, run the nightly manually on `main`.
+
+**Canary and nightly publish only after [the walk](#the-walk) has passed on the shrunk app.** Nightly then also sends
+the app random events. If a step fails, or the app crashes or stops responding, nothing is published and the channel
+stays on its last published build.
+
+**Canary builds the newest `main`, not every push.** While one canary runs, one more can wait. A newer push replaces
+the waiting canary and never cancels the running one.
+
+**To retry a canary or nightly, use "Re-run all jobs", never "Re-run failed jobs".** After a failed `smoke` job,
+"Re-run failed jobs" repeats the walk but not the packaging, so the run ends green and publishes nothing. If you did
+that on a nightly, start a new nightly by hand on `main`: the green run counts as passed, so the scheduled nightly
+skips that commit.
 
 Keep the drift check in its own workflow. A pin gets too old as time passes, so in `build.yml` the check would fail
 PRs that never touched it. In `nightly.yml` it would fail the whole run, so the heavy tests would run again each night
 and at a release, even on a commit they already passed on.
 
 **Packaging PRs** also run the workflows whose `pull_request.paths` match. Matching workflows run CI script tests and
-unsigned packaging without publishing; a `nightly.yml` match also runs heavy tests, Android Lint, `detektNonDebug` and
-device tests before merge.
+unsigned packaging without publishing or the walk; a `nightly.yml` match also runs heavy tests, Android Lint,
+`detektNonDebug` and device tests before merge.
 
 Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. The Android job runs
 `:androidApp:assembleRelease` to build the release APKs, and the Linux packaging job smoke-tests the AppImage under
-`xvfb`. To retry a rolling prerelease, rerun the whole workflow. Publication needs a fresh packaging check in the same
-run attempt that the commit is at or ahead of the channel tag, so a retry can't roll back a later build. Release notes
-are generated with git-cliff from `cliff.toml`.
+`xvfb`. Publication needs a fresh packaging check in the same run attempt that the commit is at or ahead of the channel
+tag, so a retry can't roll back a later build. Release notes are generated with git-cliff from `cliff.toml`.
 
 When updating the shared workflows or actions from `dev-marzahn/conventions`, keep the `uses:` tags across
 `.github/workflows/` in sync.
