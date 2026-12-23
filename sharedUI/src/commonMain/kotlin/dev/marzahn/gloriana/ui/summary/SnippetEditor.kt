@@ -18,7 +18,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.marzahn.gloriana.ui.chats.isPress
 import dev.marzahn.gloriana.ui.chats.keyboardAndPointerFirst
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.FieldNote
@@ -30,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
 import dev.marzahn.gloriana.ui.components.isCommandPressed
+import dev.marzahn.gloriana.ui.components.isPress
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel

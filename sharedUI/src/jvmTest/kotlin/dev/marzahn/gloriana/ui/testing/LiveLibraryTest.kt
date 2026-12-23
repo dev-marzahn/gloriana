@@ -4,6 +4,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
@@ -11,9 +12,7 @@ import dev.marzahn.gloriana.logic.contextlog.ContextLogDatabase
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
-import dev.marzahn.gloriana.ui.characters.nameField
 import dev.marzahn.gloriana.ui.characters.openPersona
-import dev.marzahn.gloriana.ui.characters.type
 import dev.marzahn.gloriana.ui.personas.PersonaViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -22,11 +21,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.Koin
+import org.koin.core.module.dsl.new
 import org.koin.dsl.module
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
@@ -64,14 +65,17 @@ private class LeftBehind(koin: Koin) {
 class LiveLibraryTest {
   @Test
   @HeavyUi
-  fun thePersonaPagesViewModelStopsQueryingBeforeItsDatabaseCloses() = runComposeUiTest {
-    LiveLibrary.use { library ->
+  fun theWorkOfThePersonaPageOnScreenEndsBeforeItsDatabaseCloses() = runComposeUiTest {
+    val page = CompletableDeferred<PersonaViewModel>()
+    var workHadEnded = false
+    LiveLibrary.use(extraModule = module { factory { new(::PersonaViewModel).also(page::complete) } }) { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
+      val work = page.await().viewModelScope.coroutineContext.job
+      assertTrue(work.children.any { it.isActive })
+      library.whenItsApplicationScopeStops { workHadEnded = work.isCompleted }
     }
-    type(nameField("Wren"), "Wren 2")
-    waitForIdle()
-    onNode(nameField("Wren 2")).assertExists()
+    assertTrue(workHadEnded)
   }
 
   @Test
@@ -92,21 +96,36 @@ class LiveLibraryTest {
   }
 
   @Test
-  fun theWorkOfAViewModelTakenFromTheLibraryEndsBeforeTheApplicationScopeStops() = runBlocking {
+  fun theWorkOfAViewModelTakenFromTheLibraryEndsBeforeTheApplicationScopeStops() =
+    workEndsBeforeTheApplicationScopeStops { it.viewModel() }
+
+  @Test
+  fun theWorkOfAViewModelAPageHoldsInAStoreOfItsOwnEndsBeforeTheApplicationScopeStops() {
+    val page = ViewModelStore()
+    workEndsBeforeTheApplicationScopeStops { library ->
+      library.koin.get<EmptyViewModel>().also { page.put("screen", it) }
+    }
+  }
+
+  private fun workEndsBeforeTheApplicationScopeStops(viewModelIn: (LiveLibrary) -> EmptyViewModel) = runBlocking {
     val thisThreadsEventLoop = coroutineContext.minusKey(Job)
     var workHadEnded = false
     LiveLibrary.use(extraModule = module { factory { EmptyViewModel() } }) { library ->
-      val work = library.viewModel<EmptyViewModel>().viewModelScope
+      val work = viewModelIn(library).viewModelScope
         .launch(thisThreadsEventLoop, CoroutineStart.UNDISPATCHED) { awaitCancellation() }
-      library.koin.get<ApplicationScope>().launch(UnconfinedTestDispatcher()) {
-        try {
-          awaitCancellation()
-        } finally {
-          workHadEnded = work.isCompleted
-        }
-      }
+      library.whenItsApplicationScopeStops { workHadEnded = work.isCompleted }
     }
     assertTrue(workHadEnded)
+  }
+
+  private fun LiveLibrary.whenItsApplicationScopeStops(look: () -> Unit) {
+    koin.get<ApplicationScope>().launch(UnconfinedTestDispatcher()) {
+      try {
+        awaitCancellation()
+      } finally {
+        look()
+      }
+    }
   }
 
   @Test
