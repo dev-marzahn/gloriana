@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.connection.api
 
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.close
 import io.ktor.utils.io.writeByteArray
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -18,7 +17,8 @@ class EventStreamTest {
 
   @Test
   fun eachBlankLineEndsAnEventAndItsDataLinesJoinWithNewlines() {
-    assertEquals(listOf("one", "two\nthree"), dataOf("data: one\n\ndata: two\ndata:three\n\n"))
+    val stream = listOf("data: one", "", "data: two", "data:three", "", "").joinToString("\n")
+    assertEquals(listOf("one", "two\nthree"), dataOf(stream))
   }
 
   @Test
@@ -28,7 +28,8 @@ class EventStreamTest {
 
   @Test
   fun commentsEventNamesAndOtherFieldsAreSkipped() {
-    assertEquals(listOf("{}"), dataOf(": keep-alive\nevent: message_start\nid: 7\nretry: 10\ndata: {}\n\n"))
+    val lines = listOf(": keep-alive", "event: message_start", "id: 7", "retry: 10", "data: {}", "", "")
+    assertEquals(listOf("{}"), dataOf(lines.joinToString("\n")))
   }
 
   @Test

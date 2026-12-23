@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import org.w3c.dom.Element
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -117,7 +118,7 @@ class ActivityAppearanceTest {
   }
 
   private fun Color.toHexRgb(): String =
-    "#%0${HEX_DIGITS}X".format(toArgb() and RGB_MASK)
+    "#%0${HEX_DIGITS}X".format(Locale.ROOT, toArgb() and RGB_MASK)
 }
 
 private class InMemorySharedPreferences : SharedPreferences {

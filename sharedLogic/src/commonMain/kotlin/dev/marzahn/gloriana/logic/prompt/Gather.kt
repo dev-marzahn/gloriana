@@ -12,7 +12,6 @@ import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.OverriddenByCharacter
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
-import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText

@@ -2,6 +2,9 @@ package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.chat.ChatImport
@@ -23,6 +26,12 @@ import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import java.nio.file.Files
 import java.nio.file.Path
+
+internal val neverAsked = AlreadyInLibraryQuestion { error("asked about ${it.fileName}") }
+
+internal val duplicatesLeftOut = AlreadyInLibraryQuestion {
+  AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true)
+}
 
 internal class TavoTestHarness(
   val directory: Path,

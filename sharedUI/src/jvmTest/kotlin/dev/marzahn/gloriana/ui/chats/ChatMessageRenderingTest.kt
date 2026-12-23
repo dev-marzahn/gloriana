@@ -54,9 +54,10 @@ import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
@@ -71,7 +72,7 @@ import kotlin.uuid.Uuid
 private const val SHORT_SCROLL_PX = 240f
 private const val LONG_SCROLL_PX = 3_200f
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class ChatMessageRenderingTest {
   private fun ComposeUiTest.showChat(
     messages: List<ShownMessage>,
@@ -101,7 +102,7 @@ class ChatMessageRenderingTest {
     val taskMessage = shownMessage(
       Uuid.random(),
       byUser = false,
-      text = "**Harbour**\n\n- [x] Stamp the pass\n- [ ] Pay the ferryman",
+      text = listOf("**Harbour**", "", "- [x] Stamp the pass", "- [ ] Pay the ferryman").joinToString("\n"),
       look = MessageLook.Complete,
     )
     showChat(listOf(taskMessage))
@@ -219,7 +220,7 @@ class ChatMessageRenderingTest {
           if ("more" in swipe.text) secondChunkGate.await()
           DisplayRegexResult.Applied(swipe.text)
         },
-        dispatcher = Dispatchers.Unconfined,
+        dispatcher = UnconfinedTestDispatcher(),
       )
       val id = Uuid.random()
       var currentMessage by mutableStateOf(
@@ -265,7 +266,7 @@ class ChatMessageRenderingTest {
           if ("New" in swipe.text) editGate.await()
           DisplayRegexResult.Applied(swipe.text)
         },
-        dispatcher = Dispatchers.Unconfined,
+        dispatcher = UnconfinedTestDispatcher(),
       )
       val id = Uuid.random()
       var currentMessage by mutableStateOf(
@@ -394,7 +395,7 @@ class ChatMessageRenderingTest {
     val messageId = Uuid.random()
     val rawGreeting = "<% if (true { %>Unclosed EJS condition in greeting."
     val pipeline = MessagePipeline(
-      dispatcher = Dispatchers.Unconfined,
+      dispatcher = UnconfinedTestDispatcher(),
       greetingEjs = { text, _ -> "<%" in text },
     )
     val errorLine = runBlocking { getString(Res.string.render_error_ejs) }
@@ -418,7 +419,7 @@ class ChatMessageRenderingTest {
     val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
     val coordinator = LiveWebCoordinator()
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+    val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
     val intents = mutableListOf<MessageIntent>()
     val koinApp = fakeWebTierKoinApp(cache)
     val messages = listOf(
@@ -480,7 +481,7 @@ class ChatMessageRenderingTest {
     val nativeText = "Hello **world**"
     val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+    val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
     val koinApp = fakeWebTierKoinApp(cache)
     val messages = listOf(
       shownMessage(nativeId, byUser = false, text = nativeText, look = MessageLook.Complete),

@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.search.ChatSearchQuery
 import dev.marzahn.gloriana.logic.storage.nameThenIdComparator
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -157,6 +158,7 @@ class ChatsViewModel(
   private val source: ChatListSource,
   private val assets: AssetFiles,
   drafts: ChatDrafts,
+  excerpting: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
   private val reads = StoredReads.states<ChatsState>(ChatsState.Loading, ChatsState.CouldNotLoad)
   private val searches =
@@ -174,13 +176,13 @@ class ChatsViewModel(
     .distinctUntilChanged()
 
   private val draftExcerpts = drafts.unsent.mapLatest { texts ->
-    withContext(Dispatchers.Default) { texts.mapValues { (_, text) -> excerptOf(text) } }
+    withContext(excerpting) { texts.mapValues { (_, text) -> excerptOf(text) } }
   }
 
   private val listedChats = combine(source.chats, source.characters, liveStatuses) { listed, library, live ->
     val byId = library.associateBy { it.id }
     val pictures = listed.map { it.picture(byId) }
-    val excerpts = withContext(Dispatchers.Default) { listed.map { it.excerpt() } }
+    val excerpts = withContext(excerpting) { listed.map { it.excerpt() } }
     val rows = listed.mapIndexed { index, chat ->
       ChatRow(chat.id, chat.title, pictures[index], excerpts[index], chat.status(live[chat.id]), chat.activeAt)
     }

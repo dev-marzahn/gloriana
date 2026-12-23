@@ -322,19 +322,13 @@ class TavoImportCapsTest {
       "objectbox/data.mdb" to dbBytes,
     )
 
-    val seekableOutcome = harness.importer().import(
-      writeBackup("valid.tbk", tbkBytes),
-      { error("unexpected duplicate") },
-    )
+    val seekableOutcome = harness.importer().import(writeBackup("valid.tbk", tbkBytes), neverAsked)
     val seekableReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(seekableOutcome).report
     assertEquals(listOf("Traveler"), seekableReport.imported.map { it.name })
 
     val seqDir = Files.createTempDirectory(directory, "seq-valid")
     TavoTestHarness(seqDir).use { seqHarness ->
-      val seqOutcome = seqHarness.importer().import(
-        CorpusFile("valid.tbk", tbkBytes),
-        { error("unexpected duplicate") },
-      )
+      val seqOutcome = seqHarness.importer().import(CorpusFile("valid.tbk", tbkBytes), neverAsked)
       val seqReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(seqOutcome).report
       assertEquals(listOf("Traveler"), seqReport.imported.map { it.name })
     }

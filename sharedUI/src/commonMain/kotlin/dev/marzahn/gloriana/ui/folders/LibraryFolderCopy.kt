@@ -122,8 +122,12 @@ fun libraryNoMatchMessage(
 ): String {
   val query = searchText.trim()
   val resource = strings.resourceFor(folder, query, hasFilters)
-  val args = listOfNotNull(folder?.name, query.takeIf { it.isNotEmpty() }).toTypedArray()
-  return stringResource(resource, *args)
+  return when {
+    folder != null && query.isNotEmpty() -> stringResource(resource, folder.name, query)
+    folder != null -> stringResource(resource, folder.name)
+    query.isNotEmpty() -> stringResource(resource, query)
+    else -> stringResource(resource)
+  }
 }
 
 @Composable

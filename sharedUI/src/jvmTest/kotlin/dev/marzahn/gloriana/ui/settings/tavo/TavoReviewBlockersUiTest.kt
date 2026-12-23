@@ -20,9 +20,7 @@ import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
-import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
@@ -38,16 +36,12 @@ import dev.marzahn.gloriana.ui.presets.PresetsContent
 import dev.marzahn.gloriana.ui.presets.PresetsState
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
-import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.emptyFlow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.destination_library
@@ -56,9 +50,9 @@ import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.snack_tavo_timeout
 import dev.marzahn.gloriana.ui.resources.tavo_import_title
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
 import java.nio.file.Files
@@ -239,12 +233,6 @@ class TavoReviewBlockersUiTest {
     }
 
     runComposeUiTest {
-      val moves = UserOrderMoves(
-        CoroutineScope(Dispatchers.Unconfined),
-        { _, _ -> MoveResult.Moved },
-        emptyFlow(),
-        PresetSummary::id,
-      )
       val navigator = ShellNavigator(
         Destination.entries.associateWith { mutableListOf(it.root) },
         mutableStateOf(Destination.Library),
@@ -264,7 +252,7 @@ class TavoReviewBlockersUiTest {
               actions = PresetsActions(),
               shown = RowsShown(null, null),
               kindPicker = {},
-              moves = moves,
+              moves = rememberUnstoredMoves(),
             )
           }
         }

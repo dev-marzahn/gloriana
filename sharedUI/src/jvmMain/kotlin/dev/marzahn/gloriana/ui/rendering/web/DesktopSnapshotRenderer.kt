@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotLinkRects
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
@@ -21,8 +22,9 @@ private val SNAPSHOT_PAINT_TIMEOUT: Duration = 10.seconds
 
 class DesktopSnapshotRenderer(
   private val pool: WebRendererPool<DesktopWebRenderer>,
+  private val rendering: CoroutineDispatcher = Dispatchers.IO,
 ) : SnapshotRenderer {
-  override suspend fun render(request: SnapshotRequest): SnapshotResult = withContext(Dispatchers.IO) {
+  override suspend fun render(request: SnapshotRequest): SnapshotResult = withContext(rendering) {
     failingAs(recordingCause(SnapshotResult.Failed::from)) {
       val renderer = pool.acquire()
       try {

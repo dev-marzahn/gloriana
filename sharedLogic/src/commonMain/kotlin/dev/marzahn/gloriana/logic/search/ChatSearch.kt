@@ -18,7 +18,7 @@ class ChatSearch internal constructor(
   fun chats(query: ChatSearchQuery): Flow<List<ChatSearchHit>> =
     combine(
       database.observeChatSummaries(),
-      database.invalidationTracker.createFlow(*CHAT_MATCH_TABLES, emitInitialState = true)
+      database.invalidationTracker.createFlow(tables = CHAT_MATCH_TABLES, emitInitialState = true)
         .mapLatest { dao.chatMatches(buildChatSearchQuery(query)) },
     ) { summaries, matches ->
       val matchById = matches.associateBy { it.id }

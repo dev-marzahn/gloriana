@@ -26,7 +26,7 @@ import kotlin.uuid.Uuid
 
 internal enum class Interruption { Stopped, Discarded }
 
-internal abstract class TrackedGeneration<E>(val chatId: Uuid) {
+internal open class TrackedGeneration<E> protected constructor(val chatId: Uuid) {
   val arrived = MutableStateFlow(ReplyText.Empty)
   val interrupted = CompletableDeferred<Interruption>()
   private val ended = MutableStateFlow<E?>(null)

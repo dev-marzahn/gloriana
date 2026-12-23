@@ -180,14 +180,14 @@ class MacroExpansionTest {
   @Test
   fun newlineWritesOneOrTheCountGiven() {
     assertEquals("Start \n end.", expanded("Start {{newline}} end."))
-    assertEquals("a\n\n\nb", expanded("a{{newline::3}}b"))
+    assertEquals("a" + "\n".repeat(3) + "b", expanded("a{{newline::3}}b"))
     assertEquals("{{newline::many}}", expanded("{{newline::many}}"))
   }
 
   @Test
   fun trimRemovesItselfAndTheNewlinesAroundIt() {
-    assertEquals("foobar", expanded("foo\n\n{{trim}}\n\nbar"))
-    assertEquals("ABC", expanded("A\n\n{{trim}}\n\nB\n\n{{trim}}\n\nC"))
+    assertEquals("foobar", expanded(listOf("foo", "{{trim}}", "bar").joinToString("\n\n")))
+    assertEquals("ABC", expanded(listOf("A", "{{trim}}", "B", "{{trim}}", "C").joinToString("\n\n")))
   }
 
   @Test

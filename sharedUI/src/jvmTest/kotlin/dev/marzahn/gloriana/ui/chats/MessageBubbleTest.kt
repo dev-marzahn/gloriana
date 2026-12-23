@@ -51,8 +51,9 @@ import dev.marzahn.gloriana.ui.resources.reasoning_title
 import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.KoinApplication
@@ -68,10 +69,10 @@ private const val SNAPSHOT_WIDTH = 400
 private const val SNAPSHOT_HEIGHT = 96
 private const val SUMMARY_HEIGHT = 48f
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @HeavyUi
 class MessageBubbleTest {
-  private val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+  private val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
   private val page = testChatPage()
 
   private class Rig(message: ShownMessage, openBlocks: Map<BlockKind, Boolean> = emptyMap()) {

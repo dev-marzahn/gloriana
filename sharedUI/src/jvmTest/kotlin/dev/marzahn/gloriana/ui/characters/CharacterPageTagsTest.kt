@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -163,7 +163,7 @@ class CharacterPageTagsTest {
             val navigator = rememberShellNavigator(Destination.Library)
             CompositionLocalProvider(LocalShellNavigator provides navigator) {
               key(epoch) {
-                LaunchedEffect(Unit) { settledEpoch = epoch }
+                SideEffect(Unit) { settledEpoch = epoch }
                 Box(Modifier.size(1000.dp, 760.dp)) {
                   CharacterScreen(route)
                 }

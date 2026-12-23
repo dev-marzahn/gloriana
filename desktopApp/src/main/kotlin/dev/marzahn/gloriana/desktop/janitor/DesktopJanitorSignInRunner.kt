@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -52,9 +53,10 @@ internal class DesktopJanitorSignInProcesses {
 
 internal class DesktopJanitorWebStorage(
   private val processes: DesktopJanitorSignInProcesses,
+  private val processWaits: CoroutineDispatcher = Dispatchers.IO,
 ) : JanitorWebStorage {
   override suspend fun clear() {
-    withContext(Dispatchers.IO) {
+    withContext(processWaits) {
       processes.terminateAll()
     }
   }
@@ -66,12 +68,13 @@ internal class DesktopJanitorSignInProcessRunner(
   private val commandBuilder: (loginUrl: String, apiBaseUrl: String) -> List<String> = { loginUrl, apiBaseUrl ->
     DesktopJanitorSignInLaunch.buildHelperCommand(loginUrl, apiBaseUrl)
   },
+  private val processWaits: CoroutineDispatcher = Dispatchers.IO,
 ) : DesktopJanitorSignInRunner {
   override suspend fun run(loginUrl: String, apiBaseUrl: String): JanitorSignInResult {
     if (!JanitorHostPolicy.isAllowedLoginUrl(loginUrl, apiBaseUrl)) {
       return JanitorSignInResult.Failed(JanitorFailure.DisallowedHost)
     }
-    return withContext(Dispatchers.IO) {
+    return withContext(processWaits) {
       val command = commandBuilder(loginUrl, apiBaseUrl)
       val process = failingAs<Process?>(null) {
         ProcessBuilder(command)

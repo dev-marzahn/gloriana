@@ -20,19 +20,19 @@ private const val ENTRIES_OVER_THE_LIMIT = 10_001
 
 class RegexSetImportsTest {
   private class Imports(library: LiveLibrary) {
-    val imports: RegexSetImports = library.koin.get()
+    val regexSetImports: RegexSetImports = library.koin.get()
     val activeImports: ActiveImports = library.koin.get()
     val sessions: RegexSetSessions = library.koin.get()
     val repository: RegexSetRepository = library.koin.get()
 
     fun import(vararg entries: Pair<String, String>) {
-      imports.start(InMemoryPickedFile("Harbour.zip", zipOf(*entries)))
+      regexSetImports.start(InMemoryPickedFile("Harbour.zip", zipOf(*entries)))
       runBlocking { activeImports.anyRunning().first { running -> !running } }
     }
 
     fun storedSets(): List<RegexSet> = runBlocking { repository.all() }
 
-    fun failure(): RegexImportFailureKind? = imports.state.value.failure?.kind
+    fun failure(): RegexImportFailureKind? = regexSetImports.state.value.failure?.kind
   }
 
   private fun withImports(block: Imports.() -> Unit) = LiveLibrary.use { Imports(it).block() }

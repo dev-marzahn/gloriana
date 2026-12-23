@@ -3,6 +3,9 @@ package dev.marzahn.gloriana.logic.template.engine
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.FunctionBinding
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -18,7 +21,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class QuickJsScriptEngineTest {
-  private val engine = QuickJsScriptEngine(Dispatchers.Default)
+  private val engine = QuickJsScriptEngine()
 
   @Test
   fun aValueComesBackAsJavaScriptText() = withSession { session ->
@@ -69,7 +72,7 @@ class QuickJsScriptEngineTest {
   @Test
   fun closingASessionStopsItsRunningCall(): Unit = runBlocking {
     val started = CompletableDeferred<Unit>()
-    val signalingEngine = object : QuickJsScriptEngine(Dispatchers.Default) {
+    val signalingEngine = object : QuickJsScriptEngine() {
       override fun configure(quickJs: QuickJs) {
         quickJs.defineBinding("signalRunning", FunctionBinding { started.complete(Unit) })
       }
@@ -77,9 +80,7 @@ class QuickJsScriptEngineTest {
     val session = signalingEngine.open(limits(perCall = 10.seconds))
     assertEquals(ScriptResult.Value("1"), session.evaluate("1"))
     val timeLeftBefore = session.timeLeft
-    val running = async(Dispatchers.Default) {
-      session.evaluate("signalRunning(); for (;;) {}")
-    }
+    val running = asyncOnAnotherThread { session.evaluate("signalRunning(); for (;;) {}") }
     withTimeout(5.seconds) { started.await() }
 
     session.close()
@@ -257,11 +258,16 @@ class QuickJsScriptEngineTest {
   private fun assertRunsOutOfTime(limits: ScriptLimits, call: suspend (ScriptSession) -> ScriptResult<*>) =
     runBlocking {
       engine.open(limits).use { session ->
-        val running = async(Dispatchers.Default) { call(session) }
+        val running = asyncOnAnotherThread { call(session) }
 
         assertEquals(ScriptResult.OutOfTime, withTimeout(HANG_LIMIT) { running.await() })
       }
     }
+
+  private fun <T> CoroutineScope.asyncOnAnotherThread(
+    threads: CoroutineDispatcher = Dispatchers.Default,
+    call: suspend () -> T,
+  ): Deferred<T> = async(threads) { call() }
 
   private fun withSession(
     perCall: Duration = generousPerCall,

@@ -29,7 +29,6 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
-import kotlinx.coroutines.Dispatchers
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -232,7 +231,7 @@ internal class ReplyHarness(
   private val chatRegexScripts = ChatRegexScripts(regexSetRepository)
   private val regexEngine = ScriptEngine { limits ->
     val generous = 5.seconds
-    val session = QuickJsScriptEngine(Dispatchers.Default).open(
+    val session = QuickJsScriptEngine().open(
       limits.copy(perCall = maxOf(limits.perCall, generous), perTask = maxOf(limits.perTask, 30.seconds)),
     )
     object : ScriptSession by session {
@@ -342,8 +341,7 @@ internal class ReplyHarness(
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Uuid {
     val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
-    val fields = fields(made.fields.copy(streaming = streaming))
-    return connections.created(made.copy(fields = fields)).id
+    return connections.created(made.copy(fields = fields(made.fields.copy(streaming = streaming)))).id
   }
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =

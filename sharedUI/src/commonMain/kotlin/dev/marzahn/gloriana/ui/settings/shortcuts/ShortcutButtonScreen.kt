@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,7 +116,7 @@ fun ShortcutButtonScreen(route: ShortcutButtonRoute, modifier: Modifier = Modifi
   val navigator = LocalShellNavigator.current
   val sessions: ShortcutSessions = koinInject()
   val focus = remember { ShortcutFieldFocus() }
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   LaunchedEffect(viewModel) { viewModel.focus.collect(focus::request) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? ShortcutPageState.Shown

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -113,7 +114,7 @@ internal fun BulkImportContent(
   }
   val latestOnBack by rememberUpdatedState(actions.onBack)
   when (val importState = state.importState) {
-    ImportTaskState.Idle -> LaunchedEffect(Unit) { latestOnBack() }
+    ImportTaskState.Idle -> SideEffect(Unit) { latestOnBack() }
     is ImportTaskState.Running -> RunningBulkImport(
       backLabel = backLabel,
       running = importState,

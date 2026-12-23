@@ -52,13 +52,11 @@ internal fun profileRows(input: PanelInput): List<PanelRow> = listOf(
   { LongTextRow(input, CharacterText.Scenario, Res.string.field_scenario) },
 )
 
-internal fun greetingRows(input: PanelInput): List<PanelRow> = listOf(
-  { GreetingsBox(input) },
-)
+internal fun greetingRows(input: PanelInput): List<PanelRow> = listOf { GreetingsBox(input) }
 
-internal fun dialogueRows(input: PanelInput): List<PanelRow> = listOf(
-  { LongTextRow(input, CharacterText.ExampleMessages, Res.string.field_examples) },
-)
+internal fun dialogueRows(input: PanelInput): List<PanelRow> = listOf {
+  LongTextRow(input, CharacterText.ExampleMessages, Res.string.field_examples)
+}
 
 internal fun promptRows(input: PanelInput): List<PanelRow> = listOf(
   { OverrideRow(input, CharacterText.MainPrompt, Res.string.field_main_prompt) },
@@ -66,16 +64,14 @@ internal fun promptRows(input: PanelInput): List<PanelRow> = listOf(
   { NoteRow(input) },
 )
 
-internal fun lorebookRows(input: PanelInput): List<PanelRow> = listOf(
-  {
-    LorebookAttachments(
-      input.page.attachments,
-      stringResource(Res.string.attach_hint_character),
-      input.enabled,
-      onEdit = { input.edit(CharacterEdit.Lorebooks(it)) },
-    )
-  },
-)
+internal fun lorebookRows(input: PanelInput): List<PanelRow> = listOf {
+  LorebookAttachments(
+    input.page.attachments,
+    stringResource(Res.string.attach_hint_character),
+    input.enabled,
+    onEdit = { input.edit(CharacterEdit.Lorebooks(it)) },
+  )
+}
 
 @Composable
 private fun NameRow(input: PanelInput) {

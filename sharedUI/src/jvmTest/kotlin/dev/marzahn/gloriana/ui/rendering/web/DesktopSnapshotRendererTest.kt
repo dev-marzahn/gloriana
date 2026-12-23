@@ -65,7 +65,7 @@ class DesktopSnapshotRendererTest {
         contentHeight = ContentHeight(px = TEST_HEIGHT_PX, measured = true),
         density = 1f,
         capture = { paintedFrame() },
-        evaluateString = { _, _ -> "0\t0\t100\t40\thttps://example.org/" },
+        evaluateString = { _, _ -> listOf(0, 0, 100, 40, "https://example.org/").joinToString("\t") },
       ),
     )
 

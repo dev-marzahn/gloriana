@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.characters
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -186,7 +187,7 @@ private fun PageEffects(
   LaunchedEffect(closeRequests) {
     closeRequests.collect { navigator.closeWithoutAsking(route.from.destination, route) }
   }
-  LaunchedEffect(closeAfterSave) {
+  SideEffect(closeAfterSave) {
     if (closeAfterSave) navigator.closeWithoutAsking(route.from.destination, route)
   }
 }

@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -148,6 +147,6 @@ internal fun rememberFieldText(
     edited = edit.after
     edit.newText?.let(onValueChange)
   }
-  LaunchedEffect(selectAll) { if (selectAll) field.selectAll() }
+  SideEffect(selectAll) { if (selectAll) field.selectAll() }
   return field
 }

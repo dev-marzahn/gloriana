@@ -12,7 +12,7 @@ class ChatTitleTest {
 
   @Test
   fun aLineBreakBecomesASpace() {
-    assertEquals("A walk with Ada", valid("A walk\nwith\r\nAda\n").text)
+    assertEquals("A walk with Ada", valid(listOf("A walk", "with\r", "Ada", "").joinToString("\n")).text)
     assertEquals("A walk with Ada", ChatTitle.oneLine("A\rwalk with Ada"))
   }
 

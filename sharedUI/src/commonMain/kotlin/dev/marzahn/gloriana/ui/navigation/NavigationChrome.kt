@@ -26,6 +26,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ private val MarkToFirstItem = 14.dp
 private val RailItemGap = 6.dp
 
 @Composable
+@ReadOnlyComposable
 private fun Modifier.railBesideSafeArea(): Modifier = windowInsetsPadding(ShellInsets.rail).width(RailWidth)
 
 @Composable

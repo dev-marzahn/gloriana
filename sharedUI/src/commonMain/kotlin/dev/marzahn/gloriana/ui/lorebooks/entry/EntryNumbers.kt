@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +60,6 @@ internal class EntryNumbers(fields: LorebookEntryFields) {
 @Composable
 internal fun rememberEntryNumbers(key: Any, fields: LorebookEntryFields, edits: UnsavedEdits): EntryNumbers {
   val numbers = remember(key) { EntryNumbers(fields) }
-  LaunchedEffect(numbers, fields, edits) { numbers.follow(fields, edits) }
+  SideEffect(numbers, fields, edits) { numbers.follow(fields, edits) }
   return numbers
 }

@@ -116,12 +116,12 @@ class ConnectionViewModel(
   private val repository: ConnectionRepository,
   private val lookup: ConnectionLookup,
   probe: ConnectionProbe,
-  private val vault: KeyVault,
+  vault: KeyVault,
   keys: KeysUnlock,
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
   chats: ChatRepository,
-  private val outlivingPage: ApplicationScope,
+  outlivingPage: ApplicationScope,
 ) : ViewModel() {
   private val opened = MutableStateFlow<OpenPage?>(null)
   private val noPage = MutableStateFlow(ConnectionSession(isShown = false)).asCell()

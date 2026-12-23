@@ -122,7 +122,7 @@ class AndroidWebViewHardeningDeviceTest {
     withLiveWebViewEnvironment { env ->
       val html = listOf(
         "<!DOCTYPE html><html><body>",
-        "<a id=\"escape-link\" href=\"https://example.invalid/link\">Escape</a>",
+        """<a id="escape-link" href="https://example.invalid/link">Escape</a>""",
         "<pre id=\"nav-result\">pending</pre><script>",
         "document.getElementById('escape-link').click();",
         "try{window.location.href='https://example.invalid/script-nav';}catch(e){}",

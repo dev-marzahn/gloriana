@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.desktop
 
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -120,7 +120,7 @@ fun main() {
           state = rememberWindowState(size = OpeningSize),
           title = stringResource(Res.string.app_name),
         ) {
-          LaunchedEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
+          SideEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
           App(initialAppearance = openingAppearance)
         }
       }

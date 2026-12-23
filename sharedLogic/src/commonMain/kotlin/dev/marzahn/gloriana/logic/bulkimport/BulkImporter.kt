@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernLayout
 import dev.marzahn.gloriana.logic.sillytavern.detectSillyTavernLayout
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.Channel
@@ -24,6 +25,8 @@ class BulkImporter internal constructor(
   private val assetLock: AssetWriteLock,
   private val workerCount: Int = bulkImportWorkerCount(),
   private val batchSize: Int = BULK_BATCH_SIZE,
+  private val sourceOpening: CoroutineDispatcher = Dispatchers.IO,
+  private val entryReading: CoroutineDispatcher = Dispatchers.Default,
 ) {
   suspend fun import(
     source: BulkImportSource,
@@ -31,7 +34,7 @@ class BulkImporter internal constructor(
     onProgress: (BulkImportProgress) -> Unit = {},
     onSourceKind: (BulkSourceKind) -> Unit = {},
   ): BulkImportOutcome = assetLock.whileImporting {
-    when (val opened = withContext(Dispatchers.IO) { openSource(source) }) {
+    when (val opened = withContext(sourceOpening) { openSource(source) }) {
       is OpenedSource.Failed -> ImportOutcome.Failed(opened.problem)
       is OpenedSource.SillyTavern -> {
         onSourceKind(BulkSourceKind.SillyTavernDataFolder)
@@ -91,8 +94,8 @@ class BulkImporter internal constructor(
       stores = stores,
       sourceName = source.displayName,
       sourceKind = source.kind,
-      allPaths = entries.map { it.relativePath } + unreadableSubfolders,
       alreadyInLibrary = alreadyInLibrary,
+      allPaths = entries.map { it.relativePath } + unreadableSubfolders,
       onProgress = onProgress,
       batchSize = batchSize,
     )
@@ -117,12 +120,12 @@ class BulkImporter internal constructor(
         capacity = workers * CHANNEL_PER_WORKER,
         onUndeliveredElement = { it.close() },
       )
-      val feeder = launch(Dispatchers.Default) {
+      val feeder = launch(entryReading) {
         for (entry in entries) input.send(entry)
         input.close()
       }
       val readerJobs = List(workers) {
-        launch(Dispatchers.Default) {
+        launch(entryReading) {
           for (entry in input) {
             val read = classifier.read(entry)
             try {
@@ -134,7 +137,7 @@ class BulkImporter internal constructor(
           }
         }
       }
-      launch(Dispatchers.Default) {
+      launch(entryReading) {
         try {
           readerJobs.forEach { it.join() }
         } finally {

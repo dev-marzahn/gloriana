@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,7 +70,7 @@ fun AvatarField(
   var announcement by remember { mutableStateOf<String?>(null) }
   var removedEvent by remember { mutableIntStateOf(0) }
 
-  LaunchedEffect(hasAvatar) {
+  SideEffect(hasAvatar) {
     if (hasAvatar) announcement = null
   }
 

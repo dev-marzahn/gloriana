@@ -38,7 +38,6 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.ui.GlorianaApp

@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -55,6 +56,7 @@ internal class TavoDatabaseImporter(
   private val stores: TavoLibraryStores,
   private val chatImporter: TavoChatImporter,
   private val ids: IdFactory,
+  private val databaseReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun import(
     archive: TavoBackupArchive,
@@ -63,7 +65,7 @@ internal class TavoDatabaseImporter(
     onProgress: (TavoImportProgress) -> Unit,
   ): TavoBackupImportOutcome {
     val snapshot = try {
-      withContext(Dispatchers.IO) { readSnapshot(database) }
+      withContext(databaseReads) { readSnapshot(database) }
     } catch (_: CorruptObjectBoxException) {
       return ImportOutcome.Failed(TavoBackupProblem.Damaged)
     }
@@ -319,8 +321,9 @@ private fun recordSkippedKinds(snapshot: DatabaseSnapshot, state: TavoRunState) 
 
 private fun archiveEntriesByPath(archive: TavoBackupArchive): Map<String, TavoArchiveEntry> =
   archive.entries
-    .filter { !it.isDirectory && !it.unsafe && !it.duplicate && it.path != null }
-    .associateBy { it.path!! }
+    .filter { !it.isDirectory && !it.unsafe && !it.duplicate }
+    .mapNotNull { entry -> entry.path?.let { path -> path to entry } }
+    .toMap()
 
 private fun avatarPickedFile(
   avatar: String,

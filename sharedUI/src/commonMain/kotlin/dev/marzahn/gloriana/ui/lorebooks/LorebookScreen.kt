@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +38,11 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
-import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.FavouriteHeaderToggle
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
@@ -92,7 +93,7 @@ private val NewLorebookLeaveCopy = NewItemLeaveCopy(
 internal fun rememberLorebookPage(route: LorebookPart): LorebookViewModel {
   val viewModel: LorebookViewModel = koinViewModel()
   val sessions: LorebookSessions = koinInject()
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? LorebookPageState.Shown
   val leavingCopy = shown?.let { leaveCopy(it.savedName, it.draft.name, NewLorebookLeaveCopy) }
@@ -207,7 +208,6 @@ internal fun LorebookPageContent(
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
-  FocusOnceWhenNew(state.isNew, nameFocus)
   val back = if (from == LibraryPageFrom.Library && folderName != null) {
     PageBack(folderName, actions.onBack)
   } else {
@@ -216,7 +216,7 @@ internal fun LorebookPageContent(
   val shown = state as? LorebookPageState.Shown
   DetailPage(
     back = back,
-    modifier = modifier,
+    modifier = modifier.focusOnceWhenNew(state.isNew, nameFocus),
     header = shown?.let { page -> { Header(page) } },
     headerActions = shown?.let { page ->
       {

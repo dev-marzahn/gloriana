@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ComposeUiTestConfig
@@ -124,7 +124,7 @@ class LorebooksSearchAndFoldersTest {
       library.Show {
         Box(Modifier.size(1000.dp, 760.dp)) {
           val navigator = rememberShellNavigator(Destination.Library)
-          LaunchedEffect(navigator) { navigator.showLibraryKind(LibraryKind.Lorebooks) }
+          SideEffect(navigator) { navigator.showLibraryKind(LibraryKind.Lorebooks) }
           GlorianaApp(
             navigator = navigator,
             entryProvider = koinEntryProvider(),

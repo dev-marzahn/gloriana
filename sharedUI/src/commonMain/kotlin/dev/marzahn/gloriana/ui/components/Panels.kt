@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -171,10 +172,12 @@ fun RowDivider(modifier: Modifier = Modifier) {
 }
 
 @Composable
+@ReadOnlyComposable
 fun pushedPageTopPadding(showsBack: Boolean = GlorianaTheme.widthClass.navigation != Navigation.Workbench): Dp =
   if (showsBack) 0.dp else GlorianaTheme.spacing.s8
 
 @Composable
+@ReadOnlyComposable
 fun pushedPagePadding(
   horizontal: Dp = GlorianaTheme.gutter,
   showsBack: Boolean = GlorianaTheme.widthClass.navigation != Navigation.Workbench,

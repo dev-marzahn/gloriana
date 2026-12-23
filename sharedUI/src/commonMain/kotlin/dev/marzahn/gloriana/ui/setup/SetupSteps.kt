@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,9 +17,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
-import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DefaultMark
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
@@ -32,12 +29,12 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.chevron
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.TemplateRow
 import dev.marzahn.gloriana.ui.personas.NameProblem
 import dev.marzahn.gloriana.ui.personas.PersonaNameField
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_info_20
@@ -193,7 +190,6 @@ internal fun YouStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Unit, a
   val submit = { if (!entry.saving) onIntent(SetupIntent.SaveName) }
   val primary = nextButton(submit, if (entry.saving) Res.string.saving else Res.string.setup_next, !entry.saving)
   val focus = remember { FocusRequester() }
-  LaunchedEffect(focus) { focus.requestFocus() }
   SetupFrame(SetupStep.You, actions, primary) {
     SetupHeading(stringResource(Res.string.setup_you_title), stringResource(Res.string.setup_you_text))
     NotSavedNote(entry.problem)
@@ -202,6 +198,7 @@ internal fun YouStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Unit, a
       state.shownName,
       { onIntent(SetupIntent.TypeName(it)) },
       focus,
+      Modifier.onceLaidOut { focus.requestFocus() },
       error = stringResource(Res.string.setup_name_empty).takeIf { entry.problem == NameProblem.Empty },
       enabled = !entry.saving,
       onDone = submit,

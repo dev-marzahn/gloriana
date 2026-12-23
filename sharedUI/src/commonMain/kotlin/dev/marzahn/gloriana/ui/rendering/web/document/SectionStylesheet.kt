@@ -68,7 +68,7 @@ object SectionStylesheet {
   fun css(look: SectionLook): String = buildString {
     WebFont.entries.forEach { font ->
       append("@font-face{font-family:").append(WebFont.FAMILY)
-      append(";src:url(\"").append(font.url).append("\") format(\"truetype\")")
+      append(";src:url(\"").append(font.url).append("""") format("truetype")""")
       append(";font-weight:").append(font.weight)
       append(";font-style:").append(if (font.italic) "italic" else "normal")
       append(";font-display:block;}")

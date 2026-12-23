@@ -75,7 +75,8 @@ class LoadImagesTest {
   fun aMessageImageIsAPlaceholderUntilImagesLoadThenTheImageItself() = runComposeUiTest {
     LiveLibrary.use { library ->
       val placeholder = hasText(runBlocking { getString(Res.string.image_not_loaded_alt, "A dot") })
-      showMessage(library, "She draws.\n\n![A dot]($DOT)\n\n<img src=\"$DOT\" alt=\"A dot\">")
+      val drawing = listOf("She draws.", "![A dot]($DOT)", """<img src="$DOT" alt="A dot">""").joinToString("\n\n")
+      showMessage(library, drawing)
 
       waitFor(placeholder)
       onAllNodes(placeholder).assertCountEquals(2)
@@ -92,7 +93,8 @@ class LoadImagesTest {
   fun anImageInAFieldsPreviewFollowsTheSwitchEvenInsideFormatting() = runComposeUiTest {
     LiveLibrary.use { library ->
       val placeholder = hasText(runBlocking { getString(Res.string.image_not_loaded_alt, "A dot") })
-      val description = "**See ![A dot]($DOT) here**\n\n<a href=\"https://x.org\"><img src=\"$DOT\" alt=\"A dot\"></a>"
+      val description = "**See ![A dot]($DOT) here**\n\n" +
+        """<a href="https://x.org"><img src="$DOT" alt="A dot"></a>"""
       setContent {
         library.Show {
           CompositionLocalProvider(LocalSafeArea provides WindowInsets(0)) {

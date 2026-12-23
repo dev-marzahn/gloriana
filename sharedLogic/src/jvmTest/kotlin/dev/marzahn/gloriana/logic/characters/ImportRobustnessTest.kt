@@ -12,11 +12,9 @@ import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
@@ -67,7 +65,7 @@ class ImportRobustnessTest {
     }
 
     val pick = async { library.repository.import(listOf(slow), { error("asked") }) }
-    withContext(Dispatchers.Default) { reading.await() }
+    reading.await()
     pick.cancel()
     release.countDown()
     pick.cancelAndJoin()

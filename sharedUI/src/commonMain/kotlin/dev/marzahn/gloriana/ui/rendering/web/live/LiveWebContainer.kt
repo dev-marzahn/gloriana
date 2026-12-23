@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +51,7 @@ internal fun GoLiveOnceScriptsRun(live: LiveWebSessionWiring, stage: LiveActivat
   val ownerKey = live.token.ownerKey
   DisposableEffect(live.coordinator, ownerKey) { onDispose { live.coordinator.stopAwaitingScripts(ownerKey) } }
   val request = awaiting?.takeIf { it.owner == ownerKey } ?: return
-  LaunchedEffect(stage, request) {
+  SideEffect(stage, request) {
     when {
       !live.host.isSupported || stage == LiveActivationStage.BlockedOrFailed ->
         live.coordinator.stopAwaitingScripts(ownerKey)

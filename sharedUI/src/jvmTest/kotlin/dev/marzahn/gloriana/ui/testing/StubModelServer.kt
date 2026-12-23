@@ -25,8 +25,11 @@ class StubModelServer private constructor(private val server: HttpServer) : Auto
         val text = if ("Summarise" in body) summaryText else replyText
         val response = when {
           code != HTTP_OK -> """{"error":{"message":"stub failure"}}"""
-          isStream -> "data: {\"choices\":[{\"delta\":{\"content\":\"$text\"}," +
-            "\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          isStream -> listOf(
+            """data: {"choices":[{"delta":{"content":"$text"},"finish_reason":"stop"}]}""",
+            "data: [DONE]",
+            "",
+          ).joinToString("\n\n")
           else -> """{"choices":[{"message":{"role":"assistant","content":"$text"},"finish_reason":"stop"}]}"""
         }
         val bytes = response.encodeToByteArray()

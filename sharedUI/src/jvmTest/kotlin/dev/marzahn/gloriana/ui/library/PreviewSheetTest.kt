@@ -317,7 +317,8 @@ class PreviewSheetTest {
         append(DETAILS_SUMMARY)
         append("</summary>\n\n")
         append(detailsBody)
-        append("\n\n</details>\n\n")
+        append("\n\n</details>")
+        append("\n\n")
         repeat(4) { index ->
           append("Note ${index + 1}: Tamsin guides vessels past the breakwater in every tide.\n\n")
         }

@@ -1,8 +1,8 @@
 package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +19,7 @@ internal fun rememberDraftText(
   val field = remember(route) { mutableStateOf(shown) }
   val currentDraft by rememberUpdatedState(draftNow)
   val currentSameValue by rememberUpdatedState(sameValue)
-  LaunchedEffect(route, shown) {
+  SideEffect(route, shown) {
     val target = currentDraft() ?: shown
     if (!currentSameValue(field.value, target)) field.value = target
   }

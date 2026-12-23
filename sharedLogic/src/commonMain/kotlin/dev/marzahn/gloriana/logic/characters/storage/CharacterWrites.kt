@@ -196,12 +196,12 @@ private class CharacterChildRows(
   suspend fun removeAll(previous: CharacterRows) {
     removeGreetings(previous)
     dao.deleteAssets(previous.character.id)
-    tombstones.record(CharacterAssetsEntityType, *previous.assets.map { RowKey.Row(it.id) }.toTypedArray())
+    tombstones.record(CharacterAssetsEntityType, previous.assets.map { RowKey.Row(it.id) })
   }
 
   suspend fun removeGreetings(previous: CharacterRows) {
     dao.deleteGreetings(previous.character.id)
-    tombstones.record(CharacterGreetingsEntityType, *previous.greetings.map { RowKey.Row(it.id) }.toTypedArray())
+    tombstones.record(CharacterGreetingsEntityType, previous.greetings.map { RowKey.Row(it.id) })
   }
 }
 

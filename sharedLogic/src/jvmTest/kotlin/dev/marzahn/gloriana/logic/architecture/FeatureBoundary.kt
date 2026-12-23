@@ -100,4 +100,4 @@ private fun KoImportDeclaration.nameInBody(qualifiedName: String): String? {
 private fun String.containsWord(name: String) = Regex("(?<![\\w.])${Regex.escape(name)}\\b").containsMatchIn(this)
 
 private fun String.callsOrReferences(function: String) =
-  Regex("\\b$function\\s*\\(|::\\s*$function\\b").containsMatchIn(this)
+  Regex("""\b$function\s*\(|::\s*$function\b""").containsMatchIn(this)

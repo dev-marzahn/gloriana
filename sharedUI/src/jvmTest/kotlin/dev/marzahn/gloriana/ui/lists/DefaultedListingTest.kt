@@ -89,7 +89,7 @@ class DefaultedListingTest {
   fun aFailedReadIsLoggedOnceHoweverOftenTheListIsShownAgain() = runTest {
     RecordedFallbacks().use { fallbacks ->
       val source = backgroundScope.listing(flow { throw IOException("unreadable") })
-      repeat(2) { source.listing.first { it == Listing.CouldNotLoad } }
+      repeat(2) { source.listing.first { shown -> shown == Listing.CouldNotLoad } }
       assertEquals(1, fallbacks.entries.size)
     }
   }

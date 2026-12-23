@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.connection
 
-import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import kotlinx.coroutines.flow.first

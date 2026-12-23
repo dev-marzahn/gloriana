@@ -4,17 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.connections.WriteFailure
 import dev.marzahn.gloriana.ui.lists.RowWorkNote
 import dev.marzahn.gloriana.ui.resources.Res
@@ -65,14 +62,12 @@ internal fun ConnectionNotes(state: SettingsState, pageInDetail: Uuid?, onIntent
 
 @Composable
 private fun StartOverNote(note: AnnotatedString, failed: Boolean, onIntent: (SettingsIntent) -> Unit) {
-  val startOverFocus = remember { FocusRequester() }
-  LaunchedEffect(failed) { if (failed) startOverFocus.requestFocus() }
   NoteCard {
     NoteLine(note)
     GlorianaButton(
       stringResource(Res.string.start_over),
       { onIntent(SettingsIntent.AskToStartOver) },
-      Modifier.focusRequester(startOverFocus),
+      Modifier.focusOnceLaidOut(wanted = failed),
       icon = Res.drawable.ic_restart_alt_20,
     )
   }

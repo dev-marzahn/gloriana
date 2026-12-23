@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -57,10 +58,11 @@ private val GroupIndent = 16.dp
 private val GroupRowHeight = 52.dp
 
 private val handleWidth: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandleWidth
+  @Composable @ReadOnlyComposable
+  get() = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandleWidth
 
 private val entryRowHeight: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) 48.dp else 60.dp
+  @Composable @ReadOnlyComposable get() = if (GlorianaTheme.widthClass.pointerDense) 48.dp else 60.dp
 
 @Composable
 private fun DragHandle(modifier: Modifier = Modifier) {

@@ -153,7 +153,7 @@ private suspend fun ReplyHarness.world(case: GoldenCase): CaseWorld {
   val first = characters.getValue(case.characters.first().name)
   val chats = List(case.chats) {
     val draft = library.newChat(first).copy(connectionId = connectionId)
-    library.started(presetId?.let { draft.copy(presetId = it) } ?: draft)
+    library.started(if (presetId == null) draft else draft.copy(presetId = presetId))
   }
   return CaseWorld(characters, chats)
 }

@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -254,7 +255,7 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
     PageLeaving(leaveCopy, viewModel::losesEditsOnLeave) { viewModel.on(MessageIntent.DiscardEdit) },
   )
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
-  LaunchedEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
+  SideEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
   val input = ComposerInput(draft, shortcuts, viewModel.focusComposer)
   ChatContent(
     ui.withOpeningHeader(route.openingHeader),

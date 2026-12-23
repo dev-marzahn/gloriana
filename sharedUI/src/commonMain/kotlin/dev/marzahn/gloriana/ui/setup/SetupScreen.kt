@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,7 +134,7 @@ private fun SetupPages(
 @Composable
 private fun CloseConnectionPagesWhenLeaving(step: SetupStep?, navigator: ShellNavigator) {
   val stepBefore = remember { mutableStateOf<SetupStep?>(null) }
-  LaunchedEffect(step) {
+  SideEffect(step) {
     val leftConnection = stepBefore.value == SetupStep.Connection && step != null && step != SetupStep.Connection
     if (leftConnection) navigator.closePushedPagesWithoutAsking(Destination.Settings)
     if (step != null) stepBefore.value = step

@@ -19,9 +19,9 @@ enum class RenderingFixtureSwitch(override val key: String) : DebugSwitch {
 
 class RenderingFixturesAtStart internal constructor(
   private val characters: CharacterRepository,
-  private val switches: DebugSwitches,
-  private val log: ProblemLog,
-  private val database: DatabaseOpenedAtStart,
+  switches: DebugSwitches,
+  log: ProblemLog,
+  database: DatabaseOpenedAtStart,
   scope: ApplicationScope,
 ) {
   val loaded: Deferred<List<FileImportResult>> = scope.async {

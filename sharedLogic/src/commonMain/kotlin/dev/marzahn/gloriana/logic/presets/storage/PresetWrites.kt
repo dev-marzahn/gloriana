@@ -158,7 +158,7 @@ internal class PresetWrites(
     val groups = children.filterIsInstance<PresetGroupEntity>().map { it.id }
     dao.deleteEntries(entries)
     dao.deleteGroups(groups)
-    tombstones.record(PresetEntriesEntityType, *entries.map(RowKey::Row).toTypedArray())
-    tombstones.record(PresetGroupsEntityType, *groups.map(RowKey::Row).toTypedArray())
+    tombstones.record(PresetEntriesEntityType, entries.map(RowKey::Row))
+    tombstones.record(PresetGroupsEntityType, groups.map(RowKey::Row))
   }
 }

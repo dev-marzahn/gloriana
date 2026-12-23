@@ -50,9 +50,9 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
       try {
         register(task)
         work()
-      } catch (ended: CancellationException) {
-        if (ended is BackgroundTimeRanOut) withContext(NonCancellable) { onBackgroundTimeOut() }
-        throw ended
+      } catch (timedOut: BackgroundTimeRanOut) {
+        withContext(NonCancellable) { onBackgroundTimeOut() }
+        throw timedOut
       } finally {
         wakeHold.release()
         withContext(NonCancellable) { unregister(task) }

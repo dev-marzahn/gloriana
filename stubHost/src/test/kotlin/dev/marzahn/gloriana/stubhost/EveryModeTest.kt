@@ -145,7 +145,12 @@ class EveryModeTest {
     const val MARKER_KEY = "MARKER-KEY-every-mode"
     val markerHeaders = mapOf("X-Org" to "MARKER-ORG", "X-Proxy-Auth" to "Bearer MARKER-PROXY")
     const val PAUSE_MS = 160
-    const val STATUS = "The scene goes on.\n\n<details><summary>Status</summary>Health: 10/10\nMood: calm</details>"
+    val STATUS = """
+      The scene goes on.
+
+      <details><summary>Status</summary>Health: 10/10
+      Mood: calm</details>
+    """.trimIndent()
 
     fun answer(tokens: ReceivedTokens, vararg parts: ReceivedPart) = Expected.Answer(Received(parts.toList(), tokens))
   }

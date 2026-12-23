@@ -216,7 +216,7 @@ class PresetViewModel(
   private val commands: PresetCommands,
   private val exports: PresetExports,
   tags: TagRepository,
-  private val folderRepository: FolderRepository,
+  folderRepository: FolderRepository,
   messages: AppMessages,
 ) : ViewModel() {
   private val route = MutableStateFlow<PresetPageRoute?>(null)

@@ -53,7 +53,7 @@ class PresetImportsTest {
 
   private val tuned get() = file("Tuned.json", """"temperature": 0.7,""")
 
-  private class Imports(val library: LiveLibrary) {
+  private class ImportRun(val library: LiveLibrary) {
     val imports: PresetImports = library.koin.get()
     val sessions: PresetSessions = library.koin.get()
     val connections: ConnectionRepository = library.koin.get()
@@ -89,7 +89,7 @@ class PresetImportsTest {
     }
   }
 
-  private fun withImports(block: Imports.() -> Unit) = LiveLibrary.use { Imports(it).block() }
+  private fun withImports(block: ImportRun.() -> Unit) = LiveLibrary.use { ImportRun(it).block() }
 
   @Test
   fun aDeletedConnectionDropsOnlyItsChoiceAndTheDefaultIsPickedAgain() = withImports {

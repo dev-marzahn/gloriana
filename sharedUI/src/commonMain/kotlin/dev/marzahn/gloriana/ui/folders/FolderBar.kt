@@ -72,7 +72,6 @@ fun FolderBar(
   modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
   val minHeight = if (density == ListDensity.Pane) BarHeightPane else BarHeightScreen
   val scrollState = rememberScrollState()
 

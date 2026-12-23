@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -73,9 +74,10 @@ class RegexSetZipImporter internal constructor(
   private val reader: RegexZipReader,
   private val repository: RegexSetRepository,
   private val ids: IdFactory,
+  private val zipReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun import(file: PickedFile): RegexSetZipImportResult =
-    when (val read = withContext(Dispatchers.IO) { reader.read(file) }) {
+    when (val read = withContext(zipReads) { reader.read(file) }) {
       is RegexZipReadResult.Failed -> RegexSetZipImportResult.Failed(read.reason)
       is RegexZipReadResult.Read -> persist(file.name, read.entries)
     }

@@ -42,8 +42,7 @@ class FocusOnceWhenNewTest {
       if (onPage) {
         holder.SaveableStateProvider("item") {
           val focus = remember { FocusRequester() }
-          FocusOnceWhenNew(isNew, focus)
-          BasicTextField(rememberTextFieldState(), Modifier.focusRequester(focus))
+          BasicTextField(rememberTextFieldState(), Modifier.focusOnceWhenNew(isNew, focus).focusRequester(focus))
         }
       }
     }
@@ -67,8 +66,7 @@ class FocusOnceWhenNewTest {
   fun doesNotFocusWhenSaved() = runComposeUiTest {
     setContent {
       val focus = remember { FocusRequester() }
-      FocusOnceWhenNew(isNew = false, focus = focus)
-      BasicTextField(rememberTextFieldState(), Modifier.focusRequester(focus))
+      BasicTextField(rememberTextFieldState(), Modifier.focusOnceWhenNew(isNew = false, focus).focusRequester(focus))
     }
 
     waitForIdle()

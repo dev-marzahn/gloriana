@@ -26,9 +26,9 @@ internal class MessageDrawOverrides(
 
   fun onDisplay(page: ChatPage, intent: ChatIntent.DrawWrite) {
     when (intent) {
-      is ChatIntent.SetChatTierOverride -> runStored(page.chat.id, MessageWrite.ChatTierOverride(intent.tier), {})
+      is ChatIntent.SetChatTierOverride -> runStored(page.chat.id, MessageWrite.ChatTierOverride(intent.tier)) {}
       is ChatIntent.SetChatScriptsAllowed ->
-        runStored(page.chat.id, MessageWrite.ChatScriptsAllowed(intent.allowed), {})
+        runStored(page.chat.id, MessageWrite.ChatScriptsAllowed(intent.allowed)) {}
       is ChatIntent.RunChatScripts ->
         runStored(page.chat.id, MessageWrite.ChatScriptsAllowed(allowed = true), intent.onComplete)
     }

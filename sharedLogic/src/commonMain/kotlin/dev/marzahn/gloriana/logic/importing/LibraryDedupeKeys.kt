@@ -97,21 +97,24 @@ internal suspend fun loadExistingPresets(presets: PresetRepository): MutableMap<
 internal suspend fun loadExistingRegexSets(regexSets: RegexSetRepository): MutableMap<RegexSetDedupeKey, Uuid> =
   regexSets.all().associateTo(mutableMapOf()) { set -> regexSetDedupeKey(set) to set.id }
 
+private class LoadedOnFirstUse<T : Any>(private val load: suspend () -> T) {
+  private var loaded: T? = null
+
+  suspend fun value(): T = loaded ?: load().also { loaded = it }
+}
+
 internal class LibraryKeyIndex(
-  private val lorebooks: LorebookRepository,
-  private val presets: PresetRepository,
-  private val regexSets: RegexSetRepository,
+  lorebooks: LorebookRepository,
+  presets: PresetRepository,
+  regexSets: RegexSetRepository,
 ) {
-  private var lorebookKeys: MutableMap<LorebookDedupeKey, Uuid>? = null
-  private var presetKeys: MutableMap<PresetDedupeKey, Uuid>? = null
-  private var regexSetKeys: MutableMap<RegexSetDedupeKey, Uuid>? = null
+  private val lorebookKeys = LoadedOnFirstUse { loadExistingLorebooks(lorebooks) }
+  private val presetKeys = LoadedOnFirstUse { loadExistingPresets(presets) }
+  private val regexSetKeys = LoadedOnFirstUse { loadExistingRegexSets(regexSets) }
 
-  suspend fun lorebookKeys(): MutableMap<LorebookDedupeKey, Uuid> =
-    lorebookKeys ?: loadExistingLorebooks(lorebooks).also { lorebookKeys = it }
+  suspend fun lorebookKeys(): MutableMap<LorebookDedupeKey, Uuid> = lorebookKeys.value()
 
-  suspend fun presetKeys(): MutableMap<PresetDedupeKey, Uuid> =
-    presetKeys ?: loadExistingPresets(presets).also { presetKeys = it }
+  suspend fun presetKeys(): MutableMap<PresetDedupeKey, Uuid> = presetKeys.value()
 
-  suspend fun regexSetKeys(): MutableMap<RegexSetDedupeKey, Uuid> =
-    regexSetKeys ?: loadExistingRegexSets(regexSets).also { regexSetKeys = it }
+  suspend fun regexSetKeys(): MutableMap<RegexSetDedupeKey, Uuid> = regexSetKeys.value()
 }

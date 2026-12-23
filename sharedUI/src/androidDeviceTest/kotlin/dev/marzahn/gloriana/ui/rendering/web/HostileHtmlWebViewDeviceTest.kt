@@ -168,7 +168,7 @@ class HostileHtmlWebViewDeviceTest {
     return listOf(
       "<style>@font-face{font-family:'TrapFont';src:url('$localOrigin/font.woff2') format('woff2');}",
       ".trap{font-family:'TrapFont',serif;}</style>",
-      "<div class=\"trap\"><pre id=\"trap-results\">pending</pre></div>",
+      """<div class="trap"><pre id="trap-results">pending</pre></div>""",
       "<script src=\"$localOrigin/remote.js\"></script>",
       "<script>$script</script>",
     ).joinToString("")

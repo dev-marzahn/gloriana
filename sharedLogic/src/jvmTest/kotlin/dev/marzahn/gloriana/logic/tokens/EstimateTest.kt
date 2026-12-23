@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class EstimateTest {
-  private val counter = LocalTokenCounter { _, _ -> error("an estimate encodes nothing") }
+  private val counter = LocalTokenCounter(EncodedTokens { _, _ -> error("an estimate encodes nothing") })
 
   @Test
   fun latinTextIsFourCharactersAToken() = runTest {

@@ -13,9 +13,9 @@ internal class ChatRegexSetRemovals(
     val attachments = dao.attachmentsOfChat(chatId)
     if (attachments.isEmpty()) return
     dao.deleteAttachmentsOfChat(chatId)
-    tombstones.record(
-      ChatRegexSetsEntityType,
-      *attachments.map { RowKey.JoinRow(it.chatId, it.setId) }.toTypedArray(),
-    )
+    tombstones.recordDetached(attachments)
   }
 }
+
+internal suspend fun Tombstones.recordDetached(attachments: List<ChatRegexSetEntity>) =
+  record(ChatRegexSetsEntityType, attachments.map { RowKey.JoinRow(it.chatId, it.setId) })

@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlin.jvm.JvmInline
+import kotlin.uuid.Uuid
 
 internal const val KEYS_PER_QUERY = 10_000
 
@@ -19,12 +20,14 @@ internal const val OR_RENEW_TOMBSTONES =
 value class EntityType(val name: String)
 
 class Tombstones(private val database: GlorianaDatabase, private val clock: UpdatedAtClock) {
-  suspend fun record(entityType: EntityType, vararg keys: RowKey) {
+  suspend fun record(entityType: EntityType, vararg keys: RowKey) = record(entityType, keys.asList())
+
+  suspend fun record(entityType: EntityType, keys: List<RowKey>) {
     if (keys.isEmpty()) return
     val dao = database.tombstoneDao()
     database.writeTransaction {
       val now = clock.now()
-      keys.asList().chunked(KEYS_PER_QUERY).forEach { chunk ->
+      keys.chunked(KEYS_PER_QUERY).forEach { chunk ->
         val previous = dao.find(entityType.name, chunk).associate { it.rowKey to it.updatedAt }
         dao.upsert(
           chunk.map { key ->
@@ -45,6 +48,15 @@ class Tombstones(private val database: GlorianaDatabase, private val clock: Upda
       keys.chunked(KEYS_PER_QUERY).forEach { chunk -> database.tombstoneDao().drop(entityType.name, chunk) }
     }
   }
+}
+
+internal suspend fun Tombstones.recordDeleted(
+  entityType: EntityType,
+  rowIds: List<Uuid>,
+  delete: suspend (List<Uuid>) -> Unit,
+) {
+  rowIds.chunked(KEYS_PER_QUERY).forEach { delete(it) }
+  record(entityType, rowIds.map(RowKey::Row))
 }
 
 @Entity(tableName = TOMBSTONES_TABLE, primaryKeys = ["entityType", "rowKey"])

@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.bulkimport
 
-import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
@@ -44,8 +43,6 @@ import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import java.nio.file.Files
 import java.nio.file.Path
@@ -58,9 +55,6 @@ internal class BulkImportHarness(
 ) : AutoCloseable {
   val characters = CharacterLibrary(directory, faults = faults)
   val database = characters.database
-  private val appScope = ApplicationScope(Dispatchers.Default) {}
-  val keepAlive = ControllableKeepAlive()
-  val runner = TaskRunner(appScope, keepAlive)
   private val problemLog = ProblemLog { message, cause -> characters.problems += message to cause }
 
   private val tagLinks = database.tagLinkStore(characters.updatedAt)
@@ -175,12 +169,9 @@ internal class BulkImportHarness(
     batchSize = batchSize,
   )
 
-  val bulkImports = BulkImports(importer, runner, problemLog)
+  fun bulkImports(runner: TaskRunner) = BulkImports(importer, runner, problemLog)
 
-  override fun close() {
-    appScope.cancel()
-    characters.close()
-  }
+  override fun close() = characters.close()
 }
 
 internal class ControllableKeepAlive : KeepAlive {

@@ -14,8 +14,8 @@ private const val EVERY_SCRIPT = "handler peer link"
 
 private val HOSTILE_CARD = listOf(
   "<style>.handler{color:inherit}</style>",
-  "<p class=\"handler\" onanimationiteration=\"document.title+=' handler'\">Tick</p>",
-  "<p class=\"peer\" onanimationiteration=\"new RTCPeerConnection();document.title+=' peer'\">Tock</p>",
+  """<p class="handler" onanimationiteration="document.title+=' handler'">Tick</p>""",
+  """<p class="peer" onanimationiteration="new RTCPeerConnection();document.title+=' peer'">Tock</p>""",
   "<a href=\"javascript:void(document.title+=' link')\">Open</a>",
 ).joinToString("")
 

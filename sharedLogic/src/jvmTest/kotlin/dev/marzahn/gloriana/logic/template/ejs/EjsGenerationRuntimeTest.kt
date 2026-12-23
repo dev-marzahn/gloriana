@@ -12,7 +12,6 @@ import dev.marzahn.gloriana.logic.template.engine.ScriptLimits
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import dev.marzahn.gloriana.logic.variables.Variables
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,7 +40,7 @@ private class TrackedSession(private val session: ScriptSession) : ScriptSession
 }
 
 private class TrackingEngine : ScriptEngine {
-  private val engine = QuickJsScriptEngine(Dispatchers.Default)
+  private val engine = QuickJsScriptEngine()
   val opened = mutableListOf<TrackedSession>()
 
   override fun open(limits: ScriptLimits): ScriptSession = TrackedSession(engine.open(limits)).also { opened += it }

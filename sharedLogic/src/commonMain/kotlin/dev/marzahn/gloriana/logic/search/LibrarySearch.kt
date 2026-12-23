@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.search
 import androidx.paging.PagingData
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
+import dev.marzahn.gloriana.logic.search.storage.LibrarySearchPlan
 import dev.marzahn.gloriana.logic.search.storage.SearchDao
 import dev.marzahn.gloriana.logic.search.storage.pagedQuery
 import dev.marzahn.gloriana.logic.search.storage.toSearchPlan
@@ -63,24 +64,14 @@ class LibrarySearch internal constructor(
     }
   }
 
-  fun characterCount(query: CharacterSearchQuery): Flow<Int> {
-    val plan = query.toSearchPlan()
-    return database.invalidationTracker
-      .createFlow(*plan.countTables, emitInitialState = true)
-      .mapLatest { dao.count(plan.countQuery()) }
-  }
+  fun characterCount(query: CharacterSearchQuery): Flow<Int> = count(query.toSearchPlan())
 
-  fun personaCount(query: PersonaSearchQuery): Flow<Int> {
-    val plan = query.toSearchPlan()
-    return database.invalidationTracker
-      .createFlow(*plan.countTables, emitInitialState = true)
-      .mapLatest { dao.count(plan.countQuery()) }
-  }
+  fun personaCount(query: PersonaSearchQuery): Flow<Int> = count(query.toSearchPlan())
 
-  fun lorebookCount(query: LorebookSearchQuery): Flow<Int> {
-    val plan = query.toSearchPlan()
-    return database.invalidationTracker
-      .createFlow(*plan.countTables, emitInitialState = true)
+  fun lorebookCount(query: LorebookSearchQuery): Flow<Int> = count(query.toSearchPlan())
+
+  private fun count(plan: LibrarySearchPlan): Flow<Int> =
+    database.invalidationTracker
+      .createFlow(tables = plan.countTables, emitInitialState = true)
       .mapLatest { dao.count(plan.countQuery()) }
-  }
 }
