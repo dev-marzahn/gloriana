@@ -50,7 +50,7 @@ class RegexSetFindChecksTest {
         val script = blankRegexScript(UuidV7IdFactory.newId()).copy(scriptName = "Stars", findRegex = "/a/g")
         val set = RegexSet(UuidV7IdFactory.newId(), "Status", scripts = listOf(script))
         library.koin.get<RegexSetRepository>().save(set)
-        val page = library.koin.get<RegexSetViewModel>()
+        val page = library.viewModel<RegexSetViewModel>()
         page.show(RegexSetRoute(set.id))
         val showing = launch { page.state.collect {} }
         withTimeout(WAIT_MILLIS) {

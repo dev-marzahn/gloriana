@@ -50,7 +50,7 @@ class LockedPageTest {
     if (damaged) library.damagePassphraseKeyset()
     library.restart()
     library.needKeys()
-    val page = library.koin.get<ConnectionViewModel>()
+    val page = library.viewModel<ConnectionViewModel>()
     launch(Dispatchers.Main) { page.state.collect {} }
     page.show(ConnectionRoute.Saved(saved.id))
     return page

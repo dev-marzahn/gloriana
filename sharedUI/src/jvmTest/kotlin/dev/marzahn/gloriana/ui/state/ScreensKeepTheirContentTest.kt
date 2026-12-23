@@ -135,7 +135,7 @@ class ScreensKeepTheirContentTest {
   @Test
   fun chats() = inLibrary {
     val chat = startedChat()
-    koin.get<ChatsViewModel>().state.keepsContentWhileAway(
+    viewModel<ChatsViewModel>().state.keepsContentWhileAway(
       hasContent = { it is ChatsState.Loaded },
       whileAway = { rename(chat, "Renamed") },
       showsTheChange = { it.titles == listOf("Renamed") },
@@ -146,7 +146,7 @@ class ScreensKeepTheirContentTest {
   fun searchedChats() = inLibrary {
     val chat = startedChat()
     rename(chat, "Harbour watch")
-    val chats = koin.get<ChatsViewModel>()
+    val chats = viewModel<ChatsViewModel>()
     chats.setSearchText("Harbour")
     chats.state.keepsContentWhileAway(
       hasContent = { it is ChatsState.Loaded && it.rows.isNotEmpty() && it.activeQuery == "Harbour" && !it.searching },
@@ -158,7 +158,7 @@ class ScreensKeepTheirContentTest {
   @Test
   fun characters() = inLibrary {
     importedCharacter("Ada")
-    koin.get<LibraryViewModel>().state.keepsContentWhileAway(
+    viewModel<LibraryViewModel>().state.keepsContentWhileAway(
       hasContent = { it is LibraryState.Shown },
       whileAway = { importedCharacter("Bea") },
       showsTheChange = { state -> (state as LibraryState.Shown).tiles.map { it.name }.toSet() == setOf("Ada", "Bea") },
@@ -167,18 +167,18 @@ class ScreensKeepTheirContentTest {
 
   @Test
   fun personas() = inLibrary {
-    koin.get<PersonasViewModel>().listing.listKeepsItsRows { createdPersona("Bea") }
+    viewModel<PersonasViewModel>().listing.listKeepsItsRows { createdPersona("Bea") }
   }
 
   @Test
   fun lorebooks() = inLibrary {
     savedLorebook("Harbour")
-    koin.get<LorebooksViewModel>().listing.listKeepsItsRows { savedLorebook("Citadel") }
+    viewModel<LorebooksViewModel>().listing.listKeepsItsRows { savedLorebook("Citadel") }
   }
 
   @Test
   fun presets() = inLibrary {
-    koin.get<PresetsViewModel>().state.keepsContentWhileAway(
+    viewModel<PresetsViewModel>().state.keepsContentWhileAway(
       hasContent = { it.listing.loaded != null },
       whileAway = { createdPreset("Vivid") },
       showsTheChange = { state -> state.listing.loaded.orEmpty().size == 2 },
@@ -188,13 +188,13 @@ class ScreensKeepTheirContentTest {
   @Test
   fun regexSets() = inLibrary {
     save(RegexSet(UuidV7IdFactory.newId(), "Status"))
-    koin.get<RegexSetsViewModel>().listing.listKeepsItsRows { save(RegexSet(UuidV7IdFactory.newId(), "Clean")) }
+    viewModel<RegexSetsViewModel>().listing.listKeepsItsRows { save(RegexSet(UuidV7IdFactory.newId(), "Clean")) }
   }
 
   @Test
   fun settings() = inLibrary {
     created("Work")
-    koin.get<SettingsViewModel>().state.keepsContentWhileAway(
+    viewModel<SettingsViewModel>().state.keepsContentWhileAway(
       hasContent = { it.connections is ConnectionsList.Loaded && it.shortcutButtons != null },
       whileAway = { created("Home") },
       showsTheChange = { (it.connections as ConnectionsList.Loaded).rows.size == 2 },
@@ -209,7 +209,7 @@ class ScreensKeepTheirContentTest {
     module { single<JavaScriptGate> { AllowsScriptsThenNeverAnswersAgain() } },
   ) {
     val id = startedChat()
-    val chat = koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+    val chat = viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
     chat.show(id)
     chat.ui.keepsContentWhileAway(
       hasContent = { it.pageAllowingScripts != null },
@@ -222,7 +222,7 @@ class ScreensKeepTheirContentTest {
   fun aLorebooksPage() = inLibrary {
     val chat = startedChat()
     val id = savedLorebook("Harbour")
-    val page = koin.get<LorebookViewModel>()
+    val page = viewModel<LorebookViewModel>()
     page.show(LorebookRoute(id))
     page.state.keepsContentWhileAway(
       hasContent = { it is LorebookPageState.Shown },
@@ -236,7 +236,7 @@ class ScreensKeepTheirContentTest {
     val broken = blankRegexScript(UuidV7IdFactory.newId()).copy(scriptName = "Broken", findRegex = "/(/g")
     val set = RegexSet(UuidV7IdFactory.newId(), "Status", scripts = listOf(broken))
     save(set)
-    val page = koin.get<RegexSetViewModel>()
+    val page = viewModel<RegexSetViewModel>()
     page.show(RegexSetRoute(set.id))
     page.state.keepsContentWhileAway(
       hasContent = { it is RegexSetPageState.Shown && it.invalidScriptIds == setOf(broken.id) },

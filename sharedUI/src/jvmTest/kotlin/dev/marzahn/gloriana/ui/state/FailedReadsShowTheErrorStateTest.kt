@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.ui.state
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelStore
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
@@ -43,8 +41,6 @@ private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FailedReadsShowTheErrorStateTest {
-  private val pages = ViewModelStore()
-
   @BeforeTest
   fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -53,19 +49,19 @@ class FailedReadsShowTheErrorStateTest {
 
   @Test
   fun `folders that can't be read show the Personas error until Retry`() = LiveLibrary.use { library ->
-    val list = library.page<PersonasViewModel>()
+    val list = library.viewModel<PersonasViewModel>()
     library.failsUntilRetried("folders", list.listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry)
   }
 
   @Test
   fun `folders that can't be read show the Lorebooks error until Retry`() = LiveLibrary.use { library ->
-    val list = library.page<LorebooksViewModel>()
+    val list = library.viewModel<LorebooksViewModel>()
     library.failsUntilRetried("folders", list.listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry)
   }
 
   @Test
   fun `folders that can't be read show the Presets error until Retry`() = LiveLibrary.use { library ->
-    val list = library.page<PresetsViewModel>()
+    val list = library.viewModel<PresetsViewModel>()
     val listing = list.state.map { it.listing }
     library.failsUntilRetried("folders", listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry)
   }
@@ -74,7 +70,7 @@ class FailedReadsShowTheErrorStateTest {
   fun `a Regex set whose chats can't be counted shows its page error until Retry`() = LiveLibrary.use { library ->
     val set = RegexSet(UuidV7IdFactory.newId(), "Status panels")
     runBlocking { library.koin.get<RegexSetRepository>().save(set) }
-    val page = library.page<RegexSetViewModel>()
+    val page = library.viewModel<RegexSetViewModel>()
     page.show(RegexSetRoute(set.id))
     library.failsUntilRetried(
       "chat_regex_sets",
@@ -93,7 +89,7 @@ class FailedReadsShowTheErrorStateTest {
         library.koin.get<FavouriteRepository>().setFavourite(FavouriteKind.Character, ada, true)
       }
       library.makeUnreadable("characters")
-      val list = library.page<LibraryViewModel>()
+      val list = library.viewModel<LibraryViewModel>()
       list.filters.toggleFavourites()
       library.marksTheFavouriteAfterRetry(
         "characters",
@@ -111,7 +107,7 @@ class FailedReadsShowTheErrorStateTest {
       val ada = library.createdPersona("Ada")
       runBlocking { library.koin.get<FavouriteRepository>().setFavourite(FavouriteKind.Persona, ada.id, true) }
       library.makeUnreadable("personas")
-      val list = library.page<PersonasViewModel>()
+      val list = library.viewModel<PersonasViewModel>()
       list.filters.toggleFavourites()
       library.marksTheFavouriteAfterRetry(
         "personas",
@@ -138,7 +134,6 @@ class FailedReadsShowTheErrorStateTest {
     retry()
     withTimeout(WAIT_MILLIS) { states.first(isMarked) }
     coroutineContext.cancelChildren()
-    pages.clear()
   }
 
   private suspend fun CoroutineScope.keptOnScreenOnceFavouritesAreRead(searchResults: Flow<Any>) {
@@ -146,8 +141,6 @@ class FailedReadsShowTheErrorStateTest {
     launch { searchResults.collect { favouritesRead.complete(Unit) } }
     withTimeout(WAIT_MILLIS) { favouritesRead.await() }
   }
-
-  private inline fun <reified T : ViewModel> LiveLibrary.page(): T = koin.get<T>().also { pages.put("page", it) }
 
   private fun <S> LiveLibrary.failsUntilRetried(
     table: String,
@@ -165,6 +158,5 @@ class FailedReadsShowTheErrorStateTest {
       retry()
       withTimeout(WAIT_MILLIS) { states.first(isShown) }
     }
-    pages.clear()
   }
 }

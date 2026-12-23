@@ -313,7 +313,7 @@ class CollapsibleBlocksUiTest {
       val chats = library.koin.get<ChatRepository>()
       assertEquals(2, chats.chats().first().size)
 
-      val vm = library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+      val vm = library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
       val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
       try {
         withContext(Dispatchers.Main) { vm.show(firstChatId) }

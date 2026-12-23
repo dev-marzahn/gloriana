@@ -55,7 +55,7 @@ class ChatViewModelTest {
   fun reset() = Dispatchers.resetMain()
 
   private fun CoroutineScope.chatViewModel(library: LiveLibrary, saved: SavedStateHandle): ChatViewModel {
-    val chat = library.koin.get<ChatViewModel> { parametersOf(saved) }
+    val chat = library.viewModel<ChatViewModel> { parametersOf(saved) }
     launch(Dispatchers.Main) { chat.ui.collect {} }
     return chat
   }
@@ -127,7 +127,7 @@ class ChatViewModelTest {
     runBlocking {
       val id = library.failedReplyWithNoConnection()
       val created = library.created("Made", baseUrl = UNREACHABLE).id
-      val chat = library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+      val chat = library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
       val shown = launch(Dispatchers.Main) { chat.ui.collect {} }
       chat.showOnMain(id)
       chat.awaitUi { it.state.page != null }
