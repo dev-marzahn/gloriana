@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -85,6 +86,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
@@ -443,6 +445,26 @@ class LorebookEntryScreenTest {
       assertEquals(setOf("normal", "swipe"), fields.triggers.toSet())
       assertEquals(listOf("anchor", "pier", "rope"), fields.keys)
       assertEquals("weather,tide", fields.group)
+    }
+  }
+
+  @Test
+  fun aSaveStopsInputInTheEntryFieldsAndTakesBackALetterItRefused() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      val saves = library.koin.get<LorebookSessions>().saves(EditedLorebook.Stored(lorebook.id))
+      showEntry(library, lorebook)
+      replace("Docks", "Wharf")
+      val typeInTheFocusedField = heldTyping(hasSetTextAction() and hasText("Wharf"))
+
+      runOnIdle {
+        assertNotNull(saves.start(ready = { _, _ -> true }))
+        typeInTheFocusedField("Wharfs")
+      }
+
+      listOf("Wharf", "The harbour smells of tar.", "4", "100").forEach { pageText ->
+        waitFor(isNotEnabled() and hasText(pageText))
+      }
     }
   }
 

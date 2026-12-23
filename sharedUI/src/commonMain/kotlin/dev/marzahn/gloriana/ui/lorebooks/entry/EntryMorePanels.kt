@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,7 +14,6 @@ import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.ui.components.FoldRow
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaSlider
-import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
@@ -454,11 +452,7 @@ private fun FromSillyTavernPanel(input: EntryInput) {
           hint = AnnotatedString(stringResource(Res.string.lorebook_entry_automation_id_hint)),
           optional = true,
         ) {
-          GlorianaTextField(
-            fields.automationId,
-            { id -> input.edit { copy(automationId = id) } },
-            Modifier.fillMaxWidth(),
-          )
+          EntryTextField(fields.automationId, input) { copy(automationId = it) }
         }
       },
       {

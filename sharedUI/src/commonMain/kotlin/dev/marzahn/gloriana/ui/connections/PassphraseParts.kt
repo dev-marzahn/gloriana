@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
@@ -73,6 +74,7 @@ fun SecretField(
   onDone: (() -> Unit)? = null,
   selectAll: Boolean = false,
   placeholder: String? = null,
+  answer: PageAnswer = PageAnswer.Later(),
 ) {
   var shown by rememberSaveable { mutableStateOf(false) }
   val swap = rememberFieldSwap(shown)
@@ -80,6 +82,7 @@ fun SecretField(
     value = value.text,
     onValueChange = { onValueChange(SecretText(it)) },
     selectAll = selectAll,
+    answer = answer,
     modifier = modifier.fillMaxWidth().then(swap.inputModifier),
     enabled = enabled,
     placeholder = placeholder,
