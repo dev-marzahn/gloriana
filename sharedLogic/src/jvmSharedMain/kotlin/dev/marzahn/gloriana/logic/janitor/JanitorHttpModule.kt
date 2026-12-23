@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.janitor
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.storage.createDirectoriesDurably
 import dev.marzahn.gloriana.logic.storage.writeAtomically
@@ -59,7 +60,7 @@ internal class FileJanitorWrapperStore(private val library: LibraryDirectory) : 
   }
 
   override fun write(wrapper: JanitorWrapper) {
-    runCatching {
+    fallingBackTo(Unit) {
       val file = path()
       file.parent?.createDirectoriesDurably()
       file.writeAtomically { out ->

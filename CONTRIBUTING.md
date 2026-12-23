@@ -91,6 +91,12 @@ All targets compile to Java 17 bytecode. In common and Android code, use APIs av
 A method can compile against the JDK but fail on an older phone. The shared `NewApi` rule in detekt flags calls
 such as `java.time.Duration.toSecondsPart()`, which needs API 31.
 
+Compiler warnings fail the build in every module. One of them is an unused return value, such as the result of
+`runCatching`, another standard library function like `map`, or a call to a lambda. If the code can ignore the
+result, write `val _ = …`. To carry on after an unexpected failure, use a [fallback helper](#logs-keys-and-chats)
+instead of dropping the `Result` of `runCatching`. The compiler doesn't flag every ignored result: it misses those of
+the project's own functions and of Java methods such as `File.delete()`.
+
 Tests in `sharedLogic` and `sharedUI` go in `jvmTest`: the modules have no Android host tests, so a `commonTest` would
 run on the JVM only and make the Android plugin warn.
 
@@ -211,6 +217,13 @@ how `ui/theme/` maps it.
   outlines and shared interaction states. For custom interactive controls, use the shared helpers in
   `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
   press, disabled, busy and reduced-motion states match the rest of the app.
+- **Text fields.** For search, use `SearchField`. For long text that needs a preview or the macro row and picker, use
+  `LongTextField` (`ui/characters/fields/LongTextField.kt`) inside a `LabelledField`, which holds its preview button. On
+  a `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out. For
+  other text on a page, use `GlorianaTextField` and pass it the page's `String`. If the page also needs the selection,
+  pass the `FieldText` that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`. For a key,
+  custom header value or passphrase, use `SecretField` (`ui/connections/PassphraseParts.kt`). It sets `hidden` until the
+  user shows the value; a hidden value can't be copied or cut, and screen readers get bullets.
 - **Width classes.** Drive responsive layout, navigation chrome, sheets and desktop pointer density from
   `ui/theme/WidthClass.kt` rather than raw window-width checks.
 - **Screens and navigation.** Build top-level screens with `ui/navigation/TopLevelScreen.kt`, navigate through
@@ -397,11 +410,17 @@ locally, while CI and fresh checkouts rely on the repo setting.
 
 ## Checks
 
-Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers).
-For the PR checks with just the fast tier, run `./gradlew fastCheck`. Both commands run the shared typed detekt
-rules, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see [Test tiers](#test-tiers)), the Konsist architecture
-tests (`:sharedLogic:archTest`) and `:build-logic:check`.
-Typed detekt needs the Android app's release compilation even in `fastCheck`.
+Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers),
+except the tests that open a [desktop window](#desktop-window-tests). For the PR checks with just the fast tier, run
+`./gradlew fastCheck`. Both commands run typed detekt, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see
+[Test tiers](#test-tiers)), the Konsist architecture tests (`:sharedLogic:archTest`) and `:build-logic:check`.
+
+**Typed detekt is split by variant.** `check` and `fastCheck` run it on the Android app's debug variant and its unit
+tests, the Android code of `sharedLogic` and `sharedUI`, and the JVM code of every [module](#modules): main, tests, the
+benchmark and Compose's `dev` compilations. `./gradlew detektNonDebug` runs it on the modules' other variants: the
+app's release variant and the device tests of `androidApp`, `sharedLogic` and `sharedUI`. The
+[nightly and release workflows](#ci) run `detektNonDebug`, so run it yourself after changing a device test. No task runs
+detekt on `build-logic`, which is a separate build.
 
 **Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
 Neither `check` nor `fastCheck` runs Lint.
@@ -411,6 +430,12 @@ Neither `check` nor `fastCheck` runs Lint.
   `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
   file's allowlist; and the file switches off rules the project doesn't follow. Existing detekt findings are recorded
   per module and source set in `<module>/detekt-baseline-*.xml`.
+- A test that asserts on time it measured (`MeasuredTimeAssertion`) or waits on the real clock (`RealTimeWait`) fails
+  typed detekt: in `check` and `fastCheck` for a module's JVM test, in `detektNonDebug` for a device test. Assert what
+  the code did, and wait for a signal such as a `Flow`, a latch or Compose's `waitUntil`, or use virtual time in
+  `runTest`. A timeout that only stops a hung test passes. The rules don't cover `build-logic`'s tests and miss some
+  cases elsewhere, such as a `delay` in a suspending helper, so keep those out yourself. The conventions list
+  [what each rule reports](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--measuredtimeassertion).
 - Copy-paste detection (CPD) runs from the shared conventions as part of `check` and `fastCheck`, with per-module
   baselines in `<module>/config/cpd/baseline.txt`.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
@@ -431,12 +456,13 @@ Neither `check` nor `fastCheck` runs Lint.
   they share with desktop, and the app. It skips the desktop target and test sources.
 
 Start with the narrowest task that covers your change, such as `./gradlew :sharedUI:jvmTest --tests '*TopLevelScreenTest'`
-or `./gradlew :desktopApp:detektMain`. Use `./gradlew heavyTest` for the heavy tier alone. The Konsist architecture
-rules read every module's sources, so they run in their own task, `:sharedLogic:archTest` (part of `check` and
-`fastCheck`): a change in `sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
+or `./gradlew :desktopApp:detektMain`. Use `./gradlew heavyTest` for the heavy tier alone; it opens
+[windows on your screen](#desktop-window-tests) and needs a display. The Konsist architecture rules read every module's
+sources, so they run in their own task, `:sharedLogic:archTest` (part of `check` and `fastCheck`): a change in
+`sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
 
-Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). The JVM conventions cap parallel test forks at
-half that budget, rounded up. `jvmJcefTest` uses one fork.
+Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). `gloriana.test-jvm` caps parallel test forks at half that
+budget, rounded up. `jvmJcefTest` and `heavyWindowTest` use one fork each.
 
 To run the instrumented tests for `androidApp`, `sharedLogic` and `sharedUI`, connect an Android device or
 start an emulator, then run `./gradlew deviceTest` from the repo root. Each device test carries a 90-second
@@ -446,7 +472,7 @@ from the run's XML reports, with its exception type and, when the stack trace ha
 `Device test failure: <class>#<method> (<exception type>) at <file>:<line>`. It leaves out the exception's message.
 
 The nightly and release workflows run the device tests on emulators. Both workflows fail before publication
-if a device test or heavy JVM test fails or Android Lint reports an error.
+if a device test, heavy JVM test or `detektNonDebug` fails or Android Lint reports an error.
 
 ### Test tiers
 
@@ -460,13 +486,21 @@ Mark a heavy test class or function with an annotation from `dev.marzahn.glorian
 
 - `@HeavyE2e` for end-to-end and live-browser tests (live JCEF tests also carry `@Tag(JCEF_LIVE_TAG)` so they run in
   the isolated `jvmJcefTest` JVM).
-- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`).
+- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`). A test that opens a real window needs a
+  second mark, see [Desktop window tests](#desktop-window-tests).
 - `@HeavyScreenshot` for screenshot capture and pixel-comparison tests.
 - `@HeavySlow` for other slow tests.
 
 Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`
-excludes `heavy` and, in `sharedUI`, `jcef-live`; `heavyTest` includes `heavy` and runs `:sharedUI:jvmJcefTest`;
-`check` runs every JVM test in both tiers.
+excludes `heavy`, and `heavyTest` includes only `heavy`. In `sharedUI`, the tests tagged `jcef-live` or `desktop-window`
+run only in tasks of their own:
+
+| Task | Tests | Run by |
+| --- | --- | --- |
+| `:sharedUI:jvmJcefTest` | `@Tag(JCEF_LIVE_TAG)` | `check` and `heavyTest` |
+| `:sharedUI:heavyWindowTest` | `@Tag(DESKTOP_WINDOW_TAG)` | `heavyTest` |
+
+`check` runs all other JVM tests of both tiers.
 
 `./gradlew checkScreenTestsAreHeavy` (part of `check` and `fastCheck`) fails on a JVM test that draws Compose UI but
 would run in the fast tier. It names each test and the line that draws. Add `@HeavyUi` to the test function, or to its
@@ -476,8 +510,21 @@ project's code, set-up functions and shared helpers included, to a Compose entry
 missing one there. A call to an interface or an overridable method counts as drawing if any implementation in the
 project draws, so the check can report a test that doesn't draw.
 
-Nothing checks the other marks. Mark end-to-end, live-browser, slow and other heavy tests that don't draw Compose UI
-yourself, and any test that draws only through reflection or a JUnit extension, which the check can't see.
+Nothing checks the other annotations. Add them yourself to end-to-end, live-browser, slow and other heavy tests that
+don't draw Compose UI. Also annotate any test that draws only through reflection or a JUnit extension, which the check
+can't see.
+
+#### Desktop window tests
+
+Put a test that opens a desktop window in `sharedUI`, open the window with `withDesktopWindow`
+(`ui/testing/DesktopWindow.kt`) and mark the test or its class with `@Tag(DESKTOP_WINDOW_TAG)` beside `@HeavyUi`.
+Without the tag, the test runs in `jvmTest`, and so in `check`, where it fails because that task is headless.
+`fastCheck` runs no heavy test, so it doesn't catch a missing tag.
+
+`./gradlew :sharedUI:heavyWindowTest` runs these tests alone, and `./gradlew heavyTest` runs them with the rest of the
+heavy tier. Both open real windows on your screen and fail without a display. Some of the tests press keys and fail if
+their window doesn't get the keyboard focus, so leave the windows alone while they run. On Linux without a display,
+run the command under `xvfb-run`, as CI does.
 
 ## CI
 
@@ -488,7 +535,7 @@ GitHub Actions uses the shared `.github/actions/setup` action and runs the workf
 | `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison and `fastCheck` (with skipped tests in the run summary) |
 | `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
 | `canary.yml` | Push to `main` | Package and publish the rolling `canary` prerelease without waiting for nightly |
-| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, emulator device tests and packaging for the rolling `nightly` prerelease |
+| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, `detektNonDebug`, emulator device tests and packaging for the rolling `nightly` prerelease |
 | `release.yml` | Tag matching `v[0-9]*.[0-9]*.[0-9]*` | Verify `gloriana.version`, run or reuse the publication checks, rebuild and publish the versioned release |
 
 If a nightly passed on the same commit, the scheduled nightly skips it and the release workflow reuses that
@@ -499,8 +546,8 @@ PRs that never touched it. In `nightly.yml` it would fail the whole run, so the 
 and at a release, even on a commit they already passed on.
 
 **Packaging PRs** also run the workflows whose `pull_request.paths` match. Matching workflows run CI script tests and
-unsigned packaging without publishing; a `nightly.yml` match also runs heavy tests, Android Lint and device tests before
-merge.
+unsigned packaging without publishing; a `nightly.yml` match also runs heavy tests, Android Lint, `detektNonDebug` and
+device tests before merge.
 
 Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. The Android job runs
 `:androidApp:assembleRelease` to build the release APKs, and the Linux packaging job smoke-tests the AppImage under

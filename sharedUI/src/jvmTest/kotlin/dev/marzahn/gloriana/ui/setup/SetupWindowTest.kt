@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.testing.DESKTOP_WINDOW_TAG
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -21,6 +22,7 @@ import dev.marzahn.gloriana.ui.testing.DesktopWindow
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
+import org.junit.jupiter.api.Tag
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -32,6 +34,7 @@ private const val A_TEMPLATE = "OpenRouter"
 
 @OptIn(KoinExperimentalAPI::class)
 @HeavyUi
+@Tag(DESKTOP_WINDOW_TAG)
 class SetupWindowTest {
   private class Opened(val library: LiveLibrary, val navigator: ShellNavigator)
 
@@ -48,7 +51,9 @@ class SetupWindowTest {
       withDesktopWindow(WorkbenchWindow, app) {
         click(text(Res.string.setup_begin))
         click(A_TEMPLATE)
-        awaitUntil("the Connection page shows Back to setup") { shows(text(Res.string.back_to_setup)) }
+        awaitUntil("the Connection page replaces the step") {
+          shows(text(Res.string.back_to_setup)) && !shows(text(Res.string.setup_back))
+        }
         test(Opened(library, checkNotNull(shown)))
       }
     }

@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.android.janitor
 
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -17,7 +19,8 @@ internal class AndroidJanitorWebStorage : JanitorWebStorage {
 }
 
 internal suspend fun clearAndroidWebViewStorage() {
-  runCatching {
+  fallingBackTo(Unit) { WebStorage.getInstance().deleteAllData() }
+  failingAs(Unit) {
     val cookies = CookieManager.getInstance()
     suspendCancellableCoroutine<Unit> { continuation ->
       cookies.removeAllCookies {
@@ -25,8 +28,5 @@ internal suspend fun clearAndroidWebViewStorage() {
       }
     }
     cookies.flush()
-  }
-  runCatching {
-    WebStorage.getInstance().deleteAllData()
   }
 }

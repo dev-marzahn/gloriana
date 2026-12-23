@@ -137,7 +137,7 @@ private fun Header(log: ContextLog, times: ChatTimes) {
         MetaItem(summary.model, colors.textMuted),
         summary.failure?.let { MetaItem(stringResource(Res.string.log_failed), colors.dangerText) },
       )
-      separated(items.map { it.text }).zip(items) { text, item ->
+      separated(items.map { it.text }).zip(items).forEach { (text, item) ->
         Text(text, style = GlorianaTheme.type.material.bodyMedium, color = item.color)
       }
     },

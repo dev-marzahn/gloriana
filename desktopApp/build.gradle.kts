@@ -1,6 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
-import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
   id("conventions.kotlin-jvm")
@@ -15,7 +14,8 @@ private val jbr = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()
 
 dependencies {
   implementation(projects.sharedUI)
-  implementation(compose.desktop.currentOs)
+  implementation(conventions.compose.ui)
+  implementation(conventions.compose.foundation)
   implementation(conventions.compose.components.resources)
   implementation(conventions.kotlinx.coroutines.swing)
   implementation(conventions.kotlinx.serialization.json)
@@ -82,15 +82,10 @@ tasks.withType<AbstractJLinkTask>().configureEach {
   doLast(CopyJcefRuntimeFilesAction(jbr.rootDir, destinationDir, jbr.platform))
 }
 
-tasks.withType<AbstractJPackageTask>()
-  .named { it == "createDistributable" || it == "createReleaseDistributable" }
-  .configureEach {
-    if (jbr.platform.isMac) {
-      doLast(CopyMacJcefFrameworksAction(jbr.rootDir, destinationDir, "Gloriana"))
-    }
-  }
-
-registerPackageReleaseLzxMsi(jbr)
+afterEvaluate {
+  addJcefFrameworksToMacApps(jbr)
+  registerPackageReleaseLzxMsi(jbr)
+}
 
 tasks.withType<JavaExec>().named { it == "run" }.configureEach {
   systemProperty("gloriana.debuggable", "true")

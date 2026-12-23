@@ -4,14 +4,14 @@ import androidx.compose.ui.unit.DpRect
 import kotlin.test.assertTrue
 
 fun assertStacked(vararg parts: Pair<String, DpRect>) {
-  parts.toList().zipWithNext { (upperName, upper), (lowerName, lower) ->
-    assertTrue(upper.bottom <= lower.top, "$upperName $upper overlaps $lowerName $lower below it")
+  parts.toList().zipWithNext().forEach { (upper, lower) ->
+    assertTrue(upper.second.bottom <= lower.second.top, "$lower should sit below $upper")
   }
 }
 
 fun assertSideBySide(vararg parts: Pair<String, DpRect>) {
-  parts.toList().zipWithNext { (firstName, first), (nextName, next) ->
-    assertTrue(first.right <= next.left, "$firstName $first overlaps $nextName $next beside it")
+  parts.toList().zipWithNext().forEach { (first, next) ->
+    assertTrue(first.second.right <= next.second.left, "$next should sit right of $first")
   }
 }
 

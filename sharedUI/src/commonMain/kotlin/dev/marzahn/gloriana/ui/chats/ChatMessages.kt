@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -117,6 +119,10 @@ internal class BubbleContext(
   val onTextLaidOut: (Uuid) -> Unit = {},
 )
 
+@OptIn(ExperimentalFoundationApi::class)
+internal val OneScreenEitherWay = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChatMessages(
   page: ChatPage,
@@ -169,6 +175,7 @@ internal fun ChatMessages(
       contentPadding = PaddingValues(start = gutter, end = gutter, top = spacing.s16, bottom = spacing.s6),
       reverseLayout = true,
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
+      cacheWindow = OneScreenEitherWay,
     ) {
       items(rows, key = MessageListRow::key) { row ->
         val animated = Modifier.animatedItem(this, motion)

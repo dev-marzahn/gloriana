@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.reasoning_streaming
 import dev.marzahn.gloriana.ui.resources.reasoning_title
+import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.Dispatchers
@@ -144,11 +145,7 @@ class MessageBubbleTest {
     )
   }
 
-  private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
-    val layouts = mutableListOf<TextLayoutResult>()
-    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    return layouts.single()
-  }
+  private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult = fetchSemanticsNode().textLayout()
 
   private fun sectionButton(title: String) =
     SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasText(title)

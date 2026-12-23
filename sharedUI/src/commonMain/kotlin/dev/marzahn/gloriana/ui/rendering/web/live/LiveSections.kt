@@ -329,7 +329,7 @@ internal class SectionTaps(
     lastTap = null
     onApply {
       toggles.toggled()
-      evaluate(script)
+      val _ = evaluate(script)
     }
   }
 }

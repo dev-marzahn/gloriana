@@ -12,7 +12,7 @@ fun ComposeUiTest.heldClick(matcher: SemanticsMatcher): () -> Unit {
   val click = checkNotNull(
     onAllNodes(matcher).onFirst().fetchSemanticsNode().config[SemanticsActions.OnClick].action,
   )
-  return { click() }
+  return { val _ = click() }
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -20,5 +20,5 @@ fun ComposeUiTest.heldTyping(matcher: SemanticsMatcher): (String) -> Unit {
   val setText = checkNotNull(
     onAllNodes(matcher).onFirst().fetchSemanticsNode().config[SemanticsActions.SetText].action,
   )
-  return { typed -> setText(AnnotatedString(typed)) }
+  return { typed -> val _ = setText(AnnotatedString(typed)) }
 }

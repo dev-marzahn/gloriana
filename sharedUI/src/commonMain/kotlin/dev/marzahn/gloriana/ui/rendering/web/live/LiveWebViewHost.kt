@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.WebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -107,11 +108,14 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   } finally {
     onReady(null)
     withContext(NonCancellable) {
-      runCatching { onCleanup(acquired) }
-      runCatching {
-        when (releasePolicy) {
-          LiveReleasePolicy.Reuse -> pool.release(acquired)
-          LiveReleasePolicy.Discard -> pool.discard(acquired)
+      try {
+        failingAs(Unit) { onCleanup(acquired) }
+      } finally {
+        failingAs(Unit) {
+          when (releasePolicy) {
+            LiveReleasePolicy.Reuse -> pool.release(acquired)
+            LiveReleasePolicy.Discard -> pool.discard(acquired)
+          }
         }
       }
     }

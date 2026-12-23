@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
@@ -103,6 +104,7 @@ internal fun RenameChatPrompt(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             selectAll = true,
+            answer = PageAnswer.AtOnce,
           )
           FieldNote(lengthHint(check), error, Modifier.align(Alignment.End))
         }

@@ -123,7 +123,7 @@ class LibraryRowMenusTest {
   private suspend fun ComposeUiTest.rowMenu(name: String) = tap(rowMenuOf(name))
 
   private suspend fun ComposeUiTest.openedPage(library: LiveLibrary, rows: LibraryRows) {
-    rows.created(library, ROW)
+    val _ = rows.created(library, ROW)
     openList(library, rows, EXPANDED_WIDTH)
     tap(hasText(ROW) and hasClickAction())
     waitFor(rows.pageShown())
@@ -177,7 +177,7 @@ class LibraryRowMenusTest {
 
   private fun opensThePageFromTheRestOfTheRow(rows: LibraryRows, width: Dp) = runComposeUiTest {
     LiveLibrary.use { library ->
-      rows.created(library, ROW)
+      val _ = rows.created(library, ROW)
       openList(library, rows, width)
 
       assertTrue(onAllNodes(rows.pageShown()).fetchSemanticsNodes().isEmpty())

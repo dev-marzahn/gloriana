@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.android.di.androidAppModule
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportReport
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
@@ -83,7 +84,7 @@ class BulkImportDeviceTimingTest {
         assertEquals(EXPECTED_CARDS, completed.report.imported.size)
         assertEquals(EXPECTED_CARDS, characters.characters().first().size)
       } finally {
-        runCatching { koin.koin.get<GlorianaDatabase>().close() }
+        fallingBackTo(Unit) { koin.koin.get<GlorianaDatabase>().close() }
         koin.close()
         runDir.deleteRecursively()
       }

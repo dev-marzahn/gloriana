@@ -174,6 +174,7 @@ class ConnectionViewModel(
         modelListNote = current.modelListNote,
         isIdle = whole.isIdle,
         canEdit = !whole.locksForm,
+        refusedEdits = current.refusedEdits,
       )
     }.alongside(merge(following, countingDamagedKeys))
       .stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)

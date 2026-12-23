@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_optional
@@ -181,6 +182,7 @@ private fun FlowRowScope.ChipTypingField(
       imeAction = ImeAction.Done,
     ),
     keyboardActions = KeyboardActions(onDone = { typing.commit(onChange) }),
+    answer = PageAnswer.AtOnce,
   )
 }
 

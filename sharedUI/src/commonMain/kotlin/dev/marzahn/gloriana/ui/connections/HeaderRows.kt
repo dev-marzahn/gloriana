@@ -197,6 +197,7 @@ private fun RowScope.HeaderNameField(editing: FormEditing, row: HeaderRow, error
     placeholder = HEADER_NAME_EXAMPLE,
     error = error,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+    answer = editing.answer,
   )
 }
 
@@ -216,6 +217,7 @@ private fun RowScope.HeaderValueField(editing: FormEditing, row: HeaderRow, stor
         enabled = editing.enabled,
         error = error,
         placeholder = stringResource(Res.string.header_value_placeholder),
+        answer = editing.answer,
       )
       if (stored != null) {
         GlorianaIconButton(

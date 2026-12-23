@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
@@ -100,8 +101,8 @@ internal suspend fun createDesktopWebRenderer(
     )
   } catch (failure: Throwable) {
     fetchScope.cancel()
-    runCatching { browser?.close(true) }
-    runCatching { client.dispose() }
+    fallingBackTo(Unit) { browser?.close(true) }
+    fallingBackTo(Unit, client::dispose)
     throw failure
   }
 }

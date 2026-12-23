@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.android.janitor
 
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -14,14 +15,17 @@ import kotlinx.coroutines.cancel
 import org.junit.Rule
 import org.junit.Test
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.SocketException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 
+private const val LOG_TAG = "JanitorSignInTest"
 private const val RESULT_TIMEOUT_MILLIS = 15_000L
 private const val TEST_JWT = "recorded-google-oauth-jwt"
 private const val TEST_EXPIRES_AT = 1_966_666_666L
@@ -241,46 +245,56 @@ private class LoopbackHtmlServer(
   private val serverSocket = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
   private val worker = thread(isDaemon = true, name = "janitor-signin-test-http") {
     while (!serverSocket.isClosed) {
-      val socket = try {
+      val client = try {
         serverSocket.accept()
       } catch (_: SocketException) {
         break
       }
-      socket.use { client ->
-        val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-        val requestLine = reader.readLine().orEmpty()
-        val path = requestLine.split(' ').getOrNull(1).orEmpty().ifEmpty { "/" }
-        generateSequence { reader.readLine() }.takeWhile(String::isNotEmpty).forEach { _ -> }
-        val out = client.getOutputStream()
-        when (val response = respond(path)) {
-          is HttpResponse.Html -> {
-            val html = response.body.encodeToByteArray()
-            val header =
-              "HTTP/1.1 200 OK\r\n" +
-                "Content-Type: text/html; charset=utf-8\r\n" +
-                "Content-Length: ${html.size}\r\n" +
-                "Connection: close\r\n\r\n"
-            out.write(header.encodeToByteArray())
-            out.write(html)
-          }
-          is HttpResponse.Redirect -> {
-            val header =
-              "HTTP/1.1 302 Found\r\n" +
-                "Location: ${response.location}\r\n" +
-                "Content-Length: 0\r\n" +
-                "Connection: close\r\n\r\n"
-            out.write(header.encodeToByteArray())
-          }
-        }
-        out.flush()
-      }
+      thread(isDaemon = true, name = "janitor-signin-test-http-client") { serveUnlessDropped(client) }
     }
   }
 
   val baseUrl: String = "http://127.0.0.1:${serverSocket.localPort}"
 
+  private fun serveUnlessDropped(client: Socket) {
+    try {
+      client.use(::serve)
+    } catch (dropped: IOException) {
+      Log.i(LOG_TAG, "The web view dropped a connection", dropped)
+    }
+  }
+
+  private fun serve(client: Socket) {
+    val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+    val requestLine = reader.readLine().orEmpty()
+    val path = requestLine.split(' ').getOrNull(1).orEmpty().ifEmpty { "/" }
+    generateSequence { reader.readLine() }.takeWhile(String::isNotEmpty).forEach { _ -> }
+    val out = client.getOutputStream()
+    when (val response = respond(path)) {
+      is HttpResponse.Html -> {
+        val html = response.body.encodeToByteArray()
+        val header =
+          "HTTP/1.1 200 OK\r\n" +
+            "Content-Type: text/html; charset=utf-8\r\n" +
+            "Content-Length: ${html.size}\r\n" +
+            "Connection: close\r\n\r\n"
+        out.write(header.encodeToByteArray())
+        out.write(html)
+      }
+      is HttpResponse.Redirect -> {
+        val header =
+          "HTTP/1.1 302 Found\r\n" +
+            "Location: ${response.location}\r\n" +
+            "Content-Length: 0\r\n" +
+            "Connection: close\r\n\r\n"
+        out.write(header.encodeToByteArray())
+      }
+    }
+    out.flush()
+  }
+
   override fun close() {
-    runCatching { serverSocket.close() }
+    serverSocket.close()
     worker.join(1_000L)
   }
 }

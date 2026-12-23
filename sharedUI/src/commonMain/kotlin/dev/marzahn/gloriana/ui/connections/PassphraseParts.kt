@@ -20,8 +20,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import dev.marzahn.gloriana.logic.keys.NewPassphraseProblem
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.Confirmation
@@ -33,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
@@ -75,17 +74,20 @@ fun SecretField(
   onDone: (() -> Unit)? = null,
   selectAll: Boolean = false,
   placeholder: String? = null,
+  answer: PageAnswer = PageAnswer.Later(),
 ) {
   var shown by rememberSaveable { mutableStateOf(false) }
+  val swap = rememberFieldSwap(shown)
   GlorianaTextField(
     value = value.text,
     onValueChange = { onValueChange(SecretText(it)) },
     selectAll = selectAll,
-    modifier = modifier.fillMaxWidth(),
+    answer = answer,
+    modifier = modifier.fillMaxWidth().then(swap.inputModifier),
     enabled = enabled,
     placeholder = placeholder,
     error = error,
-    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+    hidden = !shown,
     keyboardOptions = KeyboardOptions(
       keyboardType = KeyboardType.Password,
       autoCorrectEnabled = false,
@@ -97,11 +99,13 @@ fun SecretField(
       KeyboardActions.Default
     },
     trailing = {
-      GlorianaIconButton(
-        if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
-        if (shown) labels.hide else labels.show,
-        { shown = !shown },
-      )
+      swap.movingEnd {
+        GlorianaIconButton(
+          if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
+          if (shown) labels.hide else labels.show,
+          { shown = !shown },
+        )
+      }
     },
   )
 }

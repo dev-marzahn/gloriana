@@ -197,7 +197,7 @@ class ChatMessageRenderingTest {
     }
 
   private fun ComposeUiTest.scrollBy(olderPx: Float) {
-    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, olderPx) }
+    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, olderPx) }
   }
 
   private fun ComposeUiTest.onScreenLines(): Map<Int, String> {

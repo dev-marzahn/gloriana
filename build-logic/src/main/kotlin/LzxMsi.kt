@@ -87,9 +87,10 @@ abstract class PackageLzxMsiTask @Inject constructor(
   }
 }
 
-fun Project.registerPackageReleaseLzxMsi(jbr: JbrLayout): TaskProvider<PackageLzxMsiTask> =
-  tasks.register<PackageLzxMsiTask>("packageReleaseLzxMsi") {
-    val composeMsi = tasks.named<AbstractJPackageTask>("packageReleaseMsi").get()
+fun Project.registerPackageReleaseLzxMsi(jbr: JbrLayout): TaskProvider<PackageLzxMsiTask> {
+  val packageReleaseMsi = tasks.named<AbstractJPackageTask>("packageReleaseMsi")
+  return tasks.register<PackageLzxMsiTask>("packageReleaseLzxMsi") {
+    val composeMsi = packageReleaseMsi.get()
     composeMsi.requireNoFileAssociations()
     group = composeMsi.group
     description = "Packs the release app into an .msi whose cabinet uses LZX compression."
@@ -97,12 +98,11 @@ fun Project.registerPackageReleaseLzxMsi(jbr: JbrLayout): TaskProvider<PackageLz
     jpackage.set(File(jbr.javaHome, "bin/jpackage.exe"))
     jpackageJmod.set(File(jbr.javaHome, "jmods/jdk.jpackage.jmod"))
     wixToolset.set(composeMsi.wixToolsetDir)
-    appImage.set(
-      tasks.named<AbstractJPackageTask>("createReleaseDistributable").flatMap { it.destinationDir.dir(it.packageName) },
-    )
+    appImage.set(composeMsi.appImage.dir(composeMsi.packageName))
     installerOptions.set(composeMsi.windowsInstallerOptions())
     destinationDir.set(layout.buildDirectory.dir("compose/binaries/main-release/lzx-msi"))
   }
+}
 
 private fun AbstractJPackageTask.requireNoFileAssociations() {
   check(inputs.properties.getValue(COMPOSE_FILE_ASSOCIATIONS_INPUT) == emptySet<Any>()) {

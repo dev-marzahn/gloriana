@@ -19,7 +19,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val FRAME_MILLIS = 16L
-private const val SETTLE_MILLIS = 1_000L
+private const val SETTLE_FRAMES = 62
 private const val PRESS_REACH_FRAMES = 2
 private const val SIDE_PX = 40f
 private const val CIRCLE_RADIUS_PX = SIDE_PX / 2
@@ -29,6 +29,11 @@ private const val TOLERANCE_PX = 0.05f
 private fun Shape.radiusPx(): Float {
   val outline = createOutline(Size(SIDE_PX, SIDE_PX), LayoutDirection.Ltr, Density(1f))
   return assertIs<Outline.Rounded>(outline).roundRect.topLeftCornerRadius.x
+}
+
+private fun (() -> PressedCorners).after(frames: Int): PressedCorners {
+  repeat(frames) { val _ = this() }
+  return this()
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -58,24 +63,20 @@ class PressedCornersTest {
     pressedCircle(reducedMotion = false) { pressing, frame ->
       assertEquals(CIRCLE_RADIUS_PX, frame().clipShape.radiusPx(), TOLERANCE_PX)
       pressing.source.tryEmit(pressing.press)
-      repeat(PRESS_REACH_FRAMES) { frame() }
-      val moving = frame().clipShape.radiusPx()
+      val moving = frame.after(PRESS_REACH_FRAMES).clipShape.radiusPx()
       assertTrue(moving > PRESSED_RADIUS_PX && moving < CIRCLE_RADIUS_PX, "mid-press radius $moving")
-      repeat((SETTLE_MILLIS / FRAME_MILLIS).toInt()) { frame() }
-      assertEquals(PRESSED_RADIUS_PX, frame().clipShape.radiusPx(), TOLERANCE_PX)
+      assertEquals(PRESSED_RADIUS_PX, frame.after(SETTLE_FRAMES).clipShape.radiusPx(), TOLERANCE_PX)
       pressing.source.tryEmit(PressInteraction.Release(pressing.press))
-      repeat((SETTLE_MILLIS / FRAME_MILLIS).toInt()) { frame() }
-      assertEquals(CIRCLE_RADIUS_PX, frame().clipShape.radiusPx(), TOLERANCE_PX)
+      assertEquals(CIRCLE_RADIUS_PX, frame.after(SETTLE_FRAMES).clipShape.radiusPx(), TOLERANCE_PX)
     }
 
   @HeavyUi
   @Test
   fun `a cancelled press restores the corners`() = pressedCircle(reducedMotion = false) { pressing, frame ->
     pressing.source.tryEmit(pressing.press)
-    repeat((SETTLE_MILLIS / FRAME_MILLIS).toInt()) { frame() }
+    assertEquals(PRESSED_RADIUS_PX, frame.after(SETTLE_FRAMES).clipShape.radiusPx(), TOLERANCE_PX)
     pressing.source.tryEmit(PressInteraction.Cancel(pressing.press))
-    repeat((SETTLE_MILLIS / FRAME_MILLIS).toInt()) { frame() }
-    assertEquals(CIRCLE_RADIUS_PX, frame().clipShape.radiusPx(), TOLERANCE_PX)
+    assertEquals(CIRCLE_RADIUS_PX, frame.after(SETTLE_FRAMES).clipShape.radiusPx(), TOLERANCE_PX)
   }
 
   @HeavyUi
@@ -83,8 +84,7 @@ class PressedCornersTest {
   fun `under reduced motion the corners take the pressed shape at once`() =
     pressedCircle(reducedMotion = true) { pressing, frame ->
       pressing.source.tryEmit(pressing.press)
-      repeat(PRESS_REACH_FRAMES) { frame() }
-      assertEquals(PRESSED_RADIUS_PX, frame().clipShape.radiusPx(), TOLERANCE_PX)
+      assertEquals(PRESSED_RADIUS_PX, frame.after(PRESS_REACH_FRAMES).clipShape.radiusPx(), TOLERANCE_PX)
     }
 
   @HeavyUi
@@ -93,8 +93,7 @@ class PressedCornersTest {
     pressedCircle(reducedMotion = false) { pressing, frame ->
       val drawShape = frame().drawShape
       pressing.source.tryEmit(pressing.press)
-      repeat((SETTLE_MILLIS / FRAME_MILLIS).toInt()) { frame() }
-      assertSame(drawShape, frame().drawShape)
+      assertSame(drawShape, frame.after(SETTLE_FRAMES).drawShape)
       assertEquals(PRESSED_RADIUS_PX, drawShape.radiusPx(), TOLERANCE_PX)
     }
 }

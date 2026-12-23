@@ -145,6 +145,24 @@ class LockedPageTest {
   }
 
   @Test
+  fun aRenameIsRefusedForGoodWhenThePassphraseIsCancelled() = LiveLibrary.use(NoKeychain) { library ->
+    runBlocking {
+      val page = lockedPage(library)
+      val locked = page.shown { it.secrets is SecretsState.Locked }
+      val row = locked.header()
+      val rename: FormChange = { it.withHeaderChanged(row.id) { header -> header.copy(name = "X-Key") } }
+
+      page.on(PageIntent.Edit(FormField.HeaderName(row.id), rename))
+      page.shown { it.activity is PageActivity.Unlocking }
+      page.on(PageIntent.Passphrase(PassphraseIntent.Cancel))
+
+      val kept = page.shown { it.activity == PageActivity.Idle && it.refusedEdits > locked.refusedEdits }
+      assertEquals(HEADER, kept.header().name)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
   fun typingIntoANewHeadersValueAsksForThePassphraseFirst() = LiveLibrary.use(NoKeychain) { library ->
     runBlocking {
       val page = lockedPage(library)

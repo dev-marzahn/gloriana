@@ -14,11 +14,11 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.textsQueuedOnceDone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
@@ -33,7 +33,6 @@ import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
-private const val QUIET_MILLIS = 500L
 
 private const val PROMPTS =
   """"prompts": [{"identifier": "main", "name": "Main Prompt", "role": "system", "content": "Be vivid."}],
@@ -86,7 +85,7 @@ class PresetImportsTest {
     }
 
     fun copiedMessageShown(): Boolean = runBlocking {
-      withTimeoutOrNull(QUIET_MILLIS) { messages.messages.first { it.text.startsWith("Copied") } } != null
+      messages.textsQueuedOnceDone(library.koin.get()).any { it.startsWith("Copied") }
     }
   }
 
@@ -180,7 +179,7 @@ class PresetImportsTest {
     openOffer(tuned)
     imports.copy()
     waitUntil { it.offer == null && it.running == null }
-    copiedMessageShown()
+    assertEquals(true, copiedMessageShown())
 
     val again = openOffer(file("Tuned again.json", """"temperature": 0.7,"""))
     assertEquals(emptyList(), again.difference?.changes)

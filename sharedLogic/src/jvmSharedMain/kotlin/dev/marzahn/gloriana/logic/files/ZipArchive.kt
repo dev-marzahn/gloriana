@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.files
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.storeIo
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
 import java.io.ByteArrayInputStream
@@ -98,7 +99,7 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
         archive = ZipArchive(byteSource)
         return archive
       } finally {
-        if (archive == null) runCatching { channel.close() }
+        if (archive == null) fallingBackTo(Unit, channel::close)
       }
     }
   }

@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.files.ByteSource
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.files.ZipFixtures
+import dev.marzahn.gloriana.logic.files.ZipLimits
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJson
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import kotlinx.coroutines.test.runTest
@@ -130,6 +132,35 @@ class RegexSetZipImporterTest {
         emptyOutcome.skippedFiles,
       )
       assertEquals(1, library.regexSets.all().size)
+    }
+  }
+
+  @Test
+  fun aTooLargeAndADamagedFileAreSkippedWithTheirReasons() = runTest {
+    val script = """{"scriptName": "Tides", "findRegex": "/tide/g", "replaceString": "wave"}""".encodeToByteArray()
+    val honest = CardFixtures.zip("huge.json" to script, "torn.json" to script, "tides.json" to script)
+    val oversized = ZipFixtures.declareSizes(
+      honest,
+      entryName = "huge.json",
+      size = ZipLimits.REGEX_SCRIPT_BYTES + 1,
+      compressedSize = ZipLimits.REGEX_SCRIPT_BYTES,
+    )
+    val zipPath = directory.resolve("Harbour.zip")
+    Files.write(zipPath, ZipFixtures.corruptCentralCrc(oversized, "torn.json"))
+
+    CharacterLibrary(directory.resolve("library")).use { library ->
+      val importer = RegexSetZipImporter(JvmRegexZipReader(), library.regexSets, UuidV7IdFactory)
+
+      val imported = assertIs<RegexSetZipImportResult.Imported>(importer.import(DesktopPickedFile(zipPath)))
+
+      assertEquals(listOf("Tides"), imported.set.scripts.map { it.scriptName })
+      assertEquals(
+        listOf(
+          SkippedRegexZipEntry("huge.json", RegexZipSkipReason.TooLarge),
+          SkippedRegexZipEntry("torn.json", RegexZipSkipReason.Damaged),
+        ),
+        imported.skippedFiles,
+      )
     }
   }
 
