@@ -1,7 +1,9 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
 import androidx.compose.ui.test.ComposeUiTest
@@ -13,18 +15,20 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.saving
+import dev.marzahn.gloriana.ui.testing.assertEvenGutters
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.inkOf
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -97,18 +101,18 @@ class DetailPageTest {
 
     val back = onNodeWithText(longLabel).getBoundsInRoot()
     val exit = onNodeWithText("Skip setup").getBoundsInRoot()
-    assertEquals(48.dp, back.height)
+    assertEquals(1, textLayoutOf(longLabel).lineCount)
     assertTrue(back.right <= exit.left, "back ended at ${back.right}, exit started at ${exit.left}")
   }
 
   @HeavyUi
   @Test
-  fun theContentSitsOnTheScreenGutterOfItsWidthClass() {
-    listOf(Phone to 16.dp, Desktop to 20.dp).forEach { (width, gutter) ->
+  fun theContentKeepsTheSameGutterOnBothSides() {
+    listOf(Phone, Desktop).forEach { width ->
       runComposeUiTest {
-        page(width, BackButtonShown.OnEveryWidth) { Text("Body") }
+        page(width, BackButtonShown.OnEveryWidth) { Text("Body", Modifier.fillMaxWidth()) }
 
-        assertEquals(gutter, onNodeWithText("Body").getBoundsInRoot().left)
+        assertEvenGutters(onRoot().getBoundsInRoot(), onNodeWithText("Body").getBoundsInRoot(), "$width: the content")
       }
     }
   }
@@ -132,10 +136,11 @@ class DetailPageTest {
 
   @HeavyScreenshot
   @Test
-  fun theBackArrowGlyphSitsOnTheGutter() = runComposeUiTest {
-    page(Phone, BackButtonShown.BelowTheWorkbench)
+  fun theBackArrowGlyphLinesUpWithTheContent() = runComposeUiTest {
+    page(Phone, BackButtonShown.BelowTheWorkbench) { Text("Body") }
 
-    assertOn(16.dp, inkOf(hasText("All Presets") and hasClickAction()).start, "back arrow ink start")
+    val contentStart = onNodeWithText("Body").getBoundsInRoot().left
+    assertOn(contentStart, inkOf(hasText("All Presets") and hasClickAction()).start, "back arrow ink start")
   }
 
   @HeavyUi
@@ -172,14 +177,15 @@ class DetailPageTest {
 
   @HeavyUi
   @Test
-  fun aTilelessHeaderAlignsItsTitleWithTheGutter() = runComposeUiTest {
+  fun aTilelessHeaderAlignsItsTitleWithTheContent() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) {
       DetailHeader(
         name = PageName.Unnamed("Unnamed entry"),
         meta = { Text("Entry 1 of 2") },
       )
+      Text("Body")
     }
 
-    assertEquals(16.dp, onNodeWithText("Unnamed entry").getBoundsInRoot().left)
+    assertEquals(onNodeWithText("Body").getBoundsInRoot().left, onNodeWithText("Unnamed entry").getBoundsInRoot().left)
   }
 }

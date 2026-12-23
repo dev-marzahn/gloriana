@@ -46,7 +46,7 @@ import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_body_no_rang
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_body_single
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_title
 import dev.marzahn.gloriana.ui.resources.summary_title
-import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
+import dev.marzahn.gloriana.ui.settings.summary.openSummarySettingsFromSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -70,7 +70,7 @@ fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
   }
   val actions = SummaryActions(
     onBack = { navigator.pop(Destination.Chats) },
-    onOpenSettings = { leaving { navigator.openSummarySettings() } },
+    onOpenSettings = { leaving { navigator.openSummarySettingsFromSummary() } },
     onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
     onOpenLog = { logId ->
       leaving { navigator.openContextLog(ContextLogRoute(route.chatId, logId, LogOpenedFrom.Summary)) }

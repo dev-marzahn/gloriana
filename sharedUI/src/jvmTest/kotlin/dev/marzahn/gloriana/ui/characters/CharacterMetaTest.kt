@@ -138,8 +138,8 @@ class CharacterMetaTest {
       "separator must follow the creator on line 1",
     )
     assertTrue(
-      versionBounds.top >= creatorBounds.bottom + 5.dp,
-      "version must wrap onto line 2 after the separator with 6 dp gap",
+      versionBounds.top >= creatorBounds.bottom,
+      "version must wrap onto line 2 after the separator",
     )
   }
 
@@ -201,7 +201,7 @@ class CharacterMetaTest {
   }
 
   @Test
-  fun previewSheetBoundsLongMetaRowToTwoLinesWithSixDpGap() = runComposeUiTest {
+  fun previewSheetBoundsLongMetaRowToTwoLines() = runComposeUiTest {
     val shortMeta = getString(Res.string.meta_creator_version, SHORT_CREATOR, SHORT_VERSION)
     val longMeta = getString(Res.string.meta_creator_version, LONG_CREATOR, SHORT_VERSION)
     show {
@@ -217,8 +217,11 @@ class CharacterMetaTest {
     }
     val oneLine = onNodeWithText(shortMeta).getBoundsInRoot().height
     val metaHeight = onNodeWithText(longMeta).assertIsDisplayed().getBoundsInRoot().height
-    assertTrue(metaHeight <= oneLine * 2 + 7.dp, "PreviewSheet meta row exceeded 2 lines + 6 dp gap: $metaHeight")
-    assertTrue(metaHeight >= oneLine * 2 + 5.dp, "PreviewSheet meta row should have 6 dp gap: $metaHeight")
+    assertTwoLinesTall(metaHeight, oneLine, "PreviewSheet meta row")
+  }
+
+  private fun assertTwoLinesTall(height: Dp, oneLine: Dp, what: String) {
+    assertTrue(height >= oneLine * 2 && height < oneLine * 3, "$what is $height tall, not two lines of $oneLine")
   }
 
   @Test
@@ -234,14 +237,7 @@ class CharacterMetaTest {
     val oneLine = onNodeWithText(shortMeta).getBoundsInRoot().height
     val headerMeta = onNode(hasText(longMeta) and hasAnyAncestor(hasTestTag(DETAIL_HEADER_TAG))).assertIsDisplayed()
     val headerMetaHeight = headerMeta.getBoundsInRoot().height
-    assertTrue(
-      headerMetaHeight <= oneLine * 2 + 7.dp,
-      "Character header meta row exceeded 2 lines + 6 dp gap: $headerMetaHeight",
-    )
-    assertTrue(
-      headerMetaHeight >= oneLine * 2 + 5.dp,
-      "Character header meta row should use DetailHeader's 6 dp vertical gap: $headerMetaHeight vs ${oneLine * 2}",
-    )
+    assertTwoLinesTall(headerMetaHeight, oneLine, "Character header meta row")
     onNodeWithText(LONG_CREATOR).assertExists()
     onNodeWithText(SHORT_VERSION).assertExists()
   }

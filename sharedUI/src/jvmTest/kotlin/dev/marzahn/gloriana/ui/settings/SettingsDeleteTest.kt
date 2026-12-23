@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.settings
 
-import androidx.lifecycle.ViewModelStore
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
@@ -23,7 +22,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val WAIT_MILLIS = 10_000L
-private const val STORE_KEY = "settings"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsDeleteTest {
@@ -33,9 +31,8 @@ class SettingsDeleteTest {
   @AfterTest
   fun reset() = Dispatchers.resetMain()
 
-  private fun CoroutineScope.shownSettings(library: LiveLibrary, store: ViewModelStore): SettingsViewModel {
-    val settings = library.koin.get<SettingsViewModel>()
-    store.put(STORE_KEY, settings)
+  private fun CoroutineScope.shownSettings(library: LiveLibrary): SettingsViewModel {
+    val settings = library.viewModel<SettingsViewModel>()
     launch(Dispatchers.Main) { settings.state.collect {} }
     return settings
   }
@@ -57,7 +54,7 @@ class SettingsDeleteTest {
       val work = library.created("Work")
       library.koin.get<ConnectionRepository>().makeDefault(home.id)
       library.chatsUsing[ChatSetting.Connection to work.id] = 4
-      val settings = shownSettings(library, ViewModelStore())
+      val settings = shownSettings(library)
 
       val impact = settings.askedImpact("Work")
 

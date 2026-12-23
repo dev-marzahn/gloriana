@@ -47,7 +47,7 @@ class SummarySettingsViewModelTest {
   @Test
   fun defaultsLoadWithCurrentChatAndDisableUseDefaultsAndSave() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       val shown = page.shownWhen { true }
 
       assertEquals(ConnectionPick.CurrentChat, shown.unsaved.draft.connection)
@@ -68,7 +68,7 @@ class SummarySettingsViewModelTest {
   fun everySettingSavesReadsBackAndResetsWithUseDefaults() = LiveLibrary.use { library ->
     runBlocking {
       val connection = library.created("Summariser")
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
       page.pickConnection(ConnectionPick.Chosen(connection.id))
@@ -111,7 +111,7 @@ class SummarySettingsViewModelTest {
   @Test
   fun outOfRangeValuesAndBlankPromptAreRefusedWithoutChangingStoredValues() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { true }
 
       page.editText(SummaryField.Text.Prompt, "   ")
@@ -140,7 +140,7 @@ class SummarySettingsViewModelTest {
   @Test
   fun promotedGreaterThanLayerSizeIsRefusedWithLayerSizeLimit() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { true }
 
       page.editText(SummaryField.Text.LayerSize, "4")
@@ -162,7 +162,7 @@ class SummarySettingsViewModelTest {
   fun savingADeletedChosenConnectionReportsConnectionMissingAndSurvivesTextEdits() = LiveLibrary.use { library ->
     runBlocking {
       val connection = library.created("Temp")
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
       page.pickConnection(ConnectionPick.Chosen(connection.id))
@@ -184,7 +184,7 @@ class SummarySettingsViewModelTest {
   @Test
   fun anOpenPageFollowsAWriteFromElsewhereUnderItsEdits() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { true }
       page.editText(SummaryField.Text.Layers, "5")
 
@@ -203,7 +203,7 @@ class SummarySettingsViewModelTest {
   @Test
   fun aDiscardDuringASaveThatThenFailsKeepsWhatWasBeingSaved() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { true }
       page.editText(SummaryField.Text.VerbatimMessages, "25")
       library.refuseChangesTo("library_settings")
@@ -228,7 +228,7 @@ class SummarySettingsViewModelTest {
   @Test
   fun nonAsciiDigitsAreRefusedByNumberRule() = LiveLibrary.use { library ->
     runBlocking {
-      val page = library.koin.get<SummarySettingsViewModel>()
+      val page = library.viewModel<SummarySettingsViewModel>()
       page.shownWhen { true }
 
       page.editText(SummaryField.Text.VerbatimMessages, "٣٠")

@@ -32,7 +32,7 @@ class SettingsSummariesOnDeleteTest {
   fun reset() = Dispatchers.resetMain()
 
   private suspend fun CoroutineScope.summariesByRow(library: LiveLibrary): Map<String, SummariesOnDelete> {
-    val settings = library.koin.get<SettingsViewModel>()
+    val settings = library.viewModel<SettingsViewModel>()
     launch(Dispatchers.Main) { settings.state.collect {} }
     val loaded = withTimeout(WAIT_MILLIS) {
       settings.state.first { it.connections is ConnectionsList.Loaded }.connections as ConnectionsList.Loaded

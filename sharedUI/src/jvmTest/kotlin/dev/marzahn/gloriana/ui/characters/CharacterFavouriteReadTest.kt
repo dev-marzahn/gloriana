@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.characters
 
-import androidx.lifecycle.ViewModelStore
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -35,8 +34,7 @@ class CharacterFavouriteReadTest {
     LiveLibrary.use { library ->
       runBlocking {
         val ada = library.importedCharacter("Ada")
-        val store = ViewModelStore()
-        val page = library.koin.get<CharacterViewModel>().also { store.put("page", it) }
+        val page = library.viewModel<CharacterViewModel>()
         library.makeUnreadable("characters")
 
         RecordedFallbacks().use { fallbacks ->
@@ -45,7 +43,7 @@ class CharacterFavouriteReadTest {
 
           assertContains(withTimeout(WAIT_MILLIS) { fallbacks.awaitFirst() }, "SQLiteException")
           shown.cancelAndJoin()
-          store.clear()
+          library.clearViewModels()
           assertFalse(page.isFavourite.value)
           assertEquals(1, fallbacks.entries.size)
         }

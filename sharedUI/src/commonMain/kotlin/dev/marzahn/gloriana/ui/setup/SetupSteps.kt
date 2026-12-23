@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -23,6 +24,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
+import dev.marzahn.gloriana.ui.components.MutedLine
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -75,6 +77,7 @@ import org.jetbrains.compose.resources.stringResource
 private val WelcomeMarkSize = 56.dp
 private val NumberSize = 28.dp
 private val WelcomeTextOffset = 2.dp
+private val UntrimmedCentredLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 private class WelcomeRow(val title: StringResource, val line: StringResource, val done: Boolean)
 
@@ -88,11 +91,6 @@ internal fun DoneLine(text: String) {
     Icon(painterResource(Res.drawable.ic_check_circle_filled_20), null, tint = colors.textMuted)
     Text(text, style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
   }
-}
-
-@Composable
-internal fun MutedLine(text: String) {
-  Text(text, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
 }
 
 @Composable
@@ -146,7 +144,11 @@ private fun WelcomeRowView(number: Int, row: WelcomeRow) {
       }
     }
     Column(Modifier.padding(top = WelcomeTextOffset)) {
-      Text(stringResource(row.title), style = type.titleMedium, color = colors.text)
+      Text(
+        stringResource(row.title),
+        style = type.titleMedium.copy(lineHeightStyle = UntrimmedCentredLine),
+        color = colors.text,
+      )
       Text(stringResource(row.line), style = type.bodyMedium, color = colors.textMuted)
     }
   }

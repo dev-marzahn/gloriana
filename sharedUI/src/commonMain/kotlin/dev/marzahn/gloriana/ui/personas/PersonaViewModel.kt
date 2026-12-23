@@ -2,13 +2,11 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
-import dev.marzahn.gloriana.logic.favourites.FavouriteToggleResult
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
@@ -20,8 +18,8 @@ import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.tags.TagRepository
-import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.logic.tags.tagsWithCounts
+import dev.marzahn.gloriana.ui.components.KnownTags
+import dev.marzahn.gloriana.ui.components.knownTagsIn
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
@@ -41,16 +39,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 sealed interface PersonaIntent {
@@ -169,47 +163,33 @@ class PersonaViewModel(
   private val commands: PersonaCommands,
   private val assets: AssetFiles,
   private val tags: TagRepository,
-  private val favourites: FavouriteRepository,
-  private val folderRepository: FolderRepository,
-  private val messages: AppMessages,
+  favourites: FavouriteRepository,
+  folderRepository: FolderRepository,
+  messages: AppMessages,
 ) : ViewModel() {
   private val route = MutableStateFlow<PersonaRoute?>(null)
   private val reads = StoredReads.rows<PersonaRead>()
   private val lorebookLists = StoredReads.values<List<LorebookItem>>()
   private val nameFocus = Channel<Unit>(Channel.CONFLATED)
 
-  val folders = ItemFolderMover(LibraryItemKind.Persona, folderRepository, messages, viewModelScope)
-  private val pageFavourite = PageFavouriteController(FavouriteKind.Persona, favourites, messages, viewModelScope)
-  val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
-
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
 
-  val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .fallingBackTo(emptyList())
-    .stateIn(viewModelScope, WhileCollected, emptyList())
+  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<PersonaPageState> = route.filterNotNull()
     .flatMapLatest(::pageState)
     .stateIn(viewModelScope, WhileCollected, PersonaPageState.Loading)
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val isFavourite: StateFlow<Boolean> = state
-    .map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
-    .distinctUntilChanged()
-    .flatMapLatest { id ->
-      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Persona, id).fallingBackTo(false)
-    }
-    .stateIn(viewModelScope, WhileCollected, false)
+  private val storedPersona: Flow<Uuid?> = state.map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val currentFolderId: StateFlow<Uuid?> = state
-    .map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
-    .distinctUntilChanged()
-    .flatMapLatest { id ->
-      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Persona, id).fallingBackTo(null)
-    }
-    .stateIn(viewModelScope, WhileCollected, null)
+  private val pageFavourite =
+    PageFavouriteController(FavouriteKind.Persona, storedPersona, favourites, messages, viewModelScope)
+  val isFavourite: StateFlow<Boolean> = pageFavourite.isFavourite
+  val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
+
+  val folders = ItemFolderMover(LibraryItemKind.Persona, folderRepository, messages, viewModelScope)
+  val currentFolderId: StateFlow<Uuid?> = folders.currentFolderOf(storedPersona)
 
   fun show(route: PersonaRoute) {
     this.route.value = route

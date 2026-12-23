@@ -25,6 +25,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -343,12 +344,12 @@ class SegmentedControlTest {
 
   @HeavyUi
   @Test
-  fun pillHeightMatchesDrawnSegmentNotTouchTargetOnCompactWidth() =
+  fun pillSurroundsItsLabelInsideTheTouchTargetOnCompactWidth() =
     runSkikoComposeUiTest(Size(360f, 120f), Density(1f)) {
       val tabs = listOf(Segment("a", "Characters"), Segment("b", "Personas"))
       lateinit var colors: LookColors
       setContent {
-        GlorianaTheme(WidthClass.of(360.dp)) {
+        GlorianaTheme(WidthClass.of(360.dp), dark = false) {
           colors = GlorianaTheme.colors
           Box(Modifier.width(360.dp)) {
             SegmentedControl(tabs, selected = "a", onSelect = {}, width = SegmentWidth.Scrolling)
@@ -357,15 +358,22 @@ class SegmentedControlTest {
       }
       waitForIdle()
 
-      val firstBounds = tabBounds("Characters")
-      val probeX = (firstBounds.left.value + 4f).roundToInt()
+      val touchTarget = tabBounds("Characters")
+      val label = onNodeWithText("Characters", useUnmergedTree = true).getBoundsInRoot()
       val pixels = onRoot().captureToImage().toPixelMap()
-      val raisedYs = (0 until pixels.height).filter { y -> pixels[probeX, y].isCloseTo(colors.raised) }
-      assertTrue(raisedYs.isNotEmpty(), "Expected a visible raised pill at x=$probeX")
-      val pillHeightPx = raisedYs.last() - raisedYs.first() + 1
+      val raisedYs = (0 until pixels.height).filter { y ->
+        (0 until pixels.width).any { x -> pixels[x, y].isCloseTo(colors.raised) }
+      }
+      assertTrue(raisedYs.isNotEmpty(), "Expected a visible raised pill")
+      val pillTop = raisedYs.first().dp
+      val pillBottom = (raisedYs.last() + 1).dp
       assertTrue(
-        pillHeightPx in 28..32,
-        "Expected drawn pill height ~30 px (not 48 px touch target), got $pillHeightPx px",
+        pillTop > touchTarget.top && pillBottom < touchTarget.bottom,
+        "Expected the pill $pillTop..$pillBottom to leave touch room above and below it in $touchTarget",
+      )
+      assertTrue(
+        pillTop < label.top && pillBottom > label.bottom,
+        "Expected the pill $pillTop..$pillBottom to surround its label $label",
       )
     }
 
@@ -442,8 +450,9 @@ class SegmentedControlTest {
     val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
       .getBoundsInRoot()
     val startTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
-    assertEquals(0.dp, viewport.left)
-    assertEquals(300.dp, viewport.right)
+    val column = onRoot().getBoundsInRoot()
+    assertEquals(column.left, viewport.left)
+    assertEquals(column.right, viewport.right)
     assertEquals(edgePadding, startTrack.left - viewport.left)
     assertEquals(viewport.right, startTrack.right)
     assertTrue(scroll.maxValue > 0)

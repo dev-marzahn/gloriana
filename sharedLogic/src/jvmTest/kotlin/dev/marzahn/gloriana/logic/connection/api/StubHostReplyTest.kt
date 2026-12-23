@@ -16,6 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -191,13 +192,18 @@ class StubHostReplyTest {
 
   @Test
   fun aStreamThatFallsSilentMidwayKeepsItsTextAndEndsInATimeout() {
-    ApiFormat.entries.forEach { format ->
-      val events = stub.events(stub.connection(format, "stall", fields = { it.copy(timeoutSeconds = 1) }))
+    StubHostReplies(directory, delay = Duration.INFINITE, oneTimeoutSecond = 100.milliseconds).use { silent ->
+      ApiFormat.entries.forEach { format ->
+        val timeout = ReadTimeoutAfterFirstText(PLAIN_REPLY.substringBefore(' '))
+        val connection = silent.connection(format, "stall", fields = { it.copy(timeoutSeconds = 1) })
 
-      val text = events.dropLast(1)
-      assertTrue(text.isNotEmpty() && text.all { it is ModelEvent.TextDelta }, "$format: $events")
-      assertTrue(PLAIN_REPLY.startsWith(events.text()), "$format")
-      assertEquals(ModelEvent.Failed(ModelApiError.Timeout), events.last(), "$format")
+        val events = silent.eventsThrough(timeout, connection, onEvent = timeout::received)
+
+        val text = events.dropLast(1)
+        assertTrue(text.isNotEmpty() && text.all { it is ModelEvent.TextDelta }, "$format: $events")
+        assertTrue(PLAIN_REPLY.startsWith(events.text()), "$format")
+        assertEquals(ModelEvent.Failed(ModelApiError.Timeout), events.last(), "$format")
+      }
     }
   }
 
@@ -250,10 +256,10 @@ class StubHostReplyTest {
   }
 
   @Test
-  fun aStreamLongerThanTheTimeoutWithShortPausesCompletes() {
-    val slow = stub.connection(ApiFormat.AnthropicMessages, "slow-50", fields = { it.copy(timeoutSeconds = 3) })
+  fun theTimeoutDoesNotLimitTheWholeReply() {
+    val slow = stub.connection(ApiFormat.AnthropicMessages, "slow-50", fields = { it.copy(timeoutSeconds = 1) })
 
-    val events = stub.events(slow)
+    val events = stub.eventsThrough(withoutSocketTimeouts, slow)
 
     assertEquals(PLAIN_REPLY, events.text())
     assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last())

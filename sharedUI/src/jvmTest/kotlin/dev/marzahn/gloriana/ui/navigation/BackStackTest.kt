@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetWrapperRoute
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonRoute
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
+import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsFrom
 import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsRoute
 import dev.marzahn.gloriana.ui.summary.SummaryRoute
 import kotlinx.serialization.PolymorphicSerializer
@@ -62,7 +63,8 @@ class BackStackTest {
       ShortcutButtonsRoute,
       ShortcutButtonRoute.Saved(Uuid.random()),
       ShortcutButtonRoute.New(opening),
-      SummarySettingsRoute,
+      SummarySettingsRoute(),
+      SummarySettingsRoute(SummarySettingsFrom.Summary),
       SummaryRoute(Uuid.random()),
       LorebookRoute(Uuid.random()),
       LorebookRoute(Uuid.random(), LibraryPageFrom.Chat),

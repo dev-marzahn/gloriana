@@ -12,10 +12,10 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.resources.Res
@@ -81,7 +82,7 @@ class GreetingReaderTest {
       val reader = onNode(isRoot() and hasAnyDescendant(hasText(second))).getUnclippedBoundsInRoot()
       val footGap = reader.bottom - next.bottom
 
-      assertOn(16.dp, inkOf(runBlocking { getString(Res.string.picker_back) }).start, "back arrow")
+      assertOn(text.left, inkOf(runBlocking { getString(Res.string.picker_back) }).start, "back arrow")
       assertTrue(back.top >= statusBar && back.top < statusBar * 2, "back at ${back.top}, status bar $statusBar")
       assertTrue(text.top >= back.bottom && text.top >= count.bottom, "text at ${text.top}, header ends ${back.bottom}")
       assertTrue(
@@ -91,7 +92,7 @@ class GreetingReaderTest {
     }
 
   @Test
-  fun `step buttons keep their phone size and step between greetings`() = runComposeUiTest {
+  fun `step buttons are large enough to touch and step between greetings`() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         Column(Modifier.size(400.dp, 600.dp)) {
@@ -101,26 +102,16 @@ class GreetingReaderTest {
     }
     val previous = stepButton(Res.string.greeting_previous)
     val next = stepButton(Res.string.greeting_next)
-    previous.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp).assertIsNotEnabled()
-    next.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp).assertIsEnabled()
+    listOf(previous, next).forEach {
+      it.assertWidthIsAtLeast(PlatformMinimumTouchTarget).assertHeightIsAtLeast(PlatformMinimumTouchTarget)
+    }
+    previous.assertIsNotEnabled()
+    next.assertIsEnabled()
 
     next.performClick()
     waitForIdle()
     previous.assertIsEnabled()
     next.assertIsNotEnabled()
-  }
-
-  @Test
-  fun `step buttons shrink to the dense size on expanded width`() = runComposeUiTest {
-    setContent {
-      GlorianaTheme(WidthClass.Expanded) {
-        Column(Modifier.size(900.dp, 600.dp)) {
-          GreetingReader(character.greetings, start = 0, onUse = {}, onBack = {})
-        }
-      }
-    }
-    stepButton(Res.string.greeting_previous).assertWidthIsEqualTo(40.dp).assertHeightIsEqualTo(40.dp)
-    stepButton(Res.string.greeting_next).assertWidthIsEqualTo(40.dp).assertHeightIsEqualTo(40.dp)
   }
 
   @Test

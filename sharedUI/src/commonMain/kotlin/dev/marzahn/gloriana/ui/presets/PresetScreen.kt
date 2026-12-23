@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
@@ -26,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
@@ -210,7 +210,7 @@ private fun PresetPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
   folderName: String? = null,
-  knownTags: List<TagWithCount> = emptyList(),
+  knownTags: KnownTags = KnownTags.Loading,
 ) {
   val viewport = rememberScrollViewport()
   val back = if (from == LibraryPageFrom.Library && folderName != null) {
@@ -273,7 +273,7 @@ private fun ShownPage(
   actions: PresetPageActions,
   onAskGroup: (GroupPrompt) -> Unit,
   viewport: ScrollViewport,
-  knownTags: List<TagWithCount>,
+  knownTags: KnownTags,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
