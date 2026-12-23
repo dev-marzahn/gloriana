@@ -232,6 +232,47 @@ class CreateDmgScriptTests(unittest.TestCase):
         self.assertIn("hdiutil: create failed - Resource busy", run.process.stderr)
 
 
+class CheckUnpackedMsiScriptTests(unittest.TestCase):
+    APP = {"Gloriana.exe": "launcher", "app/Gloriana.cfg": "config", "runtime/bin/libcef.dll": "chromium"}
+    PACKED = {**APP, "app/.jpackage.xml": "jpackage state"}
+    UNPACKED = {**APP, "app/.package": "Gloriana"}
+
+    def run_script(self, unpacked: dict[str, str]) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            app_dirs = [Path(tmp) / "packed", Path(tmp) / "unpacked"]
+            for app_dir, files in zip(app_dirs, (self.PACKED, unpacked)):
+                for name, content in files.items():
+                    file = app_dir / name
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text(content, encoding="utf-8")
+            return subprocess.run(
+                [str(SCRIPTS_DIR / "check-unpacked-msi.sh"), *map(str, app_dirs)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+    def test_msi_with_the_packed_files_passes(self):
+        res = self.run_script(self.UNPACKED)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_msi_with_a_changed_missing_added_or_moved_file_fails_and_names_it(self):
+        libcef = "runtime/bin/libcef.dll"
+        without_libcef = {name: content for name, content in self.UNPACKED.items() if name != libcef}
+        for case, unpacked in {
+            "changed": {**self.UNPACKED, libcef: "damaged"},
+            "missing": without_libcef,
+            "added": {**self.UNPACKED, "runtime/bin/libcef.dll.bak": "chromium"},
+            "moved": {**without_libcef, "app/libcef.dll": "chromium"},
+            "empty": {},
+        }.items():
+            with self.subTest(case=case):
+                res = self.run_script(unpacked)
+                self.assertEqual(res.returncode, 1)
+                if unpacked:
+                    self.assertIn("libcef.dll", res.stdout)
+
+
 class DeviceTestWorkflowTests(unittest.TestCase):
     def test_nightly_and_release_device_test_task_aggregates_all_instrumented_modules(self):
         workflows_dir = REPO_ROOT / ".github" / "workflows"

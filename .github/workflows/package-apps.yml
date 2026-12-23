@@ -162,7 +162,7 @@ jobs:
             arch: x64
             runner: windows-latest
             ext: msi
-            gradle_tasks: ":desktopApp:packageReleaseMsi"
+            gradle_tasks: ":desktopApp:packageReleaseLzxMsi"
           - os: linux
             arch: x64
             runner: ubuntu-latest
@@ -215,19 +215,21 @@ jobs:
                 "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             windows)
-              src="desktopApp/build/compose/binaries/main-release/msi/Gloriana-${VERSION}.msi"
+              src="desktopApp/build/compose/binaries/main-release/lzx-msi/Gloriana-${VERSION}.msi"
               if [ ! -f "$src" ]; then
                 echo "::error::Expected installer not found: ${src}"
+                exit 1
+              fi
+              app_dir="desktopApp/build/compose/binaries/main-release/app/Gloriana"
+              if [ ! -f "${app_dir}/runtime/bin/libcef.dll" ]; then
+                echo "::error::Expected JCEF native library libcef.dll missing from ${app_dir}"
                 exit 1
               fi
               msi_inspect="$RUNNER_TEMP/msi-inspect"
               rm -rf "$msi_inspect"
               mkdir -p "$msi_inspect"
               MSYS_NO_PATHCONV=1 msiexec /a "$(cygpath -w "$PWD/$src")" /qn "TARGETDIR=$(cygpath -w "$msi_inspect")"
-              if ! find "$msi_inspect" -iname "libcef.dll" | grep -q .; then
-                echo "::error::Expected JCEF native library libcef.dll missing from Windows MSI ${src}"
-                exit 1
-              fi
+              .github/scripts/check-unpacked-msi.sh "$app_dir" "$msi_inspect/Gloriana"
               rm -rf "$msi_inspect"
               cp "$src" "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
