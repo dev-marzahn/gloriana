@@ -33,6 +33,3 @@ jobs:
           count=$(printf '%s' "$skipped" | grep -c . || true)
           { echo "### $count skipped tests"; echo "$skipped"; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$count" -gt 0 ]; then echo "::warning title=Skipped tests::$count tests were skipped"; fi
-
-  drift:
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@102.0.0

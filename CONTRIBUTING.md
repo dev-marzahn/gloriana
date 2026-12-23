@@ -470,13 +470,18 @@ GitHub Actions uses the shared `.github/actions/setup` action and runs the workf
 
 | Workflow | Trigger outside packaging PRs | Checks and output |
 | --- | --- | --- |
-| `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison, `fastCheck` (with skipped tests in the run summary) and the shared conventions drift check |
+| `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison and `fastCheck` (with skipped tests in the run summary) |
+| `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
 | `canary.yml` | Push to `main` | Package and publish the rolling `canary` prerelease without waiting for nightly |
 | `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, emulator device tests and packaging for the rolling `nightly` prerelease |
 | `release.yml` | Tag matching `v[0-9]*.[0-9]*.[0-9]*` | Verify `gloriana.version`, run or reuse the publication checks, rebuild and publish the versioned release |
 
 If a nightly passed on the same commit, the scheduled nightly skips it and the release workflow reuses that
 result instead of rerunning the checks. To rebuild the same commit, run the nightly manually on `main`.
+
+Keep the drift check in its own workflow. A pin gets too old as time passes, so in `build.yml` the check would fail
+PRs that never touched it. In `nightly.yml` it would fail the whole run, so the heavy tests would run again each night
+and at a release, even on a commit they already passed on.
 
 **Packaging PRs** also run the workflows whose `pull_request.paths` match. Matching workflows run CI script tests and
 unsigned packaging without publishing; a `nightly.yml` match also runs heavy tests, Android Lint and device tests before
