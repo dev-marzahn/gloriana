@@ -14,6 +14,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -94,6 +95,7 @@ class PassphraseFocusTest {
       entry = UnlockEntry(step = UnlockStep.Checking)
       waitForIdle()
       field(0).assertIsNotEnabled()
+      onNode(isFocused()).assertDoesNotExist()
 
       entry = UnlockEntry(step = UnlockStep.Wrong)
       waitForIdle()
