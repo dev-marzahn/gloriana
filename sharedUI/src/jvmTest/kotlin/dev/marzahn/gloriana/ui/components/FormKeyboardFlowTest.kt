@@ -77,6 +77,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
+private const val CUSTOM_BODY = "{\"k\":1}"
+
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class FormKeyboardFlowTest {
@@ -93,7 +95,7 @@ class FormKeyboardFlowTest {
       key = KeyEdit.Entering,
       model = "gpt-test",
       timeout = "60",
-      customBody = "{\"k\":1}",
+      customBody = CUSTOM_BODY,
     )
     return ConnectionPageState.Shown(
       saved = null,
@@ -133,7 +135,7 @@ class FormKeyboardFlowTest {
     val baseUrl = fieldByText("https://example.test/v1")
     val model = fieldByText("gpt-test")
     val timeout = fieldByText("60")
-    val customBody = fieldByText("{\"k\":1}")
+    val customBody = fieldByText(CUSTOM_BODY)
 
     assertEquals(ImeAction.Next, name.imeAction())
     assertEquals(ImeAction.Next, baseUrl.imeAction())
@@ -163,7 +165,7 @@ class FormKeyboardFlowTest {
     timeout.performImeAction()
     customBody.assertIsFocused()
     customBody.performKeyInput { pressKey(Key.Enter) }
-    fieldByText("{\"k\":1}\n").assertIsFocused()
+    fieldByText("$CUSTOM_BODY\n").assertIsFocused()
   }
 
   private fun sampleCharacterPage(): CharacterPageState.Shown {
