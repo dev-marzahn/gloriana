@@ -58,7 +58,7 @@ private val SuggestionIconSize = 18.dp
 fun TagsField(
   label: String,
   tags: List<String>,
-  knownTags: List<TagWithCount>,
+  knownTags: KnownTags,
   onChange: (List<String>) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,

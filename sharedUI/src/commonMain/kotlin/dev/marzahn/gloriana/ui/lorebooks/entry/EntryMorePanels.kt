@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.ui.components.FoldRow
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaSlider
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -23,7 +24,6 @@ import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
 import dev.marzahn.gloriana.ui.components.TagVocabulary
 import dev.marzahn.gloriana.ui.components.TagsField
-import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_casino
 import dev.marzahn.gloriana.ui.resources.ic_cycle
@@ -393,10 +393,9 @@ private fun FiltersPanel(
 ) {
   val fields = input.fields
   val filter = fields.characterFilter
-  val loadedTags = (knownTags as? KnownTags.Loaded)?.tags
   val unknownMessage = stringResource(Res.string.lorebook_entry_character_tags_unknown)
-  val vocabulary = remember(loadedTags, unknownMessage) {
-    TagVocabulary.LibraryOnly(loadedTags = loadedTags, unknownTagMessage = unknownMessage)
+  val vocabulary = remember(knownTags, unknownMessage) {
+    TagVocabulary.LibraryOnly(library = knownTags, unknownTagMessage = unknownMessage)
   }
   val liveCharacterIds = remember(characters) {
     (characters as? FilterCharacters.Read)?.characters?.mapTo(hashSetOf()) { it.id }

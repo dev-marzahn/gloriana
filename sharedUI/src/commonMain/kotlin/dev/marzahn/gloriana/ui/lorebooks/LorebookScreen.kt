@@ -15,12 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
@@ -165,7 +165,7 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
     modifier,
     route.from,
     route.folderName,
-    (knownTags as? KnownTags.Loaded)?.tags.orEmpty(),
+    knownTags,
     isFavourite,
     favouriteAnnouncement,
   )
@@ -203,7 +203,7 @@ internal fun LorebookPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
   folderName: String? = null,
-  knownTags: List<TagWithCount> = emptyList(),
+  knownTags: KnownTags = KnownTags.Loading,
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
