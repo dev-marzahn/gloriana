@@ -44,7 +44,7 @@ class AndroidSnapshotDarkModeDeviceTest {
         widthPx = TEST_WIDTH_PX,
         loadImages = false,
       )
-      val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
+      val page = WebDocument.build(rendered.tree, SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB))
       val result = runBlocking {
         snapshotRenderer.render(SnapshotRequest(page = page, environment = environment, javaScriptRequested = false))
       }

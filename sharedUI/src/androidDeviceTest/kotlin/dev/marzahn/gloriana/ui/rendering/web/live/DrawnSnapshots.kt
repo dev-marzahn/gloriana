@@ -30,8 +30,8 @@ internal class DrawnSnapshots(private val delegate: SnapshotRenderer) : Snapshot
 
   fun heightOf(markup: String): Int = runBlocking {
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
-    val stylesheet = SnapshotDocument.baseStylesheet(environment, Color.Black.toArgb())
-    val request = SnapshotRequest(WebDocument.build(rendered.tree, stylesheet), environment)
+    val headStyle = SnapshotDocument.headStyle(environment, Color.Black.toArgb())
+    val request = SnapshotRequest(WebDocument.build(rendered.tree, headStyle), environment)
     delegate.render(request).drawn().contentHeightPx
   }
 

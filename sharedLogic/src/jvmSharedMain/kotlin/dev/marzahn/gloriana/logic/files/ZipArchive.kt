@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.files
 
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.storeIo
-import dev.marzahn.gloriana.logic.characters.files.CardLimits
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
 import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
@@ -58,7 +57,6 @@ private const val UNSIGNED_INT = 0xFFFFFFFFL
 private const val EXTRA_HEADER_SIZE = 4
 private const val LONG_BYTES = 8
 private const val MAX_DIRECTORY_BYTES = 64 * 1024 * 1024L
-private const val ZIP_BOMB_MIN_BYTES = 1024L * 1024L
 private const val ASCII_LIMIT = 0x80
 private const val BYTE_MASK = 0xFF
 private const val CP437_HIGH =
@@ -81,35 +79,6 @@ internal class ZipEntryInfo(
 
   val isEncrypted: Boolean
     get() = flags and FLAG_ENCRYPTED != 0
-}
-
-internal object ZipPath {
-  private val DRIVE = Regex("^[A-Za-z]:")
-
-  fun of(name: String): String? {
-    val slashed = name.replace('\\', '/')
-    val absolute = slashed.startsWith("/") || DRIVE.containsMatchIn(slashed)
-    return if (absolute) null else withinRoot(slashed.split('/'))
-  }
-
-  private fun withinRoot(segments: List<String>): String? {
-    val kept = ArrayDeque<String>()
-    var escapes = false
-    for (segment in segments) {
-      when (segment) {
-        "", "." -> Unit
-        ".." -> escapes = escapes || kept.removeLastOrNull() == null
-        else -> kept.addLast(segment)
-      }
-    }
-    return if (escapes) null else kept.joinToString("/")
-  }
-}
-
-internal fun expandsTooMuch(size: Long, compressedSize: Long): Boolean = when {
-  size <= ZIP_BOMB_MIN_BYTES || compressedSize < 0L -> false
-  compressedSize == 0L -> true
-  else -> size > compressedSize * CardLimits.ZIP_EXPANSION_RATIO
 }
 
 private data class CentralDirectoryLocation(
@@ -161,8 +130,9 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
 
   private fun readCentralDirectory(): List<ZipEntryInfo> {
     val location = locateCentralDirectory()
-    checkZip(location.directorySize <= MAX_DIRECTORY_BYTES && location.entryCount <= Int.MAX_VALUE) {
-      "central directory exceeds limits"
+    checkZip(location.directorySize <= MAX_DIRECTORY_BYTES) { "central directory exceeds limits" }
+    checkZip(location.entryCount <= location.directorySize / CENTRAL_ENTRY_LENGTH) {
+      "central directory too small for its entry count"
     }
     val directory = bytesAt(location.directoryOffset, location.directorySize)
     var position = 0
@@ -290,7 +260,7 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
   }
 
   private fun bytesAt(offset: Long, length: Long): ByteBuffer {
-    val outside = offset < 0 || length < 0 || length > Int.MAX_VALUE || offset + length > source.size
+    val outside = offset < 0 || length < 0 || length > Int.MAX_VALUE || offset > source.size - length
     checkZip(!outside) { "zip offset outside archive" }
     val bytes = ByteArray(length.toInt())
     var readTotal = 0
