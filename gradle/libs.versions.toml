@@ -20,7 +20,7 @@ kotest = "6.2.7"
 kotlinx-benchmark = "0.5.0"
 ksoup = "0.2.6"
 ksp = "2.3.14"
-quickjs-kt = "1.1.0"
+quickjs-kt = "1.1.4"
 test-max-heap = "768m"
 
 [libraries]
