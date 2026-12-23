@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.chat.ChatSummary
@@ -13,6 +12,7 @@ import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.search.ChatSearchHit
 import dev.marzahn.gloriana.logic.search.ChatSearchQuery
 import dev.marzahn.gloriana.logic.storage.nameThenIdComparator
+import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,8 +27,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
@@ -160,8 +158,9 @@ class ChatsViewModel(
   private val assets: AssetFiles,
   drafts: ChatDrafts,
 ) : ViewModel() {
-  private val attempt = MutableStateFlow(0)
-  private val searchAttempt = MutableStateFlow(0)
+  private val reads = StoredReads.states<ChatsState>(ChatsState.Loading, ChatsState.CouldNotLoad)
+  private val searches =
+    StoredReads.states<ChatSearchOutcome>(ChatSearchOutcome.Searching, ChatSearchOutcome.Failed)
   private val searchText = MutableStateFlow("")
   private val filterCharacterId = MutableStateFlow<Uuid?>(null)
 
@@ -218,20 +217,16 @@ class ChatsViewModel(
     ::SearchInput,
   )
 
-  private val searchOutcome: Flow<ChatSearchOutcome> = combine(
-    debouncedText,
-    resolvedFilterCharacterId,
-    searchAttempt,
-  ) { queryText, characterId, _ ->
+  private val searchOutcome: Flow<ChatSearchOutcome> = combine(debouncedText, resolvedFilterCharacterId) {
+      queryText, characterId ->
     ChatSearchQuery(text = queryText, characterId = characterId)
   }.flatMapLatest { query ->
-    if (query.text.isEmpty() && query.characterId == null) {
-      flowOf(ChatSearchOutcome.Idle)
-    } else {
-      source.search(query)
-        .map<List<ChatSearchHit>, ChatSearchOutcome> { ChatSearchOutcome.Results(query.text, it) }
-        .onStart { emit(ChatSearchOutcome.Searching) }
-        .fallingBackTo(ChatSearchOutcome.Failed)
+    searches.follow(query) {
+      if (query.text.isEmpty() && query.characterId == null) {
+        flowOf(ChatSearchOutcome.Idle)
+      } else {
+        source.search(query).map { ChatSearchOutcome.Results(query.text, it) }
+      }
     }
   }
 
@@ -241,18 +236,14 @@ class ChatsViewModel(
     )
   }
 
-  val state: StateFlow<ChatsState> = attempt.flatMapLatest {
-    combine(listedWithDrafts, searchInput, searchOutcome, ::Triple)
-      .runningFold<Triple<ListedChats, SearchInput, ChatSearchOutcome>, ChatsState>(ChatsState.Loading) { prev, next ->
-        val previousRows = (prev as? ChatsState.Loaded)?.rows.orEmpty()
-        buildLoadedState(next.first, next.second, next.third, previousRows)
-      }
-      .fallingBackTo(ChatsState.CouldNotLoad)
+  val state: StateFlow<ChatsState> = reads.follow(key = Unit) {
+    combine(listedWithDrafts, searchInput, searchOutcome) { listed, input, outcome ->
+      val previousRows = (reads.latest(key = Unit) as? ChatsState.Loaded)?.rows.orEmpty()
+      buildLoadedState(listed, input, outcome, previousRows)
+    }
   }.stateIn(viewModelScope, WhileCollected, ChatsState.Loading)
 
-  fun retry() {
-    attempt.value++
-  }
+  fun retry() = reads.retry()
 
   fun setSearchText(text: String) {
     searchText.value = text
@@ -262,9 +253,7 @@ class ChatsViewModel(
     filterCharacterId.value = characterId
   }
 
-  fun retrySearch() {
-    searchAttempt.value++
-  }
+  fun retrySearch() = searches.retry()
 
   fun resetOnReselect() {
     searchText.value = ""
