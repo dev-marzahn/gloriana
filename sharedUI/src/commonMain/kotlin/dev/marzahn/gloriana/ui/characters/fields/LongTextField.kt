@@ -95,7 +95,7 @@ fun LongTextField(
     textStyle = GlorianaTheme.type.reading,
     placement = placement,
   )
-  editing.picker?.let { opening ->
+  editing.picker?.let { picker ->
     val returnToField: (FieldMacro?) -> Unit = { macro ->
       editing.closePicker(value, macro)?.let { onValueChange(it.text) }
       scope.launch {
@@ -103,7 +103,7 @@ fun LongTextField(
         if (!editing.focused) dock?.undock(docked)
       }
     }
-    MacroPicker(macros.groups, opening, onInsert = returnToField, onDismiss = { returnToField(null) })
+    MacroPicker(macros.groups, picker.opening, onInsert = returnToField, onDismiss = { returnToField(null) })
   }
 }
 
@@ -120,12 +120,14 @@ private fun Modifier.shortcutOpensAllMacros(macros: FieldMacros, open: () -> Uni
     opens
   }
 
+private class OpenPicker(val opening: PickerOpening, val selection: TextRange)
+
 @Stable
 private class LongFieldEditing(initial: String) {
   var value by mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
   var focused by mutableStateOf(false)
     private set
-  var picker by mutableStateOf<PickerOpening?>(null)
+  var picker by mutableStateOf<OpenPicker?>(null)
     private set
   private var held: TextRange? = null
 
@@ -148,12 +150,14 @@ private class LongFieldEditing(initial: String) {
   fun insert(text: String, macro: FieldMacro): TextFieldValue = shown(text).inserting(macro).also { value = it }
 
   fun openPicker(opening: PickerOpening) {
-    picker = opening
+    picker = OpenPicker(opening, value.selection)
   }
 
   fun closePicker(text: String, macro: FieldMacro?): TextFieldValue? {
+    val closing = picker ?: return null
+    value = shown(text).copy(selection = closing.selection)
     val inserted = macro?.let { insert(text, it) }
-    held = if (focused) null else (inserted ?: shown(text)).selection
+    held = if (focused) null else value.selection
     picker = null
     return inserted
   }

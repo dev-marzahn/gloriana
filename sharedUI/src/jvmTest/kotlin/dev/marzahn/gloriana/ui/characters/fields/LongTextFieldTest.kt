@@ -424,6 +424,34 @@ class LongTextFieldTest {
   }
 
   @Test
+  fun escapeRestoresTheSelectionTheFieldCollapsedBehindAllMacros() = runComposeUiTest {
+    page(WRITTEN)
+    openAllMacrosByShortcut(TextRange(2, 10))
+    select(TextRange(10))
+
+    pressOnRow(Key.Escape)
+    awaitFocused()
+    onNode(isDialog()).assertDoesNotExist()
+
+    assertEquals(WRITTEN, text)
+    assertEquals(TextRange(2, 10), selection())
+  }
+
+  @Test
+  fun enterReplacesTheSelectionTheFieldCollapsedBehindAllMacros() = runComposeUiTest {
+    page(WRITTEN)
+    openAllMacrosByShortcut(TextRange(2, 10))
+    select(TextRange(10))
+
+    pressOnRow(Key.Enter)
+    awaitFocused()
+    onNode(isDialog()).assertDoesNotExist()
+
+    assertEquals("A {{char}} at the palace.", text)
+    assertEquals(TextRange(10), selection())
+  }
+
+  @Test
   fun shiftTabFromTheFirstMacroReachesClose() = runComposeUiTest {
     page(WRITTEN)
     openAllMacrosByShortcut()
