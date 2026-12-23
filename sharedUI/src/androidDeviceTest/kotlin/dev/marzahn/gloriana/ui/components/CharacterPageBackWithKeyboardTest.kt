@@ -9,16 +9,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
@@ -69,11 +72,16 @@ class CharacterPageBackWithKeyboardTest {
   fun backAfterWalkingToDescriptionWithSoftNextClosesKeyboardAndLeavesNoFieldFocused() {
     compose.setContent { CharacterFormContent() }
     focusNameAndOpenKeyboard()
-    repeat(STEPS_TO_DESCRIPTION) {
-      compose.onNode(isFocused()).performImeAction()
-      compose.waitForIdle()
-    }
+    repeat(STEPS_TO_DESCRIPTION) { pressSoftNextAndStartNextFieldsInput() }
     assertDescriptionFocusedThenBackClearsKeyboardAndFocus()
+  }
+
+  private fun pressSoftNextAndStartNextFieldsInput() {
+    compose.onNode(isFocused() and hasImeAction(ImeAction.Next))
+      .performSemanticsAction(SemanticsActions.OnImeAction) { pressNext ->
+        assertTrue("The focused field must take the keyboard's Next", pressNext())
+        compose.mainClock.scheduler.runCurrent()
+      }
   }
 
   private fun focusNameAndOpenKeyboard() {
