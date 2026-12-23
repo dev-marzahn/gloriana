@@ -61,6 +61,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.commandKey
 import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -145,7 +146,7 @@ class LongTextFieldTest {
     onNodeWithTag(MACRO_ROW_TAG).unclippedBounds().top - px(BarLine) - px(CaretClearance)
 
   private fun ComposeUiTest.pressShortcut() = field().performKeyInput {
-    withKeysDown(listOf(if (commandKeyIsMeta) Key.MetaLeft else Key.CtrlLeft, Key.ShiftLeft)) { pressKey(Key.J) }
+    withKeysDown(listOf(commandKey, Key.ShiftLeft)) { pressKey(Key.J) }
   }
 
   private fun ComposeUiTest.openAllMacrosByShortcut(selected: TextRange = TextRange(0)) {
