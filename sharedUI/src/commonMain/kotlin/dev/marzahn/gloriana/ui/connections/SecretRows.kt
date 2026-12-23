@@ -134,6 +134,7 @@ private fun KeyControls(shown: KeyShown, editing: FormEditing, error: String?) {
         Modifier.weight(1f).focusRequester(editing.focus(FormField.Key)),
         enabled = editing.enabled,
         error = error,
+        answer = editing.answer,
       )
       if (shown.replacing) SmallGhost(Res.string.cancel, editing.enabled) { setKey(KeyEdit.Kept) }
     }

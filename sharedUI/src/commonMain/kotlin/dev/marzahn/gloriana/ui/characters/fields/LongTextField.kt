@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -50,9 +49,11 @@ fun LongTextField(
   focus: FocusRequester = remember { FocusRequester() },
   macros: FieldMacros = FieldMacros.Standard,
 ) {
-  val latestValue by rememberUpdatedState(value)
-  val latestChange by rememberUpdatedState(onValueChange)
   val editing = remember { LongFieldEditing(value) }
+  val text = rememberFieldText(editing.shown(value)) { edit ->
+    editing.value = edit.after
+    edit.newText?.let(onValueChange)
+  }
   val placement = remember { TextPlacement() }
   val dock = LocalLongFieldDock.current
   val window = LocalWindowInfo.current
@@ -67,7 +68,7 @@ fun LongTextField(
         {
           MacroRow(
             macros.macros,
-            onInsert = { latestChange(editing.insert(latestValue, it).text) },
+            onInsert = { text.enter(text.shown.inserting(it)) },
             onAllMacros = { editing.openPicker(PickerOpening.ByPointer) },
           )
         }
@@ -77,10 +78,7 @@ fun LongTextField(
   DisposableEffect(dock, docked) { onDispose { dock?.undock(docked) } }
   AtLabelEnd { PreviewButton(label, value) }
   GlorianaTextField(
-    rememberFieldText(editing.shown(value)) { edit ->
-      editing.value = edit.after
-      edit.newText?.let(onValueChange)
-    },
+    text,
     modifier
       .fillMaxWidth()
       .semantics { contentDescription = label }
@@ -97,7 +95,7 @@ fun LongTextField(
   )
   editing.picker?.let { picker ->
     val returnToField: (FieldMacro?) -> Unit = { macro ->
-      editing.closePicker(value, macro)?.let { onValueChange(it.text) }
+      editing.closePicker(value, macro)?.let(text::enter)
       scope.launch {
         focus.focusOnceWindowFocused(window, keyboard)
         if (!editing.focused) dock?.undock(docked)
@@ -147,8 +145,6 @@ private class LongFieldEditing(initial: String) {
     }
   }
 
-  fun insert(text: String, macro: FieldMacro): TextFieldValue = shown(text).inserting(macro).also { value = it }
-
   fun openPicker(opening: PickerOpening) {
     picker = OpenPicker(opening, value.selection)
   }
@@ -156,7 +152,7 @@ private class LongFieldEditing(initial: String) {
   fun closePicker(text: String, macro: FieldMacro?): TextFieldValue? {
     val closing = picker ?: return null
     value = shown(text).copy(selection = closing.selection)
-    val inserted = macro?.let { insert(text, it) }
+    val inserted = macro?.let(value::inserting)?.also { value = it }
     held = if (focused) null else value.selection
     picker = null
     return inserted

@@ -183,6 +183,7 @@ private fun TagsInputBox(
       placeholder = stringResource(Res.string.tags_field_placeholder),
       keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
       keyboardActions = KeyboardActions(onDone = { if (state.typing.isNotBlank()) commit(state.typing) }),
+      answer = PageAnswer.AtOnce,
     )
     TagSuggestionsMenu(
       expanded = menu.expanded,

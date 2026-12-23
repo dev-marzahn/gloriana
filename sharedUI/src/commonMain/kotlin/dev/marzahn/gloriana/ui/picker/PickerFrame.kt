@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.components.EdgeToEdgeDialogBars
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.Scrim
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
@@ -138,6 +139,7 @@ fun PickerSearchField(
     onQueryChange,
     placeholder,
     modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s12).focusRequester(focus),
+    answer = PageAnswer.AtOnce,
   )
   val focusOnOpen = GlorianaTheme.widthClass == WidthClass.Expanded
   LaunchedEffect(Unit) { if (focusOnOpen) focus.requestFocus() }
