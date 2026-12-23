@@ -5,9 +5,10 @@ import java.awt.EventQueue
 import java.awt.Toolkit
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 
 internal fun <T> onEventThread(block: () -> T): T {
   if (EventQueue.isDispatchThread()) return block()
@@ -25,8 +26,10 @@ internal fun becomesTrueOnEventThread(patience: Duration, condition: () -> Boole
   Toolkit.getDefaultToolkit().systemEventQueue.push(queue)
   return try {
     EventQueue.invokeLater {}
-    val inTime = runBlocking { withTimeoutOrNull(patience) { becameTrue.await() } }
-    inTime != null || onEventThread(condition)
+    runBlocking { withTimeout(patience) { becameTrue.await() } }
+    true
+  } catch (_: TimeoutCancellationException) {
+    onEventThread(condition)
   } finally {
     queue.remove()
   }
