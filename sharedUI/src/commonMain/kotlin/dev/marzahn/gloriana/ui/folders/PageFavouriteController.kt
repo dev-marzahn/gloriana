@@ -10,20 +10,28 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.favourite_added
 import dev.marzahn.gloriana.ui.resources.favourite_failed
 import dev.marzahn.gloriana.ui.resources.favourite_removed
+import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 class PageFavouriteController(
   private val kind: FavouriteKind,
+  storedItem: Flow<Uuid?>,
   private val favourites: FavouriteRepository,
   private val messages: AppMessages,
   private val scope: CoroutineScope,
 ) {
+  val isFavourite: StateFlow<Boolean> = storedItem
+    .readOfStoredItem(whenNotStored = false) { id -> favourites.isFavourite(kind, id) }
+    .stateIn(scope, WhileCollected, false)
+
   private val announcementState = MutableStateFlow<String?>(null)
   val announcement: StateFlow<String?> = announcementState.asStateFlow()
 

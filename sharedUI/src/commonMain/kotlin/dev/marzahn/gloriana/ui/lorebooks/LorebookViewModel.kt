@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
-import dev.marzahn.gloriana.logic.favourites.FavouriteToggleResult
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -14,19 +13,14 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookPlacesReads
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
-import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.logic.tags.tagsWithCounts
+import dev.marzahn.gloriana.ui.components.KnownTags
+import dev.marzahn.gloriana.ui.components.knownTagsIn
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
-import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.favourite_added
-import dev.marzahn.gloriana.ui.resources.favourite_failed
-import dev.marzahn.gloriana.ui.resources.favourite_removed
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
@@ -40,15 +34,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 sealed interface LorebookIntent {
@@ -112,14 +103,6 @@ sealed interface LorebookPageState {
   }
 }
 
-sealed interface KnownTags {
-  data object Loading : KnownTags
-
-  data class Loaded(val tags: List<TagWithCount>) : KnownTags
-
-  data object CouldNotLoad : KnownTags
-}
-
 private sealed interface PlacesRead {
   data object Reading : PlacesRead
 
@@ -136,46 +119,33 @@ class LorebookViewModel(
   private val exports: LorebookExports,
   private val ids: IdFactory,
   private val tags: TagRepository,
-  private val favourites: FavouriteRepository,
-  private val folderRepository: FolderRepository,
-  private val messages: AppMessages,
+  favourites: FavouriteRepository,
+  folderRepository: FolderRepository,
+  messages: AppMessages,
 ) : ViewModel() {
   private val route = MutableStateFlow<LorebookPageRoute?>(null)
   private val reads = StoredReads.rows<LorebookCopy>()
   private val placeReads = MutableStateFlow(0)
   private val nameFocus = Channel<Unit>(Channel.CONFLATED)
 
-  val folders = ItemFolderMover(LibraryItemKind.Lorebook, folderRepository, messages, viewModelScope)
-  private val pageFavourite = PageFavouriteController(FavouriteKind.Lorebook, favourites, messages, viewModelScope)
-  val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
-
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
 
-  val knownTags: StateFlow<KnownTags> = tags.tagsWithCounts()
-    .map<List<TagWithCount>, KnownTags>(KnownTags::Loaded)
-    .fallingBackTo(KnownTags.CouldNotLoad)
-    .stateIn(viewModelScope, WhileCollected, KnownTags.Loading)
+  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<LorebookPageState> = route.filterNotNull()
     .flatMapLatest(::pageState)
     .stateIn(viewModelScope, WhileCollected, LorebookPageState.Loading)
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val isFavourite: StateFlow<Boolean> = state
-    .map { (it as? LorebookPageState.Shown)?.stored?.id }
-    .flatMapLatest { id ->
-      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Lorebook, id).fallingBackTo(false)
-    }
-    .stateIn(viewModelScope, WhileCollected, false)
+  private val storedLorebook: Flow<Uuid?> = state.map { (it as? LorebookPageState.Shown)?.stored?.id }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val currentFolderId: StateFlow<Uuid?> = state
-    .map { (it as? LorebookPageState.Shown)?.stored?.id }
-    .flatMapLatest { id ->
-      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Lorebook, id).fallingBackTo(null)
-    }
-    .stateIn(viewModelScope, WhileCollected, null)
+  private val pageFavourite =
+    PageFavouriteController(FavouriteKind.Lorebook, storedLorebook, favourites, messages, viewModelScope)
+  val isFavourite: StateFlow<Boolean> = pageFavourite.isFavourite
+  val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
+
+  val folders = ItemFolderMover(LibraryItemKind.Lorebook, folderRepository, messages, viewModelScope)
+  val currentFolderId: StateFlow<Uuid?> = folders.currentFolderOf(storedLorebook)
 
   fun show(route: LorebookPart) {
     this.route.value = route.page
