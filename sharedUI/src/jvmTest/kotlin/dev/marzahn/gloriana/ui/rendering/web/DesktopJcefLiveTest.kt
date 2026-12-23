@@ -321,16 +321,9 @@ class DesktopJcefLiveTest {
   @Test
   fun desktopSnapshotRendererPaintsWebTierMessagesIntoImageBitmap() = runBlocking {
     val renderer = DesktopSnapshotRenderer(productionGatePool)
-    val colorTree = assertIs<RenderTreeResult.Parsed>(
-      RenderTree.parseHtml("<div style=\"width:200px;height:100px;background:rgb(18,52,86);\"></div>"),
-    ).tree
-    val colorPage = WebDocument.build(
-      colorTree,
-      headStyle = "html,body{margin:0;padding:0;background:rgb(18,52,86);}",
-    )
     val colorResult = renderer.render(
       SnapshotRequest(
-        page = colorPage,
+        page = colorProbePage(widthPx = 200, heightPx = 100),
         environment = SnapshotEnvironment(
           theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
           fontSizeCssPx = 16f,
@@ -379,16 +372,9 @@ class DesktopJcefLiveTest {
   @Test
   fun desktopSnapshotRendererCapturesFrameWhenDensityIsBelowOne() = runBlocking {
     val renderer = DesktopSnapshotRenderer(productionGatePool)
-    val colorTree = assertIs<RenderTreeResult.Parsed>(
-      RenderTree.parseHtml("<div style=\"width:400px;height:125px;background:rgb(18,52,86);\"></div>"),
-    ).tree
-    val colorPage = WebDocument.build(
-      colorTree,
-      headStyle = "html,body{margin:0;padding:0;background:rgb(18,52,86);}",
-    )
     val result = renderer.render(
       SnapshotRequest(
-        page = colorPage,
+        page = colorProbePage(widthPx = 400, heightPx = 125),
         environment = SnapshotEnvironment(
           theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
           fontSizeCssPx = 16f,
@@ -425,10 +411,7 @@ class DesktopJcefLiveTest {
         RenderTree.parseHtml("<img src=\"https://example.com/slow.png\" width=\"10\" height=\"10\">"),
       ).tree
       val slowPage = WebDocument.build(slowTree)
-      val fastTree = assertIs<RenderTreeResult.Parsed>(
-        RenderTree.parseHtml("<div style=\"width:200px;height:100px;background:rgb(18,52,86);\"></div>"),
-      ).tree
-      val fastPage = WebDocument.build(fastTree, headStyle = "html,body{margin:0;padding:0;background:rgb(18,52,86);}")
+      val fastPage = colorProbePage(widthPx = 200, heightPx = 100)
 
       val slowJob = async {
         slowPool.useRenderer { renderer ->
@@ -717,6 +700,14 @@ class DesktopJcefLiveTest {
 
 private fun fixtureGreeting(name: String): String =
   RenderingFixtures.byName(name).card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content
+
+private fun colorProbePage(widthPx: Int, heightPx: Int): WebPage {
+  val html = """
+    <div style="width:${widthPx}px;height:${heightPx}px;background:rgb(18,52,86);"></div>
+    <style>html,body{margin:0;padding:0;background:rgb(18,52,86);}</style>
+  """.trimIndent()
+  return WebDocument.build(assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html)).tree)
+}
 
 private fun buildWebPageFromMarkdown(markdown: String): WebPage {
   val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown(markdown))
