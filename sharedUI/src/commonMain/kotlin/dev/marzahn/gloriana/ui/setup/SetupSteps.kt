@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -75,6 +76,7 @@ import org.jetbrains.compose.resources.stringResource
 private val WelcomeMarkSize = 56.dp
 private val NumberSize = 28.dp
 private val WelcomeTextOffset = 2.dp
+private val UntrimmedCentredLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 private class WelcomeRow(val title: StringResource, val line: StringResource, val done: Boolean)
 
@@ -146,7 +148,11 @@ private fun WelcomeRowView(number: Int, row: WelcomeRow) {
       }
     }
     Column(Modifier.padding(top = WelcomeTextOffset)) {
-      Text(stringResource(row.title), style = type.titleMedium, color = colors.text)
+      Text(
+        stringResource(row.title),
+        style = type.titleMedium.copy(lineHeightStyle = UntrimmedCentredLine),
+        color = colors.text,
+      )
       Text(stringResource(row.line), style = type.bodyMedium, color = colors.textMuted)
     }
   }
