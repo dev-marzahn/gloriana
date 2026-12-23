@@ -8,8 +8,10 @@ import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class LiveWebRequest(
@@ -58,6 +60,12 @@ internal enum class LiveReleasePolicy {
   Discard,
 }
 
+private suspend fun Job.runUntilItEnds(block: suspend () -> Unit) = coroutineScope {
+  val running = launch { block() }
+  join()
+  running.cancel()
+}
+
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun <T : WebRenderer> runPooledLiveSession(
   pool: WebRendererPool<T>,
@@ -69,6 +77,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   onStateChange: (LiveWebState) -> Unit,
   releasePolicy: LiveReleasePolicy = LiveReleasePolicy.Reuse,
   awaitShown: suspend (T) -> Unit = {},
+  pageProcess: (T) -> Job = { Job() },
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
@@ -81,15 +90,17 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   }
   try {
     prepare(acquired)
-    val loaded = loadAndAwait(acquired)
-    if (!loaded) {
-      onStateChange(LiveWebState.Failed)
-      return
+    if (loadAndAwait(acquired)) {
+      onReady(acquired)
+      val process = pageProcess(acquired)
+      process.runUntilItEnds {
+        awaitShown(acquired)
+        if (process.isActive) {
+          onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
+        }
+      }
     }
-    onReady(acquired)
-    awaitShown(acquired)
-    onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
-    awaitCancellation()
+    onStateChange(LiveWebState.Failed)
   } catch (cancelled: CancellationException) {
     throw cancelled
   } catch (_: Throwable) {
