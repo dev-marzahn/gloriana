@@ -12,7 +12,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@107.0.0
     with:
       device-test-task: deviceTest
       device-api-levels: '[26, "37.0"]'
@@ -21,13 +21,13 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.0.0
   smoke:
     needs: tests
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.0.0
     with:
       channel: nightly
       application-id: dev.marzahn.gloriana
@@ -52,7 +52,7 @@ jobs:
     if: needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.0.0
     with:
       channel: nightly
       assets-artifact: release-assets

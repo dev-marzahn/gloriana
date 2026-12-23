@@ -37,7 +37,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/release.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/release.yml@107.0.0
     with:
       device-test-task: deviceTest
       device-api-levels: '[26, "37.0"]'
