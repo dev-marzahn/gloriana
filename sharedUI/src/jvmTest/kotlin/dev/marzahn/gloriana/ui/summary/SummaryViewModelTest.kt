@@ -25,18 +25,22 @@ import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
 import dev.marzahn.gloriana.ui.chats.UNREACHABLE
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -48,7 +52,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-private const val WAIT_MILLIS = 15_000L
 private const val HTTP_OK = 200
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,8 +62,17 @@ class SummaryViewModelTest {
   @AfterTest
   fun reset() = Dispatchers.resetMain()
 
+  private fun inLibraryWithMainOnItsOwnThread(test: (LiveLibrary) -> Unit) =
+    Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { mainThread ->
+      Dispatchers.setMain(mainThread)
+      LiveLibrary.use(block = test)
+    }
+
+  private suspend fun SummaryViewModel.onBeforeTheNextState(vararg intents: SummaryIntent) =
+    withContext(Dispatchers.Main) { intents.forEach(::on) }
+
   private suspend fun SummaryViewModel.shownWhen(holds: (SummaryPage) -> Boolean): SummaryPage =
-    withTimeout(WAIT_MILLIS) { state.first { it is SummaryUiState.Shown && holds(it.page) } }
+    withTimeout(HANG_LIMIT) { state.first { it is SummaryUiState.Shown && holds(it.page) } }
       .let { assertIs<SummaryUiState.Shown>(it).page }
 
   @Test
@@ -130,7 +142,31 @@ class SummaryViewModelTest {
   }
 
   @Test
-  fun editingSnippetRefusesEmptySavesMarksParentStaleAndGuardsDiscard() = LiveLibrary.use { library ->
+  fun savingOrCancellingRightAfterTypingActsOnTheTextAsLastTyped() = inLibraryWithMainOnItsOwnThread { library ->
+    LocalSummaryHost().use { host ->
+      runBlocking {
+        val (_, chatId) = seedSingleSnippetChat(library, host)
+        val vm = library.viewModel<SummaryViewModel>()
+        vm.show(chatId)
+        val snippet = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single()
+
+        vm.onBeforeTheNextState(SummaryIntent.StartEdit(snippet.id))
+        assertEquals(snippet.text, vm.shownWhen { it.edit?.snippetId == snippet.id }.edit?.typed)
+
+        vm.onBeforeTheNextState(SummaryIntent.TypeEdit("   "), SummaryIntent.SaveEdit)
+        assertEquals("   ", vm.shownWhen { it.edit?.emptyError == true }.edit?.typed)
+
+        vm.onBeforeTheNextState(SummaryIntent.TypeEdit(snippet.text))
+        vm.shownWhen { it.edit?.changed == false }
+        vm.onBeforeTheNextState(SummaryIntent.TypeEdit("Unsaved draft"), SummaryIntent.CancelEdit)
+        val asked = vm.shownWhen { it.confirm is SummaryConfirm.DiscardEdit }
+        assertEquals("Unsaved draft", asked.edit?.typed)
+      }
+    }
+  }
+
+  @Test
+  fun savingASnippetEditMarksItsParentStale() = inLibraryWithMainOnItsOwnThread { library ->
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedTwoLayerChat(library, host)
@@ -141,20 +177,9 @@ class SummaryViewModelTest {
         val l0 = parent.sources.first()
         assertNull(parent.staleCause)
 
-        vm.on(SummaryIntent.StartEdit(l0.id))
-        val editing = vm.shownWhen { it.edit?.snippetId == l0.id }
-        assertEquals(l0.text, editing.edit?.typed)
-
-        vm.on(SummaryIntent.TypeEdit("   "))
-        vm.on(SummaryIntent.SaveEdit)
-        assertTrue(vm.shownWhen { it.edit?.emptyError == true }.edit?.emptyError == true)
-
-        vm.on(SummaryIntent.CancelEdit)
-        assertIs<SummaryConfirm.DiscardEdit>(vm.shownWhen { it.confirm is SummaryConfirm.DiscardEdit }.confirm)
-        vm.on(SummaryIntent.DismissConfirm)
-
-        vm.on(SummaryIntent.TypeEdit("Edited source text"))
-        vm.on(SummaryIntent.SaveEdit)
+        vm.onBeforeTheNextState(SummaryIntent.StartEdit(l0.id))
+        vm.shownWhen { it.edit?.snippetId == l0.id }
+        vm.onBeforeTheNextState(SummaryIntent.TypeEdit("Edited source text"), SummaryIntent.SaveEdit)
         val afterSave = vm.shownWhen {
           it.edit == null && it.layers.first { l -> l.layer == 1 }.snippets.first().staleCause != null
         }
@@ -185,7 +210,7 @@ class SummaryViewModelTest {
 
         sendTurns(library, chatId, count = 2)
         val scheduler = library.koin.get<SummaryScheduler>()
-        withTimeout(WAIT_MILLIS) { scheduler.observeRunning(chatId).first { !it } }
+        withTimeout(HANG_LIMIT) { scheduler.observeRunning(chatId).first { !it } }
         val afterCut = vm.shownWhen { it.layers.sumOf { l -> l.snippets.size } >= 2 }
 
         assertEquals(snippetId, afterCut.edit?.snippetId)
@@ -342,8 +367,8 @@ class SummaryViewModelTest {
     sendTurns(library, chatId, count = 2)
     val scheduler = library.koin.get<SummaryScheduler>()
     val snippets = library.koin.get<SnippetRepository>()
-    withTimeout(WAIT_MILLIS) { snippets.observeSnippets(chatId).first { it.isNotEmpty() } }
-    withTimeout(WAIT_MILLIS) { scheduler.observeRunning(chatId).first { !it } }
+    withTimeout(HANG_LIMIT) { snippets.observeSnippets(chatId).first { it.isNotEmpty() } }
+    withTimeout(HANG_LIMIT) { scheduler.observeRunning(chatId).first { !it } }
     return charId to chatId
   }
 
@@ -367,8 +392,8 @@ class SummaryViewModelTest {
     sendTurns(library, chatId, count = 3)
     val scheduler = library.koin.get<SummaryScheduler>()
     val snippets = library.koin.get<SnippetRepository>()
-    withTimeout(WAIT_MILLIS) { snippets.observeSnippets(chatId).first { list -> list.any { it.layer == 1 } } }
-    withTimeout(WAIT_MILLIS) { scheduler.observeRunning(chatId).first { !it } }
+    withTimeout(HANG_LIMIT) { snippets.observeSnippets(chatId).first { list -> list.any { it.layer == 1 } } }
+    withTimeout(HANG_LIMIT) { scheduler.observeRunning(chatId).first { !it } }
     return charId to chatId
   }
 
@@ -376,7 +401,7 @@ class SummaryViewModelTest {
     val writer = library.koin.get<ReplyWriter>()
     repeat(count) { turn ->
       writer.send(chatId, "User turn $turn")
-      withTimeout(WAIT_MILLIS) { writer.replies.first { chatId !in it } }
+      withTimeout(HANG_LIMIT) { writer.replies.first { chatId !in it } }
     }
   }
 }
