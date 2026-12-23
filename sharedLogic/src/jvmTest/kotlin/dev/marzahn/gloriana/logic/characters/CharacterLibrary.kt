@@ -35,7 +35,6 @@ import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
-import dev.marzahn.gloriana.logic.storage.libraryItemTables
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import dev.marzahn.gloriana.logic.tags.TagRepository

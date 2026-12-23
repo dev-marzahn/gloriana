@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
+import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -112,6 +113,7 @@ class ChatLibrary(
       database.chatDao(),
       database.messageSnippetChanges(updatedAt),
       database.renderingStateRemoval(updatedAt),
+      Tombstones(database, updatedAt),
       updatedAt,
       faults,
       MessageEditTransform { chatId, role, depth, text -> editTransform.transform(chatId, role, depth, text) },

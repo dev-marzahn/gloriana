@@ -37,7 +37,7 @@ val chatsModule = module {
   single { GreetingEjsChecker(get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }
   single { MessageRegexErrors() }
-  single { MessageWrites(get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { MessageWrites(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { MessageActions(get()) }
   single { ChatRepository(get(), get(), get(), get(), get(), get(), get()) }
   single { ChatImport(get(), get(), get(), get()) }

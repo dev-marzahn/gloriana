@@ -44,6 +44,3 @@ internal interface FolderDao {
   @Query("DELETE FROM $FOLDERS_TABLE WHERE id = :id")
   suspend fun delete(id: Uuid)
 }
-
-internal suspend fun FolderDao.hasFolder(kind: LibraryItemKind, folderId: Uuid): Boolean =
-  find(folderId)?.itemKind == kind
