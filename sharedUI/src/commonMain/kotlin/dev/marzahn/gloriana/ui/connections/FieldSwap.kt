@@ -16,27 +16,26 @@ import dev.marzahn.gloriana.ui.components.onceLaidOut
 
 @Stable
 internal class FieldSwap {
-  val input = FocusRequester()
+  private val input = FocusRequester()
   private val end = FocusRequester()
-  var focusedPart by mutableStateOf<FocusRequester?>(null)
-    private set
+  private var focusedPart by mutableStateOf<FocusRequester?>(null)
 
   val movingEnd = movableContentOf { content: @Composable () -> Unit ->
     Box(Modifier.focusRequester(end)) { content() }
   }
 
-  fun noticeFocus(state: FocusState) {
+  fun Modifier.keepingFocus(shown: Boolean): Modifier {
+    val partFocusedBefore = focusedPart
+    return onceLaidOut(shown) { partFocusedBefore?.requestFocus() }
+      .onFocusChanged(::noticeFocus)
+      .focusRequester(input)
+  }
+
+  private fun noticeFocus(state: FocusState) {
     focusedPart = when {
       state.isFocused -> input
       state.hasFocus -> end
       else -> null
     }
   }
-}
-
-internal fun Modifier.keepingFocus(swap: FieldSwap, shown: Boolean): Modifier {
-  val partFocusedBefore = swap.focusedPart
-  return onceLaidOut(shown) { partFocusedBefore?.requestFocus() }
-    .onFocusChanged(swap::noticeFocus)
-    .focusRequester(swap.input)
 }

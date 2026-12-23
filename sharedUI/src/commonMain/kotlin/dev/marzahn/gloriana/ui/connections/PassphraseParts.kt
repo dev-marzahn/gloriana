@@ -83,7 +83,7 @@ fun SecretField(
     onValueChange = { onValueChange(SecretText(it)) },
     selectAll = selectAll,
     answer = answer,
-    modifier = modifier.fillMaxWidth().keepingFocus(swap, shown),
+    modifier = with(swap) { modifier.fillMaxWidth().keepingFocus(shown) },
     enabled = enabled,
     placeholder = placeholder,
     error = error,
