@@ -113,13 +113,15 @@ fun NoteCard(
 }
 
 @Composable
-fun InfoLine(headline: AnnotatedString, detail: AnnotatedString, modifier: Modifier = Modifier) {
+fun InfoLine(headline: AnnotatedString, detail: AnnotatedString?, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val line = buildAnnotatedString {
     withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Medium)) { append(headline) }
-    withStyle(SpanStyle(color = colors.textMuted)) {
-      append(" ")
-      append(detail)
+    if (detail != null) {
+      withStyle(SpanStyle(color = colors.textMuted)) {
+        append(" ")
+        append(detail)
+      }
     }
   }
   Text(line, modifier, style = GlorianaTheme.type.material.bodyMedium)

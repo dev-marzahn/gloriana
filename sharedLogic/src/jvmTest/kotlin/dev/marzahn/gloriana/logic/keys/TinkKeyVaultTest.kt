@@ -314,6 +314,38 @@ class TinkKeyVaultTest {
   }
 
   @Test
+  fun aStartOverThatCantEraseTheJanitorKeySaysTheKeysWereErasedAndCanBeRunAgain() = runTest {
+    val key = vaults.start().sealed(apiKey(connection), "sk-erased")
+    vaults.keychain.replaceEverySecret(ByteArray(32) { 7 })
+    val oldKeys = vaults.keychain.secrets.keys.toSet()
+    val eraseBlocker = Files.createDirectories(keysetFile.resolveSibling(JANITOR_KEY_FILE).resolve("blocker"))
+    val vault = vaults.start()
+
+    assertEquals(ErasingResult.KeysErasedKeysetKept, vault.replaceDeviceKeyset())
+    assertEquals(oldKeys, vaults.keychain.secrets.keys.toSet())
+
+    Files.delete(eraseBlocker)
+    assertEquals(ErasingResult.Done, vault.replaceDeviceKeyset())
+    assertEquals(OpenResult.Missing, vault.open(apiKey(connection), key))
+  }
+
+  @Test
+  fun aStartOverThatFailsBeforeAnyKeyIsErasedLeavesTheDataKeysOnFile() = runTest {
+    vaults.start().sealed(apiKey(connection), "sk-kept")
+    vaults.keychain.replaceEverySecret(ByteArray(32) { 7 })
+    val dataKeys = Files.readString(dataKeyFile)
+    val directory = keysetFile.parent.toFile()
+    assertTrue(directory.setWritable(false))
+    try {
+      assertEquals(ErasingResult.NothingChanged, vaults.start().replaceDeviceKeyset())
+    } finally {
+      directory.setWritable(true)
+    }
+
+    assertEquals(dataKeys, Files.readString(dataKeyFile))
+  }
+
+  @Test
   fun aMalformedKeychainEntryIsDamagedAndCanBeStartedOver() = runTest {
     vaults.start().sealed(apiKey(connection), "sk-kept")
     vaults.keychain.malformed += vaults.keychain.secrets.keys

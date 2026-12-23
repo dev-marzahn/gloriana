@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
 import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
+import dev.marzahn.gloriana.logic.regexscripts.import.RegexZipSkipReason
+import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
@@ -61,6 +63,21 @@ import kotlin.test.assertTrue
 private val PHONE = 400.dp
 private const val NAME_ERROR = "Give the replacement a name."
 private const val FIND_ERROR = "Give it something to find."
+
+private val skippedForEveryReason = listOf(
+  SkippedRegexZipEntry("torn.json", RegexZipSkipReason.Damaged),
+  SkippedRegexZipEntry("../escape.json", RegexZipSkipReason.Unsafe),
+  SkippedRegexZipEntry("notes.txt", RegexZipSkipReason.NotARegexScript),
+  SkippedRegexZipEntry("huge.json", RegexZipSkipReason.TooLarge),
+  SkippedRegexZipEntry("maps/harbour.png", RegexZipSkipReason.NotARegexScript),
+)
+
+private val everyReasonsLine = listOf(
+  "notes.txt, maps/harbour.png aren't SillyTavern regex scripts.",
+  "huge.json is too large: a regex script can be at most 16 MB.",
+  "../escape.json is unsafe: it would write files outside the import, or unpack to far more than its size.",
+  "torn.json is damaged and can't be unpacked.",
+)
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -153,7 +170,7 @@ class RegexSetScreensTest {
       route = RegexSetRoute(set.id),
       stored = set,
       chatCount = 3,
-      session = RegexSetSession(skippedImportFiles = listOf("readme.txt")),
+      session = RegexSetSession(skippedImportFiles = skippedForEveryReason),
       invalidScriptIds = setOf(bad.id),
     )
 
@@ -167,7 +184,33 @@ class RegexSetScreensTest {
     onNodeWithText("3 chats").performScrollTo().assertIsDisplayed()
     onNodeWithText("Summaries only").performScrollTo().assertIsDisplayed()
     onNodeWithText("Its Find can't run").performScrollTo().assertIsDisplayed()
-    onNode(hasText("readme.txt", substring = true)).performScrollTo().assertIsDisplayed()
+    assertShownInOrder(listOf("5 files weren't imported:") + everyReasonsLine + "The rest were imported.")
+  }
+
+  @Test
+  fun aZipWithNothingToImportNamesEachFileWithItsReason() = runComposeUiTest {
+    val failure = RegexImportFailureNote(
+      id = 1,
+      fileName = "Harbour.zip",
+      kind = RegexImportFailureKind.NoneImported(skippedForEveryReason),
+    )
+    setContent {
+      TestShell(PHONE) {
+        val noSets = Listing.Loaded(emptyList<ListedRegexSet>(), defaultId = null)
+        RegexSetsContent(noSets, RegexSetImportState(failure = failure), RegexSetsActions(), RowsShown.None, {})
+      }
+    }
+
+    assertShownInOrder(
+      listOf("Harbour.zip wasn't imported: none of its files could be imported.") + everyReasonsLine +
+        "Pick another file.",
+    )
+  }
+
+  private fun ComposeUiTest.assertShownInOrder(lines: List<String>) {
+    val tops = lines.map { onNodeWithText(it).assertExists().getUnclippedBoundsInRoot().top }
+    assertEquals(tops.sorted().distinct(), tops)
+    lines.forEach { onNodeWithText(it).performScrollTo().assertIsDisplayed() }
   }
 
   @Test

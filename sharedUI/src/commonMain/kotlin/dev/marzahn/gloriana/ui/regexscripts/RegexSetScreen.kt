@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -18,6 +19,7 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.InfoLine
+import dev.marzahn.gloriana.ui.components.MutedLine
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
@@ -62,7 +64,7 @@ import dev.marzahn.gloriana.ui.resources.regex_set_error
 import dev.marzahn.gloriana.ui.resources.regex_set_error_detail
 import dev.marzahn.gloriana.ui.resources.regex_set_fix_replacement
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements_on
-import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_detail
+import dev.marzahn.gloriana.ui.resources.regex_zip_rest_imported
 import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_headline
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -240,7 +242,7 @@ private data class RegexSetNoticeKey(
   val invalidReplacement: Boolean = false,
   val notDeleted: NotDeleted? = null,
   val export: ExportState? = null,
-  val skippedImportFiles: List<String> = emptyList(),
+  val skippedImportFiles: Boolean = false,
   val rejectedJsonFile: String? = null,
 ) {
   companion object {
@@ -249,7 +251,7 @@ private data class RegexSetNoticeKey(
       page.session.invalidReplacement,
       page.session.work.notDeleted,
       page.export,
-      page.session.skippedImportFiles,
+      page.session.skippedImportFiles.isNotEmpty(),
       page.session.rejectedJsonFile,
     ).takeUnless { it == RegexSetNoticeKey() }
   }
@@ -302,7 +304,7 @@ private fun RegexSetNotes(page: RegexSetPageState.Shown, actions: RegexSetPageAc
   )
   if (page.session.skippedImportFiles.isNotEmpty()) {
     SkippedImportFilesNote(
-      names = page.session.skippedImportFiles,
+      skippedFiles = page.session.skippedImportFiles,
       onDismiss = { actions.onIntent(RegexSetIntent.DismissSkippedImport) },
     )
   }
@@ -315,13 +317,13 @@ private fun RegexSetNotes(page: RegexSetPageState.Shown, actions: RegexSetPageAc
 }
 
 @Composable
-private fun SkippedImportFilesNote(names: List<String>, onDismiss: () -> Unit) {
-  val count = names.size
+private fun SkippedImportFilesNote(skippedFiles: List<SkippedRegexZipEntry>, onDismiss: () -> Unit) {
+  val count = skippedFiles.size
+  val headline = pluralStringResource(Res.plurals.regex_zip_skipped_headline, count, count)
+  val lines = skippedFileLines(skippedFiles) + stringResource(Res.string.regex_zip_rest_imported)
   InfoCard(Res.drawable.ic_info_20, onDismiss = onDismiss) {
-    InfoLine(
-      AnnotatedString(pluralStringResource(Res.plurals.regex_zip_skipped_headline, count, count)),
-      AnnotatedString(pluralStringResource(Res.plurals.regex_zip_skipped_detail, count, names.joinToString(", "))),
-    )
+    InfoLine(AnnotatedString(headline), detail = null)
+    lines.forEach { MutedLine(it) }
   }
 }
 

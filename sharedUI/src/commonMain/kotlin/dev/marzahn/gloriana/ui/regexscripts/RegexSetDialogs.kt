@@ -13,7 +13,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.regexscripts.import.RegexZipSkipReason
+import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -53,8 +56,13 @@ import dev.marzahn.gloriana.ui.resources.regex_set_replacements
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements_where
 import dev.marzahn.gloriana.ui.resources.regex_zip_failed_detail
 import dev.marzahn.gloriana.ui.resources.regex_zip_failed_headline
-import dev.marzahn.gloriana.ui.resources.regex_zip_no_scripts_detail
 import dev.marzahn.gloriana.ui.resources.regex_zip_no_scripts_headline
+import dev.marzahn.gloriana.ui.resources.regex_zip_none_imported_headline
+import dev.marzahn.gloriana.ui.resources.regex_zip_pick_another
+import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_damaged
+import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_not_a_script
+import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_too_large
+import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_unsafe
 import dev.marzahn.gloriana.ui.resources.regex_zip_storage_detail
 import dev.marzahn.gloriana.ui.resources.regex_zip_storage_headline
 import dev.marzahn.gloriana.ui.resources.regex_zip_unsafe_headline
@@ -62,6 +70,7 @@ import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -140,20 +149,44 @@ internal fun RegexImportFailureCard(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val headline = when (failure.kind) {
-    RegexImportFailureKind.NoValidScripts -> stringResource(Res.string.regex_zip_no_scripts_headline, failure.fileName)
-    RegexImportFailureKind.Unsafe -> stringResource(Res.string.regex_zip_unsafe_headline, failure.fileName)
-    RegexImportFailureKind.StorageFull -> stringResource(Res.string.regex_zip_storage_headline, failure.fileName)
-    RegexImportFailureKind.Failed -> stringResource(Res.string.regex_zip_failed_headline, failure.fileName)
-  }
-  val detail = when (failure.kind) {
-    RegexImportFailureKind.NoValidScripts -> stringResource(Res.string.regex_zip_no_scripts_detail)
-    RegexImportFailureKind.Unsafe -> ""
-    RegexImportFailureKind.StorageFull -> stringResource(Res.string.regex_zip_storage_detail)
-    RegexImportFailureKind.Failed -> stringResource(Res.string.regex_zip_failed_detail)
-  }
+  val fileName = failure.fileName
   NoteCard(modifier, onDismiss = onDismiss) {
-    NoteLine(boldThenPlain(headline, detail))
+    when (val kind = failure.kind) {
+      RegexImportFailureKind.NoValidScripts ->
+        ImportFailureLine(Res.string.regex_zip_no_scripts_headline, fileName, Res.string.regex_zip_pick_another)
+      is RegexImportFailureKind.NoneImported -> {
+        ImportFailureLine(Res.string.regex_zip_none_imported_headline, fileName)
+        skippedFileLines(kind.skippedFiles).forEach { NoteLine(AnnotatedString(it)) }
+        NoteLine(AnnotatedString(stringResource(Res.string.regex_zip_pick_another)))
+      }
+      RegexImportFailureKind.Unsafe ->
+        ImportFailureLine(Res.string.regex_zip_unsafe_headline, fileName)
+      RegexImportFailureKind.StorageFull ->
+        ImportFailureLine(Res.string.regex_zip_storage_headline, fileName, Res.string.regex_zip_storage_detail)
+      RegexImportFailureKind.Failed ->
+        ImportFailureLine(Res.string.regex_zip_failed_headline, fileName, Res.string.regex_zip_failed_detail)
+    }
+  }
+}
+
+@Composable
+private fun ImportFailureLine(headline: StringResource, fileName: String, detail: StringResource? = null) {
+  NoteLine(boldThenPlain(stringResource(headline, fileName), detail?.let { stringResource(it) }))
+}
+
+private val RegexZipSkipReason.line: PluralStringResource
+  get() = when (this) {
+    RegexZipSkipReason.NotARegexScript -> Res.plurals.regex_zip_skipped_not_a_script
+    RegexZipSkipReason.TooLarge -> Res.plurals.regex_zip_skipped_too_large
+    RegexZipSkipReason.Unsafe -> Res.plurals.regex_zip_skipped_unsafe
+    RegexZipSkipReason.Damaged -> Res.plurals.regex_zip_skipped_damaged
+  }
+
+@Composable
+internal fun skippedFileLines(skippedFiles: List<SkippedRegexZipEntry>): List<String> {
+  val namesByReason = skippedFiles.groupBy(SkippedRegexZipEntry::reason, SkippedRegexZipEntry::name)
+  return RegexZipSkipReason.entries.mapNotNull { reason ->
+    namesByReason[reason]?.let { names -> pluralStringResource(reason.line, names.size, names.joinToString(", ")) }
   }
 }
 

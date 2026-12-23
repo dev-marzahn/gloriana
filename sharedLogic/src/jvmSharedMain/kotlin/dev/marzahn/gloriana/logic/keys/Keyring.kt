@@ -126,11 +126,11 @@ internal class Keyring(
   private fun erasingThenWriting(write: () -> Keyset): Rewrite {
     try {
       dataKeys.eraseAll()
-      janitorKey.eraseAll()
     } catch (_: IOException) {
       return Rewrite.NothingErased
     }
     return try {
+      janitorKey.eraseAll()
       Rewrite.Written(write())
     } catch (_: IOException) {
       Rewrite.ErasedNotWritten
