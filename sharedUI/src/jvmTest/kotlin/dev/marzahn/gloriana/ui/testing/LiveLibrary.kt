@@ -438,6 +438,7 @@ class LiveLibrary private constructor(
       }
     }
     return koinApplication { modules(logicModule, uiModule, platform, extraModule) }
+      .also { started -> viewModels.followAllBuiltBy(started.koin) }
       .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }
   }
 
