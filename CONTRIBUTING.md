@@ -338,13 +338,23 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
   (`readEventData`), because Ktor's SSE plugin ends its flow quietly on a read error. The Connection's timeout is the
   connect and idle timeout, with no total timeout, and no redirect is followed. A request that isn't a chat reply (a
   model list) is built with `hostRequest` and sent through it too.
-- Every host body that becomes an error (`KeyRejected`, `RateLimited`, `HostError`) goes through `Scrubber` where the
-  error is made: `HostCalls` for a status or a streaming request answered without an event stream, the `StreamReader`
-  for an error in the stream, `ModelReplies` for an error in a 200 body, `modelListOf` for a 200 body that isn't a
-  model list. A successful reply is never scrubbed, since a short key would cut into its JSON. The scrubber is
-  built from the secrets the request carries: every value sent under a credential header (each format's key header,
-  `api-key`, `x-goog-api-key`), the Connection's key or a custom header that replaces it, and the token after an
-  `Authorization` scheme, also JSON-escaped and percent-encoded. Other custom header values are not searched for.
+- Read a body that isn't an event stream with `readAtMost` (`logic.files`), never without a limit. It rethrows the
+  cause of a connection that broke off, so a partial body is `Unreachable` or `Timeout` and never taken as whole. A
+  whole reply or model list over 16 MiB (`WHOLE_REPLY_MAX_BYTES`) is a `HostError`.
+- Every host body that becomes an error (`KeyRejected`, `RateLimited`, `HostError`) goes through `Scrubber.errorBody`
+  where the error is made: `HostCalls` for a status, a streaming request answered without an event stream or a reply
+  over the limit, the `StreamReader` for an error in the stream, `ModelReplies` for an error in a 200 body,
+  `modelListOf` for a 200 body that isn't a model list. A successful reply is never scrubbed, since a short key would
+  cut into its JSON.
+- The scrubber masks the key and every custom header value the request sends. It also masks the part after the scheme
+  on its own: after any scheme in `Authorization`, and after `Bearer`, `Basic` or `Token` (in any letter case) in
+  other headers. A value of 8 characters or more is masked anywhere, also inside a longer word. A shorter one is masked
+  only where no letter or digit is directly beside it, so a value of `off` leaves “office” alone. JSON escapes and
+  percent-encoding count as the characters they stand for, in a value and beside it. A header the format always
+  sends, such as `anthropic-version`, is masked only when a custom header replaces it.
+- An error body is cut to its first 8,192 characters (`ERROR_BODY_MAX_CHARACTERS`), and a value that runs across the
+  cut is still masked. `hostMessage`, the host's own words, is found in the unmasked body and then masked, so a value
+  that matches a field name or a number in the JSON can't hide it. A cut body has no `hostMessage`.
 - A stream stops being read at its format's last event (once `StreamReader.over` is set), so nothing a host sends or fails after
   it reaches the caller.
 - Plain `http` reaches private-network addresses only. The plain client never uses a proxy (`Proxy.NO_PROXY` and
