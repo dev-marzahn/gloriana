@@ -56,6 +56,10 @@ internal class HandoffWindow {
     generation++
   }
 
+  fun waitAgainFromKeyboardHiding() {
+    generation++
+  }
+
   fun settle() {
     if (inFlight > 0) inFlight--
   }
@@ -285,7 +289,9 @@ internal fun ClearFocusWhenImeCloses(focused: Boolean) {
         state = ImeFocusState.Visible
       }
       handoffActive -> if (state !is ImeFocusState.HandoffDip) {
-        state = ImeFocusState.HandoffDip(wasVisible = state == ImeFocusState.Visible)
+        val keyboardHid = state == ImeFocusState.Visible
+        if (keyboardHid) handoff.waitAgainFromKeyboardHiding()
+        state = ImeFocusState.HandoffDip(wasVisible = keyboardHid)
       }
       else -> {
         val shouldClear = state.clearWhenHidden
