@@ -48,7 +48,8 @@ The app keeps its library between starts. To choose again, clear its data with
 - If any of your chats has a Connection, the app opens your library without the invented one.
 - If you have a Connection or a chat, but no chat has a Connection, the app stops with "The invented library is only
   partly filled". It also stops this way after an interrupted filling.
-- If you have neither, the invented library is added to what is there.
+- If you have neither, the invented library is added to what is there. If the invented Character is still in your
+  library, the app stops with an error.
 
 The fakes and the invented library are in `androidApp/src/smoke`. Give an invented Connection a reserved host name such
 as `host.example`, and put no web links in the library: a link opens in the device's browser, which has a network.
@@ -114,14 +115,16 @@ Where the JanitorAI import fixtures come from is in
 ## Build
 
 Use the `conventions.*` plugins from `dev-marzahn/conventions` for Kotlin Multiplatform, Android (including
-[release signing](#releases)) and JVM builds, detekt, copy-paste detection (CPD), Android Lint and test tiers. Keep
-Gloriana-specific settings in the `gloriana.*` plugins in `build-logic`: `gloriana.android-app` (AndroidX Test
-Orchestrator, device-test timeout, failure reporting and watchdog, and stripping dependency and release VCS metadata),
-`gloriana.device-tests` (library device-test timeout, failure reporting and watchdog), `gloriana.compose`,
-`gloriana.koin`, `gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned
+[release signing](#releases)) and JVM builds, detekt, copy-paste detection (CPD), Android Lint, test tiers and
+[`affectedCheck`](#checks). Keep Gloriana-specific settings in the `gloriana.*` plugins in `build-logic`:
+`gloriana.android-app` (AndroidX Test Orchestrator, device-test timeout, failure reporting and watchdog, and
+stripping dependency and release VCS metadata), `gloriana.device-tests` (library device-test timeout, failure reporting
+and watchdog), `gloriana.compose`, `gloriana.koin`,
+`gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned
 JetBrains Runtime `jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF; provisioned into
 `~/.gradle/gloriana-jbr/` on first configuration so fresh checkouts build with the configuration cache on),
-`gloriana.detekt` (adds the project's own rules from `detektRules`), `gloriana.no-http-logging` (see
+`gloriana.detekt` (adds the project's own rules from `detektRules`), `gloriana.elizabeth` (compares design files
+with [Elizabeth Design](#look)), `gloriana.no-http-logging` (see
 [Logs, keys and chats](#logs-keys-and-chats)), `gloriana.offline-smoke` (keeps network permissions out of the
 [smoke build](#the-smoke-build)), `gloriana.smoke-test` (adds `fastCheck` to the `smoke-test` module),
 `gloriana.benchmark` (kotlinx-benchmark, for `sharedLogic`) and `gloriana.test-jvm` (sets the test heap, caps parallel
@@ -190,15 +193,16 @@ driver in WAL mode. Each platform's Koin module binds the database its builder m
 reflection and the desktop release's ProGuard keeps it. For the database, `desktopApp/proguard-rules.pro` keeps only
 what the bundled driver's native code reaches by name: its native methods, and the `SQLiteException(String)`
 constructor it throws. `DatabaseOpenedAtStart` opens the database at start on the app-wide `ApplicationScope`
-(`logic.app`); start-up work that must follow it awaits its `opened`. A failure there goes to the scope's
-`onFailure`, which in the app is `stopApp`: on Android the default crash handler, on desktop the stack trace and exit
-code 1. The file is `library.db`:
+(`logic.app`); start-up work that must follow it awaits its `opened`. `opened` is an `async` and reports no failure
+itself: work that awaits it in a `launch` on the scope, such as `KeptLorebooksAtStart`, passes the failure to the
+scope's `onFailure`. In the app that is `stopApp`: on Android the default crash handler, on desktop the stack trace and
+exit code 1. The file is `library.db`:
 
 - Android: the app's files directory, `/data/data/dev.marzahn.gloriana/files/library.db`
   (`dev.marzahn.gloriana.debug` for the debug build).
 - Desktop: `Gloriana` for release builds or `Gloriana Debug` for debug runs, under the OS application-data
-  directory: `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows,
-  `$XDG_DATA_HOME` (or `~/.local/share`) on Linux.
+  directory: `~/Library/Application Support/` on macOS, `%APPDATA%` (or `~/AppData/Roaming`) on Windows,
+  `$XDG_DATA_HOME` (or `~/.local/share`) on Linux. A variable that isn't an absolute path is ignored.
 
 Context logs are in a second Room database, `ContextLogDatabase` (`logic.contextlog`), in `logs.db` beside `library.db`.
 
@@ -209,7 +213,7 @@ after the import has read the whole file, so a stored file is never partial and 
 Storage conventions:
 
 - **IDs and timestamps.** Use `IdFactory` for UUIDv7 ids and store them as 16-byte BLOBs. `PersonaDao` uses the
-  timestamp prefix for recency and breaks ties by name, then by the full id. For rows with `updatedAt`, use
+  timestamp prefix for recency and breaks ties by `nameSortKey`, name and full id. For rows with `updatedAt`, use
   `UpdatedAtClock.updatedAt(previous)` to take the larger of the current time and the previous value plus one.
   To record `deletedAt` too, read `now()` once and pass it to `updatedAt(previous, now)`.
 - **Transactions.** Group writes that must succeed together in one `immediateTransaction` on the writer connection.
@@ -246,12 +250,17 @@ Compose `app_name`.
 ## Look
 
 The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design), pinned to a release tag in
-`build-logic/elizabeth.version`. From the repo root, check the generated `ElizabethTokens.kt`, Android launch colours,
-static fonts and licences against the pin:
+`build-logic/elizabeth.version`. `check` and `fastCheck` compare the generated `ElizabethTokens.kt`, Android launch
+colours, static fonts and licences with the pin, through `:sharedUI:compareElizabeth`. That task fetches the release from
+GitHub, so it needs a network connection unless Gradle has the result for the same files and pin. To compare without
+Gradle, run this from the repo root:
 
 ```sh
 bash build-logic/elizabeth.sh
 ```
+
+`build-logic/elizabeth.files` lists the files to compare and update, each as its path in Elizabeth Design and its path
+here. Add a line there for a new font or licence.
 
 To update the pin and those files together, pass a release tag (`v<major>.<minor>.<patch>`):
 
@@ -369,8 +378,10 @@ Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing e
   and `seal` returns `SealResult.Blocked(KeysBlocked.Locked)` until `unlock`. `changePassphrase` wraps the same keyset under a new passphrase in one
   file replace and answers `NotAvailable` in a state it doesn't apply to or when the write fails; a failed write
   leaves the old file and keeps the vault as it was, so an unlocked vault stays unlocked and nothing asks for the
-  passphrase again before the next launch. `reset` (a forgotten or damaged passphrase) and `replaceDeviceKeyset`
-  (Start over) erase every data key first, then write the new keyset; the rows keep their ciphertext, which then
+  passphrase again before the next launch. If the stored keyset file is missing or damaged, it also answers
+  `NotAvailable` and keeps the vault as it was. If reading the file fails, it answers `NotAvailable` too, but the vault
+  closes and needs the passphrase again. `reset` (a forgotten or damaged passphrase) and `replaceDeviceKeyset` (Start
+  over) erase every data key first, then write the new keyset; the rows keep their ciphertext, which then
   reads as missing. Report the outcome accurately: reserve `NothingChanged` for an untouched store,
   `KeysErasedKeysetKept` for erased keys with the old keyset still on file, and `Done` for a completed rewrite.
   In the debuggable Android build, `keys.passphrase=on` skips the Keystore for a fresh library;
@@ -466,22 +477,49 @@ Gradle's own JVM uses a 4 GB heap and 1 GB Metaspace (`gradle.properties`): Andr
 run out of memory at Gradle's defaults (512 MB heap, 384 MB Metaspace). A user-home `gradle.properties` overrides this
 locally, while CI and fresh checkouts rely on the repo setting.
 
+`gradle.properties` turns off the conventions'
+[incremental compilation of common code](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/plugins.md#incremental-compilation-of-common-code),
+so an edit in `commonMain` recompiles the whole module. On Kotlin 2.5.0, compiling common code incrementally can fail
+correct code, and the build then keeps failing after you undo the edit
+([KT-90955](https://youtrack.jetbrains.com/issue/KT-90955)). It can also crash the compiler on a composable that calls
+an `expect` function.
+
 ## Checks
 
-Run `./gradlew check` before you push. It compiles Android and desktop code and runs both [JVM test tiers](#test-tiers),
-except the tests that open a [desktop window](#desktop-window-tests). For the PR checks with just the fast tier, run
-`./gradlew fastCheck`. Both commands run typed detekt, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see
-[Test tiers](#test-tiers)), the Konsist architecture tests (`:sharedLogic:archTest`) and `:build-logic:check`.
+**While you work, run `./gradlew affectedCheck`.** It compares your checkout with the point where your branch left
+`origin`'s default branch, uncommitted and untracked files included. Then it:
+
+- compiles every module, device tests included, except [the walk](#the-walk) and the app's `src/release` and
+  `src/smoke`;
+- runs typed detekt on the Kotlin files you changed;
+- runs the [fast tests](#test-tiers) your change can reach, up to a budget of about 20 seconds. The output names the
+  test classes it left out.
+
+After a change to a build file, it runs every fast test. The conventions explain
+[what a pass guarantees](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#what-a-pass-guarantees)
+and [what it can't see](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#what-it-cant-see).
+
+**A pull request adds the rest of `./gradlew fastCheck`:** all fast tests, typed detekt on whole modules, copy-paste
+detection, `checkNoHttpLogging`, `checkScreenTestsAreHeavy` (see [Test tiers](#test-tiers)), the Konsist architecture
+tests (`:sharedLogic:archTest`), `:build-logic:check` and the comparison with [Elizabeth Design](#look)
+(`:sharedUI:compareElizabeth`). It also [builds the release variant and counts the changed lines](#pull-requests).
+To see what `fastCheck` reports before you push, run it yourself. `./gradlew check` runs the same checks, but its tests
+have no [time limit](#test-tiers).
+
+The test budget reads `test-durations.txt`. After you add, rename or move many test classes, or make some much slower
+or faster, run `./gradlew recordTestDurations` on an idle machine and commit the file. The conventions explain
+[how the times are recorded](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#recorded-test-durations).
 
 **Typed detekt is split by variant.** `check` and `fastCheck` run it on the Android app's debug variant and its unit
 tests, the Android code of `sharedLogic` and `sharedUI`, and the JVM code of every [module](#modules): main, tests, the
 benchmark and Compose's `dev` compilations. `./gradlew detektNonDebug` runs it on the modules' other variants: the
 app's release and smoke variants, [the walk](#the-walk) and the device tests of `androidApp`, `sharedLogic` and
-`sharedUI`. The [nightly and release workflows](#ci) run `detektNonDebug`, so run it yourself after changing a device
-test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-logic`, which is a separate build.
+`sharedUI`. A pull request's [release build](#pull-requests) runs `detektNonDebug`, so run it yourself after changing a
+device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-logic`, which is a separate build.
 
 **Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
-Neither `check` nor `fastCheck` runs Lint.
+`affectedCheck`, `fastCheck` and `check` don't run Lint. A pull request's [release build](#pull-requests) runs it on
+`androidApp` alone, so a finding in `sharedLogic` or `sharedUI` otherwise shows only in the nightly or a release.
 
 - detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
   project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
@@ -498,7 +536,7 @@ Neither `check` nor `fastCheck` runs Lint.
   the code did, and wait for a signal such as a `Flow`, a latch or Compose's `waitUntil`, or use virtual time in
   `runTest`. A timeout that only stops a hung test passes. The rules don't cover `build-logic`'s tests and miss some
   cases elsewhere, such as a `delay` in a suspending helper, so keep those out yourself. The conventions list
-  [what each rule reports](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--measuredtimeassertion).
+  [what each rule reports](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/rules.md#conventions--measuredtimeassertion).
 - Copy-paste detection (CPD) runs from the shared conventions as part of `check` and `fastCheck`, with per-module
   baselines in `<module>/config/cpd/baseline.txt`.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
@@ -518,11 +556,21 @@ Neither `check` nor `fastCheck` runs Lint.
 - Lint checks shipped Android code only: the Android target of `sharedLogic` and `sharedUI`, with the common code
   they share with desktop, and the app. It skips the desktop target and test sources.
 
-Start with the narrowest task that covers your change, such as `./gradlew :sharedUI:jvmTest --tests '*TopLevelScreenTest'`
-or `./gradlew :desktopApp:detektMain`. Use `./gradlew heavyTest` for the heavy tier alone; it opens
-[windows on your screen](#desktop-window-tests) and needs a display. The Konsist architecture rules read every module's
-sources, so they run in their own task, `:sharedLogic:archTest` (part of `check` and `fastCheck`): a change in
-`sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
+To run one fast test, name it on the module's plain test task, such as
+`./gradlew :sharedUI:jvmTest --tests '*TagVocabularyTest'`. That task fails with "No tests found" for a name that
+matches only heavy tests: name those on `heavyTest`. In `sharedUI`, `heavyTest` also starts `jvmJcefTest` and `heavyWindowTest`,
+so leave them out:
+
+```sh
+./gradlew :sharedUI:heavyTest --tests '*TopLevelScreenTest' -x jvmJcefTest -x heavyWindowTest
+```
+
+**`heavyTest` passes without running anything if the name matches no heavy test.** Check that the test is in the
+report before you take the pass for a result.
+
+`./gradlew heavyTest` runs the whole heavy tier. It opens [windows on your screen](#desktop-window-tests) and needs a
+display. The Konsist architecture rules read every module's sources, so they run in their own task,
+`:sharedLogic:archTest`: a change in `sharedUI` or an app doesn't rerun `:sharedLogic:jvmTest`.
 
 Set `BUILD_SLOT_CPUS` to the build's CPU budget (default 2). `gloriana.test-jvm` caps parallel test forks at half that
 budget, rounded up. `jvmJcefTest` and `heavyWindowTest` use one fork each.
@@ -534,8 +582,8 @@ fails a device-test task still running after 10 minutes. For all three modules, 
 from the run's XML reports, with its exception type and, when the stack trace has one, the project file and line:
 `Device test failure: <class>#<method> (<exception type>) at <file>:<line>`. It leaves out the exception's message.
 
-The nightly and release workflows run the device tests on emulators. Both workflows fail before publication
-if a device test, heavy JVM test or `detektNonDebug` fails or Android Lint reports an error.
+The nightly runs the device tests on emulators with API 26 and API 37. So does a release, unless a nightly passed on its
+commit. If a device test, a heavy JVM test, `detektNonDebug` or Android Lint fails there, nothing is published.
 
 ### Test tiers
 
@@ -554,16 +602,21 @@ Mark a heavy test class or function with an annotation from `dev.marzahn.glorian
 - `@HeavyScreenshot` for screenshot capture and pixel-comparison tests.
 - `@HeavySlow` for other slow tests.
 
-Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`
-excludes `heavy`, and `heavyTest` includes only `heavy`. In `sharedUI`, the tests tagged `jcef-live` or `desktop-window`
-run only in tasks of their own:
+Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`,
+`affectedTest` (the tests of `affectedCheck`) and each module's plain test task, such as `jvmTest`, exclude `heavy`;
+`heavyTest` includes only `heavy`. In `sharedUI`, two tags keep a test out of all of these. Each has a task of its own,
+which `:sharedUI:heavyTest` starts when it ends:
 
-| Task | Tests | Run by |
-| --- | --- | --- |
-| `:sharedUI:jvmJcefTest` | `@Tag(JCEF_LIVE_TAG)` | `check` and `heavyTest` |
-| `:sharedUI:heavyWindowTest` | `@Tag(DESKTOP_WINDOW_TAG)` | `heavyTest` |
+| Task | Tests |
+| --- | --- |
+| `:sharedUI:jvmJcefTest` | `@Tag(JCEF_LIVE_TAG)` |
+| `:sharedUI:heavyWindowTest` | `@Tag(DESKTOP_WINDOW_TAG)` |
 
-`check` runs all other JVM tests of both tiers.
+**On your machine, a fast test that takes over 10 seconds fails `fastCheck` and `affectedCheck`.** The limit is off on
+CI and in the plain test tasks. It counts elapsed time, so a test close to it can fail while the machine is busy. Make
+the test faster, raise its limit with
+[`@TimeLimit`](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/quality.md#the-time-limit-on-fast-tests), or
+mark it heavy if it isn't worth running on every pull request.
 
 `./gradlew checkScreenTestsAreHeavy` (part of `check` and `fastCheck`) fails on a JVM test that draws Compose UI but
 would run in the fast tier. It names each test and the line that draws. Add `@HeavyUi` to the test function, or to its
@@ -581,8 +634,8 @@ can't see.
 
 Put a test that opens a desktop window in `sharedUI`, open the window with `withDesktopWindow`
 (`ui/testing/DesktopWindow.kt`) and mark the test or its class with `@Tag(DESKTOP_WINDOW_TAG)` beside `@HeavyUi`.
-Without the tag, the test runs in `jvmTest`, and so in `check`, where it fails because that task is headless.
-`fastCheck` runs no heavy test, so it doesn't catch a missing tag.
+Without the tag, the test runs in `:sharedUI:heavyTest`, where it fails because that task is headless. `check`,
+`fastCheck` and a pull request run no heavy test, so they don't catch a missing tag.
 
 `./gradlew :sharedUI:heavyWindowTest` runs these tests alone, and `./gradlew heavyTest` runs them with the rest of the
 heavy tier. Both open real windows on your screen and fail without a display. Some of the tests press keys and fail if
@@ -596,37 +649,75 @@ it opens the invented library and goes through the main screens. `AppWalk.kt` in
 `AppOnScreen.kt` does the waiting and tapping. The `smoke` job of `canary.yml` and `nightly.yml` runs it on API 37
 before they [publish](#ci).
 
-**No pull request check runs the walk.** It finds things by their labels and by the invented library's names and
-counts, such as "5 entries · 5 on". If you change one that it uses, change `AppWalk.kt` in the same pull request.
-Otherwise the walk fails on `main`, and canary and nightly publish nothing until it is fixed.
+**No pull request check runs the walk, and no workflow runs it on a branch.** It finds things by their labels and by the
+invented library's names and counts, such as "5 entries · 5 on". If you change one that it uses, change `AppWalk.kt` in
+the same pull request. Otherwise the walk fails on `main`, and canary and nightly publish nothing until it is fixed.
 
-To run the walk on a pushed branch, start `canary.yml` there. A canary started by hand runs the walk but packages and
-publishes nothing:
-
-```sh
-gh workflow run canary.yml --ref <branch>
-```
-
-To run it on a connected device or emulator, use `./gradlew :smoke-test:connectedSmokeAndroidTest`. It installs the
-smoke build and clears its data, so uninstall a release build first. When the run ends, passed or failed, Gradle
+`affectedCheck` and `fastCheck` don't compile the walk; `./gradlew :smoke-test:compileSmokeSources` does. To run the
+walk on a connected device or emulator, use `./gradlew :smoke-test:connectedSmokeAndroidTest`. It installs the smoke
+build and clears its data, so uninstall a release build first. When the run ends, passed or failed, Gradle
 uninstalls the app, including a smoke build you installed by hand. Animations are off during the run.
 
 If the job fails, the run's summary says what failed, with the stack trace of a crash. The logs and the R8 mapping are
 in the run's artifact, `smoke-canary-api-37.0` or `smoke-nightly-api-37.0`. The conventions explain
-[how to read the crash and find the commit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-smoke-job-fails)
-and [how a smoke build and its walk are set up](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#the-smoke-build).
+[how to read the crash and find the commit](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#when-the-smoke-job-fails)
+and [how a smoke build and its walk are set up](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/plugins.md#the-smoke-build).
 
 ## CI
 
-GitHub Actions uses the shared `.github/actions/setup` action and runs the workflows in `.github/workflows`:
+GitHub Actions runs the workflows in `.github/workflows`:
 
-| Workflow | Trigger outside packaging PRs | Checks and output |
+| Workflow | Trigger | Checks and output |
 | --- | --- | --- |
-| `build.yml` | All PRs and pushes to `main` | Elizabeth Design comparison and `fastCheck` (with skipped tests in the run summary) |
-| `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
-| `canary.yml` | Push to `main`, or manual dispatch on any branch for [the walk](#the-walk) alone | The walk and packaging for the rolling `canary` prerelease, without waiting for nightly |
-| `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, `detektNonDebug`, emulator device tests, the walk, random events and packaging for the rolling `nightly` prerelease |
-| `release.yml` | Tag matching `v[0-9]*.[0-9]*.[0-9]*` | Verify `gloriana.version`, run or reuse the publication checks, rebuild and publish the versioned release |
+| `check.yml` | Pull requests, the merge queue and pushes to `main` | `fastCheck` |
+| `size.yml` | Pull requests, also when a label changes, and the merge queue | The [size count](#pull-requests) |
+| `release-build.yml` | Pull requests and the merge queue | The [release build](#pull-requests) |
+| `canary.yml` | Pushes to `main` | [The walk](#the-walk) and packaging for the rolling `canary` prerelease, without waiting for nightly |
+| `nightly.yml` | Daily at 02:15 UTC or manual dispatch on `main` | Heavy tests under `xvfb`, Android Lint, `detektNonDebug`, emulator device tests, the walk, random events and packaging for the rolling `nightly` prerelease |
+| `release.yml` | Tags `X.Y.Z` and `vX.Y.Z` | Verify that the tag is `v` and `gloriana.version`, package the apps, run or reuse the nightly's tests, Lint and detekt, and publish the versioned release |
+| `retry.yml` | The end of a canary or nightly | Rerun its failed jobs if [none of them got a runner](#canary-and-nightly) |
+| `drift.yml` | Daily at 02:45 UTC or manual dispatch | Shared conventions drift check: fails if the oldest `dev-marzahn/conventions` pin has been superseded for longer than [its limit](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/keeping-up.md#the-drift-check), if a pin isn't a release, or if nothing is pinned |
+
+Keep the drift check in its own workflow. A pin gets too old as time passes, so in `check.yml` the check would fail
+pull requests that never touched it. In `nightly.yml` it would fail the whole run, so the heavy tests would run again
+each night and at a release, even on a commit they already passed on.
+
+When updating the shared workflows or actions from `dev-marzahn/conventions`, keep the `uses:` tags across
+`.github/workflows/` and the links to its docs in this file on the same release.
+
+Third-party actions in `.github/` are pinned to full commit SHAs. The shared workflows and actions from
+`dev-marzahn/conventions` and the Elizabeth Design fetch (`build-logic/elizabeth.version`) are pinned to release tags
+whose repos lock them against moving. Renovate proposes dependency and action updates via `renovate.json`.
+
+### Pull requests
+
+`main` requires three checks, and a pull request reaches it through the merge queue, which needs the same three on the
+commit it is about to merge:
+
+| Check | What it does |
+| --- | --- |
+| `check / Run fastCheck` | Runs [`fastCheck`](#checks). |
+| `pr-size / Count changed lines` | Fails over 1,500 changed lines. The queue skips the count, which passes there. |
+| `release / Build the release variant` | Builds the release APKs with a throwaway key: R8, Android Lint on `androidApp` and the signing. Then runs `detektNonDebug`. |
+
+**Pull requests run no heavy tests, no device tests, no Lint on `sharedLogic` and `sharedUI`, no walk, and build no
+installers.** Those run on `main`: the walk and the packaging in the canary, all of them in the nightly. If your change
+could break one, run it yourself before you merge.
+
+**A failed fast test that your change can't reach doesn't fail the check.** The check opens an issue labelled
+`flaky-test` for the test's class, and failures in that class don't count until the issue is closed. On a pull request
+from a fork, the check can't open issues, so every failed test fails it. The conventions list
+[when a failure counts](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#flaky-tests).
+
+**The size count adds up added and deleted lines, docs and config included.** It leaves out test folders,
+lockfiles, folders named `golden`, `snapshots` or `generated`
+([the full list](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#pull-request-size)) and
+`test-durations.txt`, which `.gitattributes` marks as generated. [The walk](#the-walk) counts, and so do generated files
+elsewhere, such as `ElizabethTokens.kt` and the Room schemas. Over the limit, split the pull request. Use the
+`oversize` label only for a mechanical change, such as a rename, a move or a generated migration, and say why in the
+description.
+
+### Canary and nightly
 
 If a nightly passed on the same commit, the scheduled nightly skips it and the release workflow reuses that
 result instead of rerunning the checks. To rebuild the same commit, run the nightly manually on `main`.
@@ -638,28 +729,28 @@ stays on its last published build.
 **Canary builds the newest `main`, not every push.** While one canary runs, one more can wait. A newer push replaces
 the waiting canary and never cancels the running one.
 
+**A green canary or nightly may have published nothing.** If the files under `.github/workflows` change on `main` while
+it runs, GitHub refuses a release of the older commit. The run then ends green, publishes nothing and leaves the channel
+as it is. A notice on the run's page starts with "No canary published from" or "No nightly published from". The newer
+commit's run publishes instead: for a canary, the one its push started; for a nightly, the next scheduled one or one you
+start by hand. If the workflows change in the last seconds of publishing, the run can fail instead, and
+[the channel can lose its release](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#a-workflow-change-in-the-last-seconds)
+until its next run.
+
 **To retry a canary or nightly, use "Re-run all jobs", never "Re-run failed jobs".** After a failed `smoke` job,
-"Re-run failed jobs" repeats the walk but not the packaging, so the run ends green and publishes nothing. If you did
-that on a nightly, start a new nightly by hand on `main`: the green run counts as passed, so the scheduled nightly
-skips that commit.
+"Re-run failed jobs" repeats the walk but not the packaging. Nothing is published, and the `unpublished` job ends the
+run red. No rerun can publish a commit that a workflow change overtook: let the newer commit's run publish.
 
-Keep the drift check in its own workflow. A pin gets too old as time passes, so in `build.yml` the check would fail
-PRs that never touched it. In `nightly.yml` it would fail the whole run, so the heavy tests would run again each night
-and at a release, even on a commit they already passed on.
+**If GitHub finds no runner for a job, `retry.yml` reruns the failed jobs** and those that depend on them, up to three
+attempts in all. It does so only if every failed job lacked a runner and no newer run of the workflow exists
+([the exact conditions](https://github.com/dev-marzahn/conventions/blob/106.1.2/docs/workflows.md#when-github-has-no-runner)).
+If the packaging is among the rerun jobs, the run can publish. If only `smoke` or `publish` is, the run ends red: use
+"Re-run all jobs".
 
-**Packaging PRs** also run the workflows whose `pull_request.paths` match. Matching workflows run CI script tests and
-unsigned packaging without publishing or the walk; a `nightly.yml` match also runs heavy tests, Android Lint,
-`detektNonDebug` and device tests before merge.
+### Packaging
 
-Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. The Android job runs
-`:androidApp:assembleRelease` to build the release APKs, and the Linux packaging job smoke-tests the AppImage under
-`xvfb`. Publication needs a fresh packaging check in the same run attempt that the commit is at or ahead of the channel
-tag, so a retry can't roll back a later build. Release notes are generated with git-cliff from `cliff.toml`.
-
-When updating the shared workflows or actions from `dev-marzahn/conventions`, keep the `uses:` tags across
-`.github/workflows/` in sync.
-
-The `build` job in `build.yml` is the required check on `main`. Third-party actions in `.github/` are pinned to full
-commit SHAs; the shared workflows and actions from `dev-marzahn/conventions` (in `.github/workflows/`) and the Elizabeth
-Design fetch (`build-logic/elizabeth.version`) are pinned to release tags whose repos lock them against moving. Renovate
-proposes dependency and action updates via `renovate.json`.
+Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Its build jobs set up
+the JDK and Gradle with the `.github/actions/setup` action. The Android job runs `:androidApp:assembleRelease` to build
+the release APKs, and the Linux packaging job smoke-tests the AppImage under `xvfb`. A canary or nightly publishes only
+if its packaging checked in the same run attempt that the commit is at or ahead of the channel tag, so a retry can't
+roll back a later build. Release notes are generated with git-cliff from `cliff.toml`.
