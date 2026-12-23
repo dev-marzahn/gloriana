@@ -2,6 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>RunBlockingOutsideMain:WorkStop.kt:runBlocking { withTimeoutOrNull(WORK_LIMIT) { join() } }</ID>
+    <ID>RunBlockingOutsideMain:WorkStop.kt:runBlocking { withTimeoutOrNull(HANG_LIMIT) { join() } }</ID>
   </CurrentIssues>
 </SmellBaseline>
