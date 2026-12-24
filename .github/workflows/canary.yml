@@ -9,12 +9,12 @@ jobs:
   version:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.3.0
   apk:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@107.3.0
     with:
       app-name: gloriana
       version: ${{ needs.version.outputs.version }}
@@ -29,7 +29,7 @@ jobs:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@107.3.0
     with:
       app-name: gloriana
       version: ${{ needs.version.outputs.version }}
@@ -44,7 +44,7 @@ jobs:
   smoke:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.3.0
     with:
       channel: canary
       application-id: dev.marzahn.gloriana
@@ -54,7 +54,7 @@ jobs:
     if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.3.0
     with:
       channel: canary
       built-version: ${{ needs.version.outputs.version }}
