@@ -248,6 +248,7 @@ class BundledLicencesTest {
       "asm-tree",
       "konsist",
       "kotest-property",
+      "proguard-gradle",
       "detekt-api",
       "detekt-test",
       "compose-rules-detekt",
