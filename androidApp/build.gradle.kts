@@ -1,5 +1,3 @@
-import com.android.build.api.variant.FilterConfiguration
-
 plugins {
   id("conventions.android-app")
   id("conventions.android-smoke")
@@ -16,14 +14,12 @@ android {
 
   defaultConfig {
     applicationId = "dev.marzahn.gloriana"
-    versionCode = appVersion.code
-    versionName = appVersion.versionName
   }
   splits {
     abi {
       isEnable = true
       reset()
-      include(*Abi.entries.map { it.id }.toTypedArray())
+      include("arm64-v8a", "armeabi-v7a", "x86_64")
       isUniversalApk = false
     }
   }
@@ -33,15 +29,6 @@ android {
   buildTypes {
     debug {
       applicationIdSuffix = ".debug"
-    }
-  }
-}
-
-androidComponents {
-  onVariants { variant ->
-    variant.outputs.forEach { output ->
-      val abiId = output.filters.single { it.filterType == FilterConfiguration.FilterType.ABI }.identifier
-      output.versionCode.set(appVersion.codeFor(Abi.of(abiId)))
     }
   }
 }

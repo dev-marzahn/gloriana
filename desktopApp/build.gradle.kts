@@ -37,7 +37,7 @@ compose.desktop {
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
       packageName = "Gloriana"
-      packageVersion = appVersion.toString()
+      packageVersion = providers.gradleProperty("conventionsPackageVersion").getOrElse("1.0.0")
       description = "Local-first roleplay chats with AI characters"
       vendor = "Leon Marzahn"
       copyright = "Copyright (C) 2026 Leon Marzahn"
