@@ -43,6 +43,13 @@ internal fun readInstallerTemplate(jpackageJmod: File): String =
     jmod.getInputStream(template).bufferedReader().readText()
   }
 
+internal fun onlyMsiIn(dir: File): File {
+  val files = dir.listFiles().orEmpty().sorted()
+  return checkNotNull(files.singleOrNull { it.extension == "msi" }) {
+    "Expected jpackage to leave exactly one .msi in $dir, found: ${files.joinToString { it.name }.ifEmpty { "no files" }}"
+  }
+}
+
 @DisableCachingByDefault(because = "The installer is large and only packaging builds make it")
 abstract class PackageLzxMsiTask @Inject constructor(
   private val execOperations: ExecOperations,
@@ -73,7 +80,12 @@ abstract class PackageLzxMsiTask @Inject constructor(
   @TaskAction
   fun run() {
     fileOperations.delete { delete(destinationDir) }
-    val resourceDir = temporaryDir
+    packMsi()
+    checkMsi(onlyMsiIn(destinationDir.get().asFile))
+  }
+
+  private fun packMsi() {
+    val resourceDir = File(temporaryDir, "resources").apply { mkdirs() }
     File(resourceDir, INSTALLER_TEMPLATE).writeText(withLzxCabinet(readInstallerTemplate(jpackageJmod.get().asFile)))
     execOperations.exec {
       executable(jpackage.get().asFile)
@@ -84,6 +96,19 @@ abstract class PackageLzxMsiTask @Inject constructor(
       args(installerOptions.get())
       environment("PATH", listOf(wixToolset.get().asFile.path, System.getenv("PATH")).joinToString(File.pathSeparator))
     }
+  }
+
+  private fun checkMsi(msi: File) {
+    val unpackedDir = File(temporaryDir, "unpacked")
+    fileOperations.delete { delete(unpackedDir) }
+    unpackedDir.mkdirs()
+    execOperations.exec {
+      executable("msiexec")
+      args("/a", msi, "/qn", "TARGETDIR=$unpackedDir")
+    }
+    val packedApp = appImage.get().asFile
+    checkMsiUnpacksToApp(packedApp, File(unpackedDir, packedApp.name))
+    fileOperations.delete { delete(unpackedDir) }
   }
 }
 

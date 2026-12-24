@@ -67,4 +67,20 @@ class LzxMsiTest {
       assertFailsWith<IllegalStateException>(template) { withLzxCabinet(template) }
     }
   }
+
+  @Test
+  fun noneOrSeveralInstallersFailNamingTheFolderAndItsFiles(@TempDir tempDir: File) {
+    val none = assertFailsWith<IllegalStateException> { onlyMsiIn(tempDir) }
+    assertEquals("Expected jpackage to leave exactly one .msi in $tempDir, found: no files", none.message)
+
+    val installer = File(tempDir, "Gloriana-1.0.0.msi").apply { createNewFile() }
+    assertEquals(installer, onlyMsiIn(tempDir))
+
+    File(tempDir, "Gloriana-1.0.1.msi").createNewFile()
+    val several = assertFailsWith<IllegalStateException> { onlyMsiIn(tempDir) }
+    assertEquals(
+      "Expected jpackage to leave exactly one .msi in $tempDir, found: Gloriana-1.0.0.msi, Gloriana-1.0.1.msi",
+      several.message,
+    )
+  }
 }
