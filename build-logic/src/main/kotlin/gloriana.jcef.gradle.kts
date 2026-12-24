@@ -4,6 +4,7 @@ import org.gradle.api.tasks.JavaExec
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.process.JavaForkOptions
+import org.jetbrains.compose.desktop.application.tasks.AbstractCreateDistributableTask
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import java.time.Duration
 
@@ -27,6 +28,10 @@ fun JavaForkOptions.useJbr() {
 val extractJcefApiJar = tasks.register<ExtractJcefApiJarTask>("extractJcefApiJar") {
   jcefJmod.set(layout.file(jbrLayout.map { it.jcefJmod }))
   jcefApiJar.set(layout.buildDirectory.file("jbr/jcef-api.jar"))
+}
+
+tasks.withType<AbstractCreateDistributableTask>().configureEach {
+  doLast(CheckAppsHaveJcefAction(destinationDir, jbrPlatform))
 }
 
 pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {

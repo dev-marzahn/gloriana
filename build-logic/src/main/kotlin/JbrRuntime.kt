@@ -34,6 +34,7 @@ private const val JMOD_CLASSES_PREFIX = "classes/"
 private const val MODULE_INFO_CLASS = "classes/module-info.class"
 private const val JCEF_JMOD_PATH = "jmods/jcef.jmod"
 private const val SHA512_HEX_LENGTH = 128
+private const val MAC_JCEF_LIBRARY_IN_APP = "Contents/runtime/Contents/Frameworks/cef_server.app"
 
 enum class JbrPlatform(
   val archivePlatform: String,
@@ -41,11 +42,12 @@ enum class JbrPlatform(
   val catalogSha512Key: String,
   val isMac: Boolean,
   val isWindows: Boolean,
+  val jcefLibraryInApp: String,
 ) {
-  MacArm64("osx-aarch64", "tar.gz", "jbr-sha512-mac-arm64", isMac = true, isWindows = false),
-  MacX64("osx-x64", "tar.gz", "jbr-sha512-mac-x64", isMac = true, isWindows = false),
-  LinuxX64("linux-x64", "tar.gz", "jbr-sha512-linux-x64", isMac = false, isWindows = false),
-  WindowsX64("windows-x64", "zip", "jbr-sha512-windows-x64", isMac = false, isWindows = true),
+  MacArm64("osx-aarch64", "tar.gz", "jbr-sha512-mac-arm64", isMac = true, isWindows = false, MAC_JCEF_LIBRARY_IN_APP),
+  MacX64("osx-x64", "tar.gz", "jbr-sha512-mac-x64", isMac = true, isWindows = false, MAC_JCEF_LIBRARY_IN_APP),
+  LinuxX64("linux-x64", "tar.gz", "jbr-sha512-linux-x64", isMac = false, isWindows = false, "lib/runtime/lib/libcef.so"),
+  WindowsX64("windows-x64", "zip", "jbr-sha512-windows-x64", isMac = false, isWindows = true, "runtime/bin/libcef.dll"),
   ;
 
   companion object {
@@ -365,9 +367,8 @@ object JbrNativeFiles {
   fun copyMacFrameworksIntoApp(jbrRoot: File, appBundleDir: File) {
     val source = File(jbrRoot, "Contents/Frameworks/cef_server.app")
     require(source.isDirectory) { "Expected cef_server.app at ${source.absolutePath}" }
-    val targetFrameworks = File(appBundleDir, "Contents/runtime/Contents/Frameworks")
-    targetFrameworks.mkdirs()
-    val target = File(targetFrameworks, "cef_server.app")
+    val target = File(appBundleDir, MAC_JCEF_LIBRARY_IN_APP)
+    target.parentFile.mkdirs()
     target.deleteRecursively()
     val process = ProcessBuilder("cp", "-a", source.absolutePath, target.absolutePath)
       .inheritIO()
