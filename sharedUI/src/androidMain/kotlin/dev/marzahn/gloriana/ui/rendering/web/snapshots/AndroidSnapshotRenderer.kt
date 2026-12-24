@@ -77,22 +77,16 @@ private const val INITIAL_LAYOUT_HEIGHT_PX = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val VISUAL_STATE_TIMEOUT: Duration = 2.seconds
 
-internal data class SnapshotTimeouts(
-  val load: Duration = SNAPSHOT_LOAD_TIMEOUT,
-  val extentRead: Duration = VISUAL_STATE_TIMEOUT,
-  val linkEval: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
-)
-
 class AndroidSnapshotRenderer internal constructor(
   private val pool: WebRendererPool<AndroidWebRenderer>,
   private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-  private val timeouts: SnapshotTimeouts,
-  private val awaitVisualState: suspend (WebView) -> Boolean = { it.awaitVisualState(VISUAL_STATE_TIMEOUT) },
+  private val linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+  private val awaitVisualState: suspend (WebView) -> Boolean,
 ) : SnapshotRenderer {
   constructor(
     pool: WebRendererPool<AndroidWebRenderer>,
     mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-  ) : this(pool, mainDispatcher, SnapshotTimeouts())
+  ) : this(pool, mainDispatcher, awaitVisualState = { it.awaitVisualState(VISUAL_STATE_TIMEOUT) })
 
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
@@ -116,7 +110,7 @@ class AndroidSnapshotRenderer internal constructor(
     val loaded = renderer.loadAndAwaitFinished(
       page = request.page,
       javaScriptRequested = request.javaScriptRequested,
-      timeout = timeouts.load,
+      timeout = SNAPSHOT_LOAD_TIMEOUT,
     )
     if (!loaded) return@withContext failed("Timed out waiting for document load")
 
@@ -152,7 +146,7 @@ class AndroidSnapshotRenderer internal constructor(
     if (!awaitVisualState(webView)) {
       return@withContext failed("Timed out waiting for drawn visual state")
     }
-    val linkRead = PageReader(webView).readResult(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT, timeouts.linkEval)
+    val linkRead = PageReader(webView).readResult(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT, linkEvalTimeout)
     if (linkRead !is PageRead.Value) {
       return@withContext failed("Link extraction failed")
     }
@@ -174,7 +168,7 @@ class AndroidSnapshotRenderer internal constructor(
   }
 
   private suspend fun measureContentHeight(webView: WebView, environment: SnapshotEnvironment): ContentHeight {
-    val extent = PageReader(webView).read(PageExtent.READ, timeouts.extentRead)
+    val extent = PageReader(webView).read(PageExtent.READ)
     val extentPx = PageExtent.devicePx(extent, environment.density)
     if (extentPx != null) {
       return ContentHeight(maxOf(extentPx, 1), measured = true)

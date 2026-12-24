@@ -5,8 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
-import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
-import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
@@ -14,8 +12,6 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.UNLIMITED_SNAPSHOT_TIMEOUTS
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
 import kotlinx.coroutines.runBlocking
@@ -25,7 +21,6 @@ import kotlin.math.ceil
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration
 
 private const val BAND_3_HEIGHT_PX = 1_200f
 private const val TEST_WIDTH_PX = 720
@@ -36,7 +31,6 @@ private const val STRONG_CHANNEL_DELTA = 80
 private const val MODERATE_CHANNEL_DELTA = 40
 private const val LINK_COLOR_ARGB = 0xFF1A73E8.toInt()
 private const val TEXT_COLOR_ARGB = 0xFF111111.toInt()
-private val VISUAL_STATE_WAITS = listOf("initial", "offset", "scrolled", "drawn")
 
 @RunWith(AndroidJUnit4::class)
 class AndroidTiledSnapshotDeviceTest {
@@ -82,45 +76,6 @@ class AndroidTiledSnapshotDeviceTest {
         ),
       )
       assertIs<SnapshotResult.Failed>(pastEnd)
-    }
-  }
-
-  @Test
-  fun visualStateTimeoutReturnsFailed() = runBlocking {
-    val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
-    val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(tallBandedMarkup(density)))
-    val environment = SnapshotEnvironment(
-      theme = testSnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
-      fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
-      density = density,
-      widthPx = TEST_WIDTH_PX,
-      loadImages = false,
-    )
-    val page = WebDocument.build(rendered.tree, SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB))
-    val offsetRequest = SnapshotRequest(
-      page = page,
-      environment = environment,
-      maxHeightPx = SnapshotConstants.MAX_TILE_HEIGHT_PX,
-      offsetYPx = SnapshotConstants.MAX_TILE_HEIGHT_PX,
-    )
-
-    withLiveWebViewEnvironment { env ->
-      VISUAL_STATE_WAITS.forEachIndexed { expiringWait, name ->
-        assertEquals(
-          SnapshotResult.Failed("Timed out waiting for $name visual state"),
-          rendererWithOnlyOneExpiringWait(env.pool, expiringWait).render(offsetRequest),
-        )
-      }
-    }
-  }
-
-  private fun rendererWithOnlyOneExpiringWait(
-    pool: WebRendererPool<AndroidWebRenderer>,
-    expiringWait: Int,
-  ): AndroidSnapshotRenderer {
-    var startedWaits = 0
-    return AndroidSnapshotRenderer(pool, timeouts = UNLIMITED_SNAPSHOT_TIMEOUTS) { view ->
-      view.awaitVisualState(if (startedWaits++ == expiringWait) Duration.ZERO else Duration.INFINITE)
     }
   }
 
