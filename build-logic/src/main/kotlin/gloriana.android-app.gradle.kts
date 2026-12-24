@@ -1,6 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
-import com.android.build.gradle.internal.tasks.AndroidTestTask
 
 pluginManager.withPlugin("com.android.application") {
   extensions.configure<ApplicationExtension> {
@@ -36,13 +35,8 @@ pluginManager.withPlugin("com.android.application") {
       debugTargetPackages.set(appId.map { listOf(it).filter(String::isNotBlank) })
     }
   }
-  val deviceTestTaskName = "connectedDebugAndroidTest"
-  configureDeviceTestFailureReport(
-    taskName = deviceTestTaskName,
-    resultsDir = provider { tasks.getByName(deviceTestTaskName) as AndroidTestTask }.flatMap { it.resultsDir },
-  )
   configureDeviceTestWatchdog(
-    taskName = deviceTestTaskName,
+    taskName = "connectedDebugAndroidTest",
     targetPackages = debugTargetPackages,
     adbExecutable = androidComponents.sdkComponents.adb.map { it.asFile.absolutePath },
   )
