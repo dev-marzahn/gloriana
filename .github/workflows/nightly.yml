@@ -8,11 +8,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   tests:
-    if: github.ref == 'refs/heads/main'
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@107.0.0
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@107.2.0
     with:
       device-test-task: deviceTest
       device-api-levels: '[26, "37.0"]'
@@ -21,49 +20,65 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.0.0
-  smoke:
-    needs: tests
-    if: needs.tests.outputs.tested == 'true'
-    permissions:
-      contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.0.0
-    with:
-      channel: nightly
-      application-id: dev.marzahn.gloriana
-      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
-      monkey-events: 500
-  package:
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.2.0
+  apk:
     needs: version
     permissions:
       contents: read
-    uses: ./.github/workflows/package-apps.yml
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@107.2.0
     with:
+      app-name: gloriana
+      version: ${{ needs.version.outputs.version }}
       channel: nightly
-      version_label: ${{ needs.version.outputs.version }}
-      release_build: true
+      abis: arm64-v8a armeabi-v7a x86_64
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-  publish:
-    needs: [version, smoke, package]
-    if: needs.package.outputs.checked_attempt == github.run_attempt
+  installers:
+    needs: version
     permissions:
-      contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.0.0
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@107.2.0
+    with:
+      app-name: gloriana
+      version: ${{ needs.version.outputs.version }}
+      channel: nightly
+      macos-app-task: ':desktopApp:createReleaseDistributable'
+      msi-task: ':desktopApp:packageReleaseLzxMsi'
+      deb-task: ':desktopApp:packageReleaseDeb'
+      linux-app-task: ':desktopApp:createReleaseDistributable'
+      appimage-desktop-entry: desktopApp/packaging/gloriana.desktop
+      appimage-icon: desktopApp/packaging/icon.png
+      max-installer-mb: '300'
+  smoke:
+    needs: tests
+    if: needs.tests.outputs.tested == 'true'
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.2.0
     with:
       channel: nightly
-      assets-artifact: release-assets
+      application-id: dev.marzahn.gloriana
+      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
+      monkey-events: 500
+  publish:
+    needs: [version, apk, installers, smoke]
+    if: needs.apk.outputs.built == 'true'
+    permissions:
+      contents: write
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.2.0
+    with:
+      channel: nightly
       built-version: ${{ needs.version.outputs.version }}
-  unpublished:
-    needs: [smoke, package, publish]
-    if: ${{ !cancelled() && needs.smoke.result == 'success' && needs.package.result == 'success' && needs.publish.result == 'skipped' }}
-    permissions: {}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: |
-          echo '::error::Nothing was published: the packages are from an earlier attempt. Use "Re-run all jobs".'
-          exit 1
+      assets-artifact: '{android-apk,desktop-installers-*}'
+      required-assets: |
+        gloriana-nightly-arm64-v8a.apk
+        gloriana-nightly-armeabi-v7a.apk
+        gloriana-nightly-x86_64.apk
+        gloriana-nightly-macos-arm64.dmg
+        gloriana-nightly-macos-x64.dmg
+        gloriana-nightly-windows-x64.msi
+        gloriana-nightly-linux-x64.deb
+        gloriana-nightly-linux-x64.AppImage

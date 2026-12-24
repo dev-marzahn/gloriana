@@ -1,13 +1,10 @@
 name: Drift
-
 on:
   schedule:
-    - cron: "45 2 * * *"
+    - cron: '45 2 * * *'
   workflow_dispatch:
-
-permissions:
-  contents: read
-
 jobs:
   drift:
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@107.0.0
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/drift.yml@107.2.0
