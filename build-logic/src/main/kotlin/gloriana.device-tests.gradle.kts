@@ -2,11 +2,16 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
+val deviceTestTaskName = "connectedAndroidDeviceTest"
 val deviceTestTargetPackages = objects.listProperty<String>().convention(emptyList())
 val deviceTestAdbExecutable = objects.property<String>()
 
+configureDeviceTestFailureReport(
+  taskName = deviceTestTaskName,
+  resultsDir = layout.buildDirectory.dir("outputs/androidTest-results/connected/androidMain"),
+)
 configureDeviceTestWatchdog(
-  taskName = "connectedAndroidDeviceTest",
+  taskName = deviceTestTaskName,
   targetPackages = deviceTestTargetPackages,
   adbExecutable = deviceTestAdbExecutable,
 )
