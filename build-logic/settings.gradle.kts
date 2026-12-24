@@ -32,7 +32,7 @@ dependencyResolutionManagement {
       from(files("../gradle/libs.versions.toml"))
     }
     create("conventions") {
-      val catalog = "com.github.dev-marzahn.conventions:catalog:107.0.0"
+      val catalog = "com.github.dev-marzahn.conventions:catalog:107.2.0"
       from(catalog)
       library("shared-plugins", "com.github.dev-marzahn.conventions", "plugins").version(catalog.substringAfterLast(':'))
       plugin("kotlin-allopen", "org.jetbrains.kotlin.plugin.allopen").versionRef("kotlin")
