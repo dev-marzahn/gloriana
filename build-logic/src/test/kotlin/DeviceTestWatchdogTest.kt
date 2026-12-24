@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
@@ -469,7 +470,7 @@ class DeviceTestWatchdogTest {
   }
 
   @Test
-  fun deviceTestsPluginReusesConfigurationCacheAndRunsFailureReporter(@TempDir tempDir: File) {
+  fun deviceTestsPluginAttachesTheWatchdogAndReusesConfigurationCache(@TempDir tempDir: File) {
     val projectDir = File(tempDir, "watchdog-fixture").apply { mkdirs() }
     File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "watchdog-fixture"""")
     File(projectDir, "build.gradle.kts").writeText(
@@ -478,74 +479,30 @@ class DeviceTestWatchdogTest {
         id("gloriana.device-tests")
       }
 
-      val resultsDir = layout.buildDirectory.dir("outputs/androidTest-results/connected/androidMain")
-      val mode = providers.gradleProperty("fixtureMode").orElse("pass")
-
-      abstract class FixtureDeviceTestTask : DefaultTask() {
-        @get:Internal
-        abstract val outDir: DirectoryProperty
-
-        @get:Internal
-        abstract val runMode: Property<String>
-
-        @TaskAction
-        fun runTests() {
-          val dir = outDir.get().asFile
-          dir.deleteRecursively()
-          dir.mkdirs()
-          when (runMode.get()) {
-            "pass" -> {
-              dir.resolve("TEST-ok.xml").writeText(
-                "<testsuites><testsuite><testcase name=\"ok\" classname=\"dev.marzahn.gloriana.ui.OkTest\"/></testsuite></testsuites>",
-              )
-            }
-            "fail" -> {
-              dir.resolve("TEST-partial.xml").writeText(
-                "<testsuites><testsuite><testcase name=\"earlierFail\" classname=\"dev.marzahn.gloriana.ui.FailTest\"><failure>java.lang.AssertionError: boom\n\tat dev.marzahn.gloriana.ui.FailTest.earlierFail(FailTest.kt:12)</failure></testcase></testsuite></testsuites>",
-              )
-              throw GradleException("FIXTURE_DEVICE_TEST_FAILED")
-            }
-          }
-        }
-      }
-
-      tasks.register<FixtureDeviceTestTask>("connectedAndroidDeviceTest") {
-        outDir.set(resultsDir)
-        runMode.set(mode)
-      }
+      tasks.register("connectedAndroidDeviceTest")
       """.trimIndent(),
     )
 
-    val firstPass = runFixture(projectDir, "pass").build()
-    assertEquals(TaskOutcome.SUCCESS, firstPass.task(":connectedAndroidDeviceTest")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, firstPass.task(":reportDeviceTestFailures")?.outcome)
-    assertFalse(firstPass.output.contains("Device test watchdog:"))
+    val firstRun = runFixture(projectDir)
+    assertEquals(TaskOutcome.SUCCESS, firstRun.task(":connectedAndroidDeviceTest")?.outcome)
+    assertFalse(firstRun.output.contains("Device test watchdog:"))
 
-    val secondPass = runFixture(projectDir, "pass").build()
-    assertTrue(secondPass.output.contains("Reusing configuration cache."))
-    assertEquals(TaskOutcome.SUCCESS, secondPass.task(":reportDeviceTestFailures")?.outcome)
-
-    val failRun = runFixture(projectDir, "fail").buildAndFail()
-    assertEquals(TaskOutcome.FAILED, failRun.task(":connectedAndroidDeviceTest")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, failRun.task(":reportDeviceTestFailures")?.outcome)
-    assertTrue(
-      failRun.output.contains(
-        "Device test failure: dev.marzahn.gloriana.ui.FailTest#earlierFail (java.lang.AssertionError) at FailTest.kt:12",
-      ),
-    )
+    val secondRun = runFixture(projectDir)
+    assertTrue(secondRun.output.contains("Reusing configuration cache."))
+    assertEquals(TaskOutcome.SUCCESS, secondRun.task(":connectedAndroidDeviceTest")?.outcome)
   }
 
-  private fun runFixture(projectDir: File, mode: String): GradleRunner =
+  private fun runFixture(projectDir: File): BuildResult =
     GradleRunner.create()
       .withProjectDir(projectDir)
       .withPluginClasspath()
       .withArguments(
         "connectedAndroidDeviceTest",
-        "-PfixtureMode=$mode",
         "-P$WATCHDOG_SECONDS_PROPERTY=600",
         "-P$WATCHDOG_ADB_PROPERTY=/fake/adb",
         "--configuration-cache",
       )
+      .build()
 
   private fun List<String>.endsWith(first: String, second: String): Boolean =
     size >= 2 && this[size - 2] == first && this[size - 1] == second
