@@ -33,7 +33,10 @@ compose.desktop {
     mainClass = "dev.marzahn.gloriana.desktop.MainKt"
     javaHome = jbr.javaHome.absolutePath
     jvmArgs.addAll(JbrProvisioner.JcefJvmArgs)
-    buildTypes.release.proguard.configurationFiles.from(layout.projectDirectory.file("proguard-rules.pro"))
+    buildTypes.release.proguard {
+      version = libs.versions.proguard
+      configurationFiles.from(layout.projectDirectory.file("proguard-rules.pro"))
+    }
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
       packageName = "Gloriana"

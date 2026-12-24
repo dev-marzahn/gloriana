@@ -11,6 +11,7 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
 import java.io.File
 import java.io.RandomAccessFile
 import java.io.Serializable
@@ -26,6 +27,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 
 private const val JBR_BASE_URL = "https://cache-redirector.jetbrains.com/intellij-jbr/"
 private const val JBR_CONNECT_TIMEOUT_SECONDS = 30L
@@ -139,7 +141,7 @@ object JbrProvisioner {
     )
   }
 
-  fun ensureInstalled(cacheBaseDir: File, layout: JbrLayout): JbrLayout {
+  fun ensureInstalled(cacheBaseDir: File, layout: JbrLayout, execOperations: ExecOperations): JbrLayout {
     if (layout.javaExecutable.isFile) return layout
     return synchronized(this) {
       if (layout.javaExecutable.isFile) return@synchronized layout
@@ -149,7 +151,7 @@ object JbrProvisioner {
         raf.channel.lock().use {
           if (!layout.javaExecutable.isFile) {
             val archive = ensureArchive(cacheBaseDir, layout.artifact)
-            extractArchive(archive, layout.rootDir, layout.platform)
+            extractArchive(archive, layout.rootDir, layout.platform, execOperations)
             archive.delete()
           }
           check(layout.javaExecutable.isFile) {
@@ -242,7 +244,12 @@ object JbrProvisioner {
     return archive
   }
 
-  private fun extractArchive(archive: File, destination: File, platform: JbrPlatform) {
+  private fun extractArchive(
+    archive: File,
+    destination: File,
+    platform: JbrPlatform,
+    execOperations: ExecOperations,
+  ) {
     val tempDir = File(destination.parentFile, "${destination.name}.extracting")
     tempDir.deleteRecursively()
     tempDir.mkdirs()
@@ -250,11 +257,9 @@ object JbrProvisioner {
       if (platform.archiveExtension == "zip") {
         extractZipStripRoot(archive, tempDir)
       } else {
-        val process = ProcessBuilder("tar", "-xzf", archive.absolutePath, "-C", tempDir.absolutePath, "--strip-components=1")
-          .inheritIO()
-          .start()
-        val exitCode = process.waitFor()
-        check(exitCode == 0) { "tar failed extracting ${archive.name} with exit code $exitCode" }
+        execOperations.exec {
+          commandLine("tar", "-xzf", archive, "-C", tempDir, "--strip-components=1")
+        }
       }
       destination.deleteRecursively()
       Files.move(tempDir.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -293,6 +298,9 @@ abstract class EnsureJbrInstalled : ValueSource<JbrLayout, EnsureJbrInstalled.Pa
     val platformName: Property<String>
   }
 
+  @get:Inject
+  abstract val execOperations: ExecOperations
+
   override fun obtain(): JbrLayout {
     val cacheDir = parameters.cacheBaseDir.get().asFile
     val layout = JbrProvisioner.layout(
@@ -301,7 +309,7 @@ abstract class EnsureJbrInstalled : ValueSource<JbrLayout, EnsureJbrInstalled.Pa
       sha512 = parameters.sha512.get(),
       platform = JbrPlatform.valueOf(parameters.platformName.get()),
     )
-    return JbrProvisioner.ensureInstalled(cacheDir, layout)
+    return JbrProvisioner.ensureInstalled(cacheDir, layout, execOperations)
   }
 }
 
@@ -364,17 +372,15 @@ object JbrNativeFiles {
     }
   }
 
-  fun copyMacFrameworksIntoApp(jbrRoot: File, appBundleDir: File) {
+  fun copyMacFrameworksIntoApp(jbrRoot: File, appBundleDir: File, execOperations: ExecOperations) {
     val source = File(jbrRoot, "Contents/Frameworks/cef_server.app")
     require(source.isDirectory) { "Expected cef_server.app at ${source.absolutePath}" }
     val target = File(appBundleDir, MAC_JCEF_LIBRARY_IN_APP)
     target.parentFile.mkdirs()
     target.deleteRecursively()
-    val process = ProcessBuilder("cp", "-a", source.absolutePath, target.absolutePath)
-      .inheritIO()
-      .start()
-    val exitCode = process.waitFor()
-    check(exitCode == 0) { "cp -a failed copying cef_server.app with exit code $exitCode" }
+    execOperations.exec {
+      commandLine("cp", "-a", source, target)
+    }
   }
 
   private fun copyDirectorySubset(

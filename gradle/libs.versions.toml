@@ -20,6 +20,7 @@ kotest = "6.2.7"
 kotlinx-benchmark = "0.5.0"
 ksoup = "0.2.6"
 ksp = "2.3.14"
+proguard = "7.10.0"
 quickjs-kt = "1.1.0"
 test-max-heap = "768m"
 
@@ -49,6 +50,7 @@ androidx-test-services = { module = "androidx.test.services:test-services", vers
 asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+proguard-gradle = { module = "com.guardsquare:proguard-gradle", version.ref = "proguard" }
 
 [plugins]
 kotlinx-benchmark = { id = "org.jetbrains.kotlinx.benchmark", version.ref = "kotlinx-benchmark" }
