@@ -316,18 +316,18 @@ internal class DesktopLiveSession(
     }
   }
 
-  suspend fun lastTapShowing(evaluate: suspend (String) -> String?): TapShowing {
+  suspend fun lastTapShowing(read: suspend (String) -> String?): TapShowing {
     val toggle = synchronized(lock) { lastTap.phase as? TapPhase.AwaitingToggle }
-    val toggleShown = toggle != null && showsToggle(toggle, evaluate)
+    val toggleShown = toggle != null && showsToggle(toggle, read)
     return synchronized(lock) {
       if (toggleShown && lastTap.phase === toggle) lastTap.phase = TapPhase.JustShown
       lastTap.reportShowing()
     }
   }
 
-  private suspend fun showsToggle(toggle: TapPhase.AwaitingToggle, evaluate: suspend (String) -> String?): Boolean =
+  private suspend fun showsToggle(toggle: TapPhase.AwaitingToggle, read: suspend (String) -> String?): Boolean =
     toggle.decidedAt.elapsedNow() >= LIVE_TOGGLE_PATIENCE ||
-      evaluate(SectionTapScripts.showsTapped(toggle.opens)) == true.toString()
+      read(SectionTapScripts.showsTapped(toggle.opens)) == true.toString()
 
   fun drawn(
     shown: ImageBitmap?,
@@ -411,7 +411,7 @@ private fun DesktopLiveSessionEffect(
 }
 
 interface LiveViewportSurface {
-  suspend fun evaluate(script: String): String?
+  suspend fun read(script: String): String?
   fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float)
   fun invalidate()
 }
@@ -473,7 +473,7 @@ internal class LiveFrameFollower(
   private suspend fun show(received: ReceivedFrame) {
     val raw = received.raw
     val stage = received.forStage
-    val tapShowing = session.lastTapShowing(surface::evaluate)
+    val tapShowing = session.lastTapShowing(surface::read)
     if (tapShowing == TapShowing.JustShown) viewport.renewAttempts()
     val lastTapShown = tapShowing != TapShowing.NotYet
     if (viewport.matches(raw)) {
@@ -536,7 +536,7 @@ internal class LiveViewportSize(environment: SnapshotEnvironment, initialHeightP
   }
 
   suspend fun followPage(surface: LiveViewportSurface): PageFollow {
-    val extent = surface.evaluate(PageExtent.READ) ?: return followUnread()
+    val extent = surface.read(PageExtent.READ) ?: return followUnread()
     remainingRereads = MAX_PAGE_REREADS
     val pageHeight = PageExtent.wholeCssPx(extent)
     val resized = pageHeight != null && sizing.follow(pageHeight)

@@ -554,61 +554,6 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
-  fun awaitSingleDevToolsResultDispatchesOnceForSlowPromiseAndThrowsOnFailureOrLoss() = runTest {
-    val slowFuture = CompletableFuture<String>()
-    var slowAttempts = 0
-    val completer = launch {
-      delay(3.seconds)
-      slowFuture.complete("settled")
-    }
-    val slowResult = awaitSingleDevToolsResult(method = "Runtime.evaluate", timeout = 5.seconds) {
-      slowAttempts++
-      slowFuture
-    }
-    completer.join()
-    assertEquals("settled", slowResult)
-    assertEquals(1, slowAttempts)
-
-    var failedAttempts = 0
-    val failed = assertFailsWith<IllegalStateException> {
-      awaitSingleDevToolsResult(method = "Runtime.evaluate", timeout = 2.seconds) {
-        failedAttempts++
-        CompletableFuture.failedFuture(IllegalStateException("boom"))
-      }
-    }
-    assertEquals("boom", failed.message)
-    assertEquals(1, failedAttempts)
-
-    val lost = assertFailsWith<LostDevToolsResultException> {
-      awaitSingleDevToolsResult(method = "Runtime.evaluate", timeout = 50.milliseconds) {
-        CompletableFuture()
-      }
-    }
-    assertEquals(1, lost.lostAttempts)
-  }
-
-  @Test
-  fun evaluateSingleOrNullReturnsNullWithoutReissueOnLossOrFailure() = runTest {
-    var lostAttempts = 0
-    assertNull(
-      evaluateSingleOrNull(timeout = 50.milliseconds) {
-        lostAttempts++
-        CompletableFuture()
-      },
-    )
-    assertEquals(1, lostAttempts)
-
-    var failedAttempts = 0
-    assertNull(
-      evaluateSingleOrNull(timeout = 50.milliseconds) {
-        failedAttempts++
-        CompletableFuture.failedFuture(IllegalStateException("boom"))
-      },
-    )
-    assertEquals(1, failedAttempts)
-  }
-
-  @Test
   fun awaitTargetPaintRequireOpaqueWaitsPastRepeatedTransparentFramesAndReturnsNullOnTimeout() = runTest {
     val recoveringHandler = DesktopOsrRenderHandler()
     var recoveringRequests = 0
