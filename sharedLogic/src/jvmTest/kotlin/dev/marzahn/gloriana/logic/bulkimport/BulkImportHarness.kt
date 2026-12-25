@@ -30,8 +30,10 @@ import dev.marzahn.gloriana.logic.presets.PresetLibrary
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.regexscripts.import.JvmRegexZipReader
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernCharacterImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernChatImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
-import dev.marzahn.gloriana.logic.sillytavern.SillyTavernStores
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernReader
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.tagLinkStore
@@ -110,41 +112,34 @@ internal class BulkImportHarness(
     writes = characters.tagWrites,
   )
   private val library = KeyedLibrary(lorebooks, presets, presetImport, regexSets)
+  private val sillyTavernReader = SillyTavernReader(cardReader, presetReader, characterLookup, UuidV7IdFactory)
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
-    SillyTavernStores(
-      cardReader = cardReader,
-      cardMatches = characters.cardMatches,
-      cardSaver = characters.cardSaver,
-      characterLookup = characterLookup,
-      personas = personaImport,
-      library = library,
-      presetReader = presetReader,
+    reader = sillyTavernReader,
+    characters = SillyTavernCharacterImporter(sillyTavernReader, characters.cardMatches, characters.cardSaver),
+    personas = personaImport,
+    library = library,
+    chats = SillyTavernChatImporter(
+      reader = sillyTavernReader,
       chatDefaults = { NewChatDefaults(personaId = null, presetId = null, connectionId = null) },
       chatImport = chatImport,
-      ids = UuidV7IdFactory,
     ),
   )
 
   val importer = BulkImporter(
-    zipOpener = JvmBulkZipOpener(),
-    classifier = BulkFileClassifier(
-      cardReader = cardReader,
-      regexZipReader = JvmRegexZipReader(),
-      presetReader = presetReader,
-      ids = UuidV7IdFactory,
-    ),
-    stores = BulkWriterStores(
-      database = database,
+    sources = BulkSourceOpener(JvmBulkZipOpener()),
+    pipeline = BulkPipeline(
+      reader = BulkEntryReader(
+        classifier = BulkFileClassifier(cardReader, JvmRegexZipReader(), presetReader, UuidV7IdFactory),
+        workerCount = workerCount,
+      ),
+      transactions = BatchTransactionRunner(database, characters.cardSaver, library, faults),
       cardMatches = characters.cardMatches,
-      cardSaver = characters.cardSaver,
       library = library,
       ids = UuidV7IdFactory,
-      faults = faults,
+      batchSize = batchSize,
     ),
     sillyTavernImporter = sillyTavernImporter,
     assetLock = characters.lock,
-    workerCount = workerCount,
-    batchSize = batchSize,
   )
 
   fun bulkImports(runner: TaskRunner) = BulkImports(importer, runner, problemLog)

@@ -33,17 +33,11 @@ internal data class SillyTavernSettings(
   }
 }
 
-internal sealed interface SillyTavernSettingsRead {
-  data class Parsed(val settings: SillyTavernSettings) : SillyTavernSettingsRead
-
-  data object Damaged : SillyTavernSettingsRead
-}
-
 internal object SillyTavernSettingsParser {
-  fun parse(text: String, ids: IdFactory): SillyTavernSettingsRead {
-    val root = parsedElement(text) as? JsonObject ?: return SillyTavernSettingsRead.Damaged
+  fun parse(text: String, ids: IdFactory): SillyTavernFileRead<SillyTavernSettings> {
+    val root = parsedElement(text) as? JsonObject ?: return SillyTavernFileRead.Failed.DamagedJson
     val tagNamesById = parseTags(root)
-    return SillyTavernSettingsRead.Parsed(
+    return SillyTavernFileRead.Read(
       SillyTavernSettings(
         personas = parsePersonas(root),
         tagNamesById = tagNamesById,
