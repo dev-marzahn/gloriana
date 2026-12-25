@@ -4,14 +4,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.Confirmation
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.SheetButtons
-import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 import dev.marzahn.gloriana.ui.navigation.discardConfirmation
 import dev.marzahn.gloriana.ui.picker.PickerDialog
@@ -40,42 +38,24 @@ import dev.marzahn.gloriana.ui.resources.two_sentences
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
-
-data class AskActions(
-  val onDismiss: () -> Unit,
-  val onSendWith: (Uuid) -> Unit,
-  val onCreateConnection: () -> Unit,
-  val onConfirmDelete: () -> Unit,
-  val onRename: (String) -> Unit,
-  val onPassphrase: (PassphraseIntent) -> Unit,
-  val onConfirmDeleteMessages: () -> Unit,
-  val onDiscardEdit: () -> Unit,
-  val onSetMessageTierOverride: (Uuid, RenderingTier?) -> Unit,
-) {
-  fun beforeSendWith(first: () -> Unit) = copy(
-    onSendWith = {
-      first()
-      onSendWith(it)
-    },
-  )
-}
 
 @Composable
-internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
+internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: ChatPageActions) {
+  val onDismiss = { actions.on(ChatIntent.DismissAsk) }
   when (ask) {
-    ChatAsk.PickConnectionToSend -> PickerDialog(actions.onDismiss) { frame ->
+    ChatAsk.PickConnectionToSend -> PickerDialog(onDismiss) { frame ->
       val connections = page.choices.of(PickerKind.Connection)
       ChoicePicker(
         PickerChoices(PickerKind.Connection, connections, null, Res.string.picker_in_this_chat),
         frame.exit,
-        onPick = actions.onSendWith,
-        onExit = actions.onDismiss,
+        onPick = { actions.on(ChatIntent.SendWith(it)) },
+        onExit = onDismiss,
         title = stringResource(Res.string.connection_for_chat),
         subtitle = stringResource(Res.string.connection_for_chat_subtitle),
       )
     }
-    ChatAsk.NoConnectionYet -> NoConnectionYetSheet(actions)
+    ChatAsk.NoConnectionYet ->
+      NoConnectionYetSheet(onDismiss, onCreateConnection = { actions.open(ChatTarget.NewConnection) })
     is ChatAsk.ConfirmDelete -> {
       val count = page.messages.size
       GlorianaConfirmation(
@@ -84,29 +64,29 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
           lines = listOf(pluralStringResource(Res.plurals.delete_chat_text, count, page.name, count)),
           confirmLabel = stringResource(Res.string.delete),
         ),
-        onConfirm = actions.onConfirmDelete,
-        onDismiss = actions.onDismiss,
+        onConfirm = { actions.on(ChatIntent.ConfirmDelete) },
+        onDismiss = onDismiss,
         busy = ask.busy,
       )
     }
-    is ChatAsk.Unlock -> UnlockPromptSheet(ask.prompt, actions.onPassphrase)
-    is ChatAsk.Rename -> RenameChatPrompt(ask, page, actions.onRename, actions.onDismiss)
+    is ChatAsk.Unlock -> UnlockPromptSheet(ask.prompt) { actions.on(ChatIntent.Passphrase(it)) }
+    is ChatAsk.Rename -> RenameChatPrompt(ask, page, { actions.on(ChatIntent.Rename(it)) }, onDismiss)
     is ChatAsk.DeleteMessages -> GlorianaConfirmation(
       deleteMessagesConfirmation(ask),
-      onConfirm = actions.onConfirmDeleteMessages,
-      onDismiss = actions.onDismiss,
+      onConfirm = { actions.on(MessageIntent.ConfirmDelete) },
+      onDismiss = onDismiss,
       busy = ask.busy,
     )
     ChatAsk.DiscardEdit -> GlorianaConfirmation(
       discardConfirmation(stringResource(Res.string.discard_edit_title), stringResource(Res.string.discard_edit_text)),
-      onConfirm = actions.onDiscardEdit,
-      onDismiss = actions.onDismiss,
+      onConfirm = { actions.on(MessageIntent.DiscardEdit) },
+      onDismiss = onDismiss,
     )
     is ChatAsk.DrawMessage -> DrawMessageSheet(
       current = page.display.messageOverrides[ask.messageId],
       chatOverride = page.display.chatOverride,
-      onPick = { tier -> actions.onSetMessageTierOverride(ask.messageId, tier) },
-      onDismiss = actions.onDismiss,
+      onPick = { tier -> actions.on(MessageIntent.SetDrawAs(ask.messageId, tier)) },
+      onDismiss = onDismiss,
     )
   }
 }
@@ -138,11 +118,11 @@ private fun deleteMessagesConfirmation(ask: ChatAsk.DeleteMessages): Confirmatio
 }
 
 @Composable
-private fun NoConnectionYetSheet(actions: AskActions) {
+private fun NoConnectionYetSheet(onDismiss: () -> Unit, onCreateConnection: () -> Unit) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
-  GlorianaSheet(actions.onDismiss) {
+  GlorianaSheet(onDismiss) {
     Text(stringResource(Res.string.no_connection_yet), style = type.headlineSmall, color = colors.text)
     Text(
       stringResource(Res.string.no_connection_yet_text),
@@ -151,10 +131,10 @@ private fun NoConnectionYetSheet(actions: AskActions) {
       color = colors.textMuted,
     )
     SheetButtons { button ->
-      GlorianaButton(stringResource(Res.string.cancel), actions.onDismiss, button)
+      GlorianaButton(stringResource(Res.string.cancel), onDismiss, button)
       GlorianaButton(
         stringResource(Res.string.create_connection),
-        actions.onCreateConnection,
+        onCreateConnection,
         button,
         kind = ButtonKind.Primary,
         icon = Res.drawable.ic_arrow_forward_20,

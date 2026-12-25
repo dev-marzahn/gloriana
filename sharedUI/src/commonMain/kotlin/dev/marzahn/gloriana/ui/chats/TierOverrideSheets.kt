@@ -165,7 +165,7 @@ internal fun DisplayGroup(page: ChatPage, actions: PanelActions) {
       RowDivider()
       ScriptsInChatRow(
         allowed = page.display.javaScript.chatScriptsAllowed,
-        onToggle = actions.onSetChatScriptsAllowed,
+        onToggle = { actions.chat.on(ChatIntent.SetChatScriptsAllowed(it)) },
       )
     }
   }

@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
@@ -31,6 +30,7 @@ import dev.marzahn.gloriana.ui.lorebooks.attach.AttachLorebookPicker
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksActions
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksPage
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksShown
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -68,20 +68,13 @@ data class PanelActions(
   val onOpen: () -> Unit,
   val onClose: () -> Unit,
   val onShow: (PanelSubpage?) -> Unit,
-  val onPick: (PickerKind, Uuid) -> Unit,
-  val onAttachLorebook: (Uuid) -> Unit,
-  val onDetachLorebook: (Uuid) -> Unit,
-  val onRename: () -> Unit,
-  val onOpenContextLogs: () -> Unit,
-  val onExport: () -> Unit,
-  val onDelete: () -> Unit,
-  val onOpenCharacter: (Uuid) -> Unit,
-  val onOpenSummary: () -> Unit,
-  val onSetChatTierOverride: (RenderingTier?) -> Unit,
-  val onSetChatScriptsAllowed: (Boolean) -> Unit,
-  val onOpenItem: (PickerKind, Uuid) -> Unit,
-  val onOpenLorebook: (Uuid) -> Unit,
-)
+  val chat: ChatPageActions,
+) {
+  fun closeThenOpen(target: ChatTarget) {
+    onClose()
+    chat.open(target)
+  }
+}
 
 @Composable
 internal fun ColumnScope.ChatSettingsPanel(
@@ -98,15 +91,15 @@ internal fun ColumnScope.ChatSettingsPanel(
       ChatLorebooksActions(
         onBack = { actions.onShow(null) },
         onAttach = { actions.onShow(PanelSubpage.AttachingLorebook) },
-        onDetach = actions.onDetachLorebook,
-        onEdit = actions.onOpenLorebook,
+        onDetach = { id -> actions.chat.on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+        onEdit = { id -> actions.chat.open(ChatTarget.Lorebook(id)) },
       ),
     )
     PanelSubpage.AttachingLorebook -> AttachLorebookPicker(
       page.lorebooks.choices(page.chat.title),
       PickerExit.Back,
       onAttach = { id ->
-        actions.onAttachLorebook(id)
+        actions.chat.on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach))
         actions.onShow(PanelSubpage.Lorebooks)
       },
       onExit = { actions.onShow(PanelSubpage.Lorebooks) },
@@ -114,7 +107,7 @@ internal fun ColumnScope.ChatSettingsPanel(
     PanelSubpage.DrawMessages -> DrawMessagesPicker(
       current = page.display.chatOverride,
       onPick = { tier ->
-        actions.onSetChatTierOverride(tier)
+        actions.chat.on(ChatIntent.SetChatTierOverride(tier))
         actions.onShow(null)
       },
       onExit = { actions.onShow(null) },
@@ -146,7 +139,7 @@ private fun ColumnScope.PanelPicker(page: ChatPage, kind: PickerKind, actions: P
     choices,
     PickerExit.Back,
     onPick = { id ->
-      actions.onPick(kind, id)
+      actions.chat.on(ChatIntent.Change(kind, id))
       actions.onShow(null)
     },
     onExit = { actions.onShow(null) },
@@ -170,7 +163,7 @@ private fun ColumnScope.PanelMain(
   ) {
     PanelHeading(stringResource(Res.string.chat_settings), Modifier.fillMaxWidth().height(spacing.s16))
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      CharacterBlock(page, times, actions.onOpenCharacter)
+      CharacterBlock(page, times, onOpenCharacter = { id -> actions.closeThenOpen(ChatTarget.Character(id)) })
       if (page.canGoOn) ThisChatGroup(page, actions, regexSlot)
       DisplayGroup(page, actions)
       ChatGroup(page, actions)
@@ -249,7 +242,9 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: Chat
         stringResource(kind.title),
         value = picked?.name ?: stringResource(Res.string.chat_settings_not_set),
         onClick = { actions.onShow(PanelSubpage.Picking(kind)) },
-        end = picked?.let { RowEnd.PencilAndChevron(it.name) { actions.onOpenItem(kind, it.id) } } ?: RowEnd.Chevron,
+        end = picked?.let { choice ->
+          RowEnd.PencilAndChevron(choice.name) { actions.chat.open(ChatTarget.Choice(kind, choice.id)) }
+        } ?: RowEnd.Chevron,
       )
     }
     RowDivider()
@@ -276,7 +271,7 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
       Res.drawable.ic_edit,
       stringResource(Res.string.rename_chat),
       value = page.chat.title,
-      onClick = actions.onRename,
+      onClick = { actions.chat.on(ChatIntent.AskToRename) },
       end = RowEnd.Bare,
     )
     RowDivider()
@@ -284,7 +279,7 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
       Res.drawable.ic_summarize_20,
       stringResource(Res.string.summary_title),
       value = summaryRowValue(page.summary),
-      onClick = actions.onOpenSummary,
+      onClick = { actions.chat.open(ChatTarget.Summary) },
       valueMaxLines = Int.MAX_VALUE,
     )
     RowDivider()
@@ -295,14 +290,14 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
         is KeptLogs.Known -> pluralStringResource(Res.plurals.context_logs_count, logs.ids.size, logs.ids.size)
         KeptLogs.Unknown -> null
       },
-      onClick = actions.onOpenContextLogs,
+      onClick = { actions.chat.open(ChatTarget.Logs) },
     )
     RowDivider()
     PanelRow(
       Res.drawable.ic_file_save_20,
       stringResource(Res.string.export_chat),
       value = stringResource(Res.string.export_chat_line),
-      onClick = actions.onExport,
+      onClick = { actions.chat.open(ChatTarget.ExportFile) },
       enabled = enabled,
       end = RowEnd.Bare,
     )
@@ -311,7 +306,7 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
       Res.drawable.ic_delete,
       stringResource(Res.string.delete_chat),
       value = null,
-      onClick = actions.onDelete,
+      onClick = { actions.chat.on(ChatIntent.AskToDelete) },
       enabled = enabled,
       end = RowEnd.Bare,
       tone = RowTone.Danger,

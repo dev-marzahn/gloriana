@@ -43,18 +43,6 @@ import dev.marzahn.gloriana.ui.resources.send_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
-
-data class NoteActions(
-  val onDismiss: () -> Unit,
-  val onOpenConnection: (Uuid) -> Unit,
-  val onOpenLog: (Uuid) -> Unit,
-  val onExportAgain: () -> Unit,
-  val onRetryDelete: () -> Unit,
-  val onMessage: (MessageIntent) -> Unit,
-  val summary: SummaryNoteActions,
-  val onOpenWritingSettings: () -> Unit,
-)
 
 private sealed interface ChatNoteItem {
   data class Note(val note: ChatNote) : ChatNoteItem
@@ -76,7 +64,7 @@ internal fun ChatNotes(
   note: ChatNote?,
   recalled: RecallBox?,
   improved: Boolean,
-  actions: NoteActions,
+  actions: ChatPageActions,
   modifier: Modifier = Modifier,
 ) {
   val items = chatNoteItems(page, note, recalled, improved)
@@ -102,12 +90,12 @@ private fun chatNoteItems(
 }
 
 @Composable
-private fun ChatNoteItemCard(item: ChatNoteItem, page: ChatPage, actions: NoteActions) {
+private fun ChatNoteItemCard(item: ChatNoteItem, page: ChatPage, actions: ChatPageActions) {
   when (item) {
     is ChatNoteItem.Note -> ChatNoteCard(item.note, page, actions, canAct = !page.generating)
-    is ChatNoteItem.Summary -> SummaryWarningCard(item.item, page, actions.summary)
-    is ChatNoteItem.Recalled -> RecallUndoBox(item.box, onUndo = { actions.onMessage(MessageIntent.Undo) })
-    ChatNoteItem.Improved -> ImproveWritingUndoBox(onUndo = { actions.onMessage(MessageIntent.UndoImproveWriting) })
+    is ChatNoteItem.Summary -> SummaryWarningCard(item.item, page, actions)
+    is ChatNoteItem.Recalled -> RecallUndoBox(item.box, onUndo = { actions.on(MessageIntent.Undo) })
+    ChatNoteItem.Improved -> ImproveWritingUndoBox(onUndo = { actions.on(MessageIntent.UndoImproveWriting) })
     ChatNoteItem.BackgroundRefused -> InfoBox(Res.drawable.ic_warning, Res.string.background_refused)
     ChatNoteItem.NoConnection -> InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box)
   }
@@ -119,33 +107,32 @@ internal fun CharacterDeletedBox(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChatNoteCard(note: ChatNote, page: ChatPage, actions: NoteActions, canAct: Boolean) {
+private fun ChatNoteCard(note: ChatNote, page: ChatPage, actions: ChatPageActions, canAct: Boolean) {
+  val onDismiss = { actions.on(ChatIntent.DismissNote) }
   when (note) {
-    is ChatNote.NotDone -> NotDoneNote(note, actions.onDismiss) { actions.onMessage(MessageIntent.RetryWrite) }
-    is ChatNote.ImpersonateFailed -> ImpersonateFailedNote(note, actions.onDismiss) {
-      actions.onMessage(MessageIntent.Impersonate)
-    }
+    is ChatNote.NotDone -> NotDoneNote(note, onDismiss) { actions.on(MessageIntent.RetryWrite) }
+    is ChatNote.ImpersonateFailed -> ImpersonateFailedNote(note, onDismiss) { actions.on(MessageIntent.Impersonate) }
     is ChatNote.ImproveWriting -> ImproveWritingNoteCard(note, page, actions, canAct)
     is ChatNote.KeysMissing ->
       KeyNote(note.connection, Res.string.send_keys_missing, Res.string.send_keys_missing_detail, actions)
     is ChatNote.KeysUnreadable ->
       KeyNote(note.connection, Res.string.send_keys_unreadable, Res.string.send_keys_unreadable_detail, actions)
-    ChatNote.StorageFull -> PlainNote(Res.string.send_storage_full, Res.string.send_storage_full_detail, actions)
-    ChatNote.Failed -> PlainNote(Res.string.send_failed, Res.string.send_failed_detail, actions)
-    ChatNote.NotDeleted -> PlainNote(Res.string.delete_chat_failed, Res.string.delete_chat_failed_detail, actions) {
+    ChatNote.StorageFull -> PlainNote(Res.string.send_storage_full, Res.string.send_storage_full_detail, onDismiss)
+    ChatNote.Failed -> PlainNote(Res.string.send_failed, Res.string.send_failed_detail, onDismiss)
+    ChatNote.NotDeleted -> PlainNote(Res.string.delete_chat_failed, Res.string.delete_chat_failed_detail, onDismiss) {
       GlorianaButton(
         stringResource(Res.string.retry),
-        actions.onRetryDelete,
+        { actions.on(ChatIntent.RetryDelete) },
         icon = Res.drawable.ic_refresh_20,
         enabled = canAct,
       )
     }
     is ChatNote.NotExported -> exportNote(note.export)?.let { text ->
-      NoteCard(onDismiss = actions.onDismiss) {
+      NoteCard(onDismiss = onDismiss) {
         NoteLine(text)
         GlorianaButton(
           stringResource(Res.string.export_again),
-          actions.onExportAgain,
+          { actions.open(ChatTarget.ExportFile) },
           icon = Res.drawable.ic_file_save_20,
           enabled = canAct,
         )
@@ -158,20 +145,14 @@ private fun ChatNoteCard(note: ChatNote, page: ChatPage, actions: NoteActions, c
 private fun ImproveWritingNoteCard(
   note: ChatNote.ImproveWriting,
   page: ChatPage,
-  actions: NoteActions,
+  actions: ChatPageActions,
   canAct: Boolean,
 ) {
+  val onDismiss = { actions.on(ChatIntent.DismissNote) }
   when (note) {
-    is ChatNote.ImproveWritingFailed -> ImproveWritingFailedNote(
-      note,
-      page,
-      actions.onDismiss,
-      onRetry = { actions.onMessage(MessageIntent.ImproveWriting) },
-      onOpenConnection = actions.onOpenConnection,
-      onOpenLog = actions.onOpenLog,
-    )
+    is ChatNote.ImproveWritingFailed -> ImproveWritingFailedNote(note, page, actions)
     ChatNote.ImproveWritingNoConnection ->
-      ImproveWritingNoConnectionNote(actions.onDismiss, actions.onOpenWritingSettings)
+      ImproveWritingNoConnectionNote(onDismiss, onOpenSettings = { actions.open(ChatTarget.WritingSettings) })
     is ChatNote.ImproveWritingKeysMissing ->
       KeyNote(note.connection, Res.string.send_keys_missing, Res.string.improve_writing_keys_missing_detail, actions)
     is ChatNote.ImproveWritingKeysUnreadable ->
@@ -184,9 +165,9 @@ private fun ImproveWritingNoteCard(
     ChatNote.ImproveWritingNotStarted -> PlainNote(
       Res.string.improve_writing_failed,
       Res.string.improve_writing_not_started_detail,
-      actions,
+      onDismiss,
     ) {
-      RetryButton({ actions.onMessage(MessageIntent.ImproveWriting) }, enabled = canAct)
+      RetryButton({ actions.on(MessageIntent.ImproveWriting) }, enabled = canAct)
     }
   }
 }
@@ -195,24 +176,29 @@ private fun ImproveWritingNoteCard(
 private fun PlainNote(
   headline: StringResource,
   detail: StringResource,
-  actions: NoteActions,
+  onDismiss: () -> Unit,
   action: @Composable () -> Unit = {},
 ) {
-  NoteCard(onDismiss = actions.onDismiss) {
+  NoteCard(onDismiss = onDismiss) {
     NoteLine(boldThenPlain(stringResource(headline), stringResource(detail)))
     action()
   }
 }
 
 @Composable
-private fun KeyNote(connection: Connection, headline: StringResource, detail: StringResource, actions: NoteActions) {
+private fun KeyNote(
+  connection: Connection,
+  headline: StringResource,
+  detail: StringResource,
+  actions: ChatPageActions,
+) {
   val name = connection.fields.name
   val text: AnnotatedString = boldThenPlain(stringResource(headline, name), stringResource(detail, name))
-  NoteCard(onDismiss = actions.onDismiss) {
+  NoteCard(onDismiss = { actions.on(ChatIntent.DismissNote) }) {
     NoteLine(text)
     GlorianaButton(
       stringResource(Res.string.open_connection, name),
-      { actions.onOpenConnection(connection.id) },
+      { actions.open(ChatTarget.Choice(PickerKind.Connection, connection.id)) },
       icon = Res.drawable.ic_arrow_forward_20,
     )
   }

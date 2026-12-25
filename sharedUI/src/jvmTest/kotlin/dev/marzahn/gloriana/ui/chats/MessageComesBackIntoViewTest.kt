@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -24,14 +23,8 @@ class MessageComesBackIntoViewTest {
   @Test
   fun `a message shown before has its render in the first frame it comes back in`() = runComposeUiTest {
     val message = shownMessage(Uuid.random(), byUser = false, text = "Harbour", look = MessageLook.Complete)
-    val context = BubbleContext(
-      speakerName = "Ada",
-      page = testChatPage(messages = listOf(message)),
-      work = MessageWorkUi.Idle,
-      maxWidth = 360.dp,
-      latestCharacterMessageId = null,
-      actions = testBubbleActions,
-      copy = {},
+    val context = testBubbleContext(
+      testChatPage(messages = listOf(message)),
       rendering = MessageRendering(MessagePipeline(dispatcher = UnconfinedTestDispatcher())),
     )
     var showing by mutableIntStateOf(1)

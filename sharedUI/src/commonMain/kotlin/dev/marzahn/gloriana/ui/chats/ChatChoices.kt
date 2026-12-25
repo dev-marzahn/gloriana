@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
@@ -8,10 +9,13 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.connections.hostOf
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
@@ -34,12 +38,15 @@ interface PersonaPickerItems {
   val items: Flow<List<PickerItem>>
 }
 
+class ChosenForChat(val lists: ChoiceLists, val connection: Connection?, val lorebooks: ChatLorebooks)
+
 class ChatChoices(
   personas: PersonaPickerItems,
   private val presets: PresetRepository,
   private val presetLookup: PresetLookup,
-  connections: ConnectionRepository,
+  private val connections: ConnectionRepository,
   connectionLookup: ConnectionLookup,
+  private val lorebooks: ChatLorebookSource,
 ) {
   val lists: Flow<ChoiceLists> = combine(
     personas.items,
@@ -47,6 +54,11 @@ class ChatChoices(
     connectionPickerItems(connections, connectionLookup),
     ::ChoiceLists,
   )
+
+  fun of(chat: Chat): Flow<ChosenForChat> =
+    combine(lists, connectionOf(chat.connectionId), lorebooks.of(chat), ::ChosenForChat)
+
+  private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
 
   private fun presetItems(): Flow<List<PickerItem>> =
     combine(presets.presets(), presetLookup.default()) { all, defaultId ->
