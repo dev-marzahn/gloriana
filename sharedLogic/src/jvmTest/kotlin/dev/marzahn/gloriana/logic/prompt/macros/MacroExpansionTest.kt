@@ -33,7 +33,11 @@ private fun context(
   clock: ClockReading = fixedMoment.clock,
   summary: String = "",
 ) = MacroContext.inChat(
-  character, Pronouns.None, sam, MacroMoment(clock, seed), chatId, VariableSession(Variables.None), summary,
+  MacroSpeakers(character, Pronouns.None, sam),
+  MacroMoment(clock, seed),
+  chatId,
+  VariableSession(Variables.None),
+  summary,
 )
 
 private fun expanded(
@@ -249,7 +253,8 @@ class MacroExpansionTest {
     val text = "{{incvar::n}}" + "{{description}}".repeat(4)
     val variables = VariableSession(Variables(chat = mapOf("n" to "1"), global = emptyMap()))
 
-    text.macroExpansion(MacroContext.inChat(long, Pronouns.None, sam, fixedMoment, chatId, variables))
+    val speakers = MacroSpeakers(long, Pronouns.None, sam)
+    text.macroExpansion(MacroContext.inChat(speakers, fixedMoment, chatId, variables))
 
     assertEquals(Variables(chat = mapOf("n" to "1"), global = emptyMap()), variables.current())
   }

@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
+import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.PromptSummary
@@ -84,12 +85,10 @@ internal class GenerationRun(
     val moment = moments.now()
     val prompt = assembly.assemble(
       source,
-      history,
+      ChatInPrompt(generation.chatId, history, variables.inChat(generation.chatId)),
       generation.ask,
       moment,
-      generation.chatId,
       material.target,
-      variables.inChat(generation.chatId),
     )
     live.leftOut.report(generation.chatId, material.preset.id.takeIf { prompt.summaryLeftOut })
     capture.sent(generation.sent(source, moment, history.greetingId(), prompt))

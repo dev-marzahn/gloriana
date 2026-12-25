@@ -26,6 +26,15 @@ internal fun chatFingerprint(
   },
 )
 
+internal fun ImportedChat.fingerprint(): ChatImportFingerprint = chatFingerprint(
+  title = title,
+  characterIds = characterIds,
+  messages = messages.map { message ->
+    val shown = message.swipes[message.shownSwipe]
+    ChatFingerprintMessage(message.role, message.speakingCharacterId, message.hidden, shown.text, shown.reasoning)
+  },
+)
+
 internal class ChatFingerprintMessage(
   val role: MessageRole,
   val speakingCharacterId: Uuid?,

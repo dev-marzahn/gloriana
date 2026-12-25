@@ -86,18 +86,18 @@ fun draft(
   model: String = "model-1",
   key: KeyInput = KeyInput.Kept,
   headers: List<HeaderDraft> = emptyList(),
-  samplers: Samplers = Samplers(),
-  format: ApiFormat = ApiFormat.OpenAiChatCompletions,
 ) = ConnectionDraft(
   fields = ConnectionFields(
     name = name,
-    format = format,
+    format = ApiFormat.OpenAiChatCompletions,
     baseUrl = baseUrl,
     model = model,
-    samplers = samplers,
+    samplers = Samplers(),
   ),
   key = key,
   headers = headers,
 )
+
+fun ConnectionDraft.withFields(change: (ConnectionFields) -> ConnectionFields) = copy(fields = change(fields))
 
 fun entered(value: String) = HeaderValueInput.Entered(value)

@@ -44,14 +44,16 @@ class ReplyRequestTest {
   fun close() = harness.close()
 
   private fun requestFromAStoredChat(format: ApiFormat): JsonObject = runBlocking {
-    val chat = harness.chat(format = format, description = "{{char}} keeps a lighthouse.")
+    val chat = harness.chat(description = "{{char}} keeps a lighthouse.") { it.copy(format = format) }
     harness.sent(chat.id)
     harness.settled(chat.id)
     harness.stub.recordedRequests().single()
   }
 
   private fun requestAfterAReply(next: suspend (chatId: Uuid, replyId: Uuid) -> Unit) = runBlocking {
-    val chat = harness.chat(format = ApiFormat.OpenAiResponses, description = "{{char}} keeps a lighthouse.")
+    val chat = harness.chat(description = "{{char}} keeps a lighthouse.") {
+      it.copy(format = ApiFormat.OpenAiResponses)
+    }
     val replyId = harness.sent(chat.id)
     harness.settled(chat.id)
     next(chat.id, replyId)

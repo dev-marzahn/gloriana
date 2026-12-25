@@ -47,9 +47,8 @@ private fun entry(
   text: String = "",
   filledByApp: Boolean = false,
   enabled: Boolean = true,
-  role: PromptRole = PromptRole.System,
   placement: EntryPlacement = EntryPlacement.Relative,
-) = PresetEntry(Uuid.random(), identifier, identifier, text, filledByApp, enabled, role, placement)
+) = PresetEntry(Uuid.random(), identifier, identifier, text, filledByApp, enabled, PromptRole.System, placement)
 
 private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 
@@ -70,8 +69,7 @@ private fun snippet(
   text: String,
   staleCause: StaleCause? = null,
   range: MessageRange? = null,
-  coveredBy: Uuid? = null,
-) = Snippet(Uuid.random(), Uuid.random(), layer, position, text, staleCause, edited = false, range, coveredBy)
+) = Snippet(Uuid.random(), Uuid.random(), layer, position, text, staleCause, edited = false, range, coveredBy = null)
 
 private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 
@@ -87,31 +85,32 @@ private val fullOrder = listOf(
   entry("jailbreak", "Stay in character."),
 )
 
-private fun assembledPrompt(
+private fun source(
   character: CharacterFields,
   entries: List<PresetEntry> = fullOrder,
-  messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   lorebooks: List<AppliedLorebook> = emptyList(),
-  ask: PromptAsk = PromptAsk.NextReply,
   summary: PromptSummary = PromptSummary.None,
+) = PromptSource(
+  character,
+  Pronouns.None,
+  persona,
+  PresetContent(entries, wrappers, ContinuePostfix.Default),
+  lorebooks,
+  cast = ChatCast.Empty,
+  summary = summary,
+)
+
+private fun PromptSource.assembledPrompt(
+  messages: List<ChatMessage> = emptyList(),
+  ask: PromptAsk = PromptAsk.NextReply,
 ): AssembledPrompt = runBlocking {
   PromptAssembly(lengthCounter(), ejsInTests).assemble(
-    PromptSource(
-      character,
-      Pronouns.None,
-      persona,
-      PresetContent(entries, wrappers, ContinuePostfix.Default),
-      lorebooks,
-      cast = ChatCast.Empty,
-      summary = summary,
-    ),
-    messages,
+    this@assembledPrompt,
+    ChatInPrompt(Uuid.random(), messages, Variables.None),
     ask,
     fixedMoment,
-    Uuid.random(),
     target(contextTokens = Int.MAX_VALUE),
-    Variables.None,
   )
 }
 
@@ -122,7 +121,7 @@ private fun assembled(
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   ask: PromptAsk = PromptAsk.NextReply,
 ): List<Pair<PromptRole, String>> =
-  assembledPrompt(character, entries, messages, wrappers, ask = ask).promptSections.map { it.role to it.text }
+  source(character, entries, wrappers).assembledPrompt(messages, ask).promptSections.map { it.role to it.text }
 
 private fun constantLore(comment: String, position: EntryPosition) = LorebookEntry(
   Uuid.random(),
@@ -232,7 +231,7 @@ class PromptAssemblyTest {
     val entries = listOf(
       marker("chatHistory"),
       entry("deep", "Deep", placement = EntryPlacement.InChat(10)),
-      entry("one", "One", role = PromptRole.Assistant, placement = EntryPlacement.InChat(1)),
+      entry("one", "One", placement = EntryPlacement.InChat(1)).copy(role = PromptRole.Assistant),
       entry("end", "End", placement = EntryPlacement.InChat(0)),
     )
     val messages = listOf(message(MessageRole.User, "First"), message(MessageRole.Character, "Second"))
@@ -267,13 +266,12 @@ class PromptAssemblyTest {
     )
     val world = Lorebook(Uuid.random(), "World", true, lore)
 
-    val prompt = assembledPrompt(
+    val prompt = source(
       character,
       entries,
-      listOf(message(MessageRole.User, "Hi")),
       WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
       listOf(AppliedLorebook(world, LorebookScope.Global)),
-    )
+    ).assembledPrompt(listOf(message(MessageRole.User, "Hi")))
 
     val merged = assertIs<CountedSection.Merged>(prompt.sections.first())
     assertEquals(
@@ -337,7 +335,7 @@ class PromptAssemblyTest {
       """.trimIndent(),
     )
 
-    val sections = assembledPrompt(character, listOf(marker("dialogueExamples"))).promptSections
+    val sections = source(character, listOf(marker("dialogueExamples"))).assembledPrompt().promptSections
 
     val heading = WrapperPrompt.NewExampleChat.default()
     val sam = ExampleSpeaker(ExampleSide.User, "Sam")
@@ -372,20 +370,18 @@ class PromptAssemblyTest {
     val summaries = listOf("Layer 2 oldest.", "Layer 1 stale.", "Layer 0 older.", "Layer 0 newer.")
     val expectedSummary = summaries.joinToString("\n\n")
 
-    val withSummary = assembledPrompt(
+    val withSummary = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("summary", "Story so far:\n{{summary}}"), marker("chatHistory")),
-      messages = messages,
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
       summary = summary,
-    )
-    val withAlias = assembledPrompt(
+    ).assembledPrompt(messages)
+    val withAlias = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("summary", "Story so far:\n{{sum}}"), marker("chatHistory")),
-      messages = messages,
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
       summary = summary,
-    )
+    ).assembledPrompt(messages)
 
     val expectedSections = listOf(
       System to "Story so far:\n$expectedSummary",
@@ -403,30 +399,26 @@ class PromptAssemblyTest {
     val summary = PromptSummary(listOf(snippet(layer = 0, position = 0, text = "Earlier.")), lastCoveredPosition = 1)
     val messages = listOf(message(MessageRole.User, "Now", position = 2))
 
-    val withoutMacro = assembledPrompt(
+    val withoutMacro = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("main", "Write a reply."), marker("chatHistory")),
-      messages = messages,
       summary = summary,
-    )
-    val disabledEntry = assembledPrompt(
+    ).assembledPrompt(messages)
+    val disabledEntry = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("summary", "{{summary}}", enabled = false), marker("chatHistory")),
-      messages = messages,
       summary = summary,
-    )
-    val droppedInChat = assembledPrompt(
+    ).assembledPrompt(messages)
+    val droppedInChat = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("main", "Main"), entry("summary", "{{summary}}", placement = EntryPlacement.InChat(0))),
-      messages = messages,
       summary = summary,
-    )
-    val noSnippets = assembledPrompt(
+    ).assembledPrompt(messages)
+    val noSnippets = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("main", "Write a reply."), marker("chatHistory")),
-      messages = messages,
       summary = PromptSummary.None,
-    )
+    ).assembledPrompt(messages)
 
     assertTrue(withoutMacro.summaryLeftOut)
     assertTrue(disabledEntry.summaryLeftOut)
@@ -466,7 +458,7 @@ class PromptAssemblyTest {
     )
     val entries = listOf(marker("worldInfoBefore"), marker("chatHistory"))
 
-    val onlyOutletExpanded = assembledPrompt(
+    val onlyOutletExpanded = source(
       CharacterFields(name = "Ada"),
       entries = entries,
       lorebooks = listOf(
@@ -476,15 +468,15 @@ class PromptAssemblyTest {
         ),
       ),
       summary = summary,
-    )
-    val placedExpanded = assembledPrompt(
+    ).assembledPrompt()
+    val placedExpanded = source(
       CharacterFields(name = "Ada"),
       entries = entries,
       lorebooks = listOf(
         AppliedLorebook(Lorebook(Uuid.random(), "World", true, listOf(placedSummary)), LorebookScope.Global),
       ),
       summary = summary,
-    )
+    ).assembledPrompt()
 
     assertTrue(onlyOutletExpanded.summaryLeftOut)
     assertFalse(placedExpanded.summaryLeftOut)
@@ -494,16 +486,16 @@ class PromptAssemblyTest {
   fun blankOnlySnippetsReportNeitherSummaryTextNorSummaryLeftOut() {
     val blankSummary = PromptSummary(listOf(snippet(layer = 0, position = 0, text = "   ")), lastCoveredPosition = 0)
 
-    val withMacro = assembledPrompt(
+    val withMacro = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("summary", "{{summary}}"), marker("chatHistory")),
       summary = blankSummary,
-    )
-    val withoutMacro = assembledPrompt(
+    ).assembledPrompt()
+    val withoutMacro = source(
       CharacterFields(name = "Ada"),
       entries = listOf(entry("main", "Write a reply."), marker("chatHistory")),
       summary = blankSummary,
-    )
+    ).assembledPrompt()
 
     assertFalse(withMacro.summaryLeftOut)
     assertFalse(withoutMacro.summaryLeftOut)
@@ -540,18 +532,17 @@ class PromptAssemblyTest {
       LorebookScope.Global,
     )
 
-    val prompt = assembledPrompt(
+    val prompt = source(
       CharacterFields(name = "Ada"),
       entries = listOf(
         marker("worldInfoBefore"),
         entry("ejs", "count=<%= getChatMessages().length %>;last=<%= lastUserMessage %>"),
         marker("chatHistory"),
       ),
-      messages = messages,
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
       lorebooks = listOf(book),
       summary = summary,
-    )
+    ).assembledPrompt(messages)
 
     assertEquals(listOf("Window lore"), prompt.fired.map { it.name })
     assertEquals(

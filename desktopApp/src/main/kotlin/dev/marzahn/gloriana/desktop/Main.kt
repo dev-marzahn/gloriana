@@ -54,21 +54,47 @@ private fun registerRuntimeShutdownHook(hook: Thread): () -> Unit {
   return { fallingBackTo(Unit) { val _ = runtime.removeShutdownHook(hook) } }
 }
 
-private fun closeWithTimeout(jcefLifecycle: DesktopJcefLifecycle, timeoutMs: Long) {
-  val worker = Thread(
-    { fallingBackTo(Unit) { runBlocking { jcefLifecycle.closeIfInitialized() } } },
-    "gloriana-jcef-shutdown-worker",
-  ).apply {
-    isDaemon = true
-    start()
+private fun closeBlocking(jcefLifecycle: DesktopJcefLifecycle) = runBlocking { jcefLifecycle.closeIfInitialized() }
+
+internal class DesktopShutdown(
+  private val beforeClose: () -> Unit = {},
+  private val registerHook: (Thread) -> () -> Unit = ::registerRuntimeShutdownHook,
+  private val hookCloseTimeoutMs: Long = SHUTDOWN_CLOSE_TIMEOUT_MS,
+) {
+  fun closingAfter(jcefLifecycle: DesktopJcefLifecycle, run: () -> Unit) {
+    val hook = Thread(
+      {
+        fallingBackTo(Unit, beforeClose)
+        closeWithTimeout(jcefLifecycle)
+      },
+      "gloriana-jcef-shutdown",
+    )
+    val unregisterHook = registerHook(hook)
+    try {
+      run()
+    } finally {
+      unregisterHook()
+      fallingBackTo(Unit, beforeClose)
+      closeBlocking(jcefLifecycle)
+    }
   }
-  try {
-    worker.join(timeoutMs)
-  } catch (_: InterruptedException) {
-    Thread.currentThread().interrupt()
-  } finally {
-    if (worker.isAlive) {
-      worker.interrupt()
+
+  private fun closeWithTimeout(jcefLifecycle: DesktopJcefLifecycle) {
+    val worker = Thread(
+      { fallingBackTo(Unit) { closeBlocking(jcefLifecycle) } },
+      "gloriana-jcef-shutdown-worker",
+    ).apply {
+      isDaemon = true
+      start()
+    }
+    try {
+      worker.join(hookCloseTimeoutMs)
+    } catch (_: InterruptedException) {
+      Thread.currentThread().interrupt()
+    } finally {
+      if (worker.isAlive) {
+        worker.interrupt()
+      }
     }
   }
 }
@@ -76,29 +102,13 @@ private fun closeWithTimeout(jcefLifecycle: DesktopJcefLifecycle, timeoutMs: Lon
 internal fun launchDesktopApp(
   jcefLifecycle: DesktopJcefLifecycle,
   problemLog: ProblemLog,
+  shutdown: DesktopShutdown = DesktopShutdown(),
   registerQuitHandler: () -> Unit,
-  onShutdown: () -> Unit = {},
-  registerShutdownHook: (Thread) -> () -> Unit = ::registerRuntimeShutdownHook,
-  shutdownCloseTimeoutMs: Long = SHUTDOWN_CLOSE_TIMEOUT_MS,
   runUi: () -> Unit,
-) {
-  val shutdownHook = Thread(
-    {
-      fallingBackTo(Unit, onShutdown)
-      closeWithTimeout(jcefLifecycle, shutdownCloseTimeoutMs)
-    },
-    "gloriana-jcef-shutdown",
-  )
-  val unregisterShutdownHook = registerShutdownHook(shutdownHook)
-  try {
-    startJcefOrLog(jcefLifecycle, problemLog)
-    registerQuitHandler()
-    runUi()
-  } finally {
-    unregisterShutdownHook()
-    fallingBackTo(Unit, onShutdown)
-    runBlocking { jcefLifecycle.closeIfInitialized() }
-  }
+) = shutdown.closingAfter(jcefLifecycle) {
+  startJcefOrLog(jcefLifecycle, problemLog)
+  registerQuitHandler()
+  runUi()
 }
 
 fun main() {
@@ -111,8 +121,8 @@ fun main() {
   launchDesktopApp(
     jcefLifecycle = koin.get<DesktopJcefLifecycle>(),
     problemLog = koin.get<ProblemLog>(),
+    shutdown = DesktopShutdown(beforeClose = signInProcesses::terminateAll),
     registerQuitHandler = { askBeforeSystemQuit(quits) },
-    onShutdown = signInProcesses::terminateAll,
     runUi = {
       application {
         Window(

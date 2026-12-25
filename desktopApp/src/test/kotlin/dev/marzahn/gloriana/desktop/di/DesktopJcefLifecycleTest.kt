@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.desktop.di
 
+import dev.marzahn.gloriana.desktop.DesktopShutdown
 import dev.marzahn.gloriana.desktop.launchDesktopApp
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefRuntime
@@ -141,15 +142,17 @@ class DesktopJcefLifecycleTest {
     launchDesktopApp(
       jcefLifecycle = lifecycle,
       problemLog = ProblemLog { _, _ -> error("unexpected problem log") },
+      shutdown = DesktopShutdown(
+        registerHook = { hook ->
+          registeredHook = hook
+          events += "hook-registered"
+          {
+            hookRemoved = true
+            events += "hook-removed"
+          }
+        },
+      ),
       registerQuitHandler = { events += "quit-handler" },
-      registerShutdownHook = { hook ->
-        registeredHook = hook
-        events += "hook-registered"
-        {
-          hookRemoved = true
-          events += "hook-removed"
-        }
-      },
       runUi = {
         events += "ui"
         assertFalse(hookRemoved)
@@ -181,12 +184,14 @@ class DesktopJcefLifecycleTest {
     launchDesktopApp(
       jcefLifecycle = lifecycle,
       problemLog = ProblemLog { _, _ -> error("unexpected problem log") },
+      shutdown = DesktopShutdown(
+        beforeClose = { events += "sign-in-terminate" },
+        registerHook = { hook ->
+          registeredHook = hook
+          {}
+        },
+      ),
       registerQuitHandler = {},
-      onShutdown = { events += "sign-in-terminate" },
-      registerShutdownHook = { hook ->
-        registeredHook = hook
-        {}
-      },
       runUi = { events += "ui" },
     )
 
@@ -221,12 +226,14 @@ class DesktopJcefLifecycleTest {
     launchDesktopApp(
       jcefLifecycle = lifecycle,
       problemLog = ProblemLog { _, _ -> error("unexpected problem log") },
+      shutdown = DesktopShutdown(
+        registerHook = { hook ->
+          registeredHook = hook
+          {}
+        },
+        hookCloseTimeoutMs = 100L,
+      ),
       registerQuitHandler = {},
-      registerShutdownHook = { hook ->
-        registeredHook = hook
-        {}
-      },
-      shutdownCloseTimeoutMs = 100L,
       runUi = {},
     )
 

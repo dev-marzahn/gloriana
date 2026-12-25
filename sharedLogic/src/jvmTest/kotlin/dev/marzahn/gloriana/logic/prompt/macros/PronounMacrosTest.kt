@@ -16,9 +16,7 @@ private val personaPronouns = Pronouns("xe", "xem", "xyr", "xyrs", "xemself")
 private fun expanded(text: String, character: Pronouns = characterPronouns, persona: Pronouns = personaPronouns) =
   text.expandMacros(
     MacroContext.inChat(
-      CharacterFields(name = "Ada"),
-      character,
-      PersonaInPrompt("Sam", "", persona),
+      MacroSpeakers(CharacterFields(name = "Ada"), character, PersonaInPrompt("Sam", "", persona)),
       fixedMoment,
       Uuid.parse("0190f7a2-3c4d-7e8f-9a0b-1c2d3e4f5a6b"),
       VariableSession(Variables.None),

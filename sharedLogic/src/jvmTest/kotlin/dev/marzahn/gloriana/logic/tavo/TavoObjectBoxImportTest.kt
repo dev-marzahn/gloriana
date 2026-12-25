@@ -701,7 +701,7 @@ private val FULL_REGEX_ENTRIES = """
 """.trimIndent()
 
 private fun buildFullKindsDb(): ByteArray = SyntheticObjectBoxBuilder().apply {
-  addCharacter(characterRow(1L, "Aria", extensionsJson = """{"world":"Realm Book"}"""))
+  addCharacter(characterRow(1L, "Aria").copy(extensionsJson = """{"world":"Realm Book"}"""))
   addPersona(TavoPersonaRow(10L, "Hero", "Brave soul", avatar = ""), active = true)
   addLorebook(TavoLorebookRow(20L, "Realm Book", FULL_LOREBOOK_ENTRIES))
   addPreset(TavoPresetRow(30L, "Story Preset", FULL_BASIC_PROMPTS, FULL_PRESET_ENTRIES), active = true)
@@ -720,7 +720,6 @@ private fun characterRow(
   description: String = "",
   avatar: String = "",
   creator: String = "",
-  extensionsJson: String = "",
 ) = TavoCharacterRow(
   id = id,
   name = name,
@@ -737,7 +736,7 @@ private fun characterRow(
   tags = emptyList(),
   creator = creator,
   characterVersion = "",
-  extensionsJson = extensionsJson,
+  extensionsJson = "",
   nickname = "",
   source = emptyList(),
   groupOnlyGreetings = emptyList(),

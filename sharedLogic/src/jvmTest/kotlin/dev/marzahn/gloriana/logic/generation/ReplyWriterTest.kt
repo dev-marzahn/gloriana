@@ -65,7 +65,7 @@ class ReplyWriterTest {
   @Test
   fun aReplyIsStoredAsACompleteSwipeWithStreamingOnAndOff() = runBlocking {
     listOf(true, false).forEach { streaming ->
-      val chat = harness.chat(streaming = streaming)
+      val chat = harness.chat { it.copy(streaming = streaming) }
 
       val messageId = harness.sent(chat.id)
 

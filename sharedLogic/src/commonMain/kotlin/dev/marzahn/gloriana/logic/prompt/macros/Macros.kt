@@ -97,17 +97,19 @@ val MacroMeaning.example: MacroExample
 
 internal fun coreMacros(): List<Macro> =
   listOf(
-    coreMacro(CoreMacro.CharacterName) { Expanded(context.character.name) },
-    coreMacro(CoreMacro.PersonaName) { Expanded(context.persona.name) },
+    coreMacro(CoreMacro.CharacterName) { Expanded(context.speakers.character.name) },
+    coreMacro(CoreMacro.PersonaName) { Expanded(context.speakers.persona.name) },
     coreMacro(CoreMacro.PersonaDescription) {
-      context.filledOr(CoreMacro.PersonaDescription, context.persona.description)
+      context.filledOr(CoreMacro.PersonaDescription, context.speakers.persona.description)
     },
-    coreMacro(CoreMacro.Description, aliases = listOf("charDescription")) { Expanded(context.character.description) },
+    coreMacro(CoreMacro.Description, aliases = listOf("charDescription")) {
+      Expanded(context.speakers.character.description)
+    },
     coreMacro(CoreMacro.Personality, aliases = listOf("charPersonality")) {
-      context.filledOr(CoreMacro.Personality, context.character.personality)
+      context.filledOr(CoreMacro.Personality, context.speakers.character.personality)
     },
     coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) {
-      context.filledOr(CoreMacro.Scenario, context.character.scenario)
+      context.filledOr(CoreMacro.Scenario, context.speakers.character.scenario)
     },
     coreMacro(CoreMacro.Summary, aliases = listOf("sum")) { Expansion.Summary(context.summary) },
     coreMacro(CoreMacro.Time, arity = OptionalArgument) {

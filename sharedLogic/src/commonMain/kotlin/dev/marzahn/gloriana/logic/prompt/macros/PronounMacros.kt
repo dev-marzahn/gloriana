@@ -28,13 +28,13 @@ enum class PronounOwner(
 ) {
   Persona(
     prefix = "",
-    pronounsIn = { it.persona.pronouns },
+    pronounsIn = { it.speakers.persona.pronouns },
     asWrittenAliases = { listOf(it.sillyTavernName) },
     capitalisedAliases = { listOf("${it.sillyTavernName}Cap") },
   ),
   Character(
     prefix = CHARACTER_PREFIX,
-    pronounsIn = MacroContext::characterPronouns,
+    pronounsIn = { it.speakers.characterPronouns },
     asWrittenAliases = { emptyList() },
     capitalisedAliases = { listOf((CHARACTER_PREFIX + it.cardKeyAndMacroName).capitalised()) },
   ),

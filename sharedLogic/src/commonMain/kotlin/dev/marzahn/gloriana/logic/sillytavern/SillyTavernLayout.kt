@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.sillytavern
 
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.files.stripFileExtension
 
 private const val SETTINGS_FILE = "settings.json"
 private const val SECRETS_FILE = "secrets.json"
@@ -34,7 +35,10 @@ private const val MIN_SILLYTAVERN_MARKERS = 2
 internal data class SillyTavernChatEntry(
   val characterFolderName: String,
   val entry: BulkSourceEntry,
-)
+) {
+  val path: String get() = entry.relativePath
+  val title: String get() = stripFileExtension(path.substringAfterLast('/'))
+}
 
 internal data class SillyTavernLayout(
   val settingsFile: BulkSourceEntry?,
@@ -56,7 +60,7 @@ internal data class SillyTavernLayout(
     characters.forEach { add(it.relativePath) }
     worlds.forEach { add(it.relativePath) }
     presets.forEach { add(it.relativePath) }
-    chats.forEach { add(it.entry.relativePath) }
+    chats.forEach { add(it.path) }
     groupChats.forEach { add(it.relativePath) }
     groups.forEach { add(it.relativePath) }
     themes.forEach { add(it.relativePath) }

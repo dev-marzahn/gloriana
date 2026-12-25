@@ -59,9 +59,7 @@ private fun JsonElement.asStrings(): Map<String, String> =
 private fun GoldenCase.expandedHere(): Outcome {
   val session = VariableSession(before)
   val context = MacroContext.inChat(
-    ada,
-    Pronouns.None,
-    PersonaInPrompt("Sam", "", Pronouns.None),
+    MacroSpeakers(ada, Pronouns.None, PersonaInPrompt("Sam", "", Pronouns.None)),
     fixedMoment,
     Uuid.parse("0190f7a2-3c4d-7e8f-9a0b-1c2d3e4f5a6b"),
     session,

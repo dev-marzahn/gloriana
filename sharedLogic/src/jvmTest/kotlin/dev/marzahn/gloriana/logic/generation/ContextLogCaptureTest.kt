@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.connection.entered
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
@@ -102,10 +103,12 @@ class ContextLogCaptureTest {
 
   @Test
   fun noKeyOrHeaderValueReachesTheLogFileWhenTheHostEchoesThem() = runBlocking {
-    val chat = harness.chat(
-      "key-echo",
-      key = KeyInput.Entered(MARKER_KEY),
-      headers = listOf(HeaderDraft("X-Marker", entered(MARKER_HEADER_VALUE))),
+    val chat = harness.chatOn(
+      draft(
+        baseUrl = harness.stub.host.baseUrl("key-echo"),
+        key = KeyInput.Entered(MARKER_KEY),
+        headers = listOf(HeaderDraft("X-Marker", entered(MARKER_HEADER_VALUE))),
+      ),
     )
 
     val log = loggedReply(chat, MARKER_MESSAGE)

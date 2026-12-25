@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
+import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.prompt.contextFor
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
@@ -53,9 +54,12 @@ class ReplyBudgetTest {
   private suspend fun assembledFor(chat: Chat, replyId: Uuid): AssembledPrompt {
     val material = (harness.preparation.prepare(chat.id) as Preparation.Ready).material
     val history = messages(chat).filterNot { it.id == replyId }
-    val ask = PromptAsk.NextReply
     return harness.assembly.assemble(
-      material.prompt, history, ask, fixedMoment, chat.id, material.target, Variables.None,
+      material.prompt,
+      ChatInPrompt(chat.id, history, Variables.None),
+      PromptAsk.NextReply,
+      fixedMoment,
+      material.target,
     )
   }
 
@@ -75,7 +79,7 @@ class ReplyBudgetTest {
       }
     }
     ReplyHarness(directory.resolve("recorded").createDirectories(), modelApi = recording).use { recorded ->
-      val chat = recorded.chat(format = format, description = "{{char}} keeps a lighthouse.")
+      val chat = recorded.chat(description = "{{char}} keeps a lighthouse.") { it.copy(format = format) }
       recorded.sent(chat.id)
       recorded.settled(chat.id)
 

@@ -14,7 +14,9 @@ import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.fixtures.ExpectedSearchQuery
+import dev.marzahn.gloriana.logic.fixtures.GeneratedCardEntry
 import dev.marzahn.gloriana.logic.fixtures.ImportSearchFixtures
+import dev.marzahn.gloriana.logic.fixtures.SpotlightCharacterSpec
 import dev.marzahn.gloriana.logic.folders.FolderCreateResult
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
@@ -426,7 +428,8 @@ class SearchCorpusTest {
             fillerIndex += 1
             fillerIndex.toLong()
           }
-          insertCorpusCharacter(database, id, card, spotlight, folderIds, importedAt)
+          database.characterDao().insert(corpusCharacter(id, card, spotlight, folderIds, importedAt))
+          if (card.hasEmbeddedLorebook) insertEmbeddedLorebook(database, id, card, importedAt)
         }
       }
     }
@@ -438,69 +441,69 @@ class SearchCorpusTest {
     return characterIds
   }
 
-  private suspend fun insertCorpusCharacter(
-    database: GlorianaDatabase,
+  private fun corpusCharacter(
     id: Uuid,
-    card: dev.marzahn.gloriana.logic.fixtures.GeneratedCardEntry,
-    spotlight: dev.marzahn.gloriana.logic.fixtures.SpotlightCharacterSpec?,
+    card: GeneratedCardEntry,
+    spotlight: SpotlightCharacterSpec?,
     folderIds: Map<Pair<LibraryItemKind, String>, Uuid>,
     importedAt: Long,
+  ) = CharacterEntity(
+    id = id,
+    name = card.name,
+    nickname = "",
+    description = card.description,
+    personality = "",
+    scenario = "",
+    firstMessage = "",
+    exampleMessages = "",
+    creator = card.creator,
+    characterVersion = "1.0",
+    creatorNotes = card.creatorNotes,
+    systemPrompt = "",
+    postHistoryInstructions = "",
+    characterNote = CharacterNote("", 4, PromptRole.System),
+    pronouns = Pronouns(),
+    avatarHash = null,
+    keptFields = "{}",
+    cardJson = "{}",
+    nameKey = card.name.trim(),
+    creatorKey = card.creator.trim(),
+    importedAt = importedAt,
+    updatedAt = importedAt,
+    cardLorebookNone = false,
+    folderId = spotlight?.folder?.let { folderIds.getValue(LibraryItemKind.Character to it) },
+    favourite = spotlight?.favourite ?: false,
+    tagsText = "",
+  )
+
+  private suspend fun insertEmbeddedLorebook(
+    database: GlorianaDatabase,
+    characterId: Uuid,
+    card: GeneratedCardEntry,
+    importedAt: Long,
   ) {
-    val folderId = spotlight?.folder?.let { folderIds.getValue(LibraryItemKind.Character to it) }
-    database.characterDao().insert(
-      CharacterEntity(
-        id = id,
-        name = card.name,
-        nickname = "",
-        description = card.description,
-        personality = "",
-        scenario = "",
-        firstMessage = "",
-        exampleMessages = "",
-        creator = card.creator,
-        characterVersion = "1.0",
-        creatorNotes = card.creatorNotes,
-        systemPrompt = "",
-        postHistoryInstructions = "",
-        characterNote = CharacterNote("", 4, PromptRole.System),
-        pronouns = Pronouns(),
-        avatarHash = null,
-        keptFields = "{}",
-        cardJson = "{}",
-        nameKey = card.name.trim(),
-        creatorKey = card.creator.trim(),
-        importedAt = importedAt,
+    val bookId = UuidV7IdFactory.newId()
+    database.lorebookDao().insert(
+      LorebookEntity(
+        id = bookId,
+        name = card.embeddedLorebookName.orEmpty(),
+        global = false,
+        extra = JsonObject(emptyMap()),
+        createdAt = importedAt,
         updatedAt = importedAt,
-        cardLorebookNone = false,
-        folderId = folderId,
-        favourite = spotlight?.favourite ?: false,
-        tagsText = "",
       ),
     )
-    if (card.hasEmbeddedLorebook) {
-      val bookId = UuidV7IdFactory.newId()
-      database.lorebookDao().insert(
-        LorebookEntity(
-          id = bookId,
-          name = card.embeddedLorebookName.orEmpty(),
-          global = false,
-          extra = JsonObject(emptyMap()),
-          createdAt = importedAt,
-          updatedAt = importedAt,
-        ),
-      )
-      database.lorebookAttachmentDao().insert(
-        LorebookAttachmentEntity(
-          lorebookId = bookId,
-          targetKind = "character",
-          targetId = id,
-          broughtByFile = true,
-          pickedForCard = false,
-          attachedAt = importedAt,
-          updatedAt = importedAt,
-        ),
-      )
-    }
+    database.lorebookAttachmentDao().insert(
+      LorebookAttachmentEntity(
+        lorebookId = bookId,
+        targetKind = "character",
+        targetId = characterId,
+        broughtByFile = true,
+        pickedForCard = false,
+        attachedAt = importedAt,
+        updatedAt = importedAt,
+      ),
+    )
   }
 
   private suspend fun seedPersonas(

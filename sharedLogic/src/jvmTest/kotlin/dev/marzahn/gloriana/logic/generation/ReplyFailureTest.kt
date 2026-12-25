@@ -50,7 +50,9 @@ class ReplyFailureTest {
     SharedFailure("rate limited", ModelApiError.RateLimited::class) { chat("429") },
     SharedFailure("host error", ModelApiError.HostError::class) { chat("500") },
     SharedFailure("broken stream", ModelApiError.HostError::class) { chat("stream-error") },
-    SharedFailure("unreachable", ModelApiError.Unreachable::class) { chat(baseUrl = "http://127.0.0.1:9/v1") },
+    SharedFailure("unreachable", ModelApiError.Unreachable::class) {
+      chat { it.copy(baseUrl = "http://127.0.0.1:9/v1") }
+    },
     SharedFailure("timeout", ModelApiError.Timeout::class) { chatThatTimesOut() },
   )
 
@@ -79,7 +81,7 @@ class ReplyFailureTest {
   @Test
   fun aKeyEchoedBackByTheHostIsMaskedInEveryFormat() = runBlocking {
     ApiFormat.entries.forEach { format ->
-      val error = failedWith(harness.chat("key-echo", format))
+      val error = failedWith(harness.chat("key-echo") { it.copy(format = format) })
 
       val rejected = assertIs<ModelApiError.KeyRejected>(error, "$format")
       assertContains(rejected.body, MASK, message = "$format")
