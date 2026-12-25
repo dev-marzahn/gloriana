@@ -12,6 +12,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 internal val DEFAULT_DEVTOOLS_TIMEOUT: Duration = 5.seconds
 internal val DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT: Duration = 2.seconds
@@ -55,6 +56,15 @@ internal suspend fun DesktopWebRenderer.evaluateIdempotentString(
     attemptTimeout,
   ),
 )
+
+internal suspend fun DesktopWebRenderer.evaluateOnceInPageOrNull(script: String): String? = failingAs(null) {
+  val answerKeptInPage = "((window.glorianaAnswers ??= {})['${Uuid.random()}'] ??= [($script)])[0]"
+  val call = IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(answerKeptInPage, awaitPromise = false))
+  val answer = withTimeoutOrNull(devToolsTimeout) {
+    executeIdempotentDevToolsCall(call, attemptTimeout = DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT)
+  } ?: throw LostDevToolsResultException(call.method, MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS)
+  parseEvalStringValue(answer)
+}
 
 internal suspend fun DesktopWebRenderer.evaluateStringOnceOrNull(
   expression: String,
