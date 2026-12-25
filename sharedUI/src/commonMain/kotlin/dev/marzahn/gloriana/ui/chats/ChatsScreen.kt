@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -40,11 +39,8 @@ import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.components.textWith
-import dev.marzahn.gloriana.ui.folders.SearchFailedNote
-import dev.marzahn.gloriana.ui.folders.listHeader
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
-import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
@@ -190,31 +186,21 @@ private fun ChatRows(
       ChatsState.Loading -> loadingRows()
       ChatsState.CouldNotLoad ->
         couldNotLoadNote(Res.string.chats_error, Res.string.chats_error_detail, density, actions.onRetry)
-      is ChatsState.Loaded -> loadedChatRows(state, actions, selected, times, density, searchFocus)
+      is ChatsState.Loaded -> {
+        chatSearchRows(state, actions, density, searchFocus)
+        foundChatRows(state, actions, selected, times, density)
+      }
     }
   }
 }
 
-private fun LazyListScope.loadedChatRows(
+private fun LazyListScope.foundChatRows(
   state: ChatsState.Loaded,
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
   density: ListDensity,
-  searchFocus: FocusRequester,
 ) {
-  listHeader(density) { gutter -> ChatSearchParts(state, density, gutter, actions, searchFocus) }
-  if (state.searchFailed) {
-    item(key = "chat-search-failed") {
-      SearchFailedNote(
-        onRetry = actions.onRetrySearch,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-      )
-    }
-  }
-  if (state.isSearchingOrFiltering) {
-    item(key = "chat-search-count") { ChatSearchCountBanner(state, density) }
-  }
   val noMatchReason = state.noMatchReason
   if (noMatchReason != null) {
     item(key = "chat-no-match") {

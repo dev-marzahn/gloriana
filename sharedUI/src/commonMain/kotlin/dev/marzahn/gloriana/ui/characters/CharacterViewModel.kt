@@ -184,5 +184,8 @@ class CharacterViewModel(
     editing.pickAvatar(page.edited, page.stored?.storedCopy, file)
   }
 
-  fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
+  fun toggleFavourite() {
+    val character = (state.value as? CharacterPageState.Shown)?.stored?.character ?: return
+    pageFavourite.toggle(character.id, character.fields.name)
+  }
 }

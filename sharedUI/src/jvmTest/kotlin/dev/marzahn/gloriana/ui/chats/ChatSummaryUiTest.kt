@@ -69,9 +69,9 @@ import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
 class ChatSummaryUiTest {
-  private val characterId = Uuid.random()
   private val connectionId = Uuid.random()
   private val presetId = Uuid.random()
+  private val chat = testChat(presetId = presetId, connectionId = connectionId)
 
   private fun timedOut(logId: Uuid) =
     SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Timeout), connection(), logId)
@@ -93,9 +93,8 @@ class ChatSummaryUiTest {
     summary: ChatSummaryUi = ChatSummaryUi.Empty,
   ) = testChatPage(
     messages = messages,
-    characterId = characterId,
-    presetId = presetId,
-    connectionId = connectionId,
+    chat = chat,
+  ).copy(
     connection = connection(),
     summary = summary,
   )
@@ -111,15 +110,15 @@ class ChatSummaryUiTest {
     val intents = mutableListOf<MessageIntent>()
   }
 
-  private fun screenActions(recorded: Recorded) = testChatScreenActions(
-    messages = testBubbleActions(
+  private fun screenActions(recorded: Recorded) = testChatScreenActions.copy(
+    messages = testBubbleActions.copy(
       on = { recorded.intents += it },
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = { recorded.openedSummary++ },
     ),
-    notes = testNoteActions(
+    notes = testNoteActions.copy(
       onMessage = { recorded.intents += it },
-      summary = testSummaryNoteActions(
+      summary = SummaryNoteActions(
         onTryNow = { recorded.triedNow++ },
         onOpenSummarySettings = { recorded.openedSummarySettings++ },
         onOpenLog = { recorded.openedLogs += it },
@@ -128,7 +127,7 @@ class ChatSummaryUiTest {
         onDismissPresetWarning = { recorded.dismissedPresetWarning++ },
       ),
     ),
-    panel = { testPanelActions(onOpenSummary = { recorded.openedSummary++ }) },
+    panel = { testPanelActions.copy(onOpenSummary = { recorded.openedSummary++ }) },
   )
 
   private fun ComposeUiTest.show(
@@ -306,12 +305,7 @@ class ChatSummaryUiTest {
     val logId = Uuid.random()
     val recorded = Recorded()
     show(
-      testChatPage(
-        characterId = characterId,
-        presetId = presetId,
-        connectionId = connectionId,
-        connection = connection(),
-        logs = KeptLogs.Known(setOf(logId)),
+      page(
         summary = ChatSummaryUi(
           snippetCount = 2,
           lastCoveredPosition = 1L,
@@ -324,7 +318,7 @@ class ChatSummaryUiTest {
             snippetCount = 2,
           ),
         ),
-      ),
+      ).copy(logs = KeptLogs.Known(setOf(logId))),
       recorded = recorded,
     )
 
@@ -499,12 +493,8 @@ class ChatSummaryUiTest {
     show(
       testChatPage(
         messages = listOf(msg),
-        characterId = characterId,
-        presetId = presetId,
-        connectionId = connectionId,
-        connection = connection(),
-        speaker = ChatSpeaker.Deleted,
-      ),
+        chat = chat.copy(characterIds = emptyList()),
+      ).copy(connection = connection()),
     )
 
     val actions = onNodeWithContentDescription("Deleted Character: Hello")

@@ -165,12 +165,8 @@ class ContextLogScreensTest {
 
   @Test
   fun `a Swipe answering the Character's message names the Character, not You`() = runComposeUiTest {
-    val swiped = summary(
-      kind = RequestKind.Swipe,
-      latest = "Hello from the stub host",
-      latestBy = MessageRole.Character,
-      writesAs = "Ada",
-    )
+    val swiped = summary(kind = RequestKind.Swipe, latest = "Hello from the stub host", writesAs = "Ada")
+      .copy(latestMessageBy = MessageRole.Character)
     showList(StoredValue.Found(listOf(swiped)))
     onNode(hasContentDescription("Swipe, Answering Ada: Hello from the stub host, ", substring = true))
       .assertIsDisplayed()

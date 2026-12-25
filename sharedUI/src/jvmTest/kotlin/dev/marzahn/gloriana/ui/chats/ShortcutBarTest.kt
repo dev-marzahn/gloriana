@@ -109,33 +109,41 @@ class ShortcutBarTest {
     var improveWriting = 0
   }
 
+  private class Device(
+    val width: Dp = Phone,
+    val direction: LayoutDirection = LayoutDirection.Ltr,
+    val reducedMotion: Boolean = false,
+    val sendOnEnter: Boolean = enterSends,
+    val bottomInset: Dp = 0.dp,
+    val window: Window? = null,
+  )
+
+  private class WritingHelp(
+    val improveWriting: ImproveWritingState = ImproveWritingState.Ready,
+    val impersonate: ImpersonateState = ImpersonateState.Ready,
+  )
+
   private fun ComposeUiTest.show(
     draft: TextFieldState,
     shortcuts: List<ShortcutButton> = listOf(sceneBreak),
-    width: Dp = Phone,
     taps: Taps = Taps(),
-    window: Window? = null,
-    direction: LayoutDirection = LayoutDirection.Ltr,
-    reducedMotion: Boolean = false,
-    sendOnEnter: Boolean = enterSends,
-    bottomInset: Dp = 0.dp,
-    improveWriting: ImproveWritingState = ImproveWritingState.Ready,
-    impersonateState: ImpersonateState =
-      if (improveWriting == ImproveWritingState.Ready) ImpersonateState.Ready else ImpersonateState.Blocked,
+    device: Device = Device(),
+    help: WritingHelp = WritingHelp(),
   ) {
     setContent {
       Box(
-        Modifier.size(width, ViewportHeight).background(Color.White).padding(bottom = bottomInset),
+        Modifier.size(device.width, ViewportHeight).background(Color.White).padding(bottom = device.bottomInset),
         contentAlignment = Alignment.BottomStart,
       ) {
-        GlorianaTheme(WidthClass.of(width), reducedMotion = reducedMotion) {
+        GlorianaTheme(WidthClass.of(device.width), reducedMotion = device.reducedMotion) {
           WithoutSystemBars {
             CompositionLocalProvider(
-              LocalLayoutDirection provides direction,
-              LocalWindowInfo provides (window ?: LocalWindowInfo.current),
-              LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
+              LocalLayoutDirection provides device.direction,
+              LocalWindowInfo provides (device.window ?: LocalWindowInfo.current),
+              LocalSoftwareKeyboardController provides
+                (device.window?.keyboard ?: LocalSoftwareKeyboardController.current),
             ) {
-              Composer(draft, shortcuts, taps, sendOnEnter, impersonateState, improveWriting)
+              Composer(draft, shortcuts, taps, device.sendOnEnter, help)
             }
           }
         }
@@ -166,15 +174,14 @@ class ShortcutBarTest {
     shortcuts: List<ShortcutButton>,
     taps: Taps,
     sendOnEnter: Boolean,
-    impersonateState: ImpersonateState,
-    improveWriting: ImproveWritingState,
+    help: WritingHelp,
   ) {
     ChatComposer(
       ComposerInput(draft, shortcuts, emptyFlow()),
-      if (improveWriting == ImproveWritingState.Writing) ComposerButton.Stop else ComposerButton.Send,
-      Impersonate("Ash", impersonateState),
-      improveWriting,
-      testComposerActions(
+      if (help.improveWriting == ImproveWritingState.Writing) ComposerButton.Stop else ComposerButton.Send,
+      Impersonate("Ash", help.impersonate),
+      help.improveWriting,
+      testComposerActions.copy(
         onSend = { taps.sent++ },
         onImpersonate = { taps.impersonated++ },
         onAddShortcuts = { taps.addShortcuts++ },
@@ -189,7 +196,7 @@ class ShortcutBarTest {
   fun impersonateShowsOnlyInkPenWithWriteForMeDescriptionAndNoVisibleLabel() = runComposeUiTest {
     val taps = Taps()
     val label = runBlocking { getString(Res.string.impersonate_button) }
-    show(TextFieldState(), width = Phone, taps = taps)
+    show(TextFieldState(), taps = taps)
 
     val button = onNode(hasContentDescription(label) and hasClickAction())
     button.assertIsDisplayed()
@@ -209,7 +216,7 @@ class ShortcutBarTest {
   fun impersonateIsDisabledWhileAReplyIsBeingWritten() = runComposeUiTest {
     val label = runBlocking { getString(Res.string.impersonate_button) }
     val blockedTooltip = runBlocking { getString(Res.string.message_not_while_reply) }
-    show(TextFieldState(), width = Phone, impersonateState = ImpersonateState.Blocked)
+    show(TextFieldState(), help = WritingHelp(impersonate = ImpersonateState.Blocked))
 
     val button = onNode(hasContentDescription(label) and hasClickAction())
     button.assertIsNotEnabled()
@@ -222,7 +229,7 @@ class ShortcutBarTest {
   @Test
   fun onTouchWithoutKeyHintsTheBarSitsFlushBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
     val keyboard = 240.dp
-    show(TextFieldState(), width = Phone, sendOnEnter = false, bottomInset = keyboard)
+    show(TextFieldState(), device = Device(width = Phone, sendOnEnter = false, bottomInset = keyboard))
     val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
     val barBounds = bar().getBoundsInRoot()
 
@@ -234,7 +241,7 @@ class ShortcutBarTest {
   @HeavyUi
   @Test
   fun onTouchWithKeyHintsTheHintsSitBetweenTheFieldAndABarTallEnoughToTouch() = runComposeUiTest {
-    show(TextFieldState(), width = Phone, sendOnEnter = true)
+    show(TextFieldState(), device = Device(width = Phone, sendOnEnter = true))
     assertHintsBetweenFieldAndBar()
     val barBounds = bar().getBoundsInRoot()
     assertEquals(ViewportHeight, barBounds.bottom)
@@ -245,7 +252,7 @@ class ShortcutBarTest {
   @Test
   fun onExpandedWithoutKeyHintsTheIconsSitMidwayBetweenTheFieldAndTheBottomInset() = runComposeUiTest {
     val inset = 24.dp
-    show(TextFieldState(), width = Desktop, sendOnEnter = false, bottomInset = inset)
+    show(TextFieldState(), device = Device(width = Desktop, sendOnEnter = false, bottomInset = inset))
     val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
     val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
@@ -259,7 +266,7 @@ class ShortcutBarTest {
   @HeavyUi
   @Test
   fun onExpandedWithKeyHintsTheHintsSitBetweenTheFieldAndTheBar() = runComposeUiTest {
-    show(TextFieldState(), width = Desktop, sendOnEnter = true)
+    show(TextFieldState(), device = Device(width = Desktop, sendOnEnter = true))
     assertHintsBetweenFieldAndBar()
     val barBounds = bar().getBoundsInRoot()
     assertTrue(barBounds.bottom <= ViewportHeight, "the bar $barBounds runs out of the window")
@@ -279,7 +286,7 @@ class ShortcutBarTest {
   fun aTapWhileTheWindowIsAwayFocusesTheFieldAndShowsTheKeyboardOnceTheWindowIsBack() = runComposeUiTest {
     val draft = TextFieldState("")
     val window = Window()
-    show(draft, window = window)
+    show(draft, device = Device(window = window))
 
     onNode(spoken(sceneBreak)).performClick()
     onNode(spoken(sceneBreak)).performClick()
@@ -419,7 +426,7 @@ class ShortcutBarTest {
   @Test
   fun theMouseWheelScrollsTheBarSideways() = runComposeUiTest {
     val many = List(30) { ShortcutButton(Uuid.random(), ShortcutFields("Button $it", "Text $it")) }
-    show(TextFieldState(), shortcuts = many, width = Desktop)
+    show(TextFieldState(), shortcuts = many, device = Device(width = Desktop))
     val before = onNode(spoken(many.first())).getBoundsInRoot().left
 
     onNode(spoken(many.first())).performMouseInput {
@@ -469,7 +476,7 @@ class ShortcutBarTest {
   @HeavyScreenshot
   @Test
   fun rightToLeftScrolledToItsEndTheBarFadesOnlyItsRightEdge() = runComposeUiTest {
-    show(TextFieldState(), shortcuts = many(), direction = LayoutDirection.Rtl)
+    show(TextFieldState(), shortcuts = many(), device = Device(direction = LayoutDirection.Rtl))
     scrollBarToEnd()
 
     assertFaded(Edge.Start)
@@ -526,7 +533,7 @@ class ShortcutBarTest {
     val second = ShortcutButton(Uuid.random(), ShortcutFields("A", "(whispers) "))
     val third = ShortcutButton(Uuid.random(), ShortcutFields("A label far too long to fit on the bar", "Long"))
     val taps = Taps()
-    show(TextFieldState("Hi"), shortcuts = listOf(sceneBreak, second, third), width = Phone, taps = taps)
+    show(TextFieldState("Hi"), shortcuts = listOf(sceneBreak, second, third), taps = taps)
 
     val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
@@ -569,7 +576,7 @@ class ShortcutBarTest {
   @HeavyUi
   @Test
   fun onExpandedTheBarStartsAtTheFieldWithItsButtonsApart() = runComposeUiTest {
-    show(TextFieldState(), shortcuts = listOf(sceneBreak), width = Desktop)
+    show(TextFieldState(), device = Device(width = Desktop))
 
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
       .getBoundsInRoot()
@@ -594,7 +601,7 @@ class ShortcutBarTest {
     val wide = List(10) {
       ShortcutButton(Uuid.random(), ShortcutFields("A long shortcut label number $it", "Text $it"))
     }
-    show(TextFieldState(), shortcuts = wide, width = Narrow)
+    show(TextFieldState(), shortcuts = wide, device = Device(width = Narrow))
     val target = onNode(spoken(wide[wide.size / 2]))
 
     target.performSemanticsAction(SemanticsActions.RequestFocus)
@@ -606,7 +613,7 @@ class ShortcutBarTest {
   @HeavyScreenshot
   @Test
   fun withReducedMotionAFadeShowsAtOnce() = runComposeUiTest {
-    show(TextFieldState(), shortcuts = many(), reducedMotion = true)
+    show(TextFieldState(), shortcuts = many(), device = Device(reducedMotion = true))
     mainClock.autoAdvance = false
 
     bar().performMouseInput {
@@ -695,7 +702,7 @@ class ShortcutBarTest {
   fun improveWritingButtonTracksTheDraft() = runComposeUiTest {
     val draft = TextFieldState("   ")
     val taps = Taps()
-    show(draft, taps = taps, improveWriting = ImproveWritingState.Ready)
+    show(draft, taps = taps)
     val emptyReason = runBlocking { getString(Res.string.improve_writing_empty_reason) }
     onNode(hasContentDescription(emptyReason)).assertIsNotEnabled()
 
@@ -711,7 +718,7 @@ class ShortcutBarTest {
   @Test
   fun whileImproveWritingRunsShortcutButtonsShowTheirDisabledReason() = runComposeUiTest {
     val draft = TextFieldState("streaming...")
-    show(draft, improveWriting = ImproveWritingState.Writing)
+    show(draft, help = WritingHelp(ImproveWritingState.Writing, ImpersonateState.Blocked))
     val busy = runBlocking { getString(Res.string.improve_writing_busy_reason) }
     onNode(spoken(sceneBreak))
       .assertIsNotEnabled()

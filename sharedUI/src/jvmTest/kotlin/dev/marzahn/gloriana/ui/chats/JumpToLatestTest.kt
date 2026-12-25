@@ -50,7 +50,7 @@ class JumpToLatestTest {
             ui,
             ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
             closed,
-            testChatScreenActions(),
+            testChatScreenActions,
             rememberChatTimes(),
           )
         }

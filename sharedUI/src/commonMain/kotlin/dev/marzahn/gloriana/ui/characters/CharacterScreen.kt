@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.characters
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +25,6 @@ import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
-import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.discard_character_title
@@ -51,7 +51,7 @@ fun CharacterScreen(
   sessions: CharacterSessions = koinInject(),
 ) {
   val navigator = LocalShellNavigator.current
-  val storedId = (route.edited as? EditedCharacter.Stored)?.id
+  val storedId = route.storedId
   val focus = remember { PageFocus() }
   DisposableEffect(viewModel, route.edited) {
     viewModel.show(route.edited)
@@ -78,62 +78,56 @@ fun CharacterScreen(
     ),
     onClose = { sessions.closed(route.edited) },
   )
-  var exporting by rememberSaveable { mutableStateOf(false) }
-  var enlarged by rememberSaveable { mutableStateOf(false) }
-  var movingToFolder by rememberSaveable { mutableStateOf(false) }
-  val actions = characterPageActions(
-    viewModel, exports, storedId, shown, route.from,
-    onBack = { navigator.pop(route.from.destination) },
-    onExport = { exporting = true },
-    onAvatar = { enlarged = true },
-    onMoveToFolder = { movingToFolder = true },
-  )
+  val overlays = rememberCharacterOverlays()
+  val actions = characterPageActions(viewModel, exports, route, overlays) { navigator.pop(route.from.destination) }
   CharacterContent(
     state, actions, modifier, route.from, focus, route.folderName, knownTags, isFavourite, favouriteAnnouncement,
   )
   PageDeleteSheet(state, viewModel.deletion)
-  CharacterPageOverlays(
-    shown,
-    currentFolderId,
-    viewModel.folders,
-    exports,
-    storedId,
-    exporting,
-    onDismissExport = { exporting = false },
-    movingToFolder,
-    onDismissMove = { movingToFolder = false },
-    enlarged,
-    onDismissAvatar = { enlarged = false },
-  )
+  CharacterPageOverlays(shown, currentFolderId, viewModel.folders, exports, storedId, overlays)
+}
+
+private val CharacterPageRoute.storedId: Uuid? get() = (edited as? EditedCharacter.Stored)?.id
+
+private class CharacterOverlays(
+  exporting: MutableState<Boolean>,
+  enlarged: MutableState<Boolean>,
+  movingToFolder: MutableState<Boolean>,
+) {
+  var exporting by exporting
+  var enlarged by enlarged
+  var movingToFolder by movingToFolder
+}
+
+@Composable
+private fun rememberCharacterOverlays(): CharacterOverlays {
+  val exporting = rememberSaveable { mutableStateOf(false) }
+  val enlarged = rememberSaveable { mutableStateOf(false) }
+  val movingToFolder = rememberSaveable { mutableStateOf(false) }
+  return remember { CharacterOverlays(exporting, enlarged, movingToFolder) }
 }
 
 private fun characterPageActions(
   viewModel: CharacterViewModel,
   exports: CharacterExports,
-  storedId: Uuid?,
-  shown: CharacterPageState.Shown?,
-  from: LibraryPageFrom,
+  route: CharacterPageRoute,
+  overlays: CharacterOverlays,
   onBack: () -> Unit,
-  onExport: () -> Unit,
-  onAvatar: () -> Unit,
-  onMoveToFolder: () -> Unit,
 ) = PageActions(
   onBack = onBack,
   onRetry = viewModel::retry,
   onReloadUnreadPage = viewModel::reloadUnreadPage,
-  onExport = onExport,
-  onDismissExportNote = { storedId?.let(exports.runs::dismiss) },
-  onAvatar = onAvatar,
-  onDelete = { storedId?.let(viewModel.deletion::ask) },
-  onSave = { viewModel.save(from) },
+  onExport = { overlays.exporting = true },
+  onDismissExportNote = { route.storedId?.let(exports.runs::dismiss) },
+  onAvatar = { overlays.enlarged = true },
+  onDelete = { route.storedId?.let(viewModel.deletion::ask) },
+  onSave = { viewModel.save(route.from) },
   onEdit = viewModel::edit,
   onChangeTags = viewModel::changeTags,
   onAddGreeting = viewModel::addGreeting,
   onPickAvatar = viewModel::pickAvatar,
-  onToggleFavourite = {
-    shown?.stored?.character?.let { viewModel.toggleFavourite(it.id, it.fields.name) }
-  },
-  onMoveToFolder = onMoveToFolder,
+  onToggleFavourite = viewModel::toggleFavourite,
+  onMoveToFolder = { overlays.movingToFolder = true },
 )
 
 @Composable
@@ -143,35 +137,30 @@ private fun CharacterPageOverlays(
   folders: ItemFolderMover,
   exports: CharacterExports,
   storedId: Uuid?,
-  exporting: Boolean,
-  onDismissExport: () -> Unit,
-  movingToFolder: Boolean,
-  onDismissMove: () -> Unit,
-  enlarged: Boolean,
-  onDismissAvatar: () -> Unit,
+  overlays: CharacterOverlays,
 ) {
   val exportCard = rememberCardExport(exports, storedId)
   shown?.stored?.character?.let { character ->
-    if (exporting) {
+    if (overlays.exporting) {
       ExportSheet(
         character,
         onChoose = { format ->
-          onDismissExport()
+          overlays.exporting = false
           exportCard(character, format)
         },
-        onDismiss = onDismissExport,
+        onDismiss = { overlays.exporting = false },
       )
     }
     ItemFolderMoveOverlays(
       item = FolderMoveItem(character.id, character.fields.name),
       currentFolderId = currentFolderId,
       mover = folders,
-      movingToFolder = movingToFolder,
-      onDismissMove = onDismissMove,
+      movingToFolder = overlays.movingToFolder,
+      onDismissMove = { overlays.movingToFolder = false },
     )
   }
   val path = shown?.avatarPath
-  if (enlarged && path != null) FullScreenAvatar(shown.copy.name, path, onDismissAvatar)
+  if (overlays.enlarged && path != null) FullScreenAvatar(shown.copy.name, path) { overlays.enlarged = false }
 }
 
 @Composable

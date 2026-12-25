@@ -570,8 +570,13 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
 - detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
   project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
   `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
-  file's allowlist; and `LongParameterList` is off. Existing detekt findings are recorded per module and source set in
+  file's allowlist; and `LongParameterList` lets a constructor have up to 23 parameters for now, while the long ones are
+  split. Functions follow the shared limit of 5. Existing detekt findings are recorded per module and source set in
   `<module>/detekt-baseline-*.xml`.
+- For a function over the `LongParameterList` limit, in tests too, group values that only make sense together into a
+  type, or move the function to the type that holds them. Don't add a class only to get under the limit. The rule skips
+  [composables](https://github.com/dev-marzahn/conventions/blob/108.1.0/docs/quality.md#compose-rules), overrides and
+  the constructors of data classes.
 - A `LaunchedEffect` that calls nothing suspending fails typed detekt (`UnnecessaryLaunchedEffect`). Use a `SideEffect`
   with keys instead. It runs before layout, so for work that needs the content laid out, such as a focus request, use
   `Modifier.focusOnceLaidOut` or `Modifier.onceLaidOut` (`ui/components/OnceLaidOut.kt`).

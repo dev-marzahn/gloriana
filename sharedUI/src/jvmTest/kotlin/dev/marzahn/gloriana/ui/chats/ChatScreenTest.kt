@@ -95,12 +95,12 @@ class ChatScreenTest {
     val openedLogs = mutableListOf<Uuid>()
   }
 
-  private fun actions(recorded: Recorded = Recorded()) = testChatScreenActions(
-    messages = testBubbleActions(
+  private fun actions(recorded: Recorded = Recorded()) = testChatScreenActions.copy(
+    messages = testBubbleActions.copy(
       onRetry = { recorded.retried++ },
       onOpenLog = { recorded.openedLogs += it },
     ),
-    composer = testComposerActions(
+    composer = testComposerActions.copy(
       onSend = { recorded.sent++ },
       onStop = { recorded.stopped++ },
     ),
@@ -287,7 +287,7 @@ class ChatScreenTest {
     val connectionId = Uuid.random()
     val fields = ConnectionFields("Home box", ApiFormat.OpenAiChatCompletions, "https://example.com/v1", "small-7b")
     val connection = Connection(connectionId, fields, key = null, headers = emptyList())
-    show(testChatPage(connectionId = connectionId, connection = connection))
+    show(testChatPage(chat = testChat(connectionId = connectionId)).copy(connection = connection))
     onNodeWithText("Ada").assertExists()
     onNodeWithText("Home box", substring = true).assertDoesNotExist()
     onNodeWithText("small-7b", substring = true).assertDoesNotExist()
@@ -295,7 +295,7 @@ class ChatScreenTest {
 
   @HeavyUi @Test
   fun `a renamed chat's header shows its title with the Character's name under it`() = runComposeUiTest {
-    show(testChatPage(title = "A walk with Ada", characterName = "Ada"))
+    show(testChatPage(chat = testChat(title = "A walk with Ada"), characterName = "Ada"))
     val title = onNodeWithText("A walk with Ada", useUnmergedTree = true).getUnclippedBoundsInRoot()
     val name = onNodeWithText("Ada", useUnmergedTree = true).getUnclippedBoundsInRoot()
     assertTrue(title.bottom <= name.top, "the name $name sits under the title $title")
@@ -309,20 +309,20 @@ class ChatScreenTest {
 
   @HeavyUi @Test
   fun `a renamed kept chat's header shows its title over Character deleted`() = runComposeUiTest {
-    show(testChatPage(title = "A walk with Ada", speaker = ChatSpeaker.Deleted))
+    show(testChatPage(chat = testChat(title = "A walk with Ada", characterIds = emptyList())))
     onNodeWithText("A walk with Ada", useUnmergedTree = true).assertExists()
     onNodeWithText(text(Res.string.chat_character_deleted), useUnmergedTree = true).assertExists()
   }
 
   @HeavyUi @Test
   fun `a chat with no Connection says nothing is sent yet`() = runComposeUiTest {
-    show(testChatPage(connectionId = null))
+    show(testChatPage(chat = testChat(connectionId = null)))
     onNodeWithText(text(Res.string.no_connection_box)).assertExists()
   }
 
   @HeavyUi @Test
   fun `a kept chat whose Character was deleted can't go on`() = runComposeUiTest {
-    show(testChatPage(characterReplies, speaker = ChatSpeaker.Deleted))
+    show(testChatPage(characterReplies, testChat(characterIds = emptyList())))
     onNodeWithText(text(Res.string.character_deleted_box)).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_send)).assertDoesNotExist()
     onNodeWithText(text(Res.string.retry)).assertDoesNotExist()
@@ -330,7 +330,7 @@ class ChatScreenTest {
 
   @HeavyUi @Test
   fun `a kept chat whose Character was deleted offers no Reply to the user's last message`() = runComposeUiTest {
-    show(testChatPage(characterReplies.dropLast(1), speaker = ChatSpeaker.Deleted))
+    show(testChatPage(characterReplies.dropLast(1), testChat(characterIds = emptyList())))
     onNodeWithText(text(Res.string.reply_to_message)).assertDoesNotExist()
   }
 
@@ -381,7 +381,7 @@ class ChatScreenTest {
   @HeavyUi @Test
   fun `a deleted Character's bubbles carry no name, and a screen reader hears Deleted Character`() =
     runComposeUiTest {
-      show(testChatPage(characterReplies, speaker = ChatSpeaker.Deleted))
+      show(testChatPage(characterReplies, testChat(characterIds = emptyList())))
       val deleted = text(Res.string.chat_deleted_character_name)
       onNodeWithText(deleted, useUnmergedTree = true).assertDoesNotExist()
       onNodeWithContentDescription("$deleted: Good evening.").assertExists()
@@ -576,20 +576,15 @@ class ChatScreenTest {
   fun `only the latest Character message shows More and Swipes while older ones keep long-press menu`() =
     runComposeUiTest {
       val olderPlain = shownMessage(Uuid.random(), byUser = false, text = "Older plain.", look = MessageLook.Complete)
-      val olderSwiped = shownMessage(
-        Uuid.random(),
-        byUser = false,
+      val olderSwiped = olderPlain.copy(
+        id = Uuid.random(),
         text = "Older swiped.",
-        look = MessageLook.Complete,
         swipe = ShownSwipe(index = 0, count = 2),
       )
       val user = shownMessage(Uuid.random(), byUser = true, text = "User reply.", look = MessageLook.Complete)
-      val latest = shownMessage(
-        Uuid.random(),
-        byUser = false,
+      val latest = olderSwiped.copy(
+        id = Uuid.random(),
         text = "Latest reply.",
-        look = MessageLook.Complete,
-        swipe = ShownSwipe(index = 0, count = 2),
         swipeControl = SwipeControlMode.SwitchOrNew,
       )
       val ui = ChatUi(

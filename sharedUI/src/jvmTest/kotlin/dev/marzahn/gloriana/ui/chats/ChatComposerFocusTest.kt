@@ -65,7 +65,7 @@ class ChatComposerFocusTest {
             ui,
             ComposerInput(draft, emptyList(), emptyFlow()),
             PanelPlace(standingOpen = false, modalOpen = false, subpage = null),
-            testChatScreenActions(),
+            testChatScreenActions,
             rememberChatTimes(),
           )
         }
@@ -103,7 +103,7 @@ class ChatComposerFocusTest {
                 ui,
                 ComposerInput(draft, emptyList(), emptyFlow()),
                 PanelPlace(standingOpen = false, modalOpen = false, subpage = null),
-                testChatScreenActions(),
+                testChatScreenActions,
                 rememberChatTimes(),
               )
             }
@@ -142,7 +142,7 @@ class ChatComposerFocusTest {
               ui,
               ComposerInput(draft, emptyList(), emptyFlow()),
               PanelPlace(standingOpen = false, modalOpen = modalOpen, subpage = null),
-              testChatScreenActions(composer = testComposerActions(onSend = { sent++ })),
+              testChatScreenActions.copy(composer = testComposerActions.copy(onSend = { sent++ })),
               rememberChatTimes(),
             )
           }
@@ -184,7 +184,7 @@ class ChatComposerFocusTest {
               ui,
               ComposerInput(draft, emptyList(), emptyFlow()),
               PanelPlace(standingOpen = false, modalOpen = false, subpage = null),
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
             )
           }

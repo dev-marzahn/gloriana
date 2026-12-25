@@ -205,7 +205,7 @@ private fun RegexSetRows(
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
   val atWork = listing.rowsAtWork(StoredRegexSetRows, shown.pageInDetail)
-  val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.set.id]?.let { listed to it } }
+  val rows = listing.loaded.orEmpty().map { listed -> ExportableRegexSet(listed, exports[listed.set.id]) }
   val focusModifier = rememberFocusAfterDelete(listing, StoredRegexSetRows.identity, focus, list)
   KeyedColumn(list, topLevelListPadding(), Modifier.fillMaxSize()) {
     importStatusItems(importState, density, actions.onDismissImportFailure)
@@ -215,11 +215,13 @@ private fun RegexSetRows(
         couldNotLoadNote(Res.string.regex_sets_error, Res.string.regex_sets_error_detail, density, actions.onRetry)
       is Listing.Loaded -> {
         rowDeleteNotes(atWork, StoredRegexSetRows, actions.onRow)
-        loadedRegexSetItems(listing.items, exported, shown.selected, density, actions, exports, focusModifier)
+        loadedRegexSetItems(rows, shown.selected, density, actions, focusModifier)
       }
     }
   }
 }
+
+private class ExportableRegexSet(val listed: ListedRegexSet, val export: ExportState?)
 
 private fun LazyListScope.importStatusItems(
   importState: RegexSetImportState,
@@ -246,32 +248,35 @@ private fun LazyListScope.importStatusItems(
 }
 
 private fun LazyListScope.loadedRegexSetItems(
-  sets: List<ListedRegexSet>,
-  exported: List<Pair<ListedRegexSet, ExportState>>,
+  rows: List<ExportableRegexSet>,
   selected: Uuid?,
   density: ListDensity,
   actions: RegexSetsActions,
-  exports: Map<Uuid, ExportState>,
   focusModifier: (String) -> Modifier,
 ) {
-  items(exported, key = { (listed) -> "export-${listed.set.id}" }) { (listed, export) ->
-    RegexSetExportNote(
-      export,
-      onExportAgain = { actions.onExport(listed) },
-      onDismiss = { actions.onDismissExport(listed.set.id) },
-      modifier = Modifier
-        .listMotion(this)
-        .padding(horizontal = drawnBoxInset(density))
-        .padding(bottom = GlorianaTheme.spacing.s8),
-    )
+  rows.forEach { row ->
+    val export = row.export ?: return@forEach
+    val set = row.listed.set
+    item(key = "export-${set.id}") {
+      RegexSetExportNote(
+        export,
+        onExportAgain = { actions.onExport(row.listed) },
+        onDismiss = { actions.onDismissExport(set.id) },
+        modifier = Modifier
+          .listMotion(this)
+          .padding(horizontal = drawnBoxInset(density))
+          .padding(bottom = GlorianaTheme.spacing.s8),
+      )
+    }
   }
-  items(sets, key = { it.set.id.toString() }) { listed ->
+  items(rows, key = { it.listed.set.id.toString() }) { row ->
+    val listed = row.listed
     RegexSetRow(
       listed,
       selected = listed.set.id == selected,
       density = density,
       actions = actions,
-      export = exports[listed.set.id],
+      export = row.export,
       modifier = Modifier.listMotion(this).then(focusModifier(listed.set.id.toString())),
     )
   }

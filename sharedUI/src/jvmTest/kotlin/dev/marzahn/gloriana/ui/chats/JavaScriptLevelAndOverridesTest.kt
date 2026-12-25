@@ -427,9 +427,8 @@ class JavaScriptLevelAndOverridesTest {
   @Test
   fun chatSettingsPanelLeavesARegexSlotAndShowsDisplayOnDeletedCharacterChats() = runComposeUiTest {
     val activePage = testChatPage(
-      title = "Kept Chat",
+      chat = testChat(title = "Kept Chat", connectionId = null),
       characterName = "Mira",
-      connectionId = null,
       logs = KeptLogs.Unknown,
     )
     var subpage by mutableStateOf<PanelSubpage?>(null)
@@ -451,7 +450,7 @@ class JavaScriptLevelAndOverridesTest {
       }
     }
     var page by mutableStateOf(activePage)
-    val actions = testPanelActions(onShow = { subpage = it })
+    val actions = testPanelActions.copy(onShow = { subpage = it })
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Column {
@@ -467,10 +466,7 @@ class JavaScriptLevelAndOverridesTest {
 
     subpage = null
     page = testChatPage(
-      chatId = activePage.chat.id,
-      title = "Kept Chat",
-      connectionId = null,
-      speaker = ChatSpeaker.Deleted,
+      chat = activePage.chat.copy(characterIds = emptyList()),
       logs = KeptLogs.Unknown,
     )
     onNodeWithText(text(Res.string.chat_settings_display)).assertExists()

@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
-class NoteActions(
+data class NoteActions(
   val onDismiss: () -> Unit,
   val onOpenConnection: (Uuid) -> Unit,
   val onOpenLog: (Uuid) -> Unit,
