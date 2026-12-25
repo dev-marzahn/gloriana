@@ -14,8 +14,6 @@ import dev.marzahn.gloriana.logic.connection.storage.readableOrNull
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
-import dev.marzahn.gloriana.logic.storage.ChatSetting
-import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.Reordering
 import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
@@ -57,7 +55,6 @@ class ConnectionRepository internal constructor(
   private val default: DefaultConnection,
   private val vault: KeyVault,
   private val ids: IdFactory,
-  private val chats: ChatsUsing,
   private val summaries: SummaryConnectionChoice,
 ) {
   private val erasure = DataKeyErasure(vault, dao)
@@ -77,8 +74,7 @@ class ConnectionRepository internal constructor(
     }.fallingBackTo(SummaryConnectionUse.Unknown).distinctUntilChanged()
   }
 
-  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
-    default.chatsOnDelete(id) { chats.count(ChatSetting.Connection, id) }
+  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete = default.chatsOnDelete(id)
 
   suspend fun create(draft: ConnectionDraft): ConnectionSaveResult =
     save { writes.ready(SaveTarget.New(ids.newId()), draft) }

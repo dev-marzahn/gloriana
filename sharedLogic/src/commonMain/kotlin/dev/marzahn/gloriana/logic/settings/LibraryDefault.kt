@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.settings
 
+import dev.marzahn.gloriana.logic.storage.ChatSetting
+import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.readTransaction
 import dev.marzahn.gloriana.logic.storage.writeTransaction
@@ -30,14 +32,15 @@ internal class LibraryDefault(
   fun observe(): Flow<Uuid?> =
     combine(settings.observe(setting), rows.observeIds()) { named, stored -> named?.takeIf { it in stored } }
 
-  suspend fun chatsOnDelete(id: Uuid, count: suspend () -> Int): ChatsOnDelete = database.readTransaction {
-    when (val chats = count()) {
-      0 -> ChatsOnDelete.None
-      else -> current()?.takeIf { it != id }?.let { rows.name(it) }
-        ?.let { ChatsOnDelete.MoveTo(chats, it) }
-        ?: ChatsOnDelete.NoOtherDefault(chats)
+  suspend fun chatsOnDelete(id: Uuid, chats: ChatsUsing, chatSetting: ChatSetting): ChatsOnDelete =
+    database.readTransaction {
+      when (val count = chats.count(chatSetting, id)) {
+        0 -> ChatsOnDelete.None
+        else -> current()?.takeIf { it != id }?.let { rows.name(it) }
+          ?.let { ChatsOnDelete.MoveTo(count, it) }
+          ?: ChatsOnDelete.NoOtherDefault(count)
+      }
     }
-  }
 
   suspend fun make(id: Uuid): MakeDefaultResult = database.writeTransaction {
     if (rows.exists(id)) {

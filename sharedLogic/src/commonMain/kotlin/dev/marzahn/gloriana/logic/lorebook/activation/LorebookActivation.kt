@@ -4,7 +4,6 @@ import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
-import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.lorebook.sentOn
 import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
 import dev.marzahn.gloriana.logic.roles.PromptRole
@@ -68,10 +67,9 @@ class LorebookActivation(
     val scanned = lorebooks.sortedBy { it.scope }
     val candidates = candidatesOf(scanned)
     val timed = TimedEffects(turn.timedState, candidates.associate { it.id to it.fields }, turn.chatLength)
-    val reading = KeyReading(expandKey, regex, clock)
-    val run = ActivationRun(scan, turn, candidates, budget, timed, reading, render)
-    val fired = run.fired()
-    return Activation(scanned, fired, timed.writesAfter(fired.map { it.entry }), run.failedKeys)
+    val matching = ScanMatching(scan, KeyReading(expandKey, regex, clock))
+    val fired = ActivationRun(turn, candidates, budget, timed, matching, render).fired()
+    return Activation(scanned, fired, timed.writesAfter(fired.map { it.entry }), matching.failedKeys)
   }
 }
 
@@ -110,29 +108,20 @@ private data class ScanStep(val recursion: Boolean, val level: Int) {
   }
 }
 
-private data class ScanReach(val depth: Int?, val alsoScans: Set<ScanSource>)
-
 private class ActivationRun(
-  private val scan: LoreScan,
   private val turn: LoreTurn,
   private val candidates: List<Candidate>,
   private val budget: LoreBudget,
   private val timed: TimedEffects,
-  private val reading: KeyReading,
+  private val matching: ScanMatching,
   private val render: EntryRendering,
 ) {
   private val draws = turn.draws()
   private val activated = LinkedHashMap<Uuid, FiredEntry>()
   private val failedProbability = mutableSetOf<Uuid>()
-  private val failures = LinkedHashMap<Pair<Uuid, String>, FailedKey>()
-  private val recursed = mutableListOf<String>()
   private val groups = InclusionGroups(timed, draws)
-  private val scanTexts = HashMap<ScanReach, String>()
-  private val matchers = HashMap<Uuid, KeyMatcher>()
   private var recursionText = ""
   private var overflowed = false
-
-  val failedKeys: List<FailedKey> get() = failures.values.toList()
 
   suspend fun fired(): List<FiredEntry> {
     val levels = ArrayDeque(candidates.map { it.fields.delayUntilRecursion }.filter { it != 0 }.distinct().sorted())
@@ -154,7 +143,7 @@ private class ActivationRun(
       .mapNotNull { triggered(it) }
       .sortedByDescending { timed.isSticky(it.id) }
     val activatedGroups = activated.values.map { it.entry.fields.group }.toSet()
-    val chosen = groups.winners(triggered, activatedGroups) { matcherFor(it.candidate).score() }
+    val chosen = groups.winners(triggered, activatedGroups) { matching.score(it.candidate) }
     val before = if (recursionText.isEmpty()) 0 else budget.count(recursionText)
     val passText = StringBuilder()
     chosen.forEach { if (!overflowed || it.ignoresBudget) tried(it, before, passText) }
@@ -171,21 +160,7 @@ private class ActivationRun(
     ACTIVATE in candidate.decorated.decorators -> Triggered(candidate, emptyList())
     DONT_ACTIVATE in candidate.decorated.decorators -> null
     candidate.fields.constant || timed.isSticky(candidate.id) -> Triggered(candidate, emptyList())
-    else -> matcherFor(candidate).matchedKeys()?.let { Triggered(candidate, it) }
-  }
-
-  private suspend fun matcherFor(candidate: Candidate): KeyMatcher = matchers.getOrPut(candidate.id) {
-    KeyMatcher(candidate.fields, scanTextFor(candidate.fields), reading) { key, failure ->
-      val failedKey = candidate.id to key
-      if (failedKey !in failures) {
-        failures[failedKey] = FailedKey(candidate.name, candidate.lorebookName, key, failure)
-      }
-    }
-  }
-
-  private suspend fun scanTextFor(fields: LorebookEntryFields): String {
-    val reach = ScanReach(fields.scanDepth, fields.alsoScans)
-    return scanTexts.getOrPut(reach) { scan.text(reach.depth, reach.alsoScans, recursed) }
+    else -> matching.matchedKeys(candidate)?.let { Triggered(candidate, it) }
   }
 
   private suspend fun tried(entry: Triggered, before: Int, passText: StringBuilder) {
@@ -213,9 +188,7 @@ private class ActivationRun(
   private fun recursedAfter(forRecursion: List<Triggered>) {
     val text = forRecursion.joinToString("\n") { activated[it.id]?.content ?: it.candidate.decorated.content }
     if (text.isEmpty()) return
-    scanTexts.clear()
-    matchers.clear()
-    recursed += text
+    matching.alsoScan(text)
     recursionText = "$text\n$recursionText"
   }
 }

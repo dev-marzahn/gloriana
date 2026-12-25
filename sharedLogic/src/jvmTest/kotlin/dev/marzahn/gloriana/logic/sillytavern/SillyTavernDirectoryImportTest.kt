@@ -42,18 +42,15 @@ import dev.marzahn.gloriana.logic.lorebook.file.LorebookFileRead
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookJson
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaImport
-import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.presets.PresetExportResult
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.regexscripts.import.JvmRegexZipReader
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.characterLookup
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.tagKey
@@ -754,8 +751,6 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
   val lorebooks = LorebookLibrary(chats)
   private val problemLog = ProblemLog { message, cause -> chats.characters.problems += message to cause }
   private val updatedAt = UpdatedAtClock(chats.clock)
-  private val tombstones = Tombstones(chats.database, updatedAt)
-  private val tagLinks = chats.database.tagLinkStore(updatedAt)
   private val linkSaves = LorebookLinkSaves(chats.database.attachmentRows(updatedAt))
   private val cardReader = JvmCardReader(chats.characters.assets, problemLog)
   private val presetReader = PresetJsonReader(UuidV7IdFactory)
@@ -771,16 +766,7 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
 
   private val personaImport = PersonaImport(
     dao = chats.database.personaDao(),
-    writes = PersonaWrites(
-      database = chats.database,
-      dao = chats.database.personaDao(),
-      ids = UuidV7IdFactory,
-      clock = updatedAt,
-      tombstones = tombstones,
-      faults = chats.faults,
-      lorebooks = chats.database.lorebookLinkRemoval(updatedAt),
-      tags = tagLinks,
-    ),
+    writes = chats.database.personaWrites(updatedAt, chats.faults),
     lorebookLinks = linkSaves,
     ids = UuidV7IdFactory,
     avatars = AvatarPicker(JvmAvatarFiles(chats.characters.assets), chats.characters.lock),

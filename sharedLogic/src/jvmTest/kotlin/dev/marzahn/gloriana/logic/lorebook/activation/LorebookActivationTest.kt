@@ -69,17 +69,17 @@ private fun untimedRegex(session: ScriptSession) =
 private class Lore(
   val budget: Int = Int.MAX_VALUE,
   val expand: (String) -> String = { it },
-  val seed: Long = 0,
-  val timedState: List<LorebookTimedState> = emptyList(),
+  val turn: LoreTurn = turn(),
   val regexIn: (ScriptSession) -> KeyRegex = ::untimedRegex,
-  val chatLength: Int = 1,
-  val generationType: GenerationType = GenerationType.Normal,
-  val cast: ChatCast = ChatCast.Empty,
   val clock: TimeSource = TimeSource.Monotonic,
-) {
-  val turn: LoreTurn
-    get() = LoreTurn(generationType, chatLength, seed, timedState, cast)
-}
+)
+
+private fun turn(
+  chatLength: Int = 1,
+  seed: Long = 0,
+  timedState: List<LorebookTimedState> = emptyList(),
+  cast: ChatCast = ChatCast.Empty,
+) = LoreTurn(GenerationType.Normal, chatLength, seed, timedState, cast)
 
 private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: Lore = Lore()): Activation =
   runBlocking {
@@ -111,7 +111,7 @@ private fun timedTurns(
 ): List<Pair<List<String>, List<LorebookTimedState>>> {
   var states = emptyList<LorebookTimedState>()
   return turns.map { (length, latest) ->
-    val activation = activation(scan(latest), lorebook, lore = Lore(timedState = states, chatLength = length))
+    val activation = activation(scan(latest), lorebook, lore = Lore(turn = turn(length, timedState = states)))
     states = activation.statesAfter(states)
     activation.fired.map { it.content } to states
   }
@@ -354,7 +354,9 @@ class LorebookActivationTest {
     val even = book("Book", member("Left", 50), member("Right", 50))
     val heavy = book("Book", member("Never", 0), member("Always", 100))
     fun winners(lorebook: AppliedLorebook) =
-      (0L..40L).map { activation(scan("Sam: harbor"), lorebook, lore = Lore(seed = it)).fired.single().content }
+      (0L..40L).map { seed ->
+        activation(scan("Sam: harbor"), lorebook, lore = Lore(turn = turn(seed = seed))).fired.single().content
+      }
 
     assertEquals(winners(even), winners(even))
     assertEquals(setOf("Left", "Right"), winners(even).toSet())
@@ -375,7 +377,7 @@ class LorebookActivationTest {
       entry(name, LorebookEntryFields(keys = listOf("harbor"), probability = percent))
     val lorebook = book("Book", chance("Never", 0), chance("Always", 100), chance("Half", 50))
     fun firedWith(seed: Long) =
-      activation(scan("Sam: harbor"), lorebook, lore = Lore(seed = seed)).fired.map { it.content }
+      activation(scan("Sam: harbor"), lorebook, lore = Lore(turn = turn(seed = seed))).fired.map { it.content }
     val draws = (0L..40L).map(::firedWith)
 
     assertEquals(draws, (0L..40L).map(::firedWith))
@@ -437,7 +439,7 @@ class LorebookActivationTest {
     val stored = listOf(LorebookTimedState(sticky.id, TimedEffect.Sticky, 3, 5, protected = false))
 
     val rewound =
-      activation(scan("Sam: nothing"), book("Book", sticky), lore = Lore(timedState = stored, chatLength = 3))
+      activation(scan("Sam: nothing"), book("Book", sticky), lore = Lore(turn = turn(3, timedState = stored)))
 
     assertEquals(emptyList(), rewound.fired)
     assertEquals(TimedStateWrite.Replaced(emptyList()), rewound.timedWrites)
@@ -460,11 +462,7 @@ class LorebookActivationTest {
     val stored = TimedEffect.entries.map { LorebookTimedState(timed.id, it, 1, 4, protected = false) }
     val asked = listOf(message(MessageRole.User))
     fun turnAfter(history: List<ChatMessage>, type: GenerationType): Activation {
-      val lore = Lore(
-        timedState = stored,
-        chatLength = LoreTurn.of(history, type, 0, stored, ChatCast.Empty).chatLength,
-        generationType = type,
-      )
+      val lore = Lore(turn = LoreTurn.of(history, type, seed = 0, stored, ChatCast.Empty))
       return activation(scan("Sam: nothing"), book("Book", timed), lore = lore)
     }
 
@@ -480,7 +478,7 @@ class LorebookActivationTest {
   @Test
   fun aDelayedEntryWaitsUntilTheChatIsLongEnough() {
     val delayed = book("Book", entry("Delayed", LorebookEntryFields(keys = listOf("harbor"), delay = 3)))
-    fun firedAt(length: Int) = activation(scan("Sam: harbor"), delayed, lore = Lore(chatLength = length)).fired
+    fun firedAt(length: Int) = activation(scan("Sam: harbor"), delayed, lore = Lore(turn = turn(length))).fired
 
     assertEquals(emptyList(), firedAt(2))
     assertEquals(listOf("Delayed"), firedAt(3).map { it.content })
@@ -638,7 +636,11 @@ class LorebookActivationTest {
     val onSwipes = book("Book", entry("Lamp", swipeOnly))
 
     fun firedOn(type: GenerationType) =
-      activation(scan("Sam: hi"), onSwipes, lore = Lore(generationType = type)).fired.map { it.content }
+      activation(
+        scan("Sam: hi"),
+        onSwipes,
+        lore = Lore(turn = LoreTurn(type, chatLength = 1, seed = 0, timedState = emptyList(), ChatCast.Empty)),
+      ).fired.map { it.content }
 
     assertEquals(emptyList(), firedOn(GenerationType.Normal))
     assertEquals(listOf("Lamp"), firedOn(GenerationType.Swipe))
@@ -703,5 +705,5 @@ private fun firedWith(
 ): List<String> = activation(
   scan("Sam: hi"),
   lorebook,
-  lore = Lore(cast = ChatCast.of(chatCharacters, chatTags)),
+  lore = Lore(turn = turn(cast = ChatCast.of(chatCharacters, chatTags))),
 ).fired.map { it.content }

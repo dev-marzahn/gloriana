@@ -12,7 +12,6 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatCharacterEntity
 import dev.marzahn.gloriana.logic.chat.storage.ChatEntity
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
-import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.fixtures.ExpectedSearchQuery
 import dev.marzahn.gloriana.logic.fixtures.GeneratedCardEntry
 import dev.marzahn.gloriana.logic.fixtures.ImportSearchFixtures
@@ -367,7 +366,6 @@ class SearchCorpusTest {
     val tagWrites = TagWrites(database, database.tagDao(), tables, UuidV7IdFactory, clock, tombstones)
     val tags = TagRepository(database.tagDao(), tagWrites)
     val folders = FolderRepository(database, database.folderDao(), tables, UuidV7IdFactory, clock, tombstones)
-    val favourites = FavouriteRepository(database, tables, clock)
 
     val folderIds = seedFolders(folders, manifest)
     val characterIds = seedCharacters(database, tags, manifest, folderIds)
@@ -375,16 +373,11 @@ class SearchCorpusTest {
     seedLorebooks(database, tags, manifest, folderIds)
     seedChats(database, characterIds, personaIds.values.first())
 
-    val librarySearch = LibrarySearch(database, database.searchDao())
     return CorpusEnv(
       database = database,
       manifest = manifest,
-      librarySearch = librarySearch,
-      personaSearch = PersonaSearch(librarySearch, database.personaDao()),
-      chatSearch = ChatSearch(database, database.searchDao()),
       tags = tags,
       folders = folders,
-      favourites = favourites,
       folderIds = folderIds,
       characterIds = characterIds,
     )
@@ -666,15 +659,15 @@ class SearchCorpusTest {
   private class CorpusEnv(
     val database: GlorianaDatabase,
     val manifest: dev.marzahn.gloriana.logic.fixtures.SearchCorpusManifest,
-    val librarySearch: LibrarySearch,
-    val personaSearch: PersonaSearch,
-    val chatSearch: ChatSearch,
     val tags: TagRepository,
     val folders: FolderRepository,
-    val favourites: FavouriteRepository,
     private val folderIds: Map<Pair<LibraryItemKind, String>, Uuid>,
     val characterIds: Map<String, Uuid>,
   ) {
+    val librarySearch = LibrarySearch(database, database.searchDao())
+    val personaSearch = PersonaSearch(librarySearch, database.personaDao())
+    val chatSearch = ChatSearch(database, database.searchDao())
+
     suspend fun tagId(name: String): Uuid =
       tags.tags().first().first { it.name.equals(name, ignoreCase = true) }.id
 

@@ -10,8 +10,7 @@ import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
-import dev.marzahn.gloriana.logic.lorebook.activation.FailedKey
-import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
+import dev.marzahn.gloriana.logic.lorebook.activation.Activation
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreBudget
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreScan
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreTurn
@@ -36,6 +35,7 @@ import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
+import dev.marzahn.gloriana.logic.variables.VariableChange
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.uuid.Uuid
@@ -153,25 +153,23 @@ sealed interface CountedSection {
 val CountedSection.message: SectionOrigin.Message?
   get() = (this as? CountedSection.Single)?.origin as? SectionOrigin.Message
 
-internal class SentSections(
+class SentSections(
   val sections: List<CountedSection>,
   val dropped: List<CountedSection>,
   val total: TokenCount,
 )
 
 class AssembledPrompt(
-  val sections: List<CountedSection>,
-  val dropped: List<CountedSection>,
-  val total: TokenCount,
-  val writes: AssemblyWrites,
-  val lorebooks: List<String>,
-  val fired: List<FiredEntry>,
+  val sent: SentSections,
+  val activation: Activation,
+  private val variableChanges: List<VariableChange>,
   val seed: Long,
-  val failedKeys: List<FailedKey>,
   val summaryLeftOut: Boolean = false,
   val regexErrors: List<RegexScriptError> = emptyList(),
 ) {
-  val promptSections: List<PromptSection> get() = sections.map { it.section }
+  val promptSections: List<PromptSection> get() = sent.sections.map { it.section }
+
+  val writes: AssemblyWrites get() = AssemblyWrites(variableChanges, activation.timedWrites)
 }
 
 class ChatInPrompt(val id: Uuid, val messages: List<ChatMessage>, val variables: Variables)
@@ -210,16 +208,11 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       Triple(activation, gather(source, regexed.messages, ask, rendering, regexed.fired), regexed.errors)
     }
     val placed = place(gathering)
-    val sent = withinBudget(placed, target, counter)
     return AssembledPrompt(
-      sections = sent.sections,
-      dropped = sent.dropped,
-      total = sent.total,
-      writes = AssemblyWrites(session.changes(), activation.timedWrites),
-      lorebooks = activation.scanned.map { it.lorebook.name },
-      fired = activation.fired,
+      sent = withinBudget(placed, target, counter),
+      activation = activation,
+      variableChanges = session.changes(),
       seed = moment.seed,
-      failedKeys = activation.failedKeys,
       summaryLeftOut = source.summary.hasSummary && placed.none { it.placesSummary },
       regexErrors = regexErrors,
     )

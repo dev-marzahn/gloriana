@@ -25,6 +25,22 @@ internal class LorebookLinkRemovals(
     timedStates.deleteOfChat(chatId)
   }
 
+  suspend fun removeAttachmentsOf(lorebookId: Uuid, now: Long) {
+    attachments.cardLorebookNoneWhereItIs(lorebookId, now)
+    attachments.tombstoneAttachmentsOf(lorebookId, now)
+    attachments.deleteAttachmentsOf(lorebookId)
+  }
+
+  suspend fun removeTimedStatesOfLorebook(lorebookId: Uuid, now: Long) {
+    timedStates.tombstoneOfLorebook(lorebookId, now)
+    timedStates.deleteOfLorebook(lorebookId)
+  }
+
+  suspend fun removeTimedStatesOfEntries(entryIds: List<Uuid>, now: Long) {
+    timedStates.tombstoneOfEntries(entryIds, now)
+    timedStates.deleteOfEntries(entryIds)
+  }
+
   private suspend fun removeAttachmentsTo(targetId: Uuid, now: Long) {
     attachments.tombstoneAttachmentsTo(targetId, now)
     attachments.deleteAttachmentsTo(targetId)

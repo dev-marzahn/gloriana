@@ -37,7 +37,8 @@ internal class TinkKeyVault(
     keyPath = directory.resolve(JANITOR_KEY_FILE),
     sessionPath = directory.resolve(JANITOR_SESSION_FILE),
   )
-  private val keyring = Keyring(directory, device, dataKeys, janitorKey, faults, passphraseCost, derivation)
+  private val keyring =
+    Keyring(KeysetFiles(directory, faults), device, dataKeys, janitorKey, passphraseCost, derivation)
   private val holder = KeysetHolder(keyring)
   private val sweep = StartSweep(dataKeys, janitorKey, stored, holder)
   private val foundMissing = MutableStateFlow<Set<SecretSlot>>(emptySet())

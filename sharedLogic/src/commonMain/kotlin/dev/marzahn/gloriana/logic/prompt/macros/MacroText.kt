@@ -19,6 +19,8 @@ internal enum class ArgumentForm(val separator: String) {
   Single(""),
 }
 
+internal class MacroArgument(val pieces: List<MacroPiece>, val written: String)
+
 internal sealed interface MacroPiece {
   class Text(val text: String) : MacroPiece
 
@@ -26,8 +28,7 @@ internal sealed interface MacroPiece {
     val name: String,
     val opening: String,
     val form: ArgumentForm,
-    val arguments: List<List<MacroPiece>>,
-    val writtenArguments: List<String>,
+    val arguments: List<MacroArgument>,
     val keepsWhitespace: Boolean,
     val closes: Boolean,
   ) : MacroPiece
@@ -58,7 +59,7 @@ private class Located(val piece: MacroPiece, val start: Int, val end: Int)
 
 private class Run(val pieces: List<Located>, val start: Int, val end: Int)
 
-private class Inside(val arguments: List<List<MacroPiece>>, val written: List<String>, val end: Int)
+private class Inside(val arguments: List<MacroArgument>, val end: Int)
 
 private class Flags(val keepsWhitespace: Boolean, val closes: Boolean, val nameStart: Int)
 
@@ -120,14 +121,13 @@ private class MacroScanner(private val text: String, private val opensBlock: (Ma
       else -> ArgumentForm.Single to nameEnd
     }
     return insideFrom(argumentsStart, depth, form)?.let { inside ->
-      val bare = argumentsStart == nameEnd && inside.arguments.single().all(MacroPiece::isBlankText)
+      val bare = argumentsStart == nameEnd && inside.arguments.single().pieces.all(MacroPiece::isBlankText)
       val openingEnd = if (bare) inside.end - CLOSE.length else argumentsStart
       val call = MacroPiece.Call(
         name = name,
         opening = text.substring(at + OPEN.length, openingEnd),
         form = form,
         arguments = if (bare) emptyList() else inside.arguments,
-        writtenArguments = if (bare) emptyList() else inside.written,
         keepsWhitespace = flags.keepsWhitespace,
         closes = flags.closes,
       )
@@ -152,8 +152,7 @@ private class MacroScanner(private val text: String, private val opensBlock: (Ma
     val last = next?.takeIf { text.startsWith(CLOSE, it.end) } ?: return null
     arguments += last
     return Inside(
-      arguments.map { blocks.paired(it.pieces) },
-      arguments.map { text.substring(it.start, it.end) },
+      arguments.map { MacroArgument(blocks.paired(it.pieces), text.substring(it.start, it.end)) },
       last.end + CLOSE.length,
     )
   }

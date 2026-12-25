@@ -43,7 +43,7 @@ class SummariesOnDeleteTest {
 
       assertEquals(SummariesOnDelete.MoveToCurrentChat, library.onDelete(first.id))
 
-      library.default.leaving(first.id)
+      library.default.moveChatsOffDeleted(first.id)
       library.choose(ConnectionPick.Chosen(second.id))
       assertEquals(SummariesOnDelete.MoveToCurrentChat, library.onDelete(second.id))
 

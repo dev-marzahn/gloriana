@@ -10,7 +10,6 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachedLorebook
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentDao
-import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -20,13 +19,14 @@ import kotlin.uuid.Uuid
 
 internal class CardLorebookFiles(
   private val database: GlorianaDatabase,
-  private val lorebooks: LorebookDao,
   private val attachments: LorebookAttachmentDao,
   private val writes: LorebookWrites,
   private val attachmentWrites: AttachmentWrites,
   private val characters: CharacterLookup,
   private val ids: IdFactory,
 ) : CardLorebookStore {
+  private val lorebooks = database.lorebookDao()
+
   override suspend fun onUpdate(characterId: Uuid, kept: FileLorebook?, fromFile: FileLorebook?): LorebooksOnUpdate =
     database.readTransaction {
       val attached = listOfNotNull(kept?.name) + attachments.attachedNewestFirst(characterId).map { it.name }
