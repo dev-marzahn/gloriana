@@ -76,13 +76,9 @@ class ChatSettingsPanelTest {
   private val deleted = testChatPage(chat = ada.chat.copy(characterIds = emptyList()))
 
   private class Recorded {
-    var renames = 0
-    var contextLogsOpened = 0
-    val opened = mutableListOf<Uuid>()
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
     val shown = mutableListOf<PanelSubpage?>()
-    val openedItems = mutableListOf<Pair<PickerKind, Uuid>>()
-    val openedLorebooks = mutableListOf<Uuid>()
-    val detachedLorebooks = mutableListOf<Uuid>()
   }
 
   private class Widths(val window: Dp, val panel: Dp)
@@ -96,12 +92,7 @@ class ChatSettingsPanelTest {
   ) {
     val actions = testPanelActions.copy(
       onShow = { recorded.shown += it },
-      onDetachLorebook = { recorded.detachedLorebooks += it },
-      onRename = { recorded.renames++ },
-      onOpenContextLogs = { recorded.contextLogsOpened++ },
-      onOpenCharacter = { recorded.opened += it },
-      onOpenItem = { kind, id -> recorded.openedItems += kind to id },
-      onOpenLorebook = { recorded.openedLorebooks += it },
+      chat = ChatPageActions(on = recorded.intents::add, open = recorded.opened::add),
     )
     setContent {
       GlorianaTheme(WidthClass.of(widths.window)) {
@@ -171,7 +162,7 @@ class ChatSettingsPanelTest {
       val recorded = Recorded()
       show(ada, recorded)
       onNode(openCharacter() and hasContentDescription("0 messages", substring = true)).performClick()
-      assertEquals(listOf(characterId), recorded.opened)
+      assertEquals(listOf<ChatTarget>(ChatTarget.Character(characterId)), recorded.opened)
       onNodeWithText("Character page").assertDoesNotExist()
     }
 
@@ -196,7 +187,7 @@ class ChatSettingsPanelTest {
       assertTrue(above, "Rename sits above Export")
       rename.assertIsEnabled().performClick()
       export.assertIsNotEnabled()
-      assertEquals(1, recorded.renames)
+      assertEquals(listOf<ChatIntent>(ChatIntent.AskToRename), recorded.intents)
     }
 
   @Test
@@ -211,7 +202,7 @@ class ChatSettingsPanelTest {
       assertTrue(rename.getUnclippedBoundsInRoot().bottom <= logs.getUnclippedBoundsInRoot().top, "below Rename")
       assertTrue(logs.getUnclippedBoundsInRoot().bottom <= export.getUnclippedBoundsInRoot().top, "above Export")
       logs.performScrollTo().assertIsEnabled().performClick()
-      assertEquals(1, recorded.contextLogsOpened)
+      assertEquals(listOf<ChatTarget>(ChatTarget.Logs), recorded.opened)
     }
 
   @Test
@@ -238,13 +229,13 @@ class ChatSettingsPanelTest {
         onNode(hasContentDescription(text(Res.string.edit_item, name)) and hasClickAction())
           .assertIsEnabled()
           .performClick()
-        assertEquals(listOf(kind to id), recorded.openedItems.takeLast(1))
+        assertEquals(ChatTarget.Choice(kind, id), recorded.opened.last())
       }
       assertTrue(recorded.shown.isEmpty(), "clicking a pencil does not open a picker")
 
       onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).performClick()
       assertEquals(listOf<PanelSubpage?>(PanelSubpage.Picking(PickerKind.Persona)), recorded.shown)
-      assertEquals(expected.size, recorded.openedItems.size)
+      assertEquals(expected.size, recorded.opened.size)
       onAllNodes(hasContentDescription(text(Res.string.edit_item, text(Res.string.chat_lorebooks))))
         .assertCountEquals(0)
     }
@@ -287,13 +278,14 @@ class ChatSettingsPanelTest {
       subpage = PanelSubpage.Lorebooks,
     )
 
-    listOf(chatBook, charBook, personaBook, globalBook).forEach { book ->
+    val books = listOf(chatBook, charBook, personaBook, globalBook)
+    books.forEach { book ->
       onNode(hasContentDescription(text(Res.string.edit_item, book.name)) and hasClickAction())
         .assertIsEnabled()
         .performClick()
     }
-    assertEquals(listOf(chatBook.id, charBook.id, personaBook.id, globalBook.id), recorded.openedLorebooks)
-    assertTrue(recorded.detachedLorebooks.isEmpty(), "clicking a pencil does not detach")
+    assertEquals(books.map { ChatTarget.Lorebook(it.id) }, recorded.opened.toList())
+    assertTrue(recorded.intents.isEmpty(), "clicking a pencil does not detach")
   }
 
   @Test

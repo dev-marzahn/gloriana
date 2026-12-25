@@ -100,35 +100,14 @@ class ChatSummaryUiTest {
   )
 
   private class Recorded {
-    var openedSummary = 0
-    var triedNow = 0
-    var openedSummarySettings = 0
-    var dismissedFailure = 0
-    var dismissedPresetWarning = 0
-    val openedLogs = mutableListOf<Uuid>()
-    val openedPresets = mutableListOf<Uuid>()
-    val intents = mutableListOf<MessageIntent>()
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
   }
 
-  private fun screenActions(recorded: Recorded) = testChatScreenActions.copy(
-    messages = testBubbleActions.copy(
-      on = { recorded.intents += it },
-      onOpenLog = { recorded.openedLogs += it },
-      onOpenSummary = { recorded.openedSummary++ },
-    ),
-    notes = testNoteActions.copy(
-      onMessage = { recorded.intents += it },
-      summary = SummaryNoteActions(
-        onTryNow = { recorded.triedNow++ },
-        onOpenSummarySettings = { recorded.openedSummarySettings++ },
-        onOpenLog = { recorded.openedLogs += it },
-        onOpenPreset = { recorded.openedPresets += it },
-        onDismissFailure = { recorded.dismissedFailure++ },
-        onDismissPresetWarning = { recorded.dismissedPresetWarning++ },
-      ),
-    ),
-    panel = { testPanelActions.copy(onOpenSummary = { recorded.openedSummary++ }) },
-  )
+  private fun screenActions(recorded: Recorded): ChatScreenActions {
+    val chat = ChatPageActions(on = recorded.intents::add, open = recorded.opened::add)
+    return testChatScreenActions.copy(chat = chat, panel = { testPanelActions.copy(chat = chat) })
+  }
 
   private fun ComposeUiTest.show(
     page: ChatPage,
@@ -220,7 +199,7 @@ class ChatSummaryUiTest {
     assertTrue(dividerBounds.height >= PlatformMinimumTouchTarget)
 
     divider.performClick()
-    assertEquals(1, recorded.openedSummary)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Summary), recorded.opened)
   }
 
   @HeavyUi
@@ -296,7 +275,7 @@ class ChatSummaryUiTest {
     onNodeWithText("Summary").assertIsDisplayed()
     onNodeWithText("First Snippet in 4 messages").assertIsDisplayed()
     onNodeWithText("Summary").performClick()
-    assertEquals(1, recorded.openedSummary)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Summary), recorded.opened)
   }
 
   @HeavyUi
@@ -330,9 +309,8 @@ class ChatSummaryUiTest {
     onNodeWithText("Try now").performClick()
     onNodeWithText("See the log").performClick()
     onNodeWithText("Open Storyteller").performClick()
-    assertEquals(1, recorded.triedNow)
-    assertEquals(listOf(logId), recorded.openedLogs)
-    assertEquals(listOf(presetId), recorded.openedPresets)
+    assertEquals(listOf<ChatIntent>(ChatIntent.TrySummaryNow), recorded.intents)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Log(logId), ChatTarget.PresetInLibrary(presetId)), recorded.opened)
   }
 
   @HeavyUi
@@ -353,7 +331,7 @@ class ChatSummaryUiTest {
     )
 
     onNodeWithText("Open Summary settings").performClick()
-    assertEquals(1, recorded.openedSummarySettings)
+    assertEquals(listOf<ChatTarget>(ChatTarget.SummarySettings), recorded.opened)
   }
 
   @HeavyUi

@@ -290,23 +290,7 @@ class FailureWordsAtFailureTimeTest {
             note = null,
             recalled = null,
             improved = false,
-            actions = NoteActions(
-              onDismiss = {},
-              onOpenConnection = {},
-              onOpenLog = {},
-              onExportAgain = {},
-              onRetryDelete = {},
-              onMessage = {},
-              summary = SummaryNoteActions(
-                onDismissFailure = {},
-                onTryNow = {},
-                onOpenLog = {},
-                onOpenSummarySettings = {},
-                onDismissPresetWarning = {},
-                onOpenPreset = {},
-              ),
-              onOpenWritingSettings = {},
-            ),
+            actions = testChatPageActions,
           )
         }
       }

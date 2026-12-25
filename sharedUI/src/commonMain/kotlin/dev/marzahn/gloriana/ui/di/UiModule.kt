@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterViewModel
 import dev.marzahn.gloriana.ui.characters.NewCharacterRoute
 import dev.marzahn.gloriana.ui.characters.RepositoryCardImporter
 import dev.marzahn.gloriana.ui.chats.ChatChoices
+import dev.marzahn.gloriana.ui.chats.ChatDisplaySource
 import dev.marzahn.gloriana.ui.chats.ChatDrafts
 import dev.marzahn.gloriana.ui.chats.ChatExports
 import dev.marzahn.gloriana.ui.chats.ChatListSource
@@ -19,12 +20,16 @@ import dev.marzahn.gloriana.ui.chats.ChatPageSource
 import dev.marzahn.gloriana.ui.chats.ChatPanelChoice
 import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.chats.ChatScreen
+import dev.marzahn.gloriana.ui.chats.ChatSpeakers
+import dev.marzahn.gloriana.ui.chats.ChatSummaryStatus
 import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsScreen
 import dev.marzahn.gloriana.ui.chats.ChatsViewModel
+import dev.marzahn.gloriana.ui.chats.JavaScriptPolicySource
 import dev.marzahn.gloriana.ui.chats.LibraryChatList
 import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
+import dev.marzahn.gloriana.ui.chats.ShownMessagesSource
 import dev.marzahn.gloriana.ui.chats.StartChatViewModel
 import dev.marzahn.gloriana.ui.chats.SummaryWarningDismissals
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
@@ -128,6 +133,11 @@ val uiModule = module {
   single<ChatLorebookEdits>()
   single<ChatLorebookSource>()
   single<SummaryWarningDismissals>()
+  single<ChatSpeakers>()
+  single<ShownMessagesSource>()
+  single<ChatSummaryStatus>()
+  single<JavaScriptPolicySource>()
+  single<ChatDisplaySource>()
   single<ChatPageSource>()
   single<TierOverrides> { RepositoryTierOverrides(get()) }
   single<GreetingEjsCheck> {

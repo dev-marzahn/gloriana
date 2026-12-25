@@ -51,7 +51,7 @@ internal class SwipeMoves(
       swipe.hasNext -> MessageIntent.ShowSwipe(message.id, swipe.index + 1)
       else -> MessageIntent.NewSwipe(message.id)
     }
-    context.actions.on(intent)
+    context.actions.chat.on(intent)
   }
 }
 

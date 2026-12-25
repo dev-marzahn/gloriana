@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,7 +48,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.TellOnceLaidOut
-import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.ReasoningBlock
 import dev.marzahn.gloriana.ui.rendering.native.containsDetails
 import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
@@ -109,7 +109,7 @@ internal fun MessageBubble(
     verticalArrangement = Arrangement.spacedBy(PartGap),
   ) {
     if (editing != null) {
-      MessageEditor(editing, context.actions.on)
+      MessageEditor(editing, context.actions.chat.on)
       return@Column
     }
     val reduced = GlorianaTheme.reducedMotion
@@ -121,7 +121,7 @@ internal fun MessageBubble(
     ) {
       HiddenLabel()
     }
-    val blockStates = context.blockStates
+    val blockStates = context.blocks.visible
     SwipeTransition(message) { shown ->
       val shownRendered = if (shown.id == message.id && shown.shownSwipeIndex == message.shownSwipeIndex) {
         rendered
@@ -139,7 +139,7 @@ internal fun MessageBubble(
             highlights = highlights,
           )
         }
-        MessageText(shown, shownRendered, frame, context, blockStates, highlights)
+        MessageText(shown, shownRendered, frame, context, highlights)
       }
     }
     MessageEnd(message, context)
@@ -147,6 +147,7 @@ internal fun MessageBubble(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun bubbleFrame(message: ShownMessage): Bubble {
   val chat = GlorianaTheme.chat
   val colors = GlorianaTheme.colors
@@ -248,15 +249,14 @@ private fun MessageText(
   current: RenderedMessage?,
   frame: Bubble,
   context: BubbleContext,
-  blockStates: BlockStates,
   highlights: Highlights,
 ) {
   val streaming = message.look.streaming && !message.reasoningStreaming
-  val onTextLaidOut = { context.onTextLaidOut(message.id) }
+  val onTextLaidOut = { context.actions.onTextLaidOut(message.id) }
   if (message.text.isEmpty() && !streaming) return TellOnceLaidOut(onTextLaidOut)
   val display = context.page.display
-  val semanticsModifier = Modifier.messageSemantics(message, current, context.speakerName)
-  val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = context.webBlockStates)
+  val semanticsModifier = Modifier.messageSemantics(message, current, context.page.speakerName())
+  val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = context.blocks.staged)
   val selecting = context.work.selection != null
   if (current == null) {
     Box(semanticsModifier) {
@@ -272,7 +272,7 @@ private fun MessageText(
         writing = streaming,
         highlights = highlights,
         panel = frame.container,
-        blockStates = blockStates,
+        blockStates = context.blocks.visible,
         webTier = {
           Tier2SnapshotMessage(
             rendered = it,
@@ -290,7 +290,7 @@ private fun MessageText(
       val laidOutByWebTier = (current as? RenderedMessage.Rendered)?.shownTier(streaming) == Tier.Web
       if (!laidOutByWebTier) TellOnceLaidOut(onTextLaidOut)
       if (selecting && current is RenderedMessage.Rendered && current.tier == Tier.Web) {
-        val toggle = { context.actions.on(MessageIntent.Toggle(message.id)) }
+        val toggle = { context.actions.chat.on(MessageIntent.Toggle(message.id)) }
         Box(
           Modifier
             .matchParentSize()

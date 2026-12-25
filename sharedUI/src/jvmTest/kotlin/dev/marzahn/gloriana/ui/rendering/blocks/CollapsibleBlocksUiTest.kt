@@ -26,34 +26,28 @@ import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.chats.AskActions
-import dev.marzahn.gloriana.ui.chats.BubbleActions
 import dev.marzahn.gloriana.ui.chats.ChatContent
 import dev.marzahn.gloriana.ui.chats.ChatDisplayState
 import dev.marzahn.gloriana.ui.chats.ChatIntent
 import dev.marzahn.gloriana.ui.chats.ChatPage
 import dev.marzahn.gloriana.ui.chats.ChatPageState
-import dev.marzahn.gloriana.ui.chats.ChatScreenActions
 import dev.marzahn.gloriana.ui.chats.ChatSpeaker
 import dev.marzahn.gloriana.ui.chats.ChatSummaryUi
 import dev.marzahn.gloriana.ui.chats.ChatUi
 import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChoiceLists
-import dev.marzahn.gloriana.ui.chats.ComposerActions
 import dev.marzahn.gloriana.ui.chats.ComposerInput
-import dev.marzahn.gloriana.ui.chats.HeaderActions
 import dev.marzahn.gloriana.ui.chats.KeptLogs
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.chats.MessageLook
 import dev.marzahn.gloriana.ui.chats.MessageWorkUi
-import dev.marzahn.gloriana.ui.chats.NoteActions
 import dev.marzahn.gloriana.ui.chats.PanelPlace
 import dev.marzahn.gloriana.ui.chats.ShownMessage
 import dev.marzahn.gloriana.ui.chats.ShownSwipe
-import dev.marzahn.gloriana.ui.chats.SummaryNoteActions
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.chats.startedChat
-import dev.marzahn.gloriana.ui.chats.testPanelActions
+import dev.marzahn.gloriana.ui.chats.testChatPageActions
+import dev.marzahn.gloriana.ui.chats.testChatScreenActions
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
@@ -130,14 +124,10 @@ class CollapsibleBlocksUiTest {
     display = ChatDisplayState(blockStates = blockStates),
   )
 
-  private fun actions(onSetBlockOpen: (BlockKind, Boolean) -> Unit) = ChatScreenActions(
-    header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}) { onSetBlockOpen(it.kind, it.open) },
-    composer = ComposerActions({}, {}, {}, {}, {}, {}),
-    notes = NoteActions({}, {}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {}), {}),
-    panel = { testPanelActions },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-    onRetryLoading = {},
+  private fun actions(onSetBlockOpen: (BlockKind, Boolean) -> Unit) = testChatScreenActions.copy(
+    chat = testChatPageActions.copy(
+      on = { intent -> if (intent is ChatIntent.SetBlockOpen) onSetBlockOpen(intent.kind, intent.open) },
+    ),
   )
 
   private fun ComposeUiTest.showChat(

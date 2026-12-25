@@ -91,15 +91,12 @@ class ChatScreenTest {
   private class Recorded {
     var sent = 0
     var stopped = 0
-    var retried = 0
-    val openedLogs = mutableListOf<Uuid>()
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
   }
 
   private fun actions(recorded: Recorded = Recorded()) = testChatScreenActions.copy(
-    messages = testBubbleActions.copy(
-      onRetry = { recorded.retried++ },
-      onOpenLog = { recorded.openedLogs += it },
-    ),
+    chat = ChatPageActions(on = recorded.intents::add, open = recorded.opened::add),
     composer = testComposerActions.copy(
       onSend = { recorded.sent++ },
       onStop = { recorded.stopped++ },
@@ -213,7 +210,7 @@ class ChatScreenTest {
     show(testChatPage(listOf(stopped)), recorded = recorded)
     onNodeWithText(text(Res.string.unfinished_stopped)).assertExists()
     onNodeWithText(text(Res.string.retry)).performClick()
-    assertEquals(1, recorded.retried)
+    assertEquals(listOf<ChatIntent>(ChatIntent.Retry), recorded.intents)
   }
 
   private val failedConnection = testConnection()
@@ -265,7 +262,7 @@ class ChatScreenTest {
     val failed = failedWith(ModelApiError.HostError(500, quotedBody), logId)
     show(testChatPage(listOf(failed), logs = KeptLogs.Known(setOf(logId))), recorded = recorded)
     onNodeWithText(text(Res.string.see_the_log)).performClick()
-    assertEquals(listOf(logId), recorded.openedLogs)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Log(logId)), recorded.opened)
   }
 
   @HeavyUi @Test

@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.chats.BubbleActions
 import dev.marzahn.gloriana.ui.chats.BubbleContext
 import dev.marzahn.gloriana.ui.chats.ChatComposer
 import dev.marzahn.gloriana.ui.chats.ChatPage
+import dev.marzahn.gloriana.ui.chats.ChatPageActions
 import dev.marzahn.gloriana.ui.chats.ChatSpeaker
 import dev.marzahn.gloriana.ui.chats.ChatSummaryUi
 import dev.marzahn.gloriana.ui.chats.ChoiceLists
@@ -52,11 +53,14 @@ import dev.marzahn.gloriana.ui.chats.ImpersonateState
 import dev.marzahn.gloriana.ui.chats.ImproveWritingState
 import dev.marzahn.gloriana.ui.chats.KeptLogs
 import dev.marzahn.gloriana.ui.chats.MessageLook
+import dev.marzahn.gloriana.ui.chats.MessageRendering
 import dev.marzahn.gloriana.ui.chats.MessageRow
 import dev.marzahn.gloriana.ui.chats.MessageWorkUi
+import dev.marzahn.gloriana.ui.chats.ShownBlockStates
 import dev.marzahn.gloriana.ui.chats.ShownMessage
 import dev.marzahn.gloriana.ui.chats.ShownSwipe
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -359,22 +363,14 @@ class FocusParkDeviceTest {
       lorebooks = ChatLorebooks.None,
       summary = ChatSummaryUi.Empty,
     )
+    val blockStates = BlockStates(emptyMap()) { _, _ -> }
     return BubbleContext(
-      speakerName = "Ada",
       page = page,
       work = MessageWorkUi.Idle,
       maxWidth = 320.dp,
-      latestCharacterMessageId = message.id,
-      actions = BubbleActions(
-        onRetry = {},
-        onOpenConnection = {},
-        on = {},
-        onOpenLog = {},
-        onOpenSummary = {},
-        onRunChatScripts = {},
-        onSetBlockOpen = {},
-      ),
-      copy = {},
+      actions = BubbleActions(ChatPageActions(on = {}, open = {}), copy = {}, onTextLaidOut = {}),
+      rendering = MessageRendering(),
+      blocks = ShownBlockStates(visible = blockStates, staged = blockStates, generation = null),
     )
   }
 }

@@ -40,20 +40,12 @@ class ImproveWritingFailedNoteTest {
       connection = connection,
       logId = logId,
     )
-    var retried = 0
-    var openedConnection: Uuid? = null
-    var openedLog: Uuid? = null
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
 
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        ImproveWritingFailedNote(
-          note = note,
-          page = page,
-          onDismiss = {},
-          onRetry = { retried++ },
-          onOpenConnection = { openedConnection = it },
-          onOpenLog = { openedLog = it },
-        )
+        ImproveWritingFailedNote(note, page, ChatPageActions(on = intents::add, open = opened::add))
       }
     }
 
@@ -65,9 +57,9 @@ class ImproveWritingFailedNoteTest {
     onNodeWithText(openConnectionLabel).assertIsEnabled().performClick()
     onNodeWithText(seeLogLabel).assertIsEnabled().performClick()
 
-    assertEquals(1, retried)
-    assertEquals(connection.id, openedConnection)
-    assertEquals(logId, openedLog)
+    assertEquals(listOf<ChatIntent>(MessageIntent.ImproveWriting), intents)
+    val connectionPage = ChatTarget.Choice(PickerKind.Connection, connection.id)
+    assertEquals(listOf<ChatTarget>(connectionPage, ChatTarget.Log(logId)), opened)
   }
 
   @Test
@@ -87,14 +79,7 @@ class ImproveWritingFailedNoteTest {
 
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        ImproveWritingFailedNote(
-          note = note,
-          page = page,
-          onDismiss = {},
-          onRetry = {},
-          onOpenConnection = {},
-          onOpenLog = {},
-        )
+        ImproveWritingFailedNote(note, page, testChatPageActions)
       }
     }
 

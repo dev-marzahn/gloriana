@@ -118,7 +118,7 @@ class ShownBlockStatesTest {
     val section = reply("<details><summary>Status</summary>Ready</details>")
     var page by mutableStateOf(testChatPage(listOf(older, newer, section)))
     lateinit var save: ChatIntent.SetBlockOpen
-    val actions = BubbleActions({}, {}, {}, {}, {}, {}) { save = it }
+    val actions = testChatPageActions.copy(on = { save = it as ChatIntent.SetBlockOpen })
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         val rendering = remember { MessageRendering() }
@@ -176,7 +176,7 @@ class ShownBlockStatesTest {
         val webMessage = reply(webHtml)
         val nativeMessage = reply("<details><summary>Status</summary>NativeBody</details>")
         val page = testChatPage(listOf(webMessage, nativeMessage))
-        val actions = BubbleActions({}, {}, {}, {}, {}, {}) { it.onSaved(1L) }
+        val actions = testChatPageActions.copy(on = { (it as ChatIntent.SetBlockOpen).onSaved(1L) })
 
         setContent {
           CompositionLocalProvider(LocalDensity provides Density(1f)) {
