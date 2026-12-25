@@ -130,8 +130,7 @@ class MessageActionsTest {
     var work by mutableStateOf(work)
     var writing by mutableStateOf(writing)
     var impersonation by mutableStateOf<LiveImpersonation?>(null)
-    val sent = mutableListOf<MessageIntent>()
-    var retried = 0
+    val sent = mutableListOf<ChatIntent>()
   }
 
   private fun page(screen: Screen) = testChatPage(
@@ -140,11 +139,7 @@ class MessageActionsTest {
   ).copy(impersonation = screen.impersonation)
 
   private fun actions(screen: Screen) = testChatScreenActions.copy(
-    messages = testBubbleActions.copy(
-      onRetry = { screen.retried++ },
-      on = { screen.sent += it },
-    ),
-    notes = testNoteActions.copy(onMessage = { screen.sent += it }),
+    chat = testChatPageActions.copy(on = screen.sent::add),
   )
 
   private fun ComposeUiTest.show(
@@ -221,7 +216,7 @@ class MessageActionsTest {
     val screen = show(listOf(greeting, sent))
     assertStacked("the message" to onNode(bubble(sent)).getBoundsInRoot(), "Reply" to replyButton().touchBounds())
     replyButton().performClick()
-    assertEquals(1, screen.retried)
+    assertEquals(listOf<ChatIntent>(ChatIntent.Retry), screen.sent)
   }
 
   @Test

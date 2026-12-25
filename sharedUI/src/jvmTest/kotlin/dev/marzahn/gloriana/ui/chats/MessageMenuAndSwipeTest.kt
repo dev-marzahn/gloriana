@@ -103,7 +103,7 @@ class MessageMenuAndSwipeTest {
   private fun ComposeUiTest.show(
     messages: List<ShownMessage> = listOf(greeting, sent, reply),
     windowSize: DpSize = DpSize(PhoneWidth, 800.dp),
-    onMessage: (MessageIntent) -> Unit = {},
+    on: (ChatIntent) -> Unit = {},
   ): Screen {
     val screen = Screen(messages)
     val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
@@ -118,7 +118,7 @@ class MessageMenuAndSwipeTest {
             ui,
             input,
             closed,
-            testChatScreenActions.copy(messages = testBubbleActions.copy(on = onMessage)),
+            testChatScreenActions.copy(chat = testChatPageActions.copy(on = on)),
             rememberChatTimes(),
           )
         }
@@ -295,8 +295,8 @@ class MessageMenuAndSwipeTest {
   @Test
   fun `the last reply's action row lines up with it and keeps Swipe controls and More apart on compact`() =
     runComposeUiTest {
-      val intents = mutableListOf<MessageIntent>()
-      show(onMessage = intents::add)
+      val intents = mutableListOf<ChatIntent>()
+      show(on = intents::add)
 
       val previous = onNodeWithContentDescription(text(Res.string.swipe_previous))
       val count = onNodeWithContentDescription(runBlocking { getString(Res.string.swipe_count_spoken, 2, 3) })
@@ -320,12 +320,12 @@ class MessageMenuAndSwipeTest {
       val midY = with(density) { ((previousBounds.top + previousBounds.bottom) / 2).toPx() }
       onRoot().performTouchInput { click(Offset(with(density) { (previousBounds.left - 6.dp).toPx() }, midY)) }
       waitForIdle()
-      assertEquals(listOf<MessageIntent>(MessageIntent.ShowSwipe(reply.id, 0)), intents)
+      assertEquals(listOf<ChatIntent>(MessageIntent.ShowSwipe(reply.id, 0)), intents)
 
       onRoot().performTouchInput { click(Offset(with(density) { (nextBounds.right + 2.dp).toPx() }, midY)) }
       waitForIdle()
       assertEquals(
-        listOf<MessageIntent>(MessageIntent.ShowSwipe(reply.id, 0), MessageIntent.ShowSwipe(reply.id, 2)),
+        listOf<ChatIntent>(MessageIntent.ShowSwipe(reply.id, 0), MessageIntent.ShowSwipe(reply.id, 2)),
         intents,
       )
 
@@ -339,7 +339,7 @@ class MessageMenuAndSwipeTest {
   fun `SwipeControl on its own keeps its buttons, their touch targets and the count apart`() =
     runComposeUiTest {
       val page = testChatPage(messages = listOf(greeting, sent, reply))
-      val context = BubbleContext("Mira", page, MessageWorkUi.Idle, PhoneWidth, reply.id, testBubbleActions, {})
+      val context = testBubbleContext(page, maxWidth = PhoneWidth)
       val moves = SwipeMoves(reply, SwipeControlMode.SwitchOrNew, context, switchable = true)
       setContent {
         GlorianaTheme(WidthClass.Compact) {

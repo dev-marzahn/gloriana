@@ -65,7 +65,7 @@ internal fun SideFailureBlock(
     is SideFailure.Continue -> FailedRequest.Continue
   }
   val copy = failure.reason.copy(hadText = false, context.page.connection, request)
-  val retry = FailureRetry(context.page.canGoOn) { context.actions.on(MessageIntent.RetrySide(message.id)) }
+  val retry = FailureRetry(context.page.canGoOn) { context.actions.chat.on(MessageIntent.RetrySide(message.id)) }
   FailureBlock(
     copy,
     (failure.reason as? FailureReason.Known)?.connection?.id,
@@ -87,7 +87,7 @@ private fun FailedEnd(message: ShownMessage, look: MessageLook.Failed, context: 
       copy,
       (look.reason as? FailureReason.Known)?.connection?.id,
       context,
-      FailureRetry(message.id == context.page.retryable, context.actions.onRetry),
+      FailureRetry(message.id == context.page.retryable) { context.actions.chat.on(ChatIntent.Retry) },
       look.logId,
     )
   }
@@ -98,8 +98,7 @@ internal class FailureRetry(val offered: Boolean, val onRetry: () -> Unit)
 internal class FailureActionTargets(
   val connectionId: Uuid?,
   val logId: Uuid?,
-  val onOpenConnection: (Uuid) -> Unit,
-  val onOpenLog: (Uuid) -> Unit,
+  val open: (ChatTarget) -> Unit,
 )
 
 @Composable
@@ -122,7 +121,7 @@ private fun FailureBlock(
       copy,
       context.page,
       retry,
-      FailureActionTargets(failedConnectionId, logId, context.actions.onOpenConnection, context.actions.onOpenLog),
+      FailureActionTargets(failedConnectionId, logId, context.actions.chat.open),
     )
   }
 }
@@ -154,7 +153,7 @@ internal fun FailureActions(
       val (id, name) = openConnection
       GlorianaButton(
         stringResource(Res.string.open_connection, name),
-        { targets.onOpenConnection(id) },
+        { targets.open(ChatTarget.Choice(PickerKind.Connection, id)) },
         kind = ButtonKind.Ghost,
         icon = Res.drawable.ic_arrow_forward_20,
         size = ButtonSize.Small,
@@ -163,7 +162,7 @@ internal fun FailureActions(
     if (log != null) {
       GlorianaButton(
         stringResource(Res.string.see_the_log),
-        { targets.onOpenLog(log) },
+        { targets.open(ChatTarget.Log(log)) },
         kind = ButtonKind.Ghost,
         icon = Res.drawable.ic_receipt_long,
         size = ButtonSize.Small,
@@ -198,7 +197,11 @@ private fun UnfinishedEnd(message: ShownMessage, why: UnfinishedWhy?, context: B
       Text(stringResource(why.line), style = GlorianaTheme.type.material.bodyMedium, color = colors.textSubtle)
     }
     if (message.id == context.page.retryable) {
-      RetryButton(context.actions.onRetry, Modifier.padding(top = spacing.s8), enabled = !context.page.generating)
+      RetryButton(
+        { context.actions.chat.on(ChatIntent.Retry) },
+        Modifier.padding(top = spacing.s8),
+        enabled = !context.page.generating,
+      )
     }
   }
 }
@@ -240,7 +243,7 @@ internal fun UnderMessage(message: ShownMessage, context: BubbleContext, menu: R
 @Composable
 private fun ReplyRow(context: BubbleContext, menu: RowMenu, withMore: Boolean) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    RetryButton(context.actions.onRetry, label = Res.string.reply_to_message)
+    RetryButton({ context.actions.chat.on(ChatIntent.Retry) }, label = Res.string.reply_to_message)
     if (keyboardAndPointerFirst) {
       Box(Modifier.size(LocalMinimumInteractiveComponentSize.current)) { if (withMore) MoreButton(menu) }
     }

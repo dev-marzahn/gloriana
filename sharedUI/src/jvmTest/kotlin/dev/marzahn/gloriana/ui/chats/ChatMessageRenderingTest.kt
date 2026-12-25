@@ -420,14 +420,14 @@ class ChatMessageRenderingTest {
     val coordinator = LiveWebCoordinator()
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
-    val intents = mutableListOf<MessageIntent>()
+    val intents = mutableListOf<ChatIntent>()
     val koinApp = fakeWebTierKoinApp(cache)
     val messages = listOf(
       shownMessage(firstId, byUser = false, text = "First message", look = MessageLook.Complete),
       shownMessage(secondId, byUser = false, text = webMarkup, look = MessageLook.Complete),
     )
     var selection by mutableStateOf<Selection?>(null)
-    val actions = testChatScreenActions.copy(messages = testBubbleActions.copy(on = { intents += it }))
+    val actions = testChatScreenActions.copy(chat = testChatPageActions.copy(on = intents::add))
 
     try {
       setContent {
@@ -466,7 +466,7 @@ class ChatMessageRenderingTest {
       onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).performClick()
       waitForIdle()
 
-      assertEquals<List<MessageIntent>>(listOf(MessageIntent.Toggle(secondId)), intents)
+      assertEquals<List<ChatIntent>>(listOf(MessageIntent.Toggle(secondId)), intents)
       assertNull(coordinator.activeToken.value)
     } finally {
       koinApp.close()
@@ -505,7 +505,7 @@ class ChatMessageRenderingTest {
               ChatMessages(
                 page = page,
                 work = MessageWorkUi.Idle,
-                actions = testBubbleActions,
+                actions = testChatPageActions,
                 list = rememberLazyListState(),
                 rendering = MessageRendering(pipeline = pipeline),
               )

@@ -63,7 +63,6 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private class Subject(val one: StringResource, val oneFull: StringResource) {
   @Composable
@@ -174,19 +173,16 @@ internal fun ImproveWritingUndoBox(onUndo: () -> Unit, modifier: Modifier = Modi
 internal fun ImproveWritingFailedNote(
   note: ChatNote.ImproveWritingFailed,
   page: ChatPage,
-  onDismiss: () -> Unit,
-  onRetry: () -> Unit,
-  onOpenConnection: (Uuid) -> Unit,
-  onOpenLog: (Uuid) -> Unit,
+  actions: ChatPageActions,
 ) {
   val copy = failureCopy(note.failure, note.connection, hadText = false, FailedRequest.ImproveWriting)
-  NoteCard(onDismiss = onDismiss) {
+  NoteCard(onDismiss = { actions.on(ChatIntent.DismissNote) }) {
     FailureWords(copy)
     FailureActions(
       copy,
       page,
-      FailureRetry(offered = true, onRetry = onRetry),
-      FailureActionTargets(note.connection.id, note.logId, onOpenConnection, onOpenLog),
+      FailureRetry(offered = true) { actions.on(MessageIntent.ImproveWriting) },
+      FailureActionTargets(note.connection.id, note.logId, actions.open),
     )
   }
 }
