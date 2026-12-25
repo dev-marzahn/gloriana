@@ -91,7 +91,7 @@ internal fun MessageRow(message: ShownMessage, context: BubbleContext, modifier:
       .fillMaxWidth()
       .then(
         if (selection != null) {
-          Modifier.selectionToggle(message.id, selected, context.actions.on)
+          Modifier.selectionToggle(message.id, selected, context.actions.chat.on)
         } else {
           Modifier
         },
@@ -216,7 +216,7 @@ private fun Modifier.bubbleGestures(
   val press = remember { MutableInteractionSource() }
   var height by remember { mutableIntStateOf(0) }
   val current by rememberUpdatedState(menu)
-  val on by rememberUpdatedState(context.actions.on)
+  val on by rememberUpdatedState(context.actions.chat.on)
   val showActions = stringResource(Res.string.message_show_actions)
   val direction = LocalLayoutDirection.current
   val open = { place: MenuPlace -> current.moveTo(place) }
@@ -238,7 +238,7 @@ private fun Modifier.bubbleGestures(
     .onKeyEvent { event ->
       when (event.messageKey(direction)) {
         MessageKey.Menu -> openBelow()
-        MessageKey.Copy -> context.copy(message)
+        MessageKey.Copy -> context.actions.copy(message)
         MessageKey.Previous -> return@onKeyEvent moves?.take(SwipeStep.Previous) != null
         MessageKey.Next -> return@onKeyEvent moves?.take(SwipeStep.Next) != null
         null -> return@onKeyEvent false

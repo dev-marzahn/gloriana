@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
@@ -7,6 +9,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import kotlin.uuid.Uuid
 
 internal fun testConnection(
@@ -58,15 +61,24 @@ internal fun testHeaderActions(
   onTogglePanel = onTogglePanel,
 )
 
-internal val testBubbleActions = BubbleActions(
-  onRetry = {},
-  onOpenConnection = {},
-  on = {},
-  onOpenLog = {},
-  onOpenSummary = {},
-  onRunChatScripts = {},
-  onSetBlockOpen = {},
-)
+internal val testChatPageActions = ChatPageActions(on = {}, open = {})
+
+internal fun testBubbleContext(
+  page: ChatPage,
+  maxWidth: Dp = 360.dp,
+  chat: ChatPageActions = testChatPageActions,
+  rendering: MessageRendering = MessageRendering(),
+): BubbleContext {
+  val blockStates = BlockStates(page.display.blockStates) { kind, open -> chat.on(ChatIntent.SetBlockOpen(kind, open)) }
+  return BubbleContext(
+    page = page,
+    work = MessageWorkUi.Idle,
+    maxWidth = maxWidth,
+    actions = BubbleActions(chat, copy = {}, onTextLaidOut = {}),
+    rendering = rendering,
+    blocks = ShownBlockStates(visible = blockStates, staged = blockStates, generation = null),
+  )
+}
 
 internal val testComposerActions = ComposerActions(
   onSend = {},
@@ -77,63 +89,16 @@ internal val testComposerActions = ComposerActions(
   onImproveWriting = {},
 )
 
-internal val testSummaryNoteActions = SummaryNoteActions(
-  onTryNow = {},
-  onOpenSummarySettings = {},
-  onOpenLog = {},
-  onOpenPreset = {},
-  onDismissFailure = {},
-  onDismissPresetWarning = {},
-)
-
-internal val testNoteActions = NoteActions(
-  onDismiss = {},
-  onOpenConnection = {},
-  onOpenLog = {},
-  onExportAgain = {},
-  onRetryDelete = {},
-  onMessage = {},
-  summary = testSummaryNoteActions,
-  onOpenWritingSettings = {},
-)
-
 internal val testPanelActions = PanelActions(
   onOpen = {},
   onClose = {},
   onShow = {},
-  onPick = { _, _ -> },
-  onAttachLorebook = {},
-  onDetachLorebook = {},
-  onRename = {},
-  onOpenContextLogs = {},
-  onExport = {},
-  onDelete = {},
-  onOpenCharacter = {},
-  onOpenSummary = {},
-  onSetChatTierOverride = {},
-  onSetChatScriptsAllowed = {},
-  onOpenItem = { _, _ -> },
-  onOpenLorebook = {},
-)
-
-private val testAskActions = AskActions(
-  onDismiss = {},
-  onSendWith = {},
-  onCreateConnection = {},
-  onConfirmDelete = {},
-  onRename = {},
-  onPassphrase = {},
-  onConfirmDeleteMessages = {},
-  onDiscardEdit = {},
-  onSetMessageTierOverride = { _, _ -> },
+  chat = testChatPageActions,
 )
 
 internal val testChatScreenActions = ChatScreenActions(
+  chat = testChatPageActions,
   header = testHeaderActions(),
-  messages = testBubbleActions,
   composer = testComposerActions,
-  notes = testNoteActions,
   panel = { testPanelActions },
-  asks = testAskActions,
-  onRetryLoading = {},
 )

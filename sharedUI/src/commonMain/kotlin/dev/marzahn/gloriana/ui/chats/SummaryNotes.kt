@@ -37,18 +37,8 @@ import dev.marzahn.gloriana.ui.resources.summary_warning_preset_left_out_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private const val SUMMARY_MACRO = "{{summary}}"
-
-data class SummaryNoteActions(
-  val onTryNow: () -> Unit,
-  val onOpenSummarySettings: () -> Unit,
-  val onOpenLog: (Uuid) -> Unit,
-  val onOpenPreset: (Uuid) -> Unit,
-  val onDismissFailure: () -> Unit,
-  val onDismissPresetWarning: () -> Unit,
-)
 
 internal sealed interface SummaryWarningItem {
   data class Failed(val failure: SummaryFailure) : SummaryWarningItem
@@ -65,7 +55,7 @@ internal fun summaryWarnings(page: ChatPage): List<SummaryWarningItem> {
 }
 
 @Composable
-internal fun SummaryWarningCard(item: SummaryWarningItem, page: ChatPage, actions: SummaryNoteActions) {
+internal fun SummaryWarningCard(item: SummaryWarningItem, page: ChatPage, actions: ChatPageActions) {
   when (item) {
     is SummaryWarningItem.Failed -> SummaryFailedNote(item.failure, page.summary.writing, page.logs, actions)
     is SummaryWarningItem.PresetLeftOut -> PresetLeftOutNote(item.warning, actions)
@@ -73,11 +63,11 @@ internal fun SummaryWarningCard(item: SummaryWarningItem, page: ChatPage, action
 }
 
 @Composable
-private fun FailedCard(actions: SummaryNoteActions, content: @Composable ColumnScope.() -> Unit) {
+private fun FailedCard(actions: ChatPageActions, content: @Composable ColumnScope.() -> Unit) {
   InfoCard(
     Res.drawable.ic_error,
     tone = InfoTone.Failed,
-    onDismiss = actions.onDismissFailure,
+    onDismiss = { actions.on(ChatIntent.DismissSummaryFailure) },
     dismissLabel = Res.string.summary_hide_warning,
     content = content,
   )
@@ -88,7 +78,7 @@ private fun SummaryFailedNote(
   failure: SummaryFailure,
   writing: Boolean,
   logs: KeptLogs,
-  actions: SummaryNoteActions,
+  actions: ChatPageActions,
 ) {
   if (failure == SummaryFailure.NoConnection) {
     FailedCard(actions) {
@@ -98,7 +88,7 @@ private fun SummaryFailedNote(
       )
       GlorianaButton(
         stringResource(Res.string.summary_open_settings),
-        actions.onOpenSummarySettings,
+        { actions.open(ChatTarget.SummarySettings) },
         kind = ButtonKind.Secondary,
         icon = Res.drawable.ic_arrow_forward_20,
       )
@@ -120,7 +110,7 @@ private fun SummaryFailedNote(
     ) {
       GlorianaButton(
         stringResource(if (writing) Res.string.summary_trying else Res.string.summary_try_now),
-        actions.onTryNow,
+        { actions.on(ChatIntent.TrySummaryNow) },
         kind = ButtonKind.Secondary,
         icon = Res.drawable.ic_refresh_20,
         enabled = !writing,
@@ -128,7 +118,7 @@ private fun SummaryFailedNote(
       if (logId != null) {
         GlorianaButton(
           stringResource(Res.string.see_the_log),
-          { actions.onOpenLog(logId) },
+          { actions.open(ChatTarget.Log(logId)) },
           kind = ButtonKind.Ghost,
           icon = Res.drawable.ic_receipt_long,
         )
@@ -152,16 +142,16 @@ internal fun PresetLeftOutLine(presetName: String, snippetCount: Int) {
 }
 
 @Composable
-private fun PresetLeftOutNote(warning: PresetLeftOutWarning, actions: SummaryNoteActions) {
+private fun PresetLeftOutNote(warning: PresetLeftOutWarning, actions: ChatPageActions) {
   InfoCard(
     Res.drawable.ic_warning,
-    onDismiss = actions.onDismissPresetWarning,
+    onDismiss = { actions.on(ChatIntent.DismissPresetSummaryWarning) },
     dismissLabel = Res.string.summary_hide_warning,
   ) {
     PresetLeftOutLine(warning.presetName, warning.snippetCount)
     GlorianaButton(
       stringResource(Res.string.summary_open_preset, warning.presetName),
-      { actions.onOpenPreset(warning.presetId) },
+      { actions.open(ChatTarget.PresetInLibrary(warning.presetId)) },
       kind = ButtonKind.Secondary,
       icon = Res.drawable.ic_arrow_forward_20,
     )
