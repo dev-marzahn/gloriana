@@ -14,10 +14,7 @@ import dev.marzahn.gloriana.logic.characters.CardSaver
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.ImportDecision
 import dev.marzahn.gloriana.logic.characters.ImportedCard
-import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.files.stripFileExtension
-import dev.marzahn.gloriana.logic.personas.PersonaImport
-import dev.marzahn.gloriana.logic.personas.PersonaImportResult
 import kotlin.uuid.Uuid
 
 internal class SillyTavernCharacterImporter(
@@ -109,46 +106,4 @@ private fun SillyTavernRunState.recordLeftOut(character: CharacterInFile) {
 private fun SillyTavernRunState.recordFailed(character: CharacterInFile, failure: BulkFileFailure) {
   recordNotImportedCharacter(character.file.stem, character.name)
   fail(character.file.path, BulkItemKind.Character, failure)
-}
-
-internal suspend fun importPersonas(
-  state: SillyTavernRunState,
-  personas: PersonaImport,
-  settings: SillyTavernSettings,
-) {
-  state.forEachUntilStorageFull(settings.personas, BulkItemKind.Persona, { null }) { _, persona ->
-    importOnePersona(state, personas, persona)
-  }
-}
-
-private suspend fun importOnePersona(
-  state: SillyTavernRunState,
-  personas: PersonaImport,
-  persona: SillyTavernPersona,
-) {
-  val avatarFile = state.layout.findAvatar(persona.avatarKey)
-  when (val result = personas.importOrFind(persona.name, persona.description, avatarFile)) {
-    is PersonaImportResult.Imported -> {
-      state.personaIdsByKey[matchKey(persona.name)] = result.id
-      state.tracker.recordImported(
-        path = null,
-        BulkImportedItem(persona.name, BulkItemKind.Persona, result.id, BulkImportedDetail.New),
-      )
-    }
-    is PersonaImportResult.Updated -> {
-      state.personaIdsByKey[matchKey(persona.name)] = result.id
-      state.tracker.recordImported(
-        path = null,
-        BulkImportedItem(persona.name, BulkItemKind.Persona, result.id, BulkImportedDetail.Updated),
-      )
-    }
-    is PersonaImportResult.AlreadyInLibrary -> {
-      state.personaIdsByKey[matchKey(persona.name)] = result.id
-      state.tracker.recordSkipped(path = null, persona.name, BulkItemKind.Persona, BulkSkipReason.AlreadyInLibrary)
-    }
-    PersonaImportResult.StorageFull ->
-      state.fail(path = null, BulkItemKind.Persona, BulkFileFailure.StorageFull)
-    PersonaImportResult.EmptyName, PersonaImportResult.Failed ->
-      state.fail(path = null, BulkItemKind.Persona, BulkFileFailure.CouldNotSave)
-  }
 }
