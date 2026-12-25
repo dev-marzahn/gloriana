@@ -51,14 +51,17 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,10 +77,14 @@ private const val FLING_SHARE = 0.4f
 private const val DRAG_STEPS = 20
 private const val FRAME_MILLIS = 16L
 private const val SLIDE_FRAMES = 12
+private const val FRAMES_AFTER_RELEASE = 6
 private const val SLIDE_SETTLED_MILLIS = 2_000L
 private val Phone = 400.dp
 private val Tall = 800.dp
 private val PaneWithFractionalSheet = 391.dp
+private const val ROW = "row"
+private val LooksStill = 1.dp
+private val TouchSlopAllowance = 20.dp
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -306,6 +313,39 @@ class SidePanelTest {
     assertEquals(held, onNode(sheet()).getUnclippedBoundsInRoot().right)
   }
 
+  private fun ComposeUiTest.assertStaysClosedWhenClosedMidDrag(thenMoveTowardRight: Float) {
+    val panel = Panel()
+    showModal(panel)
+    mainClock.autoAdvance = false
+    onRoot().performTouchInput {
+      down(Offset(width * 0.3f, height * 0.5f))
+      repeat(DRAG_STEPS) { moveBy(Offset(width * 0.25f / DRAG_STEPS, 0f)) }
+    }
+    mainClock.advanceTimeBy(FRAME_MILLIS * 2)
+
+    panel.open = false
+    mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+    assertTrue(panelShown(), "the sheet stays under the finger")
+    onRoot().performTouchInput { moveBy(Offset(width * thenMoveTowardRight, 0f)) }
+    mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+    onRoot().performTouchInput { up() }
+    mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+
+    assertFalse(panelShown(), "the released sheet slides shut")
+    assertFalse(panel.open)
+    assertEquals(emptyList(), panel.changes)
+  }
+
+  @Test
+  fun `a panel closed during a drag that would settle back open closes once let go of`() = runComposeUiTest {
+    assertStaysClosedWhenClosedMidDrag(thenMoveTowardRight = 0f)
+  }
+
+  @Test
+  fun `a panel closed during a drag that ends back at rest closes once let go of`() = runComposeUiTest {
+    assertStaysClosedWhenClosedMidDrag(thenMoveTowardRight = -0.3f)
+  }
+
   @Test
   fun `a slow drag past half the sheet's width toward its edge closes it`() = runComposeUiTest {
     val panel = Panel()
@@ -465,6 +505,241 @@ class SidePanelTest {
 
     drag(towardRight = 0.6f, durationMillis = SLOW_MILLIS, fromShare = 0.1f)
     assertEquals(listOf(true), panel.changes)
+  }
+
+  private class Taps {
+    var onRow = 0
+    var onRowOfClosedPanel = 0
+    var behind = 0
+  }
+
+  private fun ComposeUiTest.showTappable(panel: Panel, direction: LayoutDirection = LayoutDirection.Ltr): Taps {
+    val taps = Taps()
+    setContent {
+      CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Box(Modifier.size(Phone, Tall)) {
+          GlorianaTheme(WidthClass.of(Phone)) {
+            ModalSidePanel(
+              panel.modal(),
+              panel = {
+                Box(
+                  Modifier.fillMaxSize().testTag(ROW).clickable {
+                    if (panel.open) taps.onRow++ else taps.onRowOfClosedPanel++
+                  },
+                )
+              },
+              Modifier.fillMaxSize(),
+            ) { Box(Modifier.fillMaxSize().clickable { taps.behind++ }) }
+          }
+        }
+      }
+    }
+    waitForIdle()
+    mainClock.autoAdvance = false
+    return taps
+  }
+
+  private fun ComposeUiTest.sheetBounds(): DpRect = onNode(sheet()).getUnclippedBoundsInRoot()
+
+  private fun ComposeUiTest.rowBounds(): DpRect = onNodeWithTag(ROW).getUnclippedBoundsInRoot()
+
+  private fun ComposeUiTest.slideFor(frames: Int) = repeat(frames) { mainClock.advanceTimeByFrame() }
+
+  private fun ComposeUiTest.letSlideEnd() = mainClock.advanceTimeBy(SLIDE_SETTLED_MILLIS)
+
+  private fun ComposeUiTest.tapAt(xShare: Float) =
+    onRoot().performTouchInput { click(Offset(width * xShare, height * 0.5f)) }
+
+  private fun ComposeUiTest.assertTapsCountThroughoutTheSlide(direction: LayoutDirection) {
+    val panel = Panel(open = false)
+    val taps = showTappable(panel, direction)
+    val tapFrames = SLIDE_FRAMES..SLIDE_FRAMES * 4 step 4
+    var restingBounds: DpRect? = null
+
+    tapFrames.forEachIndexed { index, frames ->
+      panel.open = true
+      slideFor(frames)
+      tapAt(xShare = 0.5f)
+      letSlideEnd()
+
+      assertEquals(index + 1, taps.onRow, "the tap $frames frames into the slide")
+      val rested = sheetBounds()
+      assertEquals(restingBounds ?: rested, rested, "the sheet after a tap $frames frames into the slide")
+      restingBounds = rested
+      assertTrue(panel.open)
+
+      panel.open = false
+      letSlideEnd()
+    }
+    assertEquals(emptyList(), panel.changes)
+    assertEquals(0, taps.behind)
+  }
+
+  @Test
+  fun `a tap on a row counts while the sheet still slides open, and the sheet ends fully open`() = runComposeUiTest {
+    assertTapsCountThroughoutTheSlide(LayoutDirection.Ltr)
+  }
+
+  @Test
+  fun `in a right-to-left layout a tap on a row counts while the sheet still slides open`() = runComposeUiTest {
+    assertTapsCountThroughoutTheSlide(LayoutDirection.Rtl)
+  }
+
+  private fun ComposeUiTest.assertTapCountsAfterLettingGo(panel: Panel, swipe: TouchInjectionScope.() -> Unit) {
+    val taps = showTappable(panel)
+    onRoot().performTouchInput(swipe)
+    var frames = 0
+    while (sheetBounds().right - Phone > LooksStill) {
+      slideFor(1)
+      frames++
+    }
+    assertTrue(frames > 1, "the sheet was let go of away from its resting place")
+
+    tapAt(xShare = 0.5f)
+    letSlideEnd()
+
+    assertEquals(0, taps.onRowOfClosedPanel, "the panel was reported open only after the tap")
+    assertEquals(1, taps.onRow)
+    assertEquals(Phone, sheetBounds().right)
+    assertTrue(panel.open)
+  }
+
+  @Test
+  fun `a tap on a row counts once a sheet swiped open looks still`() = runComposeUiTest {
+    val panel = Panel(open = false)
+
+    assertTapCountsAfterLettingGo(panel) {
+      dragAcross(fromShare = 0.9f, towardRight = -0.6f, durationMillis = SLOW_MILLIS)
+    }
+
+    assertEquals(listOf(true), panel.changes)
+  }
+
+  @Test
+  fun `a tap on a row counts once a sheet let go of halfway to closing looks still again`() = runComposeUiTest {
+    val panel = Panel()
+
+    assertTapCountsAfterLettingGo(panel) {
+      dragAcross(fromShare = 0.3f, towardRight = 0.25f, durationMillis = SLOW_MILLIS)
+    }
+
+    assertEquals(emptyList(), panel.changes)
+  }
+
+  private fun ComposeUiTest.assertDragClosesOpeningSheet(
+    direction: LayoutDirection,
+    fromShare: Float,
+    towardRight: Float,
+  ) {
+    val panel = Panel(open = false)
+    val taps = showTappable(panel, direction)
+    panel.open = true
+    slideFor(SLIDE_FRAMES)
+
+    onRoot().performTouchInput { down(Offset(width * fromShare, height * 0.5f)) }
+    slideFor(1)
+    val caught = rowBounds().left
+    onRoot().performTouchInput {
+      repeat(DRAG_STEPS) { moveBy(Offset(width * towardRight / DRAG_STEPS, 0f), delayMillis = FRAME_MILLIS) }
+    }
+    slideFor(1)
+    val pulled = rowBounds().left - caught
+    val finger = Phone * towardRight
+    assertTrue(abs((finger - pulled).value) <= TouchSlopAllowance.value, "the finger moved $finger, the sheet $pulled")
+    onRoot().performTouchInput { up() }
+    letSlideEnd()
+
+    assertFalse(panel.open)
+    assertEquals(listOf(false), panel.changes)
+    assertEquals(0, taps.onRow)
+  }
+
+  @Test
+  fun `a drag toward its edge follows the finger and closes a sheet that is still opening`() = runComposeUiTest {
+    assertDragClosesOpeningSheet(LayoutDirection.Ltr, fromShare = 0.3f, towardRight = 0.6f)
+  }
+
+  @Test
+  fun `in a right-to-left layout a drag toward the left closes a sheet that is still opening`() = runComposeUiTest {
+    assertDragClosesOpeningSheet(LayoutDirection.Rtl, fromShare = 0.7f, towardRight = -0.6f)
+  }
+
+  @Test
+  fun `a sheet flung open from less than half its width slides on without a step back or a jump`() =
+    runComposeUiTest {
+      val panel = Panel(open = false)
+      showTappable(panel)
+
+      onRoot().performTouchInput {
+        dragAcross(fromShare = 0.8f, towardRight = -FLING_SHARE, durationMillis = FLING_MILLIS)
+      }
+      slideFor(1)
+      val letGo = sheetBounds()
+      assertTrue(Phone - letGo.left < letGo.width / 2, "the sheet was let go of at ${letGo.left}")
+      val lefts = List((SLIDE_SETTLED_MILLIS / FRAME_MILLIS).toInt()) {
+        slideFor(1)
+        sheetBounds().left
+      }
+
+      (listOf(letGo.left) + lefts).zipWithNext().forEach { (before, after) ->
+        assertTrue(after <= before, "the sheet slid back from $before to $after in $lefts")
+        assertTrue(before - after < letGo.width / 4, "the sheet jumped from $before to $after in $lefts")
+      }
+      assertEquals(Phone, sheetBounds().right)
+      assertEquals(listOf(true), panel.changes)
+    }
+
+  private fun ComposeUiTest.assertPressBesideStaysOffTheScreenBehind(panel: Panel, startSlide: () -> Unit) {
+    val taps = showTappable(panel)
+    startSlide()
+    assertTrue(sheetBounds().right > Phone, "the sheet still slides")
+
+    tapAt(xShare = 0.02f)
+    letSlideEnd()
+
+    assertEquals(0, taps.behind)
+    assertTrue(panel.open)
+    assertEquals(Phone, sheetBounds().right)
+  }
+
+  @Test
+  fun `a press beside the opening sheet doesn't reach the screen behind it`() = runComposeUiTest {
+    val panel = Panel(open = false)
+
+    assertPressBesideStaysOffTheScreenBehind(panel) {
+      panel.open = true
+      slideFor(SLIDE_FRAMES)
+    }
+
+    assertEquals(emptyList(), panel.changes)
+  }
+
+  @Test
+  fun `a press beside a sheet swiped open doesn't reach the screen behind it`() = runComposeUiTest {
+    val panel = Panel(open = false)
+
+    assertPressBesideStaysOffTheScreenBehind(panel) {
+      onRoot().performTouchInput {
+        dragAcross(fromShare = 0.9f, towardRight = -0.6f, durationMillis = SLOW_MILLIS)
+      }
+      slideFor(FRAMES_AFTER_RELEASE)
+    }
+
+    assertEquals(listOf(true), panel.changes)
+  }
+
+  @Test
+  fun `a press beside a sheet let go of halfway to closing leaves it open`() = runComposeUiTest {
+    val panel = Panel()
+
+    assertPressBesideStaysOffTheScreenBehind(panel) {
+      onRoot().performTouchInput {
+        dragAcross(fromShare = 0.3f, towardRight = 0.25f, durationMillis = SLOW_MILLIS)
+      }
+      slideFor(FRAMES_AFTER_RELEASE)
+    }
+
+    assertEquals(emptyList(), panel.changes)
   }
 
   private fun ComposeUiTest.showWithButtons(panel: Panel, paneWidth: Dp = Phone) {

@@ -44,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -58,8 +60,13 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.MotionSpring
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookShadow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val MODAL_WIDTH_SHARE = 0.88f
@@ -140,19 +147,31 @@ private fun ModalPanelSheet(drawer: PanelDrawer, width: Dp, content: @Composable
   }
 }
 
-private class PanelDrawer(open: Boolean) {
+private class PanelDrawer(
+  open: Boolean,
+  private val inPlace: CoroutineDispatcher = Dispatchers.Unconfined,
+  private val onOpeningHeld: () -> Unit,
+) {
   val state = DrawerState(if (open) DrawerValue.Open else DrawerValue.Closed)
   var touched by mutableStateOf(false)
+  var closesOnRelease by mutableStateOf(false)
+    private set
   private var closedOffset by mutableFloatStateOf(Float.NaN)
 
+  val shownWidth: Float
+    get() = state.currentOffset - closedOffset
+
   val showsPartOfSheet: Boolean
-    get() = state.currentOffset > closedOffset
+    get() = shownWidth > 0f
 
   val restsOpen: Boolean?
     get() = state.isOpen.takeUnless { state.isAnimationRunning || isOffItsEdge }
 
+  val isStoppedBetweenEdges: Boolean
+    get() = !state.isAnimationRunning && isOffItsEdge
+
   val isStranded: Boolean
-    get() = !touched && !state.isAnimationRunning && isOffItsEdge
+    get() = !touched && !closesOnRelease && isStoppedBetweenEdges
 
   private val isOffItsEdge: Boolean
     get() = !state.currentOffset.isNaN() && state.currentOffset != if (state.isOpen) 0f else closedOffset
@@ -162,17 +181,52 @@ private class PanelDrawer(open: Boolean) {
   }
 
   suspend fun slideTo(open: Boolean) = if (open) state.open() else state.close()
+
+  suspend fun closeOnceReleased() {
+    closesOnRelease = true
+    try {
+      snapshotFlow { touched }.first { !it }
+      awaitSettlingAfterRelease()
+      slideTo(open = false)
+    } finally {
+      closesOnRelease = false
+    }
+  }
+
+  fun holdOpeningSlide(scope: CoroutineScope) {
+    if (!state.isAnimationRunning || state.targetValue != DrawerValue.Open) return
+    scope.interruptSlideInPlace()
+    onOpeningHeld()
+  }
+
+  private fun CoroutineScope.interruptSlideInPlace() = launch(inPlace) { state.open() }.cancel()
 }
 
-private fun Modifier.watchesTouch(drawer: PanelDrawer): Modifier = pointerInput(drawer) {
-  try {
-    awaitPointerEventScope {
-      while (true) drawer.touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+@Composable
+private fun Modifier.watchesTouch(drawer: PanelDrawer): Modifier {
+  val direction = LocalLayoutDirection.current
+  return pointerInput(drawer, direction) {
+    try {
+      coroutineScope {
+        awaitPointerEventScope {
+          while (true) {
+            val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+            drawer.touched = changes.any { it.pressed }
+            val pressesSheet = changes.any {
+              it.changedToDown() && it.position.distanceFromEnd(size.width, direction) < drawer.shownWidth
+            }
+            if (pressesSheet) drawer.holdOpeningSlide(this@coroutineScope)
+          }
+        }
+      }
+    } finally {
+      drawer.touched = false
     }
-  } finally {
-    drawer.touched = false
   }
 }
+
+private fun Offset.distanceFromEnd(width: Int, direction: LayoutDirection): Float =
+  if (direction == LayoutDirection.Ltr) width - x else x
 
 @Composable
 private fun Modifier.takesInputOnceOpen(drawer: PanelDrawer): Modifier {
@@ -189,16 +243,19 @@ private fun Modifier.takesInputOnceOpen(drawer: PanelDrawer): Modifier {
 
 @Composable
 private fun rememberPanelDrawer(open: Boolean, onOpenChange: (opens: Boolean) -> Unit): PanelDrawer {
-  val drawer = remember { PanelDrawer(open) }
   val wanted by rememberUpdatedState(open)
   val report by rememberUpdatedState(onOpenChange)
+  val drawer = remember { PanelDrawer(open, onOpeningHeld = { if (!wanted) report(true) }) }
   LaunchedEffect(drawer) {
     snapshotFlow { drawer.restsOpen }
       .filterNotNull()
-      .collect { restsOpen -> if (restsOpen != wanted) report(restsOpen) }
+      .collect { restsOpen -> if (restsOpen != wanted && !drawer.closesOnRelease) report(restsOpen) }
   }
   LaunchedEffect(drawer, open) {
-    if (drawer.restsOpen != open) drawer.slideTo(open)
+    when {
+      !drawer.isStoppedBetweenEdges -> if (drawer.restsOpen != open) drawer.slideTo(open)
+      !open -> drawer.closeOnceReleased()
+    }
   }
   LaunchedEffect(drawer) {
     snapshotFlow { drawer.isStranded }
