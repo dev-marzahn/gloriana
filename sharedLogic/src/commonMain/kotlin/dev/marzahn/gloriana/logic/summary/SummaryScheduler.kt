@@ -117,7 +117,10 @@ class SummaryScheduler internal constructor(
             step.onSaved(state)
             true
           }
-          SummaryJobResult.Skipped -> true
+          SummaryJobResult.Skipped -> {
+            step.onSkipped(state)
+            true
+          }
           SummaryJobResult.ChatGone -> {
             state.clearChat(chatId)
             queue.releaseIfCurrent(chatId, token)
@@ -226,6 +229,8 @@ private sealed class SummaryStep(val chatId: Uuid) {
 
   open fun onFinish(state: SchedulerState) = Unit
 
+  open suspend fun onSkipped(state: SchedulerState) = Unit
+
   abstract suspend fun run(runner: SummaryJobRunner): SummaryJobResult
 
   abstract suspend fun onSaved(state: SchedulerState)
@@ -234,6 +239,8 @@ private sealed class SummaryStep(val chatId: Uuid) {
 
   class Work(chatId: Uuid, private val work: DueSummaryWork) : SummaryStep(chatId) {
     override suspend fun onStart(state: SchedulerState) = state.markInFlight(chatId)
+
+    override suspend fun onSkipped(state: SchedulerState) = state.storeFailureFromBeforeRun(chatId)
 
     override suspend fun run(runner: SummaryJobRunner): SummaryJobResult = runner.runWork(chatId, work)
 
@@ -277,22 +284,43 @@ private class RegenerationFailures {
   fun clearChat(chatId: Uuid) = failures.update { it - chatId }
 }
 
-private data class LiveFailures(
+private sealed interface LiveOutcome {
+  data object NoFailure : LiveOutcome
+
+  data class Failed(val occurrence: SummaryFailureOccurrence) : LiveOutcome
+}
+
+private data class LiveOutcomes(
   val nextId: Long = 1L,
-  val byChat: Map<Uuid, SummaryFailureOccurrence> = emptyMap(),
-)
+  val byChat: Map<Uuid, LiveOutcome> = emptyMap(),
+) {
+  fun withFailure(chatId: Uuid, failure: SummaryFailure.Live) = LiveOutcomes(
+    nextId = nextId + 1,
+    byChat = byChat + (chatId to LiveOutcome.Failed(SummaryFailureOccurrence(nextId, failure))),
+  )
+
+  fun withoutFailure(chatId: Uuid) = copy(byChat = byChat + (chatId to LiveOutcome.NoFailure))
+
+  fun startingFrom(chatId: Uuid, stored: SummaryFailure?): LiveOutcomes {
+    if (chatId in byChat) return this
+    val outcome = stored?.let { LiveOutcome.Failed(SummaryFailureOccurrence.restored(it)) } ?: LiveOutcome.NoFailure
+    return copy(byChat = byChat + (chatId to outcome))
+  }
+}
 
 private class SchedulerState(private val warnings: SummaryWarnings) {
   val activeChats = MutableStateFlow<Set<Uuid>>(emptySet())
   val regeneratingSnippets = MutableStateFlow<Map<Uuid, Uuid>>(emptyMap())
   val regenerationFailures = RegenerationFailures()
-  private val liveFailures = MutableStateFlow(LiveFailures())
+  private val liveOutcomes = MutableStateFlow(LiveOutcomes())
 
   fun observeFailureOccurrence(chatId: Uuid): Flow<SummaryFailureOccurrence?> =
-    combine(activeChats, liveFailures, warnings.observe()) { active, live, persisted ->
-      live.byChat[chatId] ?: persisted[chatId]
-        ?.takeUnless { chatId in active && it == SummaryFailure.Interrupted }
-        ?.let(SummaryFailureOccurrence::restored)
+    combine(liveOutcomes, warnings.observe()) { live, persisted ->
+      when (val outcome = live.byChat[chatId]) {
+        null -> persisted[chatId]?.let(SummaryFailureOccurrence::restored)
+        LiveOutcome.NoFailure -> null
+        is LiveOutcome.Failed -> outcome.occurrence
+      }
     }.distinctUntilChanged()
 
   fun observeFailure(chatId: Uuid): Flow<SummaryFailure?> =
@@ -305,25 +333,32 @@ private class SchedulerState(private val warnings: SummaryWarnings) {
     regeneratingSnippets.update { it - chatId }
   }
 
-  suspend fun markInFlight(chatId: Uuid) = warnings.markInFlight(chatId)
+  suspend fun markInFlight(chatId: Uuid) {
+    val stored = warnings.find(chatId)
+    liveOutcomes.update { it.startingFrom(chatId, stored) }
+    warnings.markInFlight(chatId)
+  }
+
+  suspend fun storeFailureFromBeforeRun(chatId: Uuid) {
+    when (val outcome = liveOutcomes.value.byChat[chatId]) {
+      is LiveOutcome.Failed -> warnings.markFailed(chatId, outcome.occurrence.failure)
+      LiveOutcome.NoFailure, null -> warnings.clear(chatId)
+    }
+  }
 
   suspend fun recordChatFailure(chatId: Uuid, failure: SummaryFailure.Live) {
-    liveFailures.update { current ->
-      val id = current.nextId
-      current.copy(nextId = id + 1, byChat = current.byChat + (chatId to SummaryFailureOccurrence(id, failure)))
-    }
+    liveOutcomes.update { it.withFailure(chatId, failure) }
     warnings.markFailed(chatId, failure)
   }
 
   suspend fun clearChatFailure(chatId: Uuid) {
-    liveFailures.update { current -> current.copy(byChat = current.byChat - chatId) }
+    liveOutcomes.update { it.withoutFailure(chatId) }
     warnings.clear(chatId)
   }
 
   suspend fun clearChat(chatId: Uuid) {
-    liveFailures.update { current -> current.copy(byChat = current.byChat - chatId) }
     regenerationFailures.clearChat(chatId)
-    warnings.clear(chatId)
+    clearChatFailure(chatId)
   }
 
   fun beginRegenerating(chatId: Uuid, snippetId: Uuid) {

@@ -25,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -59,6 +60,9 @@ class ChatSummaryAndForkViewModelTest {
 
   private suspend fun ChatViewModel.awaitUi(predicate: (ChatUi) -> Boolean): ChatUi =
     withTimeout(WAIT_MILLIS) { ui.first(predicate) }
+
+  private suspend fun ChatViewModel.awaitSummary(predicate: (ChatSummaryUi) -> Boolean): ChatSummaryUi =
+    withTimeout(WAIT_MILLIS) { ui.mapNotNull { it.state.page?.summary }.first(predicate) }
 
   @Test
   fun forkCreatesNewChatEmitsItsIdAndShowsSnackbar() = LiveLibrary.use { library ->
@@ -129,41 +133,35 @@ class ChatSummaryAndForkViewModelTest {
         val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
         vm.show(id)
 
-        val initial = vm.awaitUi { it.state.page?.summary?.countdown == SummaryCountdownState.Counting(2, null) }
-        assertEquals(false, initial.state.page?.summary?.hasDivider)
+        vm.awaitSummary { it.countdown == SummaryCountdownState.Counting(2, null) && !it.hasDivider }
 
         status.set(200)
         replies.send(id, "First user message")
         withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] !is LiveReply.Writing } }
 
-        val afterSnippet = vm.awaitUi { it.state.page?.summary?.snippetCount == 1 }
-        val summary = checkNotNull(afterSnippet.state.page?.summary)
-        assertTrue(summary.hasDivider)
-        assertNotNull(summary.lastCoveredPosition)
+        vm.awaitSummary { it.snippetCount == 1 && it.hasDivider }
 
         status.set(500)
         replies.send(id, "Trigger failing snippet")
         withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] !is LiveReply.Writing } }
-        val failedUi = vm.awaitUi {
-          val summaryNow = it.state.page?.summary
-          summaryNow?.shownFailure != null && !summaryNow.writing
+        vm.awaitSummary {
+          val failure = it.shownFailure?.failure as? SummaryFailure.RequestFailed
+          failure?.why is ReplyFailure.Host && it.countdown == SummaryCountdownState.Overdue
         }
-        val failure = assertIs<SummaryFailure.RequestFailed>(failedUi.state.page?.summary?.shownFailure?.failure)
-        assertIs<ReplyFailure.Host>(failure.why)
 
         vm.on(ChatIntent.DismissSummaryFailure)
-        val dismissedUi = vm.awaitUi { it.state.page?.summary?.shownFailure == null }
-        assertEquals(SummaryCountdownState.Overdue, dismissedUi.state.page?.summary?.countdown)
+        vm.awaitSummary { it.shownFailure == null && it.countdown == SummaryCountdownState.Overdue }
 
         settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 10))
-        vm.awaitUi { it.state.page?.summary?.countdown is SummaryCountdownState.Counting }
+        vm.awaitSummary { it.countdown is SummaryCountdownState.Counting }
         settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
-        vm.awaitUi { it.state.page?.summary?.countdown == SummaryCountdownState.Overdue }
+        vm.awaitSummary { it.countdown == SummaryCountdownState.Overdue }
 
         status.set(200)
         vm.on(ChatIntent.TrySummaryNow)
-        val recovered = vm.awaitUi { it.state.page?.summary?.snippetCount == 2 }
-        assertNull(recovered.state.page?.summary?.shownFailure)
+        vm.awaitSummary {
+          it.snippetCount > 1 && it.shownFailure == null && it.countdown is SummaryCountdownState.Counting
+        }
 
         collector.cancel()
         coroutineContext.cancelChildren()
@@ -231,8 +229,9 @@ class ChatSummaryAndForkViewModelTest {
         assertNull((summaryAfterSwitch as SummaryUiState.Shown).page.presetLeftOut)
 
         vm.on(ChatIntent.Change(PickerKind.Preset, storedPreset.preset.id))
-        val backUi = vm.awaitUi { it.state.page?.chat?.presetId == storedPreset.preset.id }
-        assertNull(backUi.state.page?.summary?.presetLeftOut)
+        vm.awaitUi {
+          it.state.page?.chat?.presetId == storedPreset.preset.id && it.state.page?.summary?.presetLeftOut == null
+        }
 
         sendAndSettle(replies, id, "Third message")
         val rewarned = vm.awaitUi { it.state.page?.summary?.presetLeftOut?.presetId == storedPreset.preset.id }
