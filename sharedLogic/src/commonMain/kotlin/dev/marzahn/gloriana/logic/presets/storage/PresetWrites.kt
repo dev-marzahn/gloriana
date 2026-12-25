@@ -26,13 +26,14 @@ import kotlin.uuid.Uuid
 
 internal class PresetWrites(
   private val database: GlorianaDatabase,
-  private val dao: PresetDao,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
   private val faults: Faults,
   private val tags: TagLinkStore,
 ) : ShippedRows {
+  private val dao = database.presetDao()
+
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PresetWritePoint.MoveRowsWritten))
 

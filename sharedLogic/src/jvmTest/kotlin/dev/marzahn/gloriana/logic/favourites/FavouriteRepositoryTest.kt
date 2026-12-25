@@ -2,16 +2,14 @@ package dev.marzahn.gloriana.logic.favourites
 
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.ImporterCorpus
-import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.lorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
 import dev.marzahn.gloriana.logic.storage.SaveStep
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -35,27 +33,8 @@ class FavouriteRepositoryTest {
   fun open() {
     library = CharacterLibrary(directory)
     val db = library.database
-    val tombstones = Tombstones(db, library.updatedAt)
-    val tagStore = db.tagLinkStore(library.updatedAt)
-    personaWrites = PersonaWrites(
-      db,
-      db.personaDao(),
-      UuidV7IdFactory,
-      library.updatedAt,
-      tombstones,
-      db.lorebookLinkRemoval(library.updatedAt),
-      Faults.None,
-      tagStore,
-    )
-    lorebookWrites = LorebookWrites(
-      db,
-      db.lorebookDao(),
-      db.lorebookAttachmentDao(),
-      db.lorebookTimedStateDao(),
-      library.updatedAt,
-      Faults.None,
-      tagStore,
-    )
+    personaWrites = db.personaWrites(library.updatedAt)
+    lorebookWrites = db.lorebookWrites(library.updatedAt)
   }
 
   @AfterEach

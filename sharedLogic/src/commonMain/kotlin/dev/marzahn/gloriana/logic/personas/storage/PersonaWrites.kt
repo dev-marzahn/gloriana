@@ -27,14 +27,15 @@ internal enum class AvatarAttachResult { Attached, AlreadyHasAvatar, Gone }
 
 internal class PersonaWrites(
   private val database: GlorianaDatabase,
-  private val dao: PersonaDao,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
-  private val tombstones: Tombstones,
   private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
   private val tags: TagLinkStore,
 ) : ShippedRows {
+  private val dao = database.personaDao()
+  private val tombstones = Tombstones(database, clock)
+
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PersonaWritePoint.MoveRowsWritten))
 

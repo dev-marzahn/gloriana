@@ -19,22 +19,20 @@ import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachTargets
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
+import dev.marzahn.gloriana.logic.lorebook.lorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
-import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.personas.PersonaImport
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
-import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.regexscripts.import.JvmRegexZipReader
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernStores
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.tags.TagRepository
@@ -73,15 +71,7 @@ internal class BulkImportHarness(
     database = database,
     dao = database.lorebookDao(),
     attachments = database.lorebookAttachmentDao(),
-    writes = LorebookWrites(
-      database,
-      database.lorebookDao(),
-      database.lorebookAttachmentDao(),
-      database.lorebookTimedStateDao(),
-      characters.updatedAt,
-      faults,
-      tagLinks,
-    ),
+    writes = database.lorebookWrites(characters.updatedAt, faults),
     attachmentWrites = lorebookAttachments,
     targets = lorebookTargets,
   )
@@ -93,20 +83,10 @@ internal class BulkImportHarness(
   val characterLookup = CharacterLookup(database.characterDao(), tagLinks)
   private val cardReader = JvmCardReader(characters.assets, problemLog)
   private val presetReader = PresetJsonReader(UuidV7IdFactory)
-  private val tombstones = Tombstones(database, characters.updatedAt)
   private val linkSaves = LorebookLinkSaves(database.attachmentRows(characters.updatedAt))
   private val personaImport = PersonaImport(
     dao = database.personaDao(),
-    writes = PersonaWrites(
-      database = database,
-      dao = database.personaDao(),
-      ids = UuidV7IdFactory,
-      clock = characters.updatedAt,
-      tombstones = tombstones,
-      faults = faults,
-      lorebooks = database.lorebookLinkRemoval(characters.updatedAt),
-      tags = tagLinks,
-    ),
+    writes = database.personaWrites(characters.updatedAt, faults),
     lorebookLinks = linkSaves,
     ids = UuidV7IdFactory,
     avatars = AvatarPicker(JvmAvatarFiles(characters.assets), characters.lock),

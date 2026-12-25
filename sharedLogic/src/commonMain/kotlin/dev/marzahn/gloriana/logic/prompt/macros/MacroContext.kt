@@ -12,24 +12,24 @@ fun interface MacroMoments {
   fun now(): MacroMoment
 }
 
+class MacroOccasion internal constructor(moment: MacroMoment, chatId: Uuid) {
+  val clock: ClockReading = moment.clock
+  val random: Random = Random(moment.seed)
+  private val pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant }
+
+  internal fun pickRandom(text: String, site: String): Random =
+    Random("$pickSeed-${text.hashCode()}-$site".hashCode())
+}
+
 class MacroContext private constructor(
   val speakers: MacroSpeakers,
-  val clock: ClockReading,
-  val random: Random,
-  val pickSeed: Long,
+  val occasion: MacroOccasion,
   val variables: VariableSession,
-  val summary: String = "",
+  val summary: String,
   private val filled: Map<CoreMacro, String> = emptyMap(),
 ) {
-  fun filling(macro: CoreMacro, value: String): MacroContext = MacroContext(
-    speakers,
-    clock,
-    random,
-    pickSeed,
-    variables,
-    summary,
-    filled + (macro to value),
-  )
+  fun filling(macro: CoreMacro, value: String): MacroContext =
+    MacroContext(speakers, occasion, variables, summary, filled + (macro to value))
 
   internal fun filledOr(macro: CoreMacro, unfilled: String): Expansion =
     filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
@@ -41,13 +41,6 @@ class MacroContext private constructor(
       chatId: Uuid,
       variables: VariableSession,
       summary: String = "",
-    ): MacroContext = MacroContext(
-      speakers,
-      moment.clock,
-      Random(moment.seed),
-      pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },
-      variables,
-      summary,
-    )
+    ): MacroContext = MacroContext(speakers, MacroOccasion(moment, chatId), variables, summary)
   }
 }

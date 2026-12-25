@@ -94,7 +94,7 @@ internal class GenerationRun(
     capture.sent(generation.sent(source, moment, history.greetingId(), prompt))
     if (generation is RunningReply) contextLogs.recordRegexRewrite(capture.id, generation.sentRewrites)
     generation.sentAs(capture.id)
-    val request = ReplyRequest(prompt.promptSections, material.connection, material.target.factor, prompt.total)
+    val request = ReplyRequest(prompt.promptSections, material.connection, material.target.factor, prompt.sent.total)
     val end = when (generation) {
       is RunningReply -> stream.collectSavingDraft(request, generation.draft, generation.arrived)
       is RunningImpersonation -> collector.collect(request, generation.arrived)

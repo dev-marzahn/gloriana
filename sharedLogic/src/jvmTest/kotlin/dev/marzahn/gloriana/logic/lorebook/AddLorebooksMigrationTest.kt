@@ -6,13 +6,10 @@ import dev.marzahn.gloriana.logic.chat.FailedNewSwipe
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
-import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
 import kotlinx.coroutines.flow.first
@@ -35,15 +32,7 @@ class AddLorebooksMigrationTest {
 
     val migrated = harness.migrateToLatest { database ->
       val clock = UpdatedAtClock(TestClock(epochMillis = 1_000))
-      LorebookWrites(
-        database,
-        database.lorebookDao(),
-        database.lorebookAttachmentDao(),
-        database.lorebookTimedStateDao(),
-        clock,
-        Faults.None,
-        database.tagLinkStore(clock),
-      ).insert(harbor, folderId = null)
+      database.lorebookWrites(clock).insert(harbor, folderId = null)
       database.variableDao().upsertGlobal(listOf(GlobalVariableEntity(Uuid.random(), "day", "1", 1_000)))
       migratedRows(database, harbor.id, clock)
     }

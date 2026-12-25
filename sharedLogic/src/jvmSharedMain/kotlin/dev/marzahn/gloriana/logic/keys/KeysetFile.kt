@@ -1,8 +1,10 @@
 package dev.marzahn.gloriana.logic.keys
 
 import com.google.crypto.tink.KeysetHandle
+import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.storage.createDirectoriesDurably
+import dev.marzahn.gloriana.logic.storage.removePartialWrites
 import dev.marzahn.gloriana.logic.storage.writeAtomically
 import dev.marzahn.gloriana.logic.text.parsedOrNull
 import kotlinx.serialization.SerialName
@@ -63,7 +65,9 @@ internal sealed interface StoredKeyset {
   data class Damaged(val kind: KeysetKind) : StoredKeyset
 }
 
-internal class KeysetFiles(private val directory: Path) {
+internal class KeysetFiles(private val directory: Path, private val faults: Faults) {
+  fun removePartialWrites() = directory.removePartialWrites()
+
   fun storedKind(): KeysetKind? = KeysetKind.entries.reversed().firstOrNull { isStored(directory.resolve(it.fileName)) }
 
   private fun isStored(file: Path): Boolean = try {
@@ -75,12 +79,15 @@ internal class KeysetFiles(private val directory: Path) {
   fun read(): StoredKeyset? =
     storedKind()?.let { kind -> parse(kind, Files.readAllBytes(directory.resolve(kind.fileName)).decodeToString()) }
 
-  fun write(protection: KeysetProtection, keyset: KeysetHandle, wrapping: WrappingKey, staged: () -> Unit = {}) {
+  fun write(protection: KeysetProtection, keyset: KeysetHandle, wrapping: WrappingKey) {
     val header = Json.encodeToString(protection)
     val body = Keysets.seal(keyset, wrapping, header.encodeToByteArray())
     val text = header + LINE_BREAK + Base64.getEncoder().encodeToString(body) + LINE_BREAK
     directory.createDirectoriesDurably()
-    directory.resolve(protection.kind.fileName).writeAtomically(staged) { it.write(text.encodeToByteArray()) }
+    directory.resolve(protection.kind.fileName).writeAtomically(
+      staged = { faults.reached(KeyWritePoint.NewKeysetStaged) },
+      content = { it.write(text.encodeToByteArray()) },
+    )
   }
 
   private fun parse(kind: KeysetKind, text: String): StoredKeyset {
