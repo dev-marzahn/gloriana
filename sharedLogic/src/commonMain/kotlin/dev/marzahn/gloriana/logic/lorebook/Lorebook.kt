@@ -10,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 import kotlin.uuid.Uuid
 
 private const val DEFAULT_ORDER = 100
@@ -164,7 +165,7 @@ object CharacterFilterSerializer : KSerializer<CharacterFilter> {
     val emptied: Boolean = false,
   )
 
-  private val delegate = Surrogate.serializer()
+  private val delegate = serializer<Surrogate>()
 
   override val descriptor: SerialDescriptor = delegate.descriptor
 

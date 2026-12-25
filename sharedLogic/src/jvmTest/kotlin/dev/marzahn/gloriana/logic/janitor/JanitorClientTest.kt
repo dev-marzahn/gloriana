@@ -169,8 +169,7 @@ class JanitorClientTest {
       assertFalse(customTagsPreview.definitionHidden)
       assertEquals(listOf("👨 Male", "🧑‍🎨 OC", "📚 Fictional", "❤️‍🩹 Fluff", "singledad"), customTagsPreview.tags)
 
-      val customTagsDto = janitorJson.decodeFromString(
-        JanitorCharacterDto.serializer(),
+      val customTagsDto = janitorJson.decodeFromString<JanitorCharacterDto>(
         janitorFixture("card_public_custom_tags.json"),
       )
       val expectedCustomTagsExport = janitorJson.parseToJsonElement(

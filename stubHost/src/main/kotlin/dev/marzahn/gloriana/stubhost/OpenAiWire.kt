@@ -16,7 +16,6 @@ internal data class OpenAiModelList(val `object`: String = "list", val data: Lis
 internal data class OpenAiModel(val id: String, val `object`: String = "model", val created: Long, val ownedBy: String)
 
 internal fun openAiModelList(models: List<StubModel>): String = wireJson.encodeToString(
-  OpenAiModelList.serializer(),
   OpenAiModelList(data = models.map { OpenAiModel(id = it.id, created = modelCreatedSeconds, ownedBy = MODEL_OWNER) }),
 )
 
@@ -27,7 +26,7 @@ internal data class OpenAiError(val error: OpenAiErrorDetail)
 internal data class OpenAiErrorDetail(val message: String, val type: String, val param: String?, val code: String?)
 
 internal fun openAiError(failure: Failure): String =
-  wireJson.encodeToString(OpenAiError.serializer(), OpenAiError(openAiErrorDetail(failure)))
+  wireJson.encodeToString(OpenAiError(openAiErrorDetail(failure)))
 
 internal fun openAiErrorDetail(failure: Failure): OpenAiErrorDetail {
   val (type, code) = when (failure.kind) {

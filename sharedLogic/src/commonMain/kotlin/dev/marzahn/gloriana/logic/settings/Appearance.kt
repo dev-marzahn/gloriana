@@ -5,8 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
-internal val AppearanceSetting = LibrarySetting("appearance", Appearance.serializer())
+internal val AppearanceSetting = LibrarySetting("appearance", serializer<Appearance>())
 
 @Serializable
 enum class Appearance {
