@@ -47,21 +47,15 @@ internal fun rememberFieldKeyboardBinding(
   val onFieldEscape = LocalFieldEscape.current
   val registration = rememberFormFieldRegistration(active = editable) { focusRequester.requestFocus() }
   ClearFocusWhenImeCloses(focused)
-  val closeKeyboard = {
+  val steps = FormSteps(focusManager, registration) {
     keyboardController?.hide()
     clearFocus()
   }
-  val actionScope = formKeyboardActionScope(focusManager, registration.focusNext, closeKeyboard)
-  val resolved = resolveKeyboard(
-    singleLine = singleLine,
-    editable = editable,
-    hasNext = registration.hasNext,
-    options = options,
-    actions = actions,
-    actionScope = actionScope,
-    onNext = registration.focusNext,
-    onClose = closeKeyboard,
-  )
+  val resolved = if (singleLine && editable) {
+    steps.keyboardForOneLine(options, actions)
+  } else {
+    ResolvedKeyboard(options, actionFor(options.imeAction, actions, steps), onEnter = null)
+  }
   val modifier = registration.modifier
     .claimFocusPress(LocalFocusPresses.current)
     .focusRequester(focusRequester)
@@ -70,56 +64,39 @@ internal fun rememberFieldKeyboardBinding(
   return FormKeyboard(resolved.options, onAction, modifier)
 }
 
-private fun formKeyboardActionScope(
-  focusManager: FocusManager,
-  onNext: () -> Unit,
-  onClose: () -> Unit,
-): KeyboardActionScope = object : KeyboardActionScope {
+private class FormSteps(
+  private val focusManager: FocusManager,
+  private val registration: FormFieldRegistration,
+  private val onClose: () -> Unit,
+) : KeyboardActionScope {
   override fun defaultKeyboardAction(imeAction: ImeAction) {
     when (imeAction) {
-      ImeAction.Next -> onNext()
+      ImeAction.Next -> registration.focusNext()
       ImeAction.Previous -> focusManager.moveFocus(FocusDirection.Previous)
       ImeAction.Done -> onClose()
       else -> Unit
     }
   }
-}
 
-private fun resolveKeyboard(
-  singleLine: Boolean,
-  editable: Boolean,
-  hasNext: Boolean,
-  options: KeyboardOptions,
-  actions: KeyboardActions,
-  actionScope: KeyboardActionScope,
-  onNext: () -> Unit,
-  onClose: () -> Unit,
-): ResolvedKeyboard {
-  if (!singleLine || !editable) {
-    return ResolvedKeyboard(options, actionFor(options.imeAction, actions, actionScope), onEnter = null)
+  fun keyboardForOneLine(options: KeyboardOptions, actions: KeyboardActions): ResolvedKeyboard {
+    val imeAction = imeActionOr(options.imeAction)
+    val resolvedOptions = if (imeAction == options.imeAction) options else options.copy(imeAction = imeAction)
+    val action = actionFor(imeAction, actionsFor(imeAction, actions), scope = this)
+    return ResolvedKeyboard(resolvedOptions, action, onEnter = action)
   }
-  val imeAction = resolvedImeAction(options.imeAction, hasNext)
-  val resolvedOptions = if (imeAction == options.imeAction) options else options.copy(imeAction = imeAction)
-  val action = actionFor(imeAction, actionsFor(imeAction, actions, onNext, onClose), actionScope)
-  return ResolvedKeyboard(resolvedOptions, action, onEnter = action)
-}
 
-private fun resolvedImeAction(explicit: ImeAction, hasNext: Boolean): ImeAction = when {
-  explicit != ImeAction.Unspecified -> explicit
-  hasNext -> ImeAction.Next
-  else -> ImeAction.Done
-}
+  private fun imeActionOr(explicit: ImeAction): ImeAction = when {
+    explicit != ImeAction.Unspecified -> explicit
+    registration.hasNext -> ImeAction.Next
+    else -> ImeAction.Done
+  }
 
-private fun actionsFor(
-  imeAction: ImeAction,
-  actions: KeyboardActions,
-  onNext: () -> Unit,
-  onClose: () -> Unit,
-): KeyboardActions = when (imeAction) {
-  ImeAction.Next -> if (actions.onNext == null) actions.withNext(onNext) else actions
-  ImeAction.Done -> if (actions.onDone == null) actions.withDone(onClose) else actions
-  ImeAction.Search -> if (actions.onSearch == null) actions.withSearch(onClose) else actions
-  else -> actions
+  private fun actionsFor(imeAction: ImeAction, actions: KeyboardActions): KeyboardActions = when (imeAction) {
+    ImeAction.Next -> if (actions.onNext == null) actions.withNext(registration.focusNext) else actions
+    ImeAction.Done -> if (actions.onDone == null) actions.withDone(onClose) else actions
+    ImeAction.Search -> if (actions.onSearch == null) actions.withSearch(onClose) else actions
+    else -> actions
+  }
 }
 
 private fun actionFor(

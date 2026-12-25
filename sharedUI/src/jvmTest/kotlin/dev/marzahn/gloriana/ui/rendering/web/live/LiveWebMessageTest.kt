@@ -200,18 +200,16 @@ class LiveWebMessageTest {
     val drawnGate = CompletableDeferred<Unit>()
     val states = mutableListOf<LiveWebState>()
     var readyRenderer: WebRenderer? = null
-    val job = launch {
-      runPooledLiveSession(
-        pool = pool,
-        dark = false,
-        prepare = {},
-        loadAndAwait = { loadGate.await() },
-        onReady = { readyRenderer = it },
-        awaitShown = { drawnGate.await() },
-        onCleanup = {},
-        onStateChange = { states += it },
-      )
+    val gatedSteps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) = loadGate.await()
+
+      override fun onReady(renderer: WebRenderer?) {
+        readyRenderer = renderer
+      }
+
+      override suspend fun awaitShown(renderer: WebRenderer) = drawnGate.await()
     }
+    val job = launch { runPooledLiveSession(pool, dark = false, gatedSteps) { states += it } }
 
     while (states.isEmpty()) kotlinx.coroutines.yield()
     assertEquals(listOf<LiveWebState>(LiveWebState.Loading), states)
@@ -233,15 +231,14 @@ class LiveWebMessageTest {
     assertEquals(1, resetCount)
 
     val timeoutStates = mutableListOf<LiveWebState>()
-    runPooledLiveSession(
-      pool = pool,
-      dark = false,
-      prepare = {},
-      loadAndAwait = { false },
-      onReady = { readyRenderer = it },
-      onCleanup = {},
-      onStateChange = { timeoutStates += it },
-    )
+    val timedOutSteps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) = false
+
+      override fun onReady(renderer: WebRenderer?) {
+        readyRenderer = renderer
+      }
+    }
+    runPooledLiveSession(pool, dark = false, timedOutSteps) { timeoutStates += it }
     assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), timeoutStates)
     assertNull(readyRenderer)
     assertEquals(2, resetCount)
@@ -265,16 +262,10 @@ class LiveWebMessageTest {
       }
     }
     val discardStates = mutableListOf<LiveWebState>()
-    runPooledLiveSession(
-      pool = discardPool,
-      dark = false,
-      prepare = {},
-      loadAndAwait = { false },
-      onReady = {},
-      onCleanup = {},
-      onStateChange = { discardStates += it },
-      releasePolicy = LiveReleasePolicy.Discard,
-    )
+    val timedOutSteps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) = false
+    }
+    runPooledLiveSession(discardPool, dark = false, timedOutSteps, LiveReleasePolicy.Discard) { discardStates += it }
     assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), discardStates)
     assertEquals(1, destroyedCount)
     assertEquals(0, resetCount)

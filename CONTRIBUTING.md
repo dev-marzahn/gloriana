@@ -336,7 +336,7 @@ how `ui/theme/` maps it.
   Material ripple is off; `GlorianaTheme` sets the shared indication, and the wrappers supply token colours, focus
   outlines and shared interaction states. For custom interactive controls, use the shared helpers in
   `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
-  press, disabled, busy and reduced-motion states match the rest of the app.
+  press, disabled and reduced-motion states match the rest of the app.
 - **Text fields.** For search, use `SearchField`. For long text that needs a preview or the macro row and picker, use
   `LongTextField` (`ui/characters/fields/LongTextField.kt`) inside a `LabelledField`, which holds its preview button. On
   a `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out. For

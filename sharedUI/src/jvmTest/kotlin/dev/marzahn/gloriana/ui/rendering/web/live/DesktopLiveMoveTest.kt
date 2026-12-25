@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
+import dev.marzahn.gloriana.ui.rendering.web.DesktopViewport
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
@@ -53,8 +54,8 @@ class DesktopLiveMoveTest {
     override suspend fun evaluate(script: String): String? =
       if (script == PageExtent.READ) heights.next() else showsTheTap.next()
 
-    override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
-      viewportPx = logicalHeight
+    override fun configureViewport(viewport: DesktopViewport) {
+      viewportPx = viewport.logicalHeight
     }
 
     override fun invalidate() {

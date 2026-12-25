@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.web
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.live.LivePageSteps
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveReleasePolicy
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.runPooledLiveSession
@@ -217,19 +218,20 @@ class WebViewLoadControllerTest {
       mainDispatcher = StandardTestDispatcher(scope.testScheduler),
       applyLoad = { _, _, _ -> },
     )
+    private val steps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) =
+        controller.loadAndAwaitFinished(samplePage, javaScriptRequested = false, 5.seconds)
+
+      override fun onReady(renderer: WebRenderer?) {
+        onScreen = renderer
+      }
+
+      override suspend fun awaitShown(renderer: WebRenderer) = shown.await()
+
+      override fun processOf(renderer: WebRenderer) = client.renderProcess
+    }
     private val job = scope.launch {
-      runPooledLiveSession(
-        pool = pool,
-        dark = false,
-        prepare = {},
-        loadAndAwait = { controller.loadAndAwaitFinished(samplePage, javaScriptRequested = false, 5.seconds) },
-        onReady = { onScreen = it },
-        onCleanup = {},
-        onStateChange = { states += it },
-        releasePolicy = LiveReleasePolicy.Discard,
-        awaitShown = { shown.await() },
-        pageProcess = { client.renderProcess },
-      )
+      runPooledLiveSession(pool, dark = false, steps, LiveReleasePolicy.Discard) { states += it }
     }
 
     init {
