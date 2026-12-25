@@ -61,10 +61,12 @@ private fun sent(
     ejsErrors = emptyList(),
   )
   return SentRequest(
-    chatId,
+    RequestHeader(
+      chatId,
+      Instant.fromEpochMilliseconds(at),
+      ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
+    ),
     RequestKind.Reply,
-    Instant.fromEpochMilliseconds(at),
-    ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
     "Default",
     PromptSource(
       CharacterFields("Mira"),

@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 class SummaryScheduler internal constructor(
+  private val dueSummaries: DueSummaries,
   private val runner: SummaryJobRunner,
   private val snippets: SnippetRepository,
   warnings: SummaryWarnings,
@@ -51,7 +52,7 @@ class SummaryScheduler internal constructor(
   suspend fun onMessageSaved(chatId: Uuid) {
     failingAs({ Result.failure(it) }) {
       if (!queue.markRecheckIfRunning(chatId)) {
-        val due = runner.nextDueWork(chatId)
+        val due = dueSummaries.next(chatId)
         if (due != null) queue.enqueue(chatId, regenerateId = null)?.let { launchChatTask(chatId, it, due) }
       }
       Result.success(Unit)
@@ -139,7 +140,7 @@ class SummaryScheduler internal constructor(
     val regenId = queue.pollRegeneration(chatId)
     if (regenId != null) return SummaryStep.Regenerate(chatId, regenId)
     val work = carriedWork ?: failingAs({ Result.failure(it) }) {
-      Result.success(runner.nextDueWork(chatId))
+      Result.success(dueSummaries.next(chatId))
     }.onFailure { cause ->
       problems.record("A summarisation job failed", cause)
       state.recordChatFailure(chatId, SummaryFailure.Failed)

@@ -2,11 +2,14 @@ package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
+import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
+import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyHarness
+import dev.marzahn.gloriana.logic.keys.KeyFileResult
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -16,6 +19,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.time.Duration.Companion.seconds
 
 private val ONE_CUT_DUE = SummarySettings(verbatimMessages = 6, snippetMessages = 2)
@@ -54,13 +58,30 @@ class UnusableSummaryReplyTest {
       val chat = harness.chat(mode)
       harness.summarised(chat)
 
-      assertEquals(emptyList(), harness.snippets.summary(chat.id))
-      val failure = assertIs<SummaryFailure.RequestFailed>(harness.summaryScheduler.observeFailure(chat.id).first())
-      val log = harness.library.contextLogs.logs(chat.id).first().single()
-      assertEquals(why, failure.why)
-      assertEquals(log.id, failure.logId)
-      assertEquals(logged, log.failure)
+      harness.assertFailedAndLogged(chat, why, logged)
     }
+  }
+
+  @Test
+  fun aSummaryWhoseKeyCannotBeOpenedFailsAndKeepsItsLog() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat()
+      val erased = harness.library.connections.vault.erase(assertNotNull(chat.connectionId))
+      assertEquals(KeyFileResult.Done, erased)
+      harness.summarised(chat)
+
+      val keyMissing = ReplyFailure.Host(ModelApiError.KeysMissing(HeldSecrets.Key))
+      harness.assertFailedAndLogged(chat, keyMissing, RequestFailure.KeysNotReady)
+    }
+  }
+
+  private suspend fun ReplyHarness.assertFailedAndLogged(chat: Chat, why: ReplyFailure, logged: RequestFailure) {
+    assertEquals(emptyList(), snippets.summary(chat.id))
+    val failure = assertIs<SummaryFailure.RequestFailed>(summaryScheduler.observeFailure(chat.id).first())
+    val log = library.contextLogs.logs(chat.id).first().single()
+    assertEquals(why, failure.why)
+    assertEquals(log.id, failure.logId)
+    assertEquals(logged, log.failure)
   }
 
   @Test

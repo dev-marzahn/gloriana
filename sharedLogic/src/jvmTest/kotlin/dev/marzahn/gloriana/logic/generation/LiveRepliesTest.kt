@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.RequestConnection
 import dev.marzahn.gloriana.logic.contextlog.RegexRewriteLog
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
@@ -77,13 +78,15 @@ class LiveRepliesTest {
       cast = ChatCast.Empty,
     ),
     Preset(Uuid.random(), "Default", PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Default)),
-    Connection(
-      Uuid.random(),
-      ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
-      key = null,
-      headers = emptyList(),
+    RequestConnection(
+      Connection(
+        Uuid.random(),
+        ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
+        key = null,
+        headers = emptyList(),
+      ),
+      TokenFactor.Neutral,
     ),
-    TokenFactor.Neutral,
   )
 
   private fun runningIn(chatId: Uuid) = RunningReply(

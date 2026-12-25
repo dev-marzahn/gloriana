@@ -2,15 +2,12 @@ package dev.marzahn.gloriana.logic.writing
 
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.ConnectionRead
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
-import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
+import dev.marzahn.gloriana.logic.connection.RequestConnectionRead
+import dev.marzahn.gloriana.logic.connection.RequestConnections
 import dev.marzahn.gloriana.logic.generation.ChatTaskLauncher
 import dev.marzahn.gloriana.logic.generation.ClaimedStart
 import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
-import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -26,9 +23,7 @@ private sealed interface PreparedImprovement {
 class WritingImprover internal constructor(
   private val settings: WritingSettingsStore,
   private val chats: ChatRepository,
-  private val connections: ConnectionRepository,
-  private val tokenFactors: ConnectionTokenFactors,
-  private val secrets: SecretsCheck,
+  private val connections: RequestConnections,
   private val run: WritingRun,
   private val live: LiveReplies,
   private val launcher: ChatTaskLauncher,
@@ -75,23 +70,22 @@ class WritingImprover internal constructor(
 
   private suspend fun prepareConnection(connectionId: Uuid, prompt: String): PreparedImprovement =
     when (val read = connections.read(connectionId)) {
-      ConnectionRead.Gone -> PreparedImprovement.Refused(WritingStartResult.ConnectionGone)
-      ConnectionRead.Unreadable -> PreparedImprovement.Refused(WritingStartResult.ConnectionUnreadable)
-      is ConnectionRead.Readable -> {
-        val refusal = secrets.refusal(read.connection)
-        if (refusal != null) {
-          PreparedImprovement.Refused(WritingStartResult.KeysNotReady(read.connection, refusal))
-        } else {
-          val factor = tokenFactors.factor(read.connection.id) ?: TokenFactor.Neutral
-          PreparedImprovement.Ready(ReadyImprovement(read.connection, factor, prompt))
-        }
-      }
+      RequestConnectionRead.Gone -> PreparedImprovement.Refused(WritingStartResult.ConnectionGone)
+      RequestConnectionRead.Unreadable -> PreparedImprovement.Refused(WritingStartResult.ConnectionUnreadable)
+      is RequestConnectionRead.Readable -> withKeysOpen(ReadyImprovement(read.chosen, prompt))
     }
+
+  private suspend fun withKeysOpen(ready: ReadyImprovement): PreparedImprovement {
+    val connection = ready.chosen.connection
+    return connections.keyRefusal(connection)
+      ?.let { PreparedImprovement.Refused(WritingStartResult.KeysNotReady(connection, it)) }
+      ?: PreparedImprovement.Ready(ready)
+  }
 
   private suspend fun writeAndSettle(active: RunningWritingImprovement, ready: ReadyImprovement) {
     val end = run.firstEnd(active, ready)
     withContext(NonCancellable) {
-      if (active.endsWith(end)) show(active, ready.connection, end)
+      if (active.endsWith(end)) show(active, ready.chosen.connection, end)
     }
   }
 
