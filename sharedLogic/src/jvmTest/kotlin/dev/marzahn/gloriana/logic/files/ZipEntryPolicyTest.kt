@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.logic.regexscripts.import.RegexZipReadResult
 import dev.marzahn.gloriana.logic.tavo.JvmTavoBackupOpener
 import dev.marzahn.gloriana.logic.tavo.TavoBackupOpenResult
 import dev.marzahn.gloriana.logic.tavo.TavoBackupProblem
+import dev.marzahn.gloriana.logic.testing.HeavySlow
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
@@ -61,7 +62,13 @@ class ZipEntryPolicyTest {
   lateinit var directory: Path
 
   @TestFactory
-  fun noReaderTakesAnOffendingEntry() = (entryCases() + entryCountCases() + sizeCases()).flatMap { case ->
+  fun noReaderTakesAnOffendingEntry() = checksOf(entryCases() + entryCountCases() + sizeCases())
+
+  @HeavySlow
+  @TestFactory
+  fun tavoReadersTakeNoMoreThanTheirEntryLimit() = checksOf(tavoEntryCountCases())
+
+  private fun checksOf(cases: List<ArchiveCase>) = cases.flatMap { case ->
     case.expectations.map { expectation ->
       DynamicTest.dynamicTest("${expectation.reader.name}: ${case.name}") { expectation.check(case.archive) }
     }
@@ -99,7 +106,6 @@ class ZipEntryPolicyTest {
 
   private fun entryCountCases(): List<ArchiveCase> {
     val tenThousand = harmlessPaddedTo(10_000)
-    val hundredThousand = harmlessPaddedTo(100_000)
     return listOf(
       ArchiveCase(
         name = "exactly 10,000 entries",
@@ -116,6 +122,20 @@ class ZipEntryPolicyTest {
         regex refuses RegexSetZipImportFailure.Unsafe,
       ),
       ArchiveCase(
+        name = "a few entries that claim to be two billion",
+        archive = ZipFixtures.claimEntryCount(zip(*harmless.toTypedArray()), entryCount = 2_000_000_000),
+        charx refuses ImportFailure.Damaged(DamagedAs.Zip),
+        bulk refuses BulkImportProblem.Damaged,
+        regex refuses RegexSetZipImportFailure.Damaged,
+        seekableTavo refuses TavoBackupProblem.Damaged,
+      ),
+    )
+  }
+
+  private fun tavoEntryCountCases(): List<ArchiveCase> {
+    val hundredThousand = harmlessPaddedTo(100_000)
+    return listOf(
+      ArchiveCase(
         name = "exactly 100,000 entries",
         archive = stored(hundredThousand),
         seekableTavo takes hundredThousand.names(),
@@ -126,14 +146,6 @@ class ZipEntryPolicyTest {
         archive = stored(harmlessPaddedTo(100_001)),
         seekableTavo refuses TavoBackupProblem.Unsafe,
         streamedTavo refuses TavoBackupProblem.Unsafe,
-      ),
-      ArchiveCase(
-        name = "a few entries that claim to be two billion",
-        archive = ZipFixtures.claimEntryCount(zip(*harmless.toTypedArray()), entryCount = 2_000_000_000),
-        charx refuses ImportFailure.Damaged(DamagedAs.Zip),
-        bulk refuses BulkImportProblem.Damaged,
-        regex refuses RegexSetZipImportFailure.Damaged,
-        seekableTavo refuses TavoBackupProblem.Damaged,
       ),
     )
   }
