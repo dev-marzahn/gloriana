@@ -5,6 +5,5 @@ class PersonaPageActions(
   val onIntent: (PersonaIntent) -> Unit,
   val onAvatar: () -> Unit,
   val onChooseAvatar: () -> Unit,
-  val onToggleFavourite: () -> Unit = {},
   val onMoveToFolder: () -> Unit = {},
 )

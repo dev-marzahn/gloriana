@@ -35,11 +35,7 @@ private const val LIST_HEADER_KEY = "list-header"
 
 class LibraryHeaderActions<Sort>(
   val onSearchChange: (String) -> Unit = {},
-  val onSort: (Sort) -> Unit = {},
-  val onToggleFavourites: () -> Unit = {},
-  val onOpenTags: () -> Unit = {},
-  val onToggleHasLorebook: (() -> Unit)? = null,
-  val onClearFilters: () -> Unit = {},
+  val filterRow: FilterRowActions<Sort> = FilterRowActions(),
   val folders: FolderNavigationActions = FolderNavigationActions(),
 )
 
@@ -112,7 +108,7 @@ internal fun <Sort> ColumnScope.LibraryHeaderParts(
       ?: pluralStringResource(search.copy.searchPlaceholder, search.totalItems, search.totalItems),
     modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).focusRequester(searchFocus),
     density = density,
-    onEscapeWhenEmpty = { filters.hasFilters.also { if (it) actions.onClearFilters() } },
+    onEscapeWhenEmpty = { filters.hasFilters.also { if (it) actions.filterRow.onClearFilters() } },
   )
   LibraryFilterRow(
     state = FilterRowState(
@@ -123,13 +119,7 @@ internal fun <Sort> ColumnScope.LibraryHeaderParts(
       tagFilterCount = filters.tagFilterCount,
       hasLorebook = filters.hasLorebook,
     ),
-    actions = FilterRowActions(
-      onSort = actions.onSort,
-      onToggleFavourites = actions.onToggleFavourites,
-      onOpenTags = actions.onOpenTags,
-      onToggleHasLorebook = actions.onToggleHasLorebook,
-      onClearFilters = actions.onClearFilters,
-    ),
+    actions = actions.filterRow,
     contentPadding = PaddingValues(horizontal = gutter),
   )
   FolderBarParts(folderBar, density, gutter, actions.folders)
@@ -157,7 +147,7 @@ internal fun ColumnScope.FolderBarParts(
       headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
       detail = Res.string.folder_delete_failed_detail,
       modifier = Modifier.padding(horizontal = gutter),
-      onRetry = { actions.onRetryDeleteFolder(failed) },
+      onRetry = { actions.onDeleteFolder(failed) },
     )
   }
 }

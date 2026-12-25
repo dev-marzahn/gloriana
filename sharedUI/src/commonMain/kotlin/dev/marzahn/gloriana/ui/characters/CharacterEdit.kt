@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import kotlin.uuid.Uuid
 
-sealed interface CharacterEdit : DraftEdit<CharacterCopy> {
+sealed interface CharacterEdit : CharacterIntent.OnPage, DraftEdit<CharacterCopy> {
   override fun replaces(earlier: DraftEdit<CharacterCopy>): Boolean = false
 
   fun answered(session: CharacterSession): CharacterSession = session

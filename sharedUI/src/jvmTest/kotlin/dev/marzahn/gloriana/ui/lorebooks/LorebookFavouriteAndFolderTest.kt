@@ -112,7 +112,7 @@ class LorebookFavouriteAndFolderTest {
       page.on(LorebookIntent.Save)
       page.currentFolderId.await { it == tides }
 
-      page.toggleFavourite(opening.id, "Old Harbor")
+      page.on(LorebookIntent.ToggleFavourite)
       page.isFavourite.await { it }
     }
   }

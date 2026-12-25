@@ -7,10 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
-import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.characters.fields.FieldMacros
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
-import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
@@ -31,20 +29,15 @@ import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_tune
-import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 class CharacterFieldEditing(
-  val name: FieldInView,
-  val depth: FieldInView,
-  val onEdit: (CharacterEdit) -> Unit,
-  val onChangeTags: (ListChange<String>) -> Unit,
+  val focus: PageFocus,
+  val onIntent: (CharacterIntent) -> Unit,
   val onAddGreeting: (GreetingList) -> Int?,
-  val onAvatar: (PickedFile) -> Unit,
-  val onRetry: () -> Unit,
   val knownTags: KnownTags = KnownTags.Loading,
 )
 
@@ -52,7 +45,7 @@ internal class PanelInput(val page: CharacterPageState.Shown, val editing: Chara
   val copy: CharacterCopy get() = page.copy
   val enabled: Boolean get() = !page.session.isSaving
 
-  fun edit(edit: CharacterEdit) = editing.onEdit(edit)
+  fun edit(edit: CharacterEdit) = editing.onIntent(edit)
 }
 
 @Composable

@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
+import dev.marzahn.gloriana.ui.characters.CharacterIntent
 import dev.marzahn.gloriana.ui.characters.CharacterPageState
 import dev.marzahn.gloriana.ui.characters.CharacterViewModel
 import dev.marzahn.gloriana.ui.characters.EditedCharacter
@@ -362,7 +363,7 @@ class ActingRightAfterAnEditTest {
   fun twoTagsAddedToACharacterInARowBothHold() = inLibraryWithMainOnItsOwnThread { library ->
     val page = characterPage(library)
 
-    beforeTheNextState { twoTags.forEach { tag -> page.changeTags { it + tag } } }
+    beforeTheNextState { twoTags.forEach { tag -> page.on(CharacterIntent.ChangeTags { it + tag }) } }
 
     val shown = page.state.whenIt<CharacterPageState.Shown> { it.hasChanges }
     assertEquals(twoTags, parseTagsText(shown.copy.tagsText))

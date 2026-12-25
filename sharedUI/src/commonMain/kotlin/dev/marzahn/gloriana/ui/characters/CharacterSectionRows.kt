@@ -76,7 +76,7 @@ internal fun lorebookRows(input: PanelInput): List<PanelRow> = listOf {
 @Composable
 private fun NameRow(input: PanelInput) {
   val error = if (input.page.session.nameMissing) stringResource(Res.string.character_no_name) else null
-  KeptInViewWhileFocused(view = input.editing.name.view) {
+  KeptInViewWhileFocused(view = input.editing.focus.name.view) {
     LabelledField(
       stringResource(Res.string.field_name),
       hint = textWithCode(Res.string.character_name_hint, NAME_MACRO),
@@ -85,7 +85,7 @@ private fun NameRow(input: PanelInput) {
       GlorianaTextField(
         input.copy.text(CharacterText.Name),
         { input.edit(CharacterEdit.SetText(CharacterText.Name, it)) },
-        Modifier.fillMaxWidth().focusRequester(input.editing.name.focus),
+        Modifier.fillMaxWidth().focusRequester(input.editing.focus.name.focus),
         enabled = input.enabled,
         error = error,
       )

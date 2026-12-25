@@ -42,6 +42,7 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SkeletonWait
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.files.RowExportActions
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemActivity
@@ -426,7 +427,8 @@ class LorebookScreensTest {
   fun `a failed export in the list offers Export again for its Lorebook`() = runComposeUiTest {
     LiveLibrary.use { library ->
       var exported: ListedLorebook? = null
-      val actions = LorebooksActions(onExport = { exported = it })
+      val rows = LorebookRowActions(export = RowExportActions(onExport = { exported = it }))
+      val actions = LorebooksActions(rows = rows)
       val listing = Listing.Loaded(listOf(listed(harbor)), null)
       showAlone(library) {
         LorebooksContent(

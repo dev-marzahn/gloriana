@@ -65,6 +65,7 @@ import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryState
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.character_card_details
@@ -414,10 +415,10 @@ class CharacterScreensTest {
         unsaved = unsavedCopyOf(stored.copy).edited(CharacterEdit.SetText(CharacterText.Name, "Tam")),
       ),
     )
-    var saved = false
-    show(phone) { CharacterContent(changed, PageActions(onSave = { saved = true })) }
+    val intents = mutableListOf<CharacterIntent>()
+    show(phone) { CharacterContent(changed, PageActions(onIntent = intents::add)) }
     onNodeWithText(getString(Res.string.save)).assertIsEnabled().performClick()
-    assertTrue(saved)
+    assertEquals(listOf<CharacterIntent>(CharacterIntent.Save(LibraryPageFrom.Library)), intents)
     onNodeWithContentDescription(getString(Res.string.more)).performClick()
     onNodeWithText(getString(Res.string.save_changes_first)).assertIsDisplayed()
   }
@@ -560,17 +561,15 @@ class CharacterScreensTest {
   @HeavyUi
   @Test
   fun `a page that can't be read offers Retry and Delete`() = runComposeUiTest {
-    var retried = false
-    var deleting = false
+    val intents = mutableListOf<CharacterIntent>()
     show(phone) {
-      val actions = PageActions(onReloadUnreadPage = { retried = true }, onDelete = { deleting = true })
+      val actions = PageActions(onIntent = intents::add)
       CharacterContent(CharacterPageState.CouldNotLoad(CharacterIds[0], DeleteState()), actions)
     }
     onNodeWithText(getString(Res.string.page_error), substring = true).assertIsDisplayed()
     onNodeWithText(getString(Res.string.retry)).performClick()
     onNodeWithContentDescription(getString(Res.string.delete_this_character)).performClick()
-    assertTrue(retried)
-    assertTrue(deleting)
+    assertEquals(listOf(CharacterIntent.ReloadUnreadPage, CharacterIntent.AskToDelete), intents)
   }
 
   @HeavyUi

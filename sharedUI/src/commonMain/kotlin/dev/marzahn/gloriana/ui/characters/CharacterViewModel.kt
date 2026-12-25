@@ -2,33 +2,22 @@ package dev.marzahn.gloriana.ui.characters
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.StoredKeptFields
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
-import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
-import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
-import dev.marzahn.gloriana.logic.lorebook.LorebookLinks
-import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.formatTagsText
-import dev.marzahn.gloriana.ui.components.knownTagsIn
 import dev.marzahn.gloriana.ui.components.parseTagsText
 import dev.marzahn.gloriana.ui.files.ExportState
-import dev.marzahn.gloriana.ui.folders.ItemFolderMover
-import dev.marzahn.gloriana.ui.folders.PageFavouriteController
+import dev.marzahn.gloriana.ui.folders.LibraryOrganiser
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
-import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.changedBy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,18 +89,12 @@ internal fun copyOf(character: Character, links: CharacterLorebooks): CharacterC
   CharacterCopy.of(CharacterDraft.of(character), links)
 
 class CharacterViewModel(
-  repository: CharacterRepository,
-  lorebooks: LorebookRepository,
-  links: LorebookLinks,
-  exports: CharacterExports,
-  assets: AssetFiles,
+  private val pages: CharacterPageStates,
   private val sessions: CharacterSessions,
   private val editing: CharacterEditing,
   messages: AppMessages,
   deletes: CharacterDeletes,
-  tags: TagRepository,
-  favourites: FavouriteRepository,
-  folderRepository: FolderRepository,
+  organiser: LibraryOrganiser,
 ) : ViewModel() {
   private val edited = MutableStateFlow<EditedCharacter?>(null)
   private val focusRequests = Channel<FocusTarget>(Channel.CONFLATED)
@@ -120,23 +103,20 @@ class CharacterViewModel(
 
   private val storedCharacter: Flow<Uuid?> = edited.map { (it as? EditedCharacter.Stored)?.id }
 
-  private val pageFavourite =
-    PageFavouriteController(FavouriteKind.Character, storedCharacter, favourites, messages, viewModelScope)
+  private val pageFavourite = organiser.pageFavourite(FavouriteKind.Character, storedCharacter, viewModelScope)
   val isFavourite: StateFlow<Boolean> = pageFavourite.isFavourite
   val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
 
-  val folders = ItemFolderMover(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
+  val folders = organiser.itemMover(LibraryItemKind.Character, viewModelScope)
   val currentFolderId: StateFlow<Uuid?> = folders.currentFolderOf(storedCharacter)
-
-  private val pages = CharacterPageStates(repository, lorebooks, links, exports, assets, sessions, deletion)
 
   val focus: Flow<FocusTarget> = focusRequests.receiveAsFlow()
 
-  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
+  val knownTags: StateFlow<KnownTags> = organiser.knownTags(viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<CharacterPageState> = edited.filterNotNull()
-    .flatMapLatest(pages::of)
+    .flatMapLatest { pages.of(it, deletion.state) }
     .stateIn(viewModelScope, WhileCollected, CharacterPageState.Loading)
 
   val closeRequests: Flow<Unit> = deletion.done.onEach { edited.value?.let(sessions::discard) }
@@ -145,47 +125,46 @@ class CharacterViewModel(
     this.edited.value = edited
   }
 
-  fun retry() = pages.retry()
-
-  fun reloadUnreadPage() {
-    deletion.forgetFailure()
-    retry()
-  }
-
-  fun edit(edit: CharacterEdit) {
-    val page = state.value as? CharacterPageState.Shown ?: return
-    sessions.edit(page.edited, page.stored?.storedCopy, edit)
-  }
-
-  fun changeTags(change: ListChange<String>) {
-    val page = state.value as? CharacterPageState.Shown ?: return
-    val copy = sessions.current(page.edited).currentCopy(page.stored?.storedCopy)
-    parseTagsText(copy.tagsText).changedBy(change)?.let { edit(CharacterEdit.SetTags(formatTagsText(it))) }
+  fun on(intent: CharacterIntent) {
+    when (intent) {
+      CharacterIntent.Retry -> pages.retry()
+      CharacterIntent.ReloadUnreadPage -> {
+        deletion.forgetFailure()
+        pages.retry()
+      }
+      CharacterIntent.AskToDelete -> (edited.value as? EditedCharacter.Stored)?.let { deletion.ask(it.id) }
+      is CharacterIntent.OnPage -> (state.value as? CharacterPageState.Shown)?.let { onPage(it, intent) }
+    }
   }
 
   fun addGreeting(list: GreetingList): Int? {
     val page = state.value as? CharacterPageState.Shown ?: return null
-    val key = sessions.current(page.edited).currentCopy(page.stored?.storedCopy).newGreetingKey
-    edit(CharacterEdit.AddGreeting(list, key))
+    val key = copyNow(page).newGreetingKey
+    onPage(page, CharacterEdit.AddGreeting(list, key))
     return key
   }
 
-  fun save(from: LibraryPageFrom) {
-    val page = state.value as? CharacterPageState.Shown ?: return
+  private fun onPage(page: CharacterPageState.Shown, intent: CharacterIntent.OnPage) {
+    val latestStored = page.stored?.storedCopy
+    when (intent) {
+      is CharacterEdit -> sessions.edit(page.edited, latestStored, intent)
+      is CharacterIntent.ChangeTags -> parseTagsText(copyNow(page).tagsText).changedBy(intent.change)
+        ?.let { sessions.edit(page.edited, latestStored, CharacterEdit.SetTags(formatTagsText(it))) }
+      is CharacterIntent.PickAvatar -> editing.pickAvatar(page.edited, latestStored, intent.file)
+      is CharacterIntent.Save -> save(page, intent.from)
+      CharacterIntent.ToggleFavourite ->
+        page.stored?.character?.let { pageFavourite.toggle(it.id, it.fields.name) }
+    }
+  }
+
+  private fun copyNow(page: CharacterPageState.Shown): CharacterCopy =
+    sessions.current(page.edited).currentCopy(page.stored?.storedCopy)
+
+  private fun save(page: CharacterPageState.Shown, from: LibraryPageFrom) {
     when (editing.save(page.edited, page.partial, from)) {
       CharacterSaveRefusal.NoName -> focusRequests.trySend(FocusTarget.Name)
       CharacterSaveRefusal.BadDepth -> focusRequests.trySend(FocusTarget.Depth)
       null -> Unit
     }
-  }
-
-  fun pickAvatar(file: PickedFile) {
-    val page = state.value as? CharacterPageState.Shown ?: return
-    editing.pickAvatar(page.edited, page.stored?.storedCopy, file)
-  }
-
-  fun toggleFavourite() {
-    val character = (state.value as? CharacterPageState.Shown)?.stored?.character ?: return
-    pageFavourite.toggle(character.id, character.fields.name)
   }
 }

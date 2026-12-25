@@ -92,7 +92,7 @@ internal fun LazyGridScope.searchGridContent(
         ),
         hasFilters = state.filters.hasFilters,
         inFolder = state.openFolder != null,
-        onClearFilters = actions.browse.header.onClearFilters,
+        onClearFilters = actions.browse.header.filterRow.onClearFilters,
         onSearchEverywhere = actions.browse.onSearchEverywhere,
       )
     }
@@ -125,14 +125,15 @@ internal fun LazyGridScope.browseGridContent(
   actions: LibraryActions,
   selected: Uuid?,
 ) {
+  val imports = actions.imports
   state.bulk.note?.let { note ->
     wide("bulk-note") {
-      BulkLibraryNoteCard(note, actions.onOpenBulkImport, actions.onDismissBulkNote)
+      BulkLibraryNoteCard(note, imports.onOpenBulkImport, imports.onDismissBulkNote)
     }
   }
   state.imports.note?.let { note ->
     wide("note") {
-      ImportNoteCard(note, actions.onChooseFiles, actions.onDismissNote, importDisabled = state.otherImportRunning)
+      ImportNoteCard(note, imports.onChooseFiles, imports.onDismissNote, importDisabled = state.otherImportRunning)
     }
   }
   if (state.importRefused) {
@@ -142,11 +143,11 @@ internal fun LazyGridScope.browseGridContent(
   }
   state.bulk.runningTile?.let { tile ->
     item(key = "bulk-running") {
-      BulkRunningTileView(tile, metrics, actions.onOpenBulkImport, Modifier.gridMotion(this, fadesOut = false))
+      BulkRunningTileView(tile, metrics, imports.onOpenBulkImport, Modifier.gridMotion(this, fadesOut = false))
     }
   }
   items(state.imports.running, key = { "running-${it.key}" }) { file ->
-    RunningTileView(file, metrics, actions.onAnswerNow, Modifier.gridMotion(this, fadesOut = false))
+    RunningTileView(file, metrics, imports.onAnswerNow, Modifier.gridMotion(this, fadesOut = false))
   }
   val folderActions = actions.browse.header.folders
   items(state.folders, key = { "folder-${it.folder.id}" }) { folderTile ->

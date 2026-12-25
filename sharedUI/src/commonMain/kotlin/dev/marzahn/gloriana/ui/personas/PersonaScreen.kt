@@ -136,7 +136,6 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     onIntent = viewModel::on,
     onAvatar = { enlarged = true },
     onChooseAvatar = avatarPicker::pick,
-    onToggleFavourite = { shown?.stored?.persona?.let { viewModel.toggleFavourite(it.id, it.fields.name) } },
     onMoveToFolder = { movingToFolder = true },
   )
   PersonaPageContent(
@@ -205,7 +204,11 @@ internal fun PersonaPageContent(
     headerActions = shown?.let { page ->
       {
         if (page.stored != null) {
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          FavouriteHeaderToggle(
+            isFavourite,
+            favouriteAnnouncement,
+            { actions.onIntent(PersonaIntent.ToggleFavourite) },
+          )
           PersonaMoreMenu(page, actions)
         }
       }

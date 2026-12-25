@@ -2,49 +2,30 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
-import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
-import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
-import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
-import dev.marzahn.gloriana.logic.personas.PersonaLookup
-import dev.marzahn.gloriana.logic.personas.PersonaRepository
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.ui.components.KnownTags
-import dev.marzahn.gloriana.ui.components.knownTagsIn
-import dev.marzahn.gloriana.ui.folders.ItemFolderMover
-import dev.marzahn.gloriana.ui.folders.PageFavouriteController
-import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
+import dev.marzahn.gloriana.ui.folders.LibraryOrganiser
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
-import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.ListChange
-import dev.marzahn.gloriana.ui.state.StoredReads
-import dev.marzahn.gloriana.ui.state.StoredRow
-import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.changedBy
-import dev.marzahn.gloriana.ui.state.defaultIdsOf
-import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
@@ -119,6 +100,8 @@ sealed interface PersonaIntent {
 
   data object ConfirmDelete : OnStored
 
+  data object ToggleFavourite : OnStored
+
   data object Retry : PersonaIntent
 }
 
@@ -158,53 +141,39 @@ sealed interface PersonaPageState {
 }
 
 class PersonaViewModel(
-  private val repository: PersonaRepository,
-  private val lorebooks: LorebookRepository,
-  private val lookup: PersonaLookup,
+  private val pages: PersonaPageStates,
   private val sessions: PersonaSessions,
   private val commands: PersonaCommands,
-  private val assets: AssetFiles,
-  private val tags: TagRepository,
-  favourites: FavouriteRepository,
-  folderRepository: FolderRepository,
-  messages: AppMessages,
+  organiser: LibraryOrganiser,
 ) : ViewModel() {
   private val route = MutableStateFlow<PersonaRoute?>(null)
-  private val reads = StoredReads.rows<PersonaRead>()
-  private val lorebookLists = StoredReads.values<List<LorebookItem>>()
   private val nameFocus = Channel<Unit>(Channel.CONFLATED)
 
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
 
-  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
+  val knownTags: StateFlow<KnownTags> = organiser.knownTags(viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<PersonaPageState> = route.filterNotNull()
-    .flatMapLatest(::pageState)
+    .flatMapLatest(pages::of)
     .stateIn(viewModelScope, WhileCollected, PersonaPageState.Loading)
 
   private val storedPersona: Flow<Uuid?> = state.map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
 
-  private val pageFavourite =
-    PageFavouriteController(FavouriteKind.Persona, storedPersona, favourites, messages, viewModelScope)
+  private val pageFavourite = organiser.pageFavourite(FavouriteKind.Persona, storedPersona, viewModelScope)
   val isFavourite: StateFlow<Boolean> = pageFavourite.isFavourite
   val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
 
-  val folders = ItemFolderMover(LibraryItemKind.Persona, folderRepository, messages, viewModelScope)
+  val folders = organiser.itemMover(LibraryItemKind.Persona, viewModelScope)
   val currentFolderId: StateFlow<Uuid?> = folders.currentFolderOf(storedPersona)
 
   fun show(route: PersonaRoute) {
     this.route.value = route
   }
 
-  fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
-
   fun on(intent: PersonaIntent) {
     when (intent) {
-      PersonaIntent.Retry -> {
-        reads.retry()
-        lorebookLists.retry()
-      }
+      PersonaIntent.Retry -> pages.retry()
       is PersonaIntent.OnPage -> (state.value as? PersonaPageState.Shown)?.let { onPage(it, intent) }
     }
   }
@@ -223,79 +192,14 @@ class PersonaViewModel(
 
   private fun onStored(page: PersonaPageState.Shown, stored: Persona, intent: PersonaIntent.OnStored) {
     when (intent) {
+      PersonaIntent.ToggleFavourite -> pageFavourite.toggle(stored.id, stored.fields.name)
       PersonaIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(stored.id, stored.fields.name)
       PersonaIntent.AskToDelete -> if (!page.isDefault) commands.onStored.deletes.askToDelete(stored.id)
       PersonaIntent.CancelDelete -> commands.onStored.deletes.cancelDelete(stored.id)
       PersonaIntent.ConfirmDelete -> commands.onStored.deletes.confirmDelete(stored.id, stored.fields.name)
     }
   }
-
-  private fun pageState(route: PersonaRoute): Flow<PersonaPageState> = when (route) {
-    is PersonaRoute.New -> sessions.session(route.edited)
-      .combine(lorebookLists.follow(route) { lorebooks.lorebooks() }, ::Pair)
-      .newPageUntilSaved(
-        savedAs = { (session) ->
-          PersonaRoute.Saved(route.opening.id, folderName = route.folderName).takeIf { session.saved }
-        },
-        savedPage = ::pageState,
-        newPage = { (session, all) -> newPage(route, session, all) },
-      )
-    is PersonaRoute.Saved -> combine(follow(route), sessions.session(route.edited)) { row, session ->
-      when (row) {
-        StoredValue.Loading -> PersonaPageState.Loading
-        StoredValue.CouldNotLoad -> PersonaPageState.CouldNotLoad
-        StoredRow.Gone -> PersonaPageState.Gone
-        is StoredValue.Found -> shown(route, session, row.value)
-      }
-    }
-  }
-
-  private fun newPage(
-    route: PersonaRoute.New,
-    session: PersonaSession,
-    all: StoredValue<List<LorebookItem>>,
-  ): PersonaPageState = when (all) {
-    StoredValue.Loading -> PersonaPageState.Loading
-    StoredValue.CouldNotLoad -> PersonaPageState.LorebooksNotLoaded
-    is StoredValue.Found ->
-      shown(route, session, PersonaRead(stored = null, isDefault = false, showDefaultMark = false, all.value))
-  }
-
-  private fun shown(route: PersonaRoute, session: PersonaSession, read: PersonaRead) = PersonaPageState.Shown(
-    route = route,
-    stored = read.stored,
-    session = session,
-    isDefault = read.isDefault,
-    showDefaultMark = read.showDefaultMark,
-    lorebooks = read.all,
-    avatarPath = session.currentCopy(read.stored).fields.avatar?.let(assets::pathOf),
-  )
-
-  private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<PersonaRead>> =
-    reads.follow(route) { personaRead(route) }
-      .onEach { row ->
-        if (row is StoredValue.Found) row.value.stored?.let { sessions.storedNow(route.edited, it.copy) }
-      }
-
-  private fun personaRead(route: PersonaRoute.Saved): Flow<PersonaRead?> = combine(
-    repository.persona(route.id).markedDefaultWhen(
-      route.id,
-      defaultIdsOf(repository.personas(), lookup.default(), Persona::id) { it.fields.name },
-    ),
-    lorebooks.attachedTo(AttachTarget.Persona(route.id)).map { attached -> attached.mapTo(HashSet()) { it.id } },
-    lorebooks.lorebooks(),
-    tags.tagsOf(LibraryItemKind.Persona, route.id).map { list -> list.map { it.name } },
-  ) { marked, links, all, tagNames ->
-    marked?.let { PersonaRead(StoredPersona(it.row, links, tagNames), it.isDefault, it.showDefaultMark, all) }
-  }
 }
-
-private class PersonaRead(
-  val stored: StoredPersona?,
-  val isDefault: Boolean,
-  val showDefaultMark: Boolean,
-  val all: List<LorebookItem>,
-)
 
 data class StoredPersona(
   val persona: Persona,

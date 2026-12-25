@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.ui.characters.CardImporter
 import dev.marzahn.gloriana.ui.characters.CharacterExports
 import dev.marzahn.gloriana.ui.characters.CharacterEditing
 import dev.marzahn.gloriana.ui.characters.CharacterImports
+import dev.marzahn.gloriana.ui.characters.CharacterPageStates
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.CharacterScreen
 import dev.marzahn.gloriana.ui.characters.CharacterSessions
@@ -66,9 +67,11 @@ import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.files.PlatformFilePickerFactory
 import dev.marzahn.gloriana.ui.files.PlatformFolderPickerFactory
+import dev.marzahn.gloriana.ui.folders.LibraryOrganiser
 import dev.marzahn.gloriana.ui.janitor.signin.janitorSignInUiModule
 import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.janitor.janitorUiModule
+import dev.marzahn.gloriana.ui.library.CharacterLibraryReads
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryScreen
 import dev.marzahn.gloriana.ui.library.LibraryViewModel
@@ -109,6 +112,7 @@ import org.koin.core.option.viewModelScopeFactory
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.dsl.navigation3.navigation
+import org.koin.plugin.module.dsl.factory
 import org.koin.plugin.module.dsl.scoped
 import org.koin.plugin.module.dsl.single
 import org.koin.plugin.module.dsl.viewModel
@@ -149,6 +153,9 @@ val uiModule = module {
   single<CharacterExports>()
   single<CharacterSessions>()
   single<CharacterEditing>()
+  factory<CharacterPageStates>()
+  factory<CharacterLibraryReads>()
+  single<LibraryOrganiser>()
   single<NoticeTaps>()
   single<PersonaChoices>() bind PersonaPickerItems::class
   single<ChatChoices>()

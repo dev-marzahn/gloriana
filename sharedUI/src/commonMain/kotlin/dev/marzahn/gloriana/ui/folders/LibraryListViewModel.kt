@@ -3,17 +3,11 @@ package dev.marzahn.gloriana.ui.folders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
-import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
-import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.Listing
-import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -29,13 +23,6 @@ class LibraryListTarget(
   val favouriteKind: FavouriteKind,
   val totalItems: Flow<Int>,
   val exposeBrowseFavourites: Boolean = false,
-)
-
-class LibraryListStores(
-  val folders: FolderRepository,
-  val tags: TagRepository,
-  val favourites: FavouriteRepository,
-  val messages: AppMessages,
 )
 
 class LibraryListSort<Sort>(
@@ -54,22 +41,21 @@ class LibraryListSearch<Sort, Query : Any, RawItem : Any, Item : Any>(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any>(
-  private val target: LibraryListTarget,
-  private val stores: LibraryListStores,
+  target: LibraryListTarget,
+  organiser: LibraryOrganiser,
   sort: LibraryListSort<Sort>,
   search: LibraryListSearch<Sort, Query, RawItem, Item>,
 ) : ViewModel() {
-  val folders = LibraryFolderController(target.kind, stores.folders, stores.messages, viewModelScope)
+  val folders = organiser.folderController(target.kind, viewModelScope)
   val filters = LibraryFilterController(
     sort = sort.flow,
     onSetSort = sort.onSet,
     lorebookFilter = sort.lorebookFilter,
   )
 
-  private val folderReads =
-    LibraryFolderReads(target.kind, stores.folders, target.totalItems, viewModelScope)
+  private val folderReads = organiser.folderReads(target.kind, target.totalItems, viewModelScope)
 
-  private val favouriteReads = FavouriteReads(target.favouriteKind, stores.favourites, viewModelScope)
+  private val favouriteReads = organiser.favouriteReads(target.favouriteKind, viewModelScope)
 
   protected val favouriteIds: Flow<Set<Uuid>> = favouriteReads.ids
 
@@ -81,9 +67,7 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
     enrich = { pages -> search.enrich(pages, favouriteIds) },
   )
 
-  val listTags: StateFlow<List<TagWithCount>> = stores.tags.tagsWithCounts(target.kind)
-    .fallingBackTo(emptyList())
-    .stateIn(viewModelScope, WhileCollected, emptyList())
+  val listTags: StateFlow<List<TagWithCount>> = organiser.tagsOnItems(target.kind, viewModelScope)
 
   val browseState: StateFlow<LibraryBrowseState<Sort>> = libraryBrowseState(
     controller = folders,
@@ -111,9 +95,6 @@ abstract class LibraryListViewModel<Item : Any, Sort, Query : Any, RawItem : Any
 
   protected fun Flow<Listing<Item>>.withFolders(): StateFlow<Listing<Item>> =
     folderReads.loadedWith(this).stateIn(viewModelScope, WhileCollected, Listing.Loading)
-
-  fun folderOf(itemId: Uuid): Flow<Uuid?> =
-    stores.folders.folderOf(target.kind, itemId).fallingBackTo(null)
 
   fun resetOnReselect() {
     folders.open(null)

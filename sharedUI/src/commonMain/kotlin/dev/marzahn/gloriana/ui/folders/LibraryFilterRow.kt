@@ -78,11 +78,11 @@ class FilterRowState<S>(
 }
 
 class FilterRowActions<S>(
-  val onSort: (S) -> Unit,
-  val onToggleFavourites: () -> Unit,
-  val onOpenTags: () -> Unit,
+  val onSort: (S) -> Unit = {},
+  val onToggleFavourites: () -> Unit = {},
+  val onOpenTags: () -> Unit = {},
   val onToggleHasLorebook: (() -> Unit)? = null,
-  val onClearFilters: () -> Unit,
+  val onClearFilters: () -> Unit = {},
 )
 
 @Composable

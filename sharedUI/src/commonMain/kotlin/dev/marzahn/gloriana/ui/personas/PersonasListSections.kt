@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.folders.LibraryFolderCopy
 import dev.marzahn.gloriana.ui.folders.LibraryListSpec
 import dev.marzahn.gloriana.ui.folders.NoMatchStrings
 import dev.marzahn.gloriana.ui.folders.SearchCountStrings
+import dev.marzahn.gloriana.ui.lists.LoadErrorCopy
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create_persona
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_personas_help
@@ -67,8 +68,7 @@ internal val PersonasListSpec = LibraryListSpec(
     PersonaSort.Name to Res.string.sort_name,
     PersonaSort.LastChatted to Res.string.sort_last_chatted,
   ),
-  errorHeadline = Res.string.personas_error,
-  errorDetail = Res.string.personas_error_detail,
+  error = LoadErrorCopy(Res.string.personas_error, Res.string.personas_error_detail),
   createLabel = Res.string.create_persona,
   itemId = PersonaItem::id,
 )

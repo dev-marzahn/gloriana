@@ -57,7 +57,7 @@ internal fun NoteRow(input: PanelInput) {
 @Composable
 private fun DepthField(input: PanelInput) {
   val error = if (input.page.session.depthInvalid) stringResource(Res.string.depth_invalid) else null
-  KeptInViewWhileFocused(view = input.editing.depth.view) {
+  KeptInViewWhileFocused(view = input.editing.focus.depth.view) {
     LabelledField(
       stringResource(Res.string.field_depth),
       hint = AnnotatedString(stringResource(Res.string.character_depth_hint)),
@@ -66,7 +66,7 @@ private fun DepthField(input: PanelInput) {
       GlorianaTextField(
         input.copy.note.depthText,
         { input.edit(CharacterEdit.SetDepth(it)) },
-        Modifier.width(DepthWidth).focusRequester(input.editing.depth.focus),
+        Modifier.width(DepthWidth).focusRequester(input.editing.focus.depth.focus),
         enabled = input.enabled,
         error = error,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
