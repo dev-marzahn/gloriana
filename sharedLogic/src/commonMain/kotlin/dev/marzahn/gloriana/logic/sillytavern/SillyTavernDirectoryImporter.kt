@@ -9,55 +9,24 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkSkipReason
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.bulkimport.CharacterDuplicateResolver
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
-import dev.marzahn.gloriana.logic.characters.CardFileRead
-import dev.marzahn.gloriana.logic.characters.CardMatches
-import dev.marzahn.gloriana.logic.characters.CardReader
-import dev.marzahn.gloriana.logic.characters.CardSaver
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
-import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
-import dev.marzahn.gloriana.logic.chat.ChatImport
-import dev.marzahn.gloriana.logic.chat.NewChatDefaults
 import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.KeyedLibrary
-import dev.marzahn.gloriana.logic.importing.LibraryKeyIndex
 import dev.marzahn.gloriana.logic.json.arrayAt
 import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.json.string
 import dev.marzahn.gloriana.logic.personas.PersonaImport
-import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
-import dev.marzahn.gloriana.logic.storage.IdFactory
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
-internal class SillyTavernStores(
-  val cardReader: CardReader,
-  val cardMatches: CardMatches,
-  val cardSaver: CardSaver,
-  val characterLookup: CharacterLookup,
-  val personas: PersonaImport,
-  val library: KeyedLibrary,
-  val presetReader: PresetJsonReader,
-  val chatDefaults: suspend () -> NewChatDefaults,
-  val chatImport: ChatImport,
-  val ids: IdFactory,
-)
-
 internal class SillyTavernRunState(
-  val stores: SillyTavernStores,
   val sourceName: String,
   val layout: SillyTavernLayout,
   val tracker: BulkProgressTracker,
   alreadyInLibrary: AlreadyInLibraryQuestion,
-  private val fileReads: CoroutineDispatcher,
 ) {
-  val keyIndex = LibraryKeyIndex(stores.library)
   val duplicateResolver = CharacterDuplicateResolver(alreadyInLibrary)
   val personaIdsByKey = mutableMapOf<String, Uuid>()
   private val importedCharactersByFileStem = mutableMapOf<String, Uuid>()
@@ -71,20 +40,13 @@ internal class SillyTavernRunState(
     tracker.recordFailure(path, kind, reason)
   }
 
-  suspend fun readCard(entry: BulkSourceEntry): CardFileRead =
-    withContext(fileReads) { stores.cardReader.read(entry.file) }
-
-  suspend fun readText(entry: BulkSourceEntry): SillyTavernTextRead =
-    withContext(fileReads) { SillyTavernTextFiles.read(entry.file) }
-
-  suspend fun readTextOrFail(entry: BulkSourceEntry, kind: BulkItemKind): String? =
-    when (val read = readText(entry)) {
-      is SillyTavernTextRead.Read -> read.text
-      is SillyTavernTextRead.Failed -> {
-        fail(entry.relativePath, kind, read.reason)
-        null
-      }
+  fun <T : Any> valueOrFail(path: String, kind: BulkItemKind, read: SillyTavernFileRead<T>): T? = when (read) {
+    is SillyTavernFileRead.Read -> read.value
+    is SillyTavernFileRead.Failed -> {
+      fail(path, kind, read.reason)
+      null
     }
+  }
 
   inline fun <T> forEachUntilStorageFull(
     items: List<T>,
@@ -99,6 +61,16 @@ internal class SillyTavernRunState(
         action(index, item)
       }
     }
+  }
+
+  inline fun <T : Any> forEachRead(
+    entries: List<BulkSourceEntry>,
+    kind: BulkItemKind,
+    read: (BulkSourceEntry) -> SillyTavernFileRead<T>,
+    save: (path: String, value: T) -> Unit,
+  ) = forEachUntilStorageFull(entries, kind, { it.relativePath }) { _, entry ->
+    val value = valueOrFail(entry.relativePath, kind, read(entry))
+    if (value != null) save(entry.relativePath, value)
   }
 
   fun recordImportedCharacter(fileStem: String, name: String, id: Uuid) {
@@ -124,8 +96,11 @@ internal class SillyTavernRunState(
 }
 
 internal class SillyTavernDirectoryImporter(
-  private val stores: SillyTavernStores,
-  private val fileReads: CoroutineDispatcher = Dispatchers.IO,
+  private val reader: SillyTavernReader,
+  private val characters: SillyTavernCharacterImporter,
+  private val personas: PersonaImport,
+  private val library: KeyedLibrary,
+  private val chats: SillyTavernChatImporter,
 ) {
   suspend fun import(
     sourceName: String,
@@ -139,14 +114,14 @@ internal class SillyTavernDirectoryImporter(
     for (folderPath in unreadableSubfolders) {
       tracker.recordFailure(folderPath, kind = null, BulkFileFailure.CantBeOpened)
     }
-    val state = SillyTavernRunState(stores, sourceName, layout, tracker, alreadyInLibrary, fileReads)
+    val state = SillyTavernRunState(sourceName, layout, tracker, alreadyInLibrary)
     val settings = readSettings(state)
-    importCharacters(state, settings)
-    importPersonas(state, settings)
-    importLorebooks(state, settings)
-    importPresets(state)
-    importGlobalRegexSet(state, settings)
-    importChats(state)
+    characters.importAll(state, settings)
+    importPersonas(state, personas, settings)
+    importLorebooks(state, reader, library, settings)
+    importPresets(state, reader, library)
+    importGlobalRegexSet(state, reader, library, settings)
+    chats.importAll(state)
     recordSkippedFiles(state)
     if (state.storageFull) tracker.failRemainingAsStorageFull()
     tracker.emit(activeKind = null)
@@ -155,24 +130,12 @@ internal class SillyTavernDirectoryImporter(
 
   private suspend fun readSettings(state: SillyTavernRunState): SillyTavernSettings {
     val entry = state.layout.settingsFile ?: return SillyTavernSettings.Empty
-    return state.readTextOrFail(entry, BulkItemKind.Settings)
-      ?.let { text -> parseSettingsEntry(state, entry.relativePath, text) }
+    val path = entry.relativePath
+    return state.valueOrFail(path, BulkItemKind.Settings, reader.settings(entry))
+      ?.also {
+        state.tracker.recordSkipped(path, "settings.json", BulkItemKind.Settings, BulkSkipReason.UnsupportedKind)
+      }
       ?: SillyTavernSettings.Empty
-  }
-
-  private fun parseSettingsEntry(
-    state: SillyTavernRunState,
-    path: String,
-    text: String,
-  ): SillyTavernSettings = when (val parsed = SillyTavernSettingsParser.parse(text, state.stores.ids)) {
-    is SillyTavernSettingsRead.Parsed -> {
-      state.tracker.recordSkipped(path, "settings.json", BulkItemKind.Settings, BulkSkipReason.UnsupportedKind)
-      parsed.settings
-    }
-    SillyTavernSettingsRead.Damaged -> {
-      state.fail(path, BulkItemKind.Settings, BulkFileFailure.Damaged(DamagedAs.Json))
-      SillyTavernSettings.Empty
-    }
   }
 
   private suspend fun recordSkippedFiles(state: SillyTavernRunState) {
@@ -217,8 +180,8 @@ internal class SillyTavernDirectoryImporter(
     state: SillyTavernRunState,
     entry: BulkSourceEntry,
   ): Map<String, List<String>> {
-    val read = state.readText(entry) as? SillyTavernTextRead.Read
-    val root = read?.let { parsedElement(it.text) as? JsonObject } ?: return emptyMap()
+    val read = reader.text(entry) as? SillyTavernFileRead.Read
+    val root = read?.let { parsedElement(it.value) as? JsonObject } ?: return emptyMap()
     val members = root.arrayAt("members").mapNotNull { it.asString()?.trim() }
       .filter { it.isNotEmpty() }
       .map(state::characterNameForMember)
