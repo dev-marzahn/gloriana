@@ -28,17 +28,15 @@ class ShownMessagesTest {
     text: String,
     swipes: Int = 1,
     shownIndex: Int = 0,
-    hidden: Boolean = false,
-    failedNewSwipe: FailedNewSwipe? = null,
   ) = ChatMessage(
     Uuid.random(),
     position,
     role,
-    null,
-    hidden,
+    speakingCharacterId = null,
+    hidden = false,
     Swipe(Uuid.random(), shownIndex, text, "", SwipeEnd.Complete),
     swipes,
-    failedNewSwipe,
+    failedNewSwipe = null,
   )
 
   @Test
@@ -90,7 +88,7 @@ class ShownMessagesTest {
 
   @Test
   fun aHiddenMessageIsShownMarkedHidden() {
-    val hidden = stored(1, MessageRole.User, "Hi.", hidden = true)
+    val hidden = sent.copy(hidden = true)
 
     val shown = shownMessages(listOf(greeting, hidden), null)
 
@@ -183,7 +181,7 @@ class ShownMessagesTest {
 
   @Test
   fun aStoredFailedNewSwipeOnTheLatestReplyShowsItsFailureWithNoCause() {
-    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = failedNewWithNoLog)
+    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2).copy(failedNewSwipe = failedNewWithNoLog)
 
     val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
 
@@ -206,13 +204,8 @@ class ShownMessagesTest {
   @Test
   fun aStoredFailedNewSwipeNamesTheLogOfItsRequest() {
     val logId = Uuid.random()
-    val reply = stored(
-      2,
-      MessageRole.Character,
-      "First take.",
-      swipes = 2,
-      failedNewSwipe = FailedNewSwipe(Uuid.random(), logId),
-    )
+    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2)
+      .copy(failedNewSwipe = FailedNewSwipe(Uuid.random(), logId))
 
     val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
 
@@ -221,7 +214,7 @@ class ShownMessagesTest {
 
   @Test
   fun aStoredFailedNewSwipeOnAnOlderReplyShowsNoFailure() {
-    val older = stored(1, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = failedNewWithNoLog)
+    val older = stored(1, MessageRole.Character, "First take.", swipes = 2).copy(failedNewSwipe = failedNewWithNoLog)
     val later = stored(2, MessageRole.User, "Hi.")
 
     assertNull(shownMessages(listOf(greeting, older, later), live = null)[1].sideFailure)
@@ -229,7 +222,7 @@ class ShownMessagesTest {
 
   @Test
   fun aNewSwipeWrittenAfterAStoredFailedOneShowsNoFailureWhileItIsWritten() {
-    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = failedNewWithNoLog)
+    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2).copy(failedNewSwipe = failedNewWithNoLog)
     val live = LiveReply.Writing(reply.id, ReplyKind.Swipe, ReplyText("Third", ""))
 
     assertNull(shownMessages(listOf(greeting, sent, reply), live).last().sideFailure)
@@ -296,8 +289,8 @@ class ShownMessagesTest {
 
   @Test
   fun anOlderFailedSwipeShownWhileAStoredNewSwipeFailedDrawsOneFailedReplyWithNoSideFailure() {
-    val reply = stored(2, MessageRole.Character, "", swipes = 4, shownIndex = 1, failedNewSwipe = failedNewWithNoLog)
-      .let { it.copy(shown = it.shown.copy(end = failedWithNoLog)) }
+    val reply = stored(2, MessageRole.Character, "", swipes = 4, shownIndex = 1)
+      .let { it.copy(shown = it.shown.copy(end = failedWithNoLog), failedNewSwipe = failedNewWithNoLog) }
 
     val shown = shownMessages(listOf(reply), live = null).single()
 
@@ -331,13 +324,8 @@ class ShownMessagesTest {
     val unheldFailed = stored(3, MessageRole.Character, "").let {
       it.copy(shown = it.shown.copy(end = SwipeEnd.Failed(logId = null)))
     }
-    val latestWithFailedSwipe = stored(
-      4,
-      MessageRole.Character,
-      "First take.",
-      swipes = 2,
-      failedNewSwipe = FailedNewSwipe(failedNewSwipeId, swipeLog),
-    )
+    val latestWithFailedSwipe = stored(4, MessageRole.Character, "First take.", swipes = 2)
+      .copy(failedNewSwipe = FailedNewSwipe(failedNewSwipeId, swipeLog))
     val failures = mapOf(
       earlierFailed.shown.id to HeldFailure(firstFailure, connection),
       failedNewSwipeId to HeldFailure(swipeFailure, connection),

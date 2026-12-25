@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +31,8 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.folders.SearchCountLine
+import dev.marzahn.gloriana.ui.folders.SearchFailedNote
+import dev.marzahn.gloriana.ui.folders.listHeader
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.picker.PickerCurrent
 import dev.marzahn.gloriana.ui.picker.PickerDialog
@@ -76,8 +79,28 @@ private sealed interface CharacterFilterOption {
   data class Of(val character: ChatFilterCharacter) : CharacterFilterOption
 }
 
+internal fun LazyListScope.chatSearchRows(
+  state: ChatsState.Loaded,
+  actions: ChatsActions,
+  density: ListDensity,
+  searchFocus: FocusRequester,
+) {
+  listHeader(density) { gutter -> ChatSearchParts(state, density, gutter, actions, searchFocus) }
+  if (state.searchFailed) {
+    item(key = "chat-search-failed") {
+      SearchFailedNote(
+        onRetry = actions.onRetrySearch,
+        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
+      )
+    }
+  }
+  if (state.isSearchingOrFiltering) {
+    item(key = "chat-search-count") { ChatSearchCountBanner(state, density) }
+  }
+}
+
 @Composable
-internal fun ColumnScope.ChatSearchParts(
+private fun ColumnScope.ChatSearchParts(
   state: ChatsState.Loaded,
   density: ListDensity,
   gutter: Dp,
@@ -120,7 +143,7 @@ private fun CharacterFilterChip(
 }
 
 @Composable
-internal fun ChatSearchCountBanner(
+private fun ChatSearchCountBanner(
   state: ChatsState.Loaded,
   density: ListDensity,
 ) {

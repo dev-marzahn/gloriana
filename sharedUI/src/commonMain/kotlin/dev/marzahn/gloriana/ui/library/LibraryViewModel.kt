@@ -147,7 +147,42 @@ private sealed interface BrowseListing {
     val allFolders: List<Folder>,
     val directItemCounts: Map<Uuid, Int>,
     val favouriteIds: Set<Uuid>,
-  ) : BrowseListing
+  ) : BrowseListing {
+    fun shown(
+      folderId: Uuid?,
+      filters: LibraryFilterState<CharacterSort>,
+      matchCount: Int,
+      status: ImportAndFolderStatus,
+      tileOf: (CharacterSummary, Boolean) -> CharacterTile,
+    ): LibraryState {
+      val libraryIsEmpty = totalCharacters == 0 && allFolders.isEmpty()
+      if (libraryIsEmpty && !status.hasNews && !filters.isSearchingOrFiltering) return LibraryState.Empty
+      val path = folderPathOf(folderId, allFolders)
+      val openFolderId = path.lastOrNull()?.id
+      val folderCounts = allFolders.groupingBy { it.parentId }.eachCount()
+      return LibraryState.Shown(
+        tiles = characters.map { summary -> tileOf(summary, summary.id in favouriteIds) },
+        imports = status.imports,
+        importRefused = status.refused,
+        otherImportRunning = status.otherRunning,
+        folders = allFolders.filter { it.parentId == openFolderId }.map { folder ->
+          FolderTileItem(
+            folder = folder,
+            directItemCount = directItemCounts[folder.id] ?: 0,
+            directFolderCount = folderCounts[folder.id] ?: 0,
+          )
+        },
+        folderPath = path,
+        totalCharacters = totalCharacters,
+        filters = filters,
+        searchCount = matchCount,
+        tagsResultCount = tagsFilterResultCount(filters.isSearchingOrFiltering, matchCount, characters.size),
+        openFolderHasSubFolders = openFolderId != null && openFolderId in folderCounts,
+        deleteFailedFolder = status.deleteFailed,
+        bulk = status.bulk,
+      )
+    }
+  }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -238,7 +273,11 @@ class LibraryViewModel(
     searches.count,
     importTuple,
   ) { listing, folderId, filterState, matchCount, status ->
-    buildLibraryState(listing, folderId, filterState, matchCount, status, ::tileOf)
+    when (listing) {
+      BrowseListing.Loading -> LibraryState.Loading
+      BrowseListing.Failed -> LibraryState.CouldNotLoad
+      is BrowseListing.Loaded -> listing.shown(folderId, filterState, matchCount, status, ::tileOf)
+    }
   }.stateIn(viewModelScope, WhileCollected, LibraryState.Loading)
 
   val otherImportRunning: StateFlow<Boolean> = imports.otherImportRunning
@@ -302,61 +341,8 @@ private data class ImportAndFolderStatus(
   val otherRunning: Boolean,
   val deleteFailed: Folder?,
   val bulk: BulkLibraryState,
-)
-
-private fun buildLibraryState(
-  listing: BrowseListing,
-  folderId: Uuid?,
-  filterState: LibraryFilterState<CharacterSort>,
-  matchCount: Int,
-  status: ImportAndFolderStatus,
-  tileOf: (CharacterSummary, Boolean) -> CharacterTile,
-): LibraryState = when (listing) {
-  BrowseListing.Loading -> LibraryState.Loading
-  BrowseListing.Failed -> LibraryState.CouldNotLoad
-  is BrowseListing.Loaded -> {
-    val hasAnything = listing.totalCharacters > 0 ||
-      listing.allFolders.isNotEmpty() ||
-      status.imports.running.isNotEmpty() ||
-      status.imports.note != null ||
-      status.bulk.hasContent ||
-      filterState.isSearchingOrFiltering
-    if (!hasAnything) {
-      LibraryState.Empty
-    } else {
-      val path = folderPathOf(folderId, listing.allFolders)
-      val effectiveFolderId = path.lastOrNull()?.id
-      val childCountsByParent = listing.allFolders.groupingBy { it.parentId }.eachCount()
-      val childFolders = listing.allFolders
-        .filter { it.parentId == effectiveFolderId }
-        .map { folder ->
-          FolderTileItem(
-            folder = folder,
-            directItemCount = listing.directItemCounts[folder.id] ?: 0,
-            directFolderCount = childCountsByParent[folder.id] ?: 0,
-          )
-        }
-      LibraryState.Shown(
-        tiles = listing.characters.map { summary -> tileOf(summary, summary.id in listing.favouriteIds) },
-        imports = status.imports,
-        importRefused = status.refused,
-        otherImportRunning = status.otherRunning,
-        folders = childFolders,
-        folderPath = path,
-        totalCharacters = listing.totalCharacters,
-        filters = filterState,
-        searchCount = matchCount,
-        tagsResultCount = tagsFilterResultCount(
-          filterState.isSearchingOrFiltering,
-          matchCount,
-          listing.characters.size,
-        ),
-        openFolderHasSubFolders = effectiveFolderId != null && (childCountsByParent[effectiveFolderId] ?: 0) > 0,
-        deleteFailedFolder = status.deleteFailed,
-        bulk = status.bulk,
-      )
-    }
-  }
+) {
+  val hasNews: Boolean get() = imports.running.isNotEmpty() || imports.note != null || bulk.hasContent
 }
 
 private fun previewOf(character: Character, assets: AssetFiles) = CharacterPreview(

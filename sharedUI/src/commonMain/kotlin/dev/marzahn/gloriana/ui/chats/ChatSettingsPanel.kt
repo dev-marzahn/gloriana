@@ -64,7 +64,7 @@ import kotlin.uuid.Uuid
 
 private val PanelAvatarSize = 72.dp
 
-class PanelActions(
+data class PanelActions(
   val onOpen: () -> Unit,
   val onClose: () -> Unit,
   val onShow: (PanelSubpage?) -> Unit,

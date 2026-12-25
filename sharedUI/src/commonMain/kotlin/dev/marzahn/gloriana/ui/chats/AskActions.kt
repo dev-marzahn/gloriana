@@ -42,7 +42,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
-class AskActions(
+data class AskActions(
   val onDismiss: () -> Unit,
   val onSendWith: (Uuid) -> Unit,
   val onCreateConnection: () -> Unit,
@@ -53,19 +53,11 @@ class AskActions(
   val onDiscardEdit: () -> Unit,
   val onSetMessageTierOverride: (Uuid, RenderingTier?) -> Unit,
 ) {
-  fun beforeSendWith(first: () -> Unit) = AskActions(
-    onDismiss = onDismiss,
+  fun beforeSendWith(first: () -> Unit) = copy(
     onSendWith = {
       first()
       onSendWith(it)
     },
-    onCreateConnection = onCreateConnection,
-    onConfirmDelete = onConfirmDelete,
-    onRename = onRename,
-    onPassphrase = onPassphrase,
-    onConfirmDeleteMessages = onConfirmDeleteMessages,
-    onDiscardEdit = onDiscardEdit,
-    onSetMessageTierOverride = onSetMessageTierOverride,
   )
 }
 

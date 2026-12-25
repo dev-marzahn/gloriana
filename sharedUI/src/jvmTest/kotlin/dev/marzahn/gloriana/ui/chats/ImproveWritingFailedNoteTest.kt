@@ -31,10 +31,9 @@ class ImproveWritingFailedNoteTest {
     val connection = testConnection(name = "Work", key = SealedSecret(byteArrayOf(1)))
     val logId = Uuid.random()
     val page = testChatPage(
-      connectionId = connection.id,
-      connection = connection,
+      chat = testChat(connectionId = connection.id),
       logs = KeptLogs.Known(setOf(logId)),
-    )
+    ).copy(connection = connection)
     val said = hostSaying("Invalid key")
     val note = ChatNote.ImproveWritingFailed(
       failure = ReplyFailure.Host(ModelApiError.KeyRejected(401, said)),
@@ -75,11 +74,10 @@ class ImproveWritingFailedNoteTest {
   fun disablesRetryWhileGeneratingAndOmitsMissingLogOrUnrelatedConnection() = runComposeUiTest {
     val connection = testConnection(name = "Work", key = SealedSecret(byteArrayOf(1)))
     val page = testChatPage(
-      connectionId = connection.id,
-      connection = connection,
+      chat = testChat(connectionId = connection.id),
       writing = true,
       logs = KeptLogs.Known(emptySet()),
-    )
+    ).copy(connection = connection)
     val said = hostSaying("Host overloaded")
     val note = ChatNote.ImproveWritingFailed(
       failure = ReplyFailure.Host(ModelApiError.HostError(500, said)),

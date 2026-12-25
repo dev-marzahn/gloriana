@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryKindRows
 import dev.marzahn.gloriana.ui.folders.LibraryListContext
 import dev.marzahn.gloriana.ui.folders.LibraryListHost
 import dev.marzahn.gloriana.ui.folders.LibraryListRowCallbacks
@@ -37,6 +38,7 @@ import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
+import dev.marzahn.gloriana.ui.lists.ReorderableListScope
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
@@ -179,14 +181,11 @@ private fun PersonaRows(
   val markedDefaultId = loadedListing?.items?.markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
   ReorderableColumn(list, personas, StoredPersonas.identity, topLevelListPadding(), listModifier) {
     val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier, showAddRow = !reordering)
-    libraryListBody(
-      listing = listing,
-      context = context,
-      callbacks = callbacks,
+    val rows = LibraryKindRows<ReorderableListScope<PersonaItem>, PersonaItem>(
       notes = { loaded ->
         rowWorkNotes(loaded.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
       },
-      browseItems = { loaded ->
+      browsed = { loaded ->
         reorderableRows { item, row ->
           PersonaRow(
             item,
@@ -198,7 +197,7 @@ private fun PersonaRows(
           )
         }
       },
-      searchRow = { item ->
+      found = { item ->
         val showDefault = item.id == (
           markedDefaultId ?: listOf(item).markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
         )
@@ -212,6 +211,7 @@ private fun PersonaRows(
         )
       },
     )
+    libraryListBody(listing, context, callbacks, rows)
   }
 }
 

@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryKindRows
 import dev.marzahn.gloriana.ui.folders.LibraryListContext
 import dev.marzahn.gloriana.ui.folders.LibraryListHost
 import dev.marzahn.gloriana.ui.folders.LibraryListRowCallbacks
@@ -208,15 +209,12 @@ private fun LorebookRows(
   val context = LibraryListContext(browse, LorebooksListSpec, density, actions.browse, searchFocus, searchResults)
   val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier)
   KeyedColumn(list, topLevelListPadding(), listModifier) {
-    libraryListBody(
-      listing = listing,
-      context = context,
-      callbacks = callbacks,
+    val rows = LibraryKindRows<LazyListScope, ListedLorebook>(
       notes = {
         rowDeleteNotes(atWork, StoredLorebookRows, actions.onRow)
         lorebookExportNotes(exported, density, actions)
       },
-      browseItems = { loaded ->
+      browsed = { loaded ->
         items(loaded.items, key = { it.item.id.toString() }) { listed ->
           LorebookRow(
             listed = listed,
@@ -229,7 +227,7 @@ private fun LorebookRows(
           )
         }
       },
-      searchRow = { listed ->
+      found = { listed ->
         LorebookRow(
           listed = listed,
           selected = listed.item.id == shown.selected,
@@ -242,6 +240,7 @@ private fun LorebookRows(
         )
       },
     )
+    libraryListBody(listing, context, callbacks, rows)
   }
 }
 

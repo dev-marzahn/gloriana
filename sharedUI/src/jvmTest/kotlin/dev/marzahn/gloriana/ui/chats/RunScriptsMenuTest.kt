@@ -48,11 +48,11 @@ class RunScriptsMenuTest {
       val message = shownMessage(Uuid.random(), byUser = false, text = SCRIPTED_MARKUP, look = look())
       val context = BubbleContext(
         speakerName = "Mira",
-        page = testChatPage(display = ChatDisplayState(javaScript = policy())),
+        page = testChatPage().copy(display = ChatDisplayState(javaScript = policy())),
         work = MessageWorkUi.Idle,
         maxWidth = 300.dp,
         latestCharacterMessageId = null,
-        actions = testBubbleActions(),
+        actions = testBubbleActions,
         copy = {},
       )
       labels = messageMenu(message, context, rendered).flatMap { group -> group.items }.map { it.label }
