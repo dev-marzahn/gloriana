@@ -20,17 +20,14 @@ import dev.marzahn.gloriana.logic.chat.ChatImport
 import dev.marzahn.gloriana.logic.chat.NewChatDefaults
 import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.importing.LibraryKeyIndex
 import dev.marzahn.gloriana.logic.json.arrayAt
 import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.json.string
-import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.personas.PersonaImport
-import dev.marzahn.gloriana.logic.presets.PresetImport
-import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -45,11 +42,8 @@ internal class SillyTavernStores(
   val cardSaver: CardSaver,
   val characterLookup: CharacterLookup,
   val personas: PersonaImport,
-  val lorebooks: LorebookRepository,
-  val presets: PresetRepository,
-  val presetImport: PresetImport,
+  val library: KeyedLibrary,
   val presetReader: PresetJsonReader,
-  val regexSets: RegexSetRepository,
   val chatDefaults: suspend () -> NewChatDefaults,
   val chatImport: ChatImport,
   val ids: IdFactory,
@@ -63,7 +57,7 @@ internal class SillyTavernRunState(
   alreadyInLibrary: AlreadyInLibraryQuestion,
   private val fileReads: CoroutineDispatcher,
 ) {
-  val keyIndex = LibraryKeyIndex(stores.lorebooks, stores.presets, stores.regexSets)
+  val keyIndex = LibraryKeyIndex(stores.library)
   val duplicateResolver = CharacterDuplicateResolver(alreadyInLibrary)
   val personaIdsByKey = mutableMapOf<String, Uuid>()
   private val importedCharactersByFileStem = mutableMapOf<String, Uuid>()

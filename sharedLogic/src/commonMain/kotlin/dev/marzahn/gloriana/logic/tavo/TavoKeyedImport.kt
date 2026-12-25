@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.tavo
 
+import dev.marzahn.gloriana.logic.importing.KeyedSaveFailure
 import dev.marzahn.gloriana.logic.importing.KeyedSaveOutcome
 import kotlin.uuid.Uuid
 
@@ -55,11 +56,11 @@ private suspend fun <Row, Mapped, Key> saveKeyedItem(
       spec.onResolved(tavoId, mapped, saved.id)
       state.imported += TavoImportedItem(name, spec.kind, saved.id, TavoImportedDetail.New)
     }
-    KeyedSaveOutcome.StorageFull -> {
+    KeyedSaveFailure.StorageFull -> {
       state.storageFull = true
       state.failed += TavoFailedItem(name, spec.kind, TavoItemFailure.StorageFull)
     }
-    KeyedSaveOutcome.CouldNotSave ->
+    KeyedSaveFailure.CouldNotSave ->
       state.failed += TavoFailedItem(name, spec.kind, TavoItemFailure.CouldNotSave)
   }
 }

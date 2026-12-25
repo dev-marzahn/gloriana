@@ -8,14 +8,12 @@ import dev.marzahn.gloriana.logic.characters.ImportDecision
 import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.ImportedCard
 import dev.marzahn.gloriana.logic.importing.KeyedPresetSaveOutcome
+import dev.marzahn.gloriana.logic.importing.KeyedSaveFailure
 import dev.marzahn.gloriana.logic.importing.KeyedSaveOutcome
 import dev.marzahn.gloriana.logic.importing.LibraryKeyIndex
 import dev.marzahn.gloriana.logic.importing.lorebookDedupeKey
 import dev.marzahn.gloriana.logic.importing.presetDedupeKey
 import dev.marzahn.gloriana.logic.importing.regexSetDedupeKey
-import dev.marzahn.gloriana.logic.importing.saveKeyedLorebook
-import dev.marzahn.gloriana.logic.importing.saveKeyedPresetRead
-import dev.marzahn.gloriana.logic.importing.saveKeyedRegexSet
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
 import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
@@ -185,19 +183,14 @@ internal sealed interface PlannedWrite : AutoCloseable {
         staged.skipped += BulkSkippedItem(lorebook.name, BulkItemKind.Lorebook, BulkSkipReason.AlreadyInLibrary)
         return false
       }
-      return when (val saved = saveKeyedLorebook(stores.lorebooks, lorebook)) {
+      return when (val saved = stores.library.saveLorebook(lorebook)) {
         is KeyedSaveOutcome.Saved -> {
           staged.newLorebookKeys[key] = saved.id
           staged.imported += BulkImportedItem(lorebook.name, BulkItemKind.Lorebook, saved.id, BulkImportedDetail.New)
           true
         }
-        KeyedSaveOutcome.StorageFull -> {
-          staged.storageFull = true
-          staged.failed += BulkFailedFile(path, BulkItemKind.Lorebook, BulkFileFailure.StorageFull)
-          false
-        }
-        KeyedSaveOutcome.CouldNotSave -> {
-          staged.failed += BulkFailedFile(path, BulkItemKind.Lorebook, BulkFileFailure.CouldNotSave)
+        is KeyedSaveFailure -> {
+          staged.recordSaveFailure(this, saved)
           false
         }
       }
@@ -215,7 +208,7 @@ internal sealed interface PlannedWrite : AutoCloseable {
         staged.skipped += BulkSkippedItem(name, BulkItemKind.Preset, BulkSkipReason.AlreadyInLibrary)
         return false
       }
-      return when (val saved = saveKeyedPresetRead(stores.presetImport, name, read)) {
+      return when (val saved = stores.library.savePresetFile(name, read)) {
         is KeyedPresetSaveOutcome.Saved -> {
           staged.newPresetKeys[key] = saved.id
           val hasSamplers = !saved.samplers.isEmpty
@@ -228,13 +221,8 @@ internal sealed interface PlannedWrite : AutoCloseable {
           if (hasSamplers) staged.samplerOffers += QueuedSamplerOffer(saved.id, name, saved.samplers)
           true
         }
-        KeyedPresetSaveOutcome.StorageFull -> {
-          staged.storageFull = true
-          staged.failed += BulkFailedFile(path, BulkItemKind.Preset, BulkFileFailure.StorageFull)
-          false
-        }
-        KeyedPresetSaveOutcome.CouldNotSave -> {
-          staged.failed += BulkFailedFile(path, BulkItemKind.Preset, BulkFileFailure.CouldNotSave)
+        is KeyedSaveFailure -> {
+          staged.recordSaveFailure(this, saved)
           false
         }
       }
@@ -273,7 +261,7 @@ internal sealed interface PlannedWrite : AutoCloseable {
         staged.skipped += BulkSkippedItem(skippedName, BulkItemKind.RegexSet, BulkSkipReason.AlreadyInLibrary)
         return false
       }
-      return when (val saved = saveKeyedRegexSet(stores.regexSets, set)) {
+      return when (val saved = stores.library.saveRegexSet(set)) {
         is KeyedSaveOutcome.Saved -> {
           staged.newRegexKeys[key] = saved.id
           staged.imported += BulkImportedItem(
@@ -284,13 +272,8 @@ internal sealed interface PlannedWrite : AutoCloseable {
           )
           true
         }
-        KeyedSaveOutcome.StorageFull -> {
-          staged.storageFull = true
-          for (path in paths) staged.failed += BulkFailedFile(path, BulkItemKind.RegexSet, BulkFileFailure.StorageFull)
-          false
-        }
-        KeyedSaveOutcome.CouldNotSave -> {
-          for (path in paths) staged.failed += BulkFailedFile(path, BulkItemKind.RegexSet, BulkFileFailure.CouldNotSave)
+        is KeyedSaveFailure -> {
+          staged.recordSaveFailure(this, saved)
           false
         }
       }
@@ -300,6 +283,16 @@ internal sealed interface PlannedWrite : AutoCloseable {
 
 private fun BatchDelta.recordCharacter(name: String, id: Uuid, detail: BulkImportedDetail) {
   imported += BulkImportedItem(name, BulkItemKind.Character, id, detail)
+}
+
+private fun BatchDelta.recordSaveFailure(write: PlannedWrite, failure: KeyedSaveFailure) {
+  if (failure == KeyedSaveFailure.StorageFull) storageFull = true
+  for (path in write.paths) failed += BulkFailedFile(path, write.kind, failure.toBulkFailure())
+}
+
+internal fun KeyedSaveFailure.toBulkFailure(): BulkFileFailure = when (this) {
+  KeyedSaveFailure.StorageFull -> BulkFileFailure.StorageFull
+  KeyedSaveFailure.CouldNotSave -> BulkFileFailure.CouldNotSave
 }
 
 internal fun FileImportResult.Imported.bulkDetail(): BulkImportedDetail =

@@ -8,14 +8,11 @@ import dev.marzahn.gloriana.logic.characters.CardSaver
 import dev.marzahn.gloriana.logic.characters.ImportDecision
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.importing.LibraryKeyIndex
-import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
-import dev.marzahn.gloriana.logic.presets.PresetImport
-import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.regexscripts.import.regexSetNameFromZip
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 
@@ -26,10 +23,7 @@ internal class BulkWriterStores(
   val database: GlorianaDatabase,
   val cardMatches: CardMatches,
   val cardSaver: CardSaver,
-  val lorebooks: LorebookRepository,
-  val presets: PresetRepository,
-  val presetImport: PresetImport,
-  val regexSets: RegexSetRepository,
+  val library: KeyedLibrary,
   val ids: IdFactory,
   val faults: Faults,
 )
@@ -43,7 +37,7 @@ internal class BulkBatchWriter(
   onProgress: (BulkImportProgress) -> Unit,
   private val batchSize: Int = BULK_BATCH_SIZE,
 ) {
-  private val keyIndex = LibraryKeyIndex(stores.lorebooks, stores.presets, stores.regexSets)
+  private val keyIndex = LibraryKeyIndex(stores.library)
   private val tracker = BulkProgressTracker(allPaths, onProgress)
   private val transactionRunner = BatchTransactionRunner(stores, keyIndex, ::applyCommittedDelta)
   private val remainingCharacterCandidates = allPaths.filterTo(mutableSetOf()) { isCharacterCandidatePath(it) }

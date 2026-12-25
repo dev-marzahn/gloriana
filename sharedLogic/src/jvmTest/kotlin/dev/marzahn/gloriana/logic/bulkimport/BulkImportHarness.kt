@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.chat.NewChatDefaults
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.lorebook.AttachTargets
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.lorebookWrites
@@ -108,6 +109,7 @@ internal class BulkImportHarness(
     dao = database.tagDao(),
     writes = characters.tagWrites,
   )
+  private val library = KeyedLibrary(lorebooks, presets, presetImport, regexSets)
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
     SillyTavernStores(
       cardReader = cardReader,
@@ -115,11 +117,8 @@ internal class BulkImportHarness(
       cardSaver = characters.cardSaver,
       characterLookup = characterLookup,
       personas = personaImport,
-      lorebooks = lorebooks,
-      presets = presets,
-      presetImport = presetImport,
+      library = library,
       presetReader = presetReader,
-      regexSets = regexSets,
       chatDefaults = { NewChatDefaults(personaId = null, presetId = null, connectionId = null) },
       chatImport = chatImport,
       ids = UuidV7IdFactory,
@@ -138,10 +137,7 @@ internal class BulkImportHarness(
       database = database,
       cardMatches = characters.cardMatches,
       cardSaver = characters.cardSaver,
-      lorebooks = lorebooks,
-      presets = presets,
-      presetImport = presetImport,
-      regexSets = regexSets,
+      library = library,
       ids = UuidV7IdFactory,
       faults = faults,
     ),

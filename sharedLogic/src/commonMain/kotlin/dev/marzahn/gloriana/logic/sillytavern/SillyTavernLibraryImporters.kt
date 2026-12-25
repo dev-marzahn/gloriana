@@ -7,18 +7,17 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
 import dev.marzahn.gloriana.logic.bulkimport.BulkSkipReason
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.bulkimport.QueuedSamplerOffer
+import dev.marzahn.gloriana.logic.bulkimport.toBulkFailure
 import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.importing.KeyedPresetSaveOutcome
+import dev.marzahn.gloriana.logic.importing.KeyedSaveFailure
 import dev.marzahn.gloriana.logic.importing.KeyedSaveOutcome
 import dev.marzahn.gloriana.logic.importing.LorebookDedupeKey
 import dev.marzahn.gloriana.logic.importing.PresetDedupeKey
 import dev.marzahn.gloriana.logic.importing.lorebookDedupeKey
 import dev.marzahn.gloriana.logic.importing.presetDedupeKey
 import dev.marzahn.gloriana.logic.importing.regexSetDedupeKey
-import dev.marzahn.gloriana.logic.importing.saveKeyedLorebook
-import dev.marzahn.gloriana.logic.importing.saveKeyedPresetRead
-import dev.marzahn.gloriana.logic.importing.saveKeyedRegexSet
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookFileRead
@@ -86,7 +85,7 @@ private suspend fun saveLorebook(
   item = KeyedItem(lorebook.name, BulkItemKind.Lorebook, lorebookDedupeKey(lorebook), BulkImportedDetail.New),
   existingKeys = existingKeys,
 ) {
-  saveKeyedLorebook(state.stores.lorebooks, lorebook)
+  state.stores.library.saveLorebook(lorebook)
 }
 
 internal suspend fun importPresets(state: SillyTavernRunState) {
@@ -125,7 +124,7 @@ private suspend fun savePreset(
     state.tracker.recordSkipped(path, name, BulkItemKind.Preset, BulkSkipReason.AlreadyInLibrary)
     return
   }
-  when (val saved = saveKeyedPresetRead(state.stores.presetImport, name, parsed)) {
+  when (val saved = state.stores.library.savePresetFile(name, parsed)) {
     is KeyedPresetSaveOutcome.Saved -> {
       existingKeys[dedupeKey] = saved.id
       val hasSamplers = !saved.samplers.isEmpty
@@ -141,10 +140,7 @@ private suspend fun savePreset(
         samplerOffer = offer,
       )
     }
-    KeyedPresetSaveOutcome.StorageFull ->
-      state.fail(path, BulkItemKind.Preset, BulkFileFailure.StorageFull)
-    KeyedPresetSaveOutcome.CouldNotSave ->
-      state.fail(path, BulkItemKind.Preset, BulkFileFailure.CouldNotSave)
+    is KeyedSaveFailure -> state.fail(path, BulkItemKind.Preset, saved.toBulkFailure())
   }
 }
 
@@ -166,7 +162,7 @@ private suspend fun saveGlobalRegexSet(state: SillyTavernRunState, set: RegexSet
   ),
   existingKeys = state.keyIndex.regexSetKeys(),
 ) {
-  saveKeyedRegexSet(state.stores.regexSets, set)
+  state.stores.library.saveRegexSet(set)
 }
 
 private class KeyedItem<K>(
@@ -194,7 +190,6 @@ private suspend fun <K> saveKeyedItem(
       existingKeys[item.dedupeKey] = saved.id
       state.tracker.recordImported(path, item.imported(saved.id))
     }
-    KeyedSaveOutcome.StorageFull -> state.fail(path, item.kind, BulkFileFailure.StorageFull)
-    KeyedSaveOutcome.CouldNotSave -> state.fail(path, item.kind, BulkFileFailure.CouldNotSave)
+    is KeyedSaveFailure -> state.fail(path, item.kind, saved.toBulkFailure())
   }
 }
