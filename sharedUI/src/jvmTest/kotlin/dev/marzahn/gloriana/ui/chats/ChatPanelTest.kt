@@ -135,13 +135,13 @@ class ChatPanelTest {
     var dismissed = 0
   }
 
-  private val page = testChatPage(connectionId = null)
+  private val page = testChatPage(chat = testChat(connectionId = null))
 
   @Composable
   private fun rememberBlankInput() = ComposerInput(remember { TextFieldState() }, emptyList(), emptyFlow())
 
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
-    val actions = testChatScreenActions(panel = { testPanelActions(onClose = { panel.dismissed++ }) })
+    val actions = testChatScreenActions.copy(panel = { testPanelActions.copy(onClose = { panel.dismissed++ }) })
     setContent {
       InstallBackInput(back)
       Box(Modifier.size(Phone, Tall)) {
@@ -216,7 +216,7 @@ class ChatPanelTest {
           GlorianaTheme(WidthClass.of(Phone)) {
             val place = PanelPlace(standingOpen = false, modalOpen = true, subpage = null)
             val ui = ChatUi(state, note = null, ask = null, work = MessageWorkUi.Idle)
-            ChatContent(ui, rememberBlankInput(), place, testChatScreenActions(), rememberChatTimes())
+            ChatContent(ui, rememberBlankInput(), place, testChatScreenActions, rememberChatTimes())
           }
         }
       }
@@ -236,7 +236,7 @@ class ChatPanelTest {
     val calls = mutableListOf<Pair<Boolean, Boolean>>()
   }
 
-  private fun chatActions(toggles: Toggles) = testChatScreenActions(
+  private fun chatActions(toggles: Toggles) = testChatScreenActions.copy(
     header = testHeaderActions(
       onTogglePanel = { standing, opens ->
         toggles.calls += standing to opens

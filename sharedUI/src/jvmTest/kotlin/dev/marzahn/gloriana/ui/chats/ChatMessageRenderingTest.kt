@@ -87,7 +87,7 @@ class ChatMessageRenderingTest {
             ui,
             ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
             closed,
-            testChatScreenActions(),
+            testChatScreenActions,
             rememberChatTimes(),
             rendering = rendering,
           )
@@ -235,7 +235,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
               rendering = MessageRendering(pipeline = pipeline),
             )
@@ -281,7 +281,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
               rendering = MessageRendering(pipeline = pipeline),
             )
@@ -364,7 +364,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
             )
           }
@@ -427,7 +427,7 @@ class ChatMessageRenderingTest {
       shownMessage(secondId, byUser = false, text = webMarkup, look = MessageLook.Complete),
     )
     var selection by mutableStateOf<Selection?>(null)
-    val actions = testChatScreenActions(messages = testBubbleActions(on = { intents += it }))
+    val actions = testChatScreenActions.copy(messages = testBubbleActions.copy(on = { intents += it }))
 
     try {
       setContent {
@@ -505,7 +505,7 @@ class ChatMessageRenderingTest {
               ChatMessages(
                 page = page,
                 work = MessageWorkUi.Idle,
-                actions = testBubbleActions(),
+                actions = testBubbleActions,
                 list = rememberLazyListState(),
                 rendering = MessageRendering(pipeline = pipeline),
               )

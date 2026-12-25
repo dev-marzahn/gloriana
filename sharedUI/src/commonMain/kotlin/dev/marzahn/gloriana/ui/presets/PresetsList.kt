@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
@@ -51,12 +50,12 @@ import dev.marzahn.gloriana.ui.folders.EmptyFolderText
 import dev.marzahn.gloriana.ui.folders.FolderBarParts
 import dev.marzahn.gloriana.ui.folders.FolderBarState
 import dev.marzahn.gloriana.ui.folders.FolderDialog
-import dev.marzahn.gloriana.ui.folders.FolderListRow
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.FolderNavigationActions
 import dev.marzahn.gloriana.ui.folders.FolderOverlays
 import dev.marzahn.gloriana.ui.folders.emptyLibraryContent
 import dev.marzahn.gloriana.ui.folders.folderNavigationActions
+import dev.marzahn.gloriana.ui.folders.folderRows
 import dev.marzahn.gloriana.ui.folders.listHeader
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
@@ -170,11 +169,15 @@ fun PresetsLibrary(
     viewModel.folders.goUp()
   }
   OpenPagesWhileShown(Destination.Library, viewModel::openPagesWhileShown, navigator::pickPreset)
-  val actions = presetsActions(
-    viewModel, openFolder, picker::pick,
+  val actions = PresetsActions(
     onCreate = { creating = true },
+    folders = folderNavigationActions(viewModel.folders, openFolder) { folderDialog = it },
+    onImport = picker::pick,
     onOpen = navigator::pickPreset,
-    onDialog = { folderDialog = it },
+    onRetry = viewModel::retry,
+    onDismissFailure = viewModel::dismissFailure,
+    onRow = viewModel.onStored::on,
+    onMovePreset = { folderDialog = FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id) },
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
@@ -195,24 +198,6 @@ fun PresetsLibrary(
     SamplerOfferSheet(offer, onPick = viewModel::pick, onCopy = viewModel::copy, onDecline = viewModel::decline)
   }
 }
-
-private fun presetsActions(
-  viewModel: PresetsViewModel,
-  openFolder: Folder?,
-  onImport: () -> Unit,
-  onCreate: () -> Unit,
-  onOpen: (Uuid) -> Unit,
-  onDialog: (FolderDialog) -> Unit,
-) = PresetsActions(
-  onCreate = onCreate,
-  folders = folderNavigationActions(viewModel.folders, openFolder, onDialog),
-  onImport = onImport,
-  onOpen = onOpen,
-  onRetry = viewModel::retry,
-  onDismissFailure = viewModel::dismissFailure,
-  onRow = viewModel.onStored::on,
-  onMovePreset = { onDialog(FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id)) },
-)
 
 @Composable
 internal fun PresetsContent(
@@ -264,7 +249,6 @@ private val StoredPresets = StoredRows(
   RowIdentity(PresetSummary::id, PresetSummary::name),
   PresetDeletion,
 ) { preset, work, onConfirm, onDismiss -> PresetDeleteQuestion(work, preset.name, onConfirm, onDismiss) }
-
 
 private fun LazyListScope.importRows(
   imports: PresetImportState,
@@ -321,46 +305,43 @@ private fun PresetRows(
       Listing.Loading -> loadingRows()
       Listing.CouldNotLoad ->
         couldNotLoadNote(Res.string.presets_error, Res.string.presets_error_detail, density, actions.onRetry)
-      is Listing.Loaded -> loadedPresetRows(state, listing, presets, shown, density, actions, focusModifier)
+      is Listing.Loaded -> {
+        rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
+        if (!reordering) folderRows(state.folders, LibraryItemKind.Preset, density, actions.folders)
+        presetRows(listing, shown.selected, density, actions, focusModifier)
+        presetsFooter(state, density, actions.onCreate, focusModifier)
+      }
     }
   }
 }
 
-private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
-  state: PresetsState,
+private fun ReorderableListScope<PresetSummary>.presetRows(
   listing: Listing.Loaded<PresetSummary>,
-  presets: List<PresetSummary>,
-  shown: RowsShown,
+  selected: Uuid?,
   density: ListDensity,
   actions: PresetsActions,
   focusModifier: (String) -> Modifier,
 ) {
   val markedDefaultId = listing.items.markedDefaultId(listing.defaultId, PresetSummary::id, PresetSummary::name)
-  rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
-  if (!reordering) {
-    items(state.folders, key = { "folder-${it.folder.id}" }) { folderRow ->
-      FolderListRow(
-        item = folderRow,
-        kind = LibraryItemKind.Preset,
-        density = density,
-        onOpen = actions.folders.onOpenFolder,
-        onRename = actions.folders.onRenameFolder,
-        onMove = actions.folders.onMoveFolder,
-        onDelete = actions.folders.onDeleteFolder,
-        modifier = Modifier.listMotion(this),
-      )
-    }
-  }
   reorderableRows { preset, row ->
     PresetRow(
       preset,
-      RowState(preset.id == listing.defaultId, preset.id == markedDefaultId, preset.id == shown.selected),
+      RowState(preset.id == listing.defaultId, preset.id == markedDefaultId, preset.id == selected),
       density,
       row,
       actions,
       row.modifier.then(focusModifier(preset.id.toString())),
     )
   }
+}
+
+private fun ReorderableListScope<PresetSummary>.presetsFooter(
+  state: PresetsState,
+  density: ListDensity,
+  onCreate: () -> Unit,
+  focusModifier: (String) -> Modifier,
+) {
+  val presets = state.listing.loaded.orEmpty()
   val openFolder = state.openFolder
   val idleImports = state.imports.running == null && state.imports.waiting.isEmpty()
   val folderEmpty = openFolder != null && state.folders.isEmpty() && presets.isEmpty()
@@ -381,7 +362,7 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
           .padding(top = GlorianaTheme.spacing.s8)
           .padding(horizontal = drawnBoxInset(density)),
       ) {
-        AddRow(stringResource(Res.string.create_preset), actions.onCreate, focusModifier(ADD_ROW_KEY), density)
+        AddRow(stringResource(Res.string.create_preset), onCreate, focusModifier(ADD_ROW_KEY), density)
       }
     }
   }

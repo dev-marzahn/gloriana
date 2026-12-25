@@ -109,24 +109,19 @@ class CharactersLibrarySearchAndFoldersTest {
 
   private suspend fun LiveLibrary.saveCharacter(
     name: String,
-    creator: String = "",
-    description: String = "",
-    creatorNotes: String = "",
     tagsText: String = "",
+    lorebookIds: Set<Uuid> = emptySet(),
+  ): Uuid = saveCharacter(CharacterFields(name), tagsText, lorebookIds)
+
+  private suspend fun LiveLibrary.saveCharacter(
+    fields: CharacterFields,
+    tagsText: String,
     lorebookIds: Set<Uuid> = emptySet(),
   ): Uuid {
     val id = koin.get<IdFactory>().newId()
     koin.get<CharacterSaves>().create(
       id,
-      CharacterDraft(
-        fields = CharacterFields(
-          name = name,
-          creator = creator,
-          description = description,
-          creatorNotes = creatorNotes,
-        ),
-        tagsText = tagsText,
-      ),
+      CharacterDraft(fields = fields, tagsText = tagsText),
       CharacterLorebookChanges(AttachChanges(attached = lorebookIds)),
     )
     return id
@@ -195,17 +190,21 @@ class CharactersLibrarySearchAndFoldersTest {
     runComposeUiTest {
       runBlocking {
         library.saveCharacter(
-          name = "Captain Oren",
-          creator = "WrenMaker",
-          description = "Sails the northern tempest.",
-          creatorNotes = "Built for maritime quests.",
+          CharacterFields(
+            name = "Captain Oren",
+            creator = "WrenMaker",
+            description = "Sails the northern tempest.",
+            creatorNotes = "Built for maritime quests.",
+          ),
           tagsText = "seafarer",
         )
         library.saveCharacter(
-          name = "Lyra Vance",
-          creator = "OtherAuthor",
-          description = "A quiet clockmaker.",
-          creatorNotes = "Steampunk setting.",
+          CharacterFields(
+            name = "Lyra Vance",
+            creator = "OtherAuthor",
+            description = "A quiet clockmaker.",
+            creatorNotes = "Steampunk setting.",
+          ),
           tagsText = "clockwork",
         )
       }

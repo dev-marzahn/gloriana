@@ -43,13 +43,11 @@ internal fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) {
   item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
-internal fun LazyGridScope.shownLibraryGrid(
+internal fun LazyGridScope.libraryGridHeader(
   state: LibraryState.Shown,
   metrics: TileMetrics,
   actions: LibraryActions,
-  selected: Uuid?,
   searchFocus: FocusRequester,
-  searchResults: LazyPagingItems<CharacterTile>?,
 ) {
   val density = if (metrics.inPane) ListDensity.Pane else ListDensity.Screen
   gridHeader(density) { gutter ->
@@ -62,14 +60,9 @@ internal fun LazyGridScope.shownLibraryGrid(
       searchFocus,
     )
   }
-  if (state.filters.isSearchingOrFiltering && searchResults != null) {
-    searchGridContent(state, metrics, actions, selected, searchResults)
-  } else {
-    browseGridContent(state, metrics, actions, selected)
-  }
 }
 
-private fun LazyGridScope.searchGridContent(
+internal fun LazyGridScope.searchGridContent(
   state: LibraryState.Shown,
   metrics: TileMetrics,
   actions: LibraryActions,
@@ -126,7 +119,7 @@ private fun LazyGridScope.searchGridContent(
   if (searchResults.failedAfterItsRows) wide("search-more-error") { SearchFailedNote(actions.browse.onRetrySearch) }
 }
 
-private fun LazyGridScope.browseGridContent(
+internal fun LazyGridScope.browseGridContent(
   state: LibraryState.Shown,
   metrics: TileMetrics,
   actions: LibraryActions,

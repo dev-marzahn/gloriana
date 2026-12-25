@@ -245,9 +245,7 @@ class PersonaViewModel(
         StoredValue.Loading -> PersonaPageState.Loading
         StoredValue.CouldNotLoad -> PersonaPageState.CouldNotLoad
         StoredRow.Gone -> PersonaPageState.Gone
-        is StoredValue.Found -> row.value.let { read ->
-          shown(route, read.stored, session, read.isDefault, read.showDefaultMark, read.all)
-        }
+        is StoredValue.Found -> shown(route, session, row.value)
       }
     }
   }
@@ -259,29 +257,25 @@ class PersonaViewModel(
   ): PersonaPageState = when (all) {
     StoredValue.Loading -> PersonaPageState.Loading
     StoredValue.CouldNotLoad -> PersonaPageState.LorebooksNotLoaded
-    is StoredValue.Found -> shown(route, null, session, isDefault = false, showDefaultMark = false, all.value)
+    is StoredValue.Found ->
+      shown(route, session, PersonaRead(stored = null, isDefault = false, showDefaultMark = false, all.value))
   }
 
-  private fun shown(
-    route: PersonaRoute,
-    stored: StoredPersona?,
-    session: PersonaSession,
-    isDefault: Boolean,
-    showDefaultMark: Boolean,
-    lorebooks: List<LorebookItem>,
-  ): PersonaPageState.Shown = PersonaPageState.Shown(
-    route,
-    stored,
-    session,
-    isDefault,
-    showDefaultMark,
-    lorebooks,
-    session.currentCopy(stored).fields.avatar?.let(assets::pathOf),
+  private fun shown(route: PersonaRoute, session: PersonaSession, read: PersonaRead) = PersonaPageState.Shown(
+    route = route,
+    stored = read.stored,
+    session = session,
+    isDefault = read.isDefault,
+    showDefaultMark = read.showDefaultMark,
+    lorebooks = read.all,
+    avatarPath = session.currentCopy(read.stored).fields.avatar?.let(assets::pathOf),
   )
 
   private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<PersonaRead>> =
     reads.follow(route) { personaRead(route) }
-      .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value.stored.copy) }
+      .onEach { row ->
+        if (row is StoredValue.Found) row.value.stored?.let { sessions.storedNow(route.edited, it.copy) }
+      }
 
   private fun personaRead(route: PersonaRoute.Saved): Flow<PersonaRead?> = combine(
     repository.persona(route.id).markedDefaultWhen(
@@ -297,7 +291,7 @@ class PersonaViewModel(
 }
 
 private class PersonaRead(
-  val stored: StoredPersona,
+  val stored: StoredPersona?,
   val isDefault: Boolean,
   val showDefaultMark: Boolean,
   val all: List<LorebookItem>,

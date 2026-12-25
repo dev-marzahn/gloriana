@@ -41,7 +41,7 @@ import kotlin.uuid.Uuid
 
 private const val SUMMARY_MACRO = "{{summary}}"
 
-class SummaryNoteActions(
+data class SummaryNoteActions(
   val onTryNow: () -> Unit,
   val onOpenSummarySettings: () -> Unit,
   val onOpenLog: (Uuid) -> Unit,

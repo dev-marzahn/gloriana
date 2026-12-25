@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PageStepsTest {
-  private val shown = ChatPageState.Shown(testChatPage(connectionId = null))
+  private val shown = ChatPageState.Shown(testChatPage())
 
   private suspend fun wentAway(vararg states: ChatPageState) = flowOf(*states).steps().toList().map { it.wentAway }
 

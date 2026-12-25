@@ -135,7 +135,7 @@ class CollapsibleBlocksUiTest {
     messages = BubbleActions({}, {}, {}, {}, {}, {}) { onSetBlockOpen(it.kind, it.open) },
     composer = ComposerActions({}, {}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {}), {}),
-    panel = { testPanelActions() },
+    panel = { testPanelActions },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
