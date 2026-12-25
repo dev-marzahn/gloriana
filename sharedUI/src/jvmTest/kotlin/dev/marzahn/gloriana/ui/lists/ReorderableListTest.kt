@@ -380,7 +380,7 @@ class ReorderableListTest {
 
     assertNull(fixture.list.lift.lifted)
     assertEquals(0, fixture.reordering.moves)
-    assertNull(fixture.list.outcomes.saved)
+    assertNull(fixture.list.saved)
     assertEquals(fixture.ids, fixture.stored.value)
   }
 
