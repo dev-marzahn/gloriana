@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.folders.LibraryFolderCopy
 import dev.marzahn.gloriana.ui.folders.LibraryListSpec
 import dev.marzahn.gloriana.ui.folders.NoMatchStrings
 import dev.marzahn.gloriana.ui.folders.SearchCountStrings
+import dev.marzahn.gloriana.ui.lists.LoadErrorCopy
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create_lorebook
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_lorebooks_help
@@ -66,8 +67,7 @@ internal val LorebooksListSpec = LibraryListSpec(
     LorebookSort.Name to Res.string.sort_name,
     LorebookSort.LastChatted to Res.string.sort_last_chatted,
   ),
-  errorHeadline = Res.string.lorebooks_error,
-  errorDetail = Res.string.lorebooks_error_detail,
+  error = LoadErrorCopy(Res.string.lorebooks_error, Res.string.lorebooks_error_detail),
   createLabel = Res.string.create_lorebook,
   itemId = { listed: ListedLorebook -> listed.item.id },
 )

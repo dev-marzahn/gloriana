@@ -100,6 +100,10 @@ class LibraryActions(
   val browse: LibraryBrowseActions<CharacterSort> = LibraryBrowseActions(),
   val onTile: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
+  val imports: LibraryImportActions = LibraryImportActions(),
+)
+
+class LibraryImportActions(
   val onChooseFiles: () -> Unit = {},
   val onDismissNote: () -> Unit = {},
   val onAnswerNow: () -> Unit = {},
@@ -194,11 +198,13 @@ private fun CharactersLibrary(
     },
     onTile = { id -> if (onWorkbench) openCharacter(id) else sheets.preview(id) },
     onRetry = viewModel::retry,
-    onChooseFiles = picker::pick,
-    onDismissNote = viewModel::dismissNote,
-    onAnswerNow = { sheets.creating = false; sheets.closePreview(); viewModel.showQuestion() },
-    onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
-    onDismissBulkNote = { viewModel.onBulk(BulkLibraryAction.DismissNote) },
+    imports = LibraryImportActions(
+      onChooseFiles = picker::pick,
+      onDismissNote = viewModel::dismissNote,
+      onAnswerNow = { sheets.creating = false; sheets.closePreview(); viewModel.showQuestion() },
+      onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
+      onDismissBulkNote = { viewModel.onBulk(BulkLibraryAction.DismissNote) },
+    ),
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker, searchResults, gridState)

@@ -156,7 +156,6 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
     },
     onAddEntry = { viewModel.addEntry()?.let { navigator.push(it, route.from.destination) } },
     onExport = { shown?.savedName?.let(saver::chooseFor) },
-    onToggleFavourite = { shown?.stored?.let { viewModel.toggleFavourite(it.id, it.name) } },
     onMoveToFolder = { movingToFolder = true },
   )
   LorebookPageContent(
@@ -192,7 +191,6 @@ class LorebookPageActions(
   val onOpenEntry: (Uuid) -> Unit = {},
   val onAddEntry: () -> Unit = {},
   val onExport: () -> Unit = {},
-  val onToggleFavourite: () -> Unit = {},
   val onMoveToFolder: () -> Unit = {},
 )
 
@@ -221,7 +219,11 @@ internal fun LorebookPageContent(
     headerActions = shown?.let { page ->
       {
         if (page.stored != null) {
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          FavouriteHeaderToggle(
+            isFavourite,
+            favouriteAnnouncement,
+            { actions.onIntent(LorebookIntent.ToggleFavourite) },
+          )
           GlorianaMoreMenu(
             stringResource(Res.string.more_for, page.savedName.orEmpty()),
             listOf(

@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.Listing
+import dev.marzahn.gloriana.ui.lists.LoadErrorCopy
 import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.loadingRows
@@ -47,8 +48,7 @@ class LibraryListSpec<Item : Any, Sort>(
   val kind: LibraryItemKind,
   val copy: LibraryFolderCopy,
   val sortOptions: List<Pair<Sort, StringResource>>,
-  val errorHeadline: StringResource,
-  val errorDetail: StringResource,
+  val error: LoadErrorCopy,
   val createLabel: StringResource,
   val itemId: (Item) -> Uuid,
 )
@@ -134,11 +134,13 @@ internal fun <Sort> libraryBrowseActions(
 ) = LibraryBrowseActions(
   header = LibraryHeaderActions(
     onSearchChange = filters::setSearchText,
-    onSort = filters::setSort,
-    onToggleFavourites = filters::toggleFavourites,
-    onOpenTags = { overlays.tagsPickerOpen = true },
-    onToggleHasLorebook = filters.lorebookFilter?.let { it::toggle },
-    onClearFilters = filters::clearFilters,
+    filterRow = FilterRowActions(
+      onSort = filters::setSort,
+      onToggleFavourites = filters::toggleFavourites,
+      onOpenTags = { overlays.tagsPickerOpen = true },
+      onToggleHasLorebook = filters.lorebookFilter?.let { it::toggle },
+      onClearFilters = filters::clearFilters,
+    ),
     folders = folderNavigationActions(folders, openFolder) { overlays.folderDialog = it },
   ),
   onSearchEverywhere = { folders.open(null) },
@@ -154,7 +156,7 @@ fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
   when (listing) {
     Listing.Loading -> loadingRows()
     Listing.CouldNotLoad ->
-      couldNotLoadNote(context.spec.errorHeadline, context.spec.errorDetail, context.density, callbacks.onRetry)
+      couldNotLoadNote(context.spec.error.headline, context.spec.error.detail, context.density, callbacks.onRetry)
     is Listing.Loaded -> {
       val browse = context.browse
       val copy = context.spec.copy
@@ -262,7 +264,7 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
         ),
         hasFilters = browse.filters.hasFilters,
         inFolder = browse.openFolder != null,
-        onClearFilters = context.browseActions.header.onClearFilters,
+        onClearFilters = context.browseActions.header.filterRow.onClearFilters,
         onSearchEverywhere = context.browseActions.onSearchEverywhere,
         modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
       )

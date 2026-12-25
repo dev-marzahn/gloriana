@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
@@ -73,7 +72,6 @@ import dev.marzahn.gloriana.ui.resources.page_error
 import dev.marzahn.gloriana.ui.resources.page_error_detail
 import dev.marzahn.gloriana.ui.resources.retry_first
 import dev.marzahn.gloriana.ui.resources.save_changes_first
-import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -85,19 +83,10 @@ private val CharacterSaveFailures =
 
 class PageActions(
   val onBack: () -> Unit = {},
-  val onRetry: () -> Unit = {},
-  val onReloadUnreadPage: () -> Unit = {},
-  val onExport: () -> Unit = {},
-  val onDismissExportNote: () -> Unit = {},
-  val onAvatar: () -> Unit = {},
-  val onDelete: () -> Unit = {},
-  val onSave: () -> Unit = {},
-  val onEdit: (CharacterEdit) -> Unit = {},
-  val onChangeTags: (ListChange<String>) -> Unit = {},
+  val onIntent: (CharacterIntent) -> Unit = {},
   val onAddGreeting: (GreetingList) -> Int? = { null },
-  val onPickAvatar: (PickedFile) -> Unit = {},
-  val onToggleFavourite: () -> Unit = {},
-  val onMoveToFolder: () -> Unit = {},
+  val onShow: (CharacterSheet) -> Unit = {},
+  val onDismissExportNote: () -> Unit = {},
 )
 
 class PageFocus(val name: FieldInView = FieldInView(), val depth: FieldInView = FieldInView()) {
@@ -136,14 +125,18 @@ internal fun CharacterContent(
     headerActions = shown?.let { page ->
       {
         page.stored?.let { stored ->
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          FavouriteHeaderToggle(
+            isFavourite,
+            favouriteAnnouncement,
+            { actions.onIntent(CharacterIntent.ToggleFavourite) },
+          )
           CharacterMoreMenu(page, stored, actions)
         }
       }
     },
     pinnedActions = shown?.let { page ->
       PinnedActions(notices) {
-        SaveButton(page.session.isSaving, page.canSave, actions.onSave)
+        SaveButton(page.session.isSaving, page.canSave, { actions.onIntent(CharacterIntent.Save(from)) })
         page.stored?.let { StartChatButton(it.character.id, kind = ButtonKind.Secondary) }
       }
     },
@@ -151,7 +144,7 @@ internal fun CharacterContent(
     when (state) {
       CharacterPageState.Loading -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
-      CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote(actions.onRetry)
+      CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote { actions.onIntent(CharacterIntent.Retry) }
       CharacterPageState.Gone -> Unit
       is CharacterPageState.Shown -> ShownBody(state, notices, actions, focus, knownTags)
     }
@@ -183,11 +176,12 @@ private fun UnreadPageNote(state: CharacterPageState.CouldNotLoad, actions: Page
   }
   val delete = NoteAction(
     stringResource(Res.string.delete),
-    actions.onDelete,
+    { actions.onIntent(CharacterIntent.AskToDelete) },
     icon = Res.drawable.ic_delete,
     spokenLabel = stringResource(Res.string.delete_this_character),
   )
-  RetryNote(stringResource(headline), detail, actions.onReloadUnreadPage, otherAction = delete)
+  val reload = { actions.onIntent(CharacterIntent.ReloadUnreadPage) }
+  RetryNote(stringResource(headline), detail, reload, otherAction = delete)
 }
 
 @Composable
@@ -207,34 +201,25 @@ private fun ShownBody(
             NoteLine(note)
             GlorianaButton(
               stringResource(Res.string.export_again),
-              actions.onExport,
+              { actions.onShow(CharacterSheet.Export) },
               icon = Res.drawable.ic_file_save_20,
             )
           }
         }
       }
-      if (notices.deleteFailed) NotDeletedNote(page.copy.name, actions.onDelete)
+      if (notices.deleteFailed) NotDeletedNote(page.copy.name, { actions.onIntent(CharacterIntent.AskToDelete) })
       notices.exportRunning?.let { RunningLine(stringResource(Res.string.exporting, it.fileName)) }
       notices.notSaved?.let { failure ->
         NotSavedLine(failure, page.copy.name.trim().ifEmpty { page.stored?.character?.fields?.name.orEmpty() })
       }
     }
   }
-  val editing = CharacterFieldEditing(
-    name = focus.name,
-    depth = focus.depth,
-    onEdit = actions.onEdit,
-    onChangeTags = actions.onChangeTags,
-    onAddGreeting = actions.onAddGreeting,
-    onAvatar = actions.onPickAvatar,
-    onRetry = actions.onRetry,
-    knownTags = knownTags,
-  )
-  CharacterPanels(page, editing)
+  CharacterPanels(page, CharacterFieldEditing(focus, actions.onIntent, actions.onAddGreeting, knownTags))
 }
 
 @Composable
 private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
+  val onEnlarge = { actions.onShow(CharacterSheet.Avatar) }
   val shape = GlorianaTheme.shapes.panel
   val name = page.copy.name
   val meta = if (page.stored == null) {
@@ -247,7 +232,7 @@ private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
       val maxSidePx = with(LocalDensity.current) { HeaderAvatar.roundToPx() }
       val hasImage = rememberImageFile(page.avatarPath, maxSidePx).value is ImageLoad.Ready
       val framed = Modifier.size(HeaderAvatar).let {
-        if (hasImage) it.opensFullScreenAvatar(name, shape, actions.onAvatar) else it.clip(shape)
+        if (hasImage) it.opensFullScreenAvatar(name, shape, onEnlarge) else it.clip(shape)
       }
       CharacterPicture(page.edited.pictureId, name, page.avatarPath, framed)
     },
@@ -276,15 +261,19 @@ private fun CharacterMoreMenu(page: CharacterPageState.Shown, stored: StoredPage
   GlorianaMoreMenu(
     stringResource(Res.string.more),
     listOf(
-      MenuItem(stringResource(Res.string.folder_move_to), Res.drawable.ic_drive_file_move, actions.onMoveToFolder),
+      MenuItem(
+        stringResource(Res.string.folder_move_to),
+        Res.drawable.ic_drive_file_move,
+        { actions.onShow(CharacterSheet.MoveToFolder) },
+      ),
       MenuItem(
         stringResource(Res.string.export),
         Res.drawable.ic_file_save_20,
-        actions.onExport,
+        { actions.onShow(CharacterSheet.Export) },
         enabled = !running && exportBlocked == null,
         detail = exportBlocked,
       ),
-      deleteMenuItem(enabled = !running, onClick = actions.onDelete),
+      deleteMenuItem(enabled = !running, onClick = { actions.onIntent(CharacterIntent.AskToDelete) }),
     ),
   )
 }

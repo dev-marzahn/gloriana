@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterPageState
 import dev.marzahn.gloriana.ui.characters.CharacterPanels
 import dev.marzahn.gloriana.ui.characters.CharacterSession
 import dev.marzahn.gloriana.ui.characters.EditedCharacter
+import dev.marzahn.gloriana.ui.characters.PageFocus
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -116,17 +117,7 @@ class CharacterPageBackWithKeyboardTest {
   private fun CharacterFormContent() {
     val page = remember { sampleCharacterPage() }
     val viewport = rememberScrollViewport()
-    val editing = remember {
-      CharacterFieldEditing(
-        name = FieldInView(),
-        depth = FieldInView(),
-        onEdit = {},
-        onChangeTags = {},
-        onAddGreeting = { null },
-        onAvatar = {},
-        onRetry = {},
-      )
-    }
+    val editing = remember { CharacterFieldEditing(PageFocus(), onIntent = {}, onAddGreeting = { null }) }
     GlorianaTheme(WidthClass.of(400.dp)) {
       WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
         DetailPage(PageBack("Back", onBack = {}), hostModifier.fillMaxSize(), viewport) {

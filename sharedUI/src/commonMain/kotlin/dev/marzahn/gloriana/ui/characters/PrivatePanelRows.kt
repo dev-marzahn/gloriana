@@ -61,7 +61,9 @@ internal fun privateRows(input: PanelInput): List<PanelRow> = listOfNotNull(
 
 @Composable
 private fun AvatarRow(input: PanelInput) {
-  val picker = rememberFilePicker(AvatarImageFiles) { files -> files.firstOrNull()?.let(input.editing.onAvatar) }
+  val picker = rememberFilePicker(AvatarImageFiles) { files ->
+    files.firstOrNull()?.let { input.editing.onIntent(CharacterIntent.PickAvatar(it)) }
+  }
   AvatarField(
     hasAvatar = input.copy.avatar != null,
     hint = stringResource(Res.string.avatar_hint),
@@ -87,7 +89,7 @@ private fun TagsRow(input: PanelInput) {
       RetryNote(
         stringResource(Res.string.field_tags_unreadable),
         Res.string.field_tags_unreadable_detail,
-        onRetry = input.editing.onRetry,
+        onRetry = { input.editing.onIntent(CharacterIntent.Retry) },
       )
     }
     return
@@ -97,7 +99,7 @@ private fun TagsRow(input: PanelInput) {
       label = label,
       tags = parseTagsText(input.copy.tagsText),
       knownTags = input.editing.knownTags,
-      onChange = input.editing.onChangeTags,
+      onChange = { input.editing.onIntent(CharacterIntent.ChangeTags(it)) },
       enabled = input.enabled,
     )
   }

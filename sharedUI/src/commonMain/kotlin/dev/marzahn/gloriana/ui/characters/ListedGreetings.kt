@@ -76,12 +76,12 @@ internal class BoxActions(
   val onPick: (GreetingList) -> Unit,
 )
 
+internal class GreetingButtonWords(val earlier: StringResource, val later: StringResource, val remove: StringResource)
+
 internal class GreetingWords(
   val name: StringResource,
   val position: StringResource,
-  val earlier: StringResource,
-  val later: StringResource,
-  val remove: StringResource,
+  val buttons: GreetingButtonWords,
   val addSpoken: StringResource,
   val none: StringResource,
 ) {
@@ -90,18 +90,22 @@ internal class GreetingWords(
       GreetingList.Alternate -> GreetingWords(
         Res.string.field_alternate_greeting,
         Res.string.greetings_alternate_position,
-        Res.string.greetings_move_alternate_earlier,
-        Res.string.greetings_move_alternate_later,
-        Res.string.remove_alternate_greeting,
+        GreetingButtonWords(
+          Res.string.greetings_move_alternate_earlier,
+          Res.string.greetings_move_alternate_later,
+          Res.string.remove_alternate_greeting,
+        ),
         Res.string.add_alternate_greeting,
         Res.string.greetings_alternate_none,
       )
       GreetingList.Group -> GreetingWords(
         Res.string.field_group_greeting,
         Res.string.greetings_group_position,
-        Res.string.greetings_move_group_earlier,
-        Res.string.greetings_move_group_later,
-        Res.string.remove_group_greeting,
+        GreetingButtonWords(
+          Res.string.greetings_move_group_earlier,
+          Res.string.greetings_move_group_later,
+          Res.string.remove_group_greeting,
+        ),
         Res.string.add_group_greeting,
         Res.string.greetings_group_none,
       )
@@ -270,7 +274,7 @@ private fun EditRow(shownList: ShownList, key: Int, actions: BoxActions) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     GlorianaIconButton(
       Res.drawable.ic_arrow_upward,
-      stringResource(words.earlier, number),
+      stringResource(words.buttons.earlier, number),
       onClick = {
         actions.moved(shownList, key, index - 1, movedEarlier, Aim.Later.takeIf { index - 1 == 0 })
       },
@@ -279,7 +283,7 @@ private fun EditRow(shownList: ShownList, key: Int, actions: BoxActions) {
     )
     GlorianaIconButton(
       Res.drawable.ic_arrow_downward,
-      stringResource(words.later, number),
+      stringResource(words.buttons.later, number),
       onClick = {
         actions.moved(shownList, key, index + 1, movedLater, Aim.Earlier.takeIf { index + 1 == last })
       },
@@ -288,7 +292,7 @@ private fun EditRow(shownList: ShownList, key: Int, actions: BoxActions) {
     )
     GlorianaIconButton(
       Res.drawable.ic_close,
-      stringResource(words.remove, number),
+      stringResource(words.buttons.remove, number),
       onClick = { actions.removed(shownList, key, removedNews) },
       enabled = actions.enabled,
     )

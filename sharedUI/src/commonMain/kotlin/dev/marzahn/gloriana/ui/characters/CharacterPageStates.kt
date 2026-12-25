@@ -22,14 +22,13 @@ import kotlin.uuid.Uuid
 
 private class Read(val row: StoredRow<CharacterRead>, val lastReadable: ReadableCharacter?)
 
-internal class CharacterPageStates(
+class CharacterPageStates(
   private val repository: CharacterRepository,
   private val lorebooks: LorebookRepository,
   private val links: LorebookLinks,
   private val exports: CharacterExports,
   private val assets: AssetFiles,
   private val sessions: CharacterSessions,
-  private val deletion: CharacterDeletion,
 ) {
   private val reads = StoredReads.rows<CharacterRead>()
   private val lorebookLists = StoredReads.values<List<LorebookItem>>()
@@ -39,19 +38,19 @@ internal class CharacterPageStates(
     lorebookLists.retry()
   }
 
-  fun of(edited: EditedCharacter): Flow<CharacterPageState> = when (edited) {
+  fun of(edited: EditedCharacter, deletion: Flow<DeleteState>): Flow<CharacterPageState> = when (edited) {
     is EditedCharacter.New -> sessions.session(edited)
       .combine(lorebookLists.follow(edited) { lorebooks.lorebooks() }, ::Pair)
       .newPageUntilSaved(
         savedAs = { (session, _) -> session.created?.let(EditedCharacter::Stored) },
-        savedPage = ::of,
+        savedPage = { of(it, deletion) },
         newPage = { (session, all) -> newPage(edited, session, all) },
       )
     is EditedCharacter.Stored -> combine(
       follow(edited),
       sessions.session(edited),
       exports.runs.state(edited.id),
-      deletion.state,
+      deletion,
     ) { read, session, export, delete -> storedPage(edited, read, session, StoredParts(export, delete)) }
   }
 

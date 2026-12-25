@@ -79,7 +79,13 @@ fun CharacterScreen(
     onClose = { sessions.closed(route.edited) },
   )
   val overlays = rememberCharacterOverlays()
-  val actions = characterPageActions(viewModel, exports, route, overlays) { navigator.pop(route.from.destination) }
+  val actions = PageActions(
+    onBack = { navigator.pop(route.from.destination) },
+    onIntent = viewModel::on,
+    onAddGreeting = viewModel::addGreeting,
+    onShow = overlays::show,
+    onDismissExportNote = { storedId?.let(exports.runs::dismiss) },
+  )
   CharacterContent(
     state, actions, modifier, route.from, focus, route.folderName, knownTags, isFavourite, favouriteAnnouncement,
   )
@@ -97,6 +103,12 @@ private class CharacterOverlays(
   var exporting by exporting
   var enlarged by enlarged
   var movingToFolder by movingToFolder
+
+  fun show(sheet: CharacterSheet) = when (sheet) {
+    CharacterSheet.Export -> exporting = true
+    CharacterSheet.Avatar -> enlarged = true
+    CharacterSheet.MoveToFolder -> movingToFolder = true
+  }
 }
 
 @Composable
@@ -106,29 +118,6 @@ private fun rememberCharacterOverlays(): CharacterOverlays {
   val movingToFolder = rememberSaveable { mutableStateOf(false) }
   return remember { CharacterOverlays(exporting, enlarged, movingToFolder) }
 }
-
-private fun characterPageActions(
-  viewModel: CharacterViewModel,
-  exports: CharacterExports,
-  route: CharacterPageRoute,
-  overlays: CharacterOverlays,
-  onBack: () -> Unit,
-) = PageActions(
-  onBack = onBack,
-  onRetry = viewModel::retry,
-  onReloadUnreadPage = viewModel::reloadUnreadPage,
-  onExport = { overlays.exporting = true },
-  onDismissExportNote = { route.storedId?.let(exports.runs::dismiss) },
-  onAvatar = { overlays.enlarged = true },
-  onDelete = { route.storedId?.let(viewModel.deletion::ask) },
-  onSave = { viewModel.save(route.from) },
-  onEdit = viewModel::edit,
-  onChangeTags = viewModel::changeTags,
-  onAddGreeting = viewModel::addGreeting,
-  onPickAvatar = viewModel::pickAvatar,
-  onToggleFavourite = viewModel::toggleFavourite,
-  onMoveToFolder = { overlays.movingToFolder = true },
-)
 
 @Composable
 private fun CharacterPageOverlays(

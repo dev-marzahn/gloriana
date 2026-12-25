@@ -9,7 +9,6 @@ class FolderNavigationActions(
   val onRenameFolder: (Folder) -> Unit = {},
   val onMoveFolder: (Folder) -> Unit = {},
   val onDeleteFolder: (Folder) -> Unit = {},
-  val onRetryDeleteFolder: (Folder) -> Unit = {},
   val onGoUpFolder: () -> Unit = {},
 )
 
@@ -29,6 +28,5 @@ internal fun folderNavigationActions(
   },
   onMoveFolder = { folder -> onOpenDialog(FolderDialog.MoveFolder(folder)) },
   onDeleteFolder = folders::requestDelete,
-  onRetryDeleteFolder = folders::requestDelete,
   onGoUpFolder = { folders.goUp() },
 )
