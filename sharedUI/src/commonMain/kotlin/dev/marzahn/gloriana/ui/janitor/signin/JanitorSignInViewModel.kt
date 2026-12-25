@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +40,14 @@ data class JanitorSignInState(
   val needsPassphrase: Boolean = false,
 )
 
+private sealed interface SessionSave {
+  data object Idle : SessionSave
+
+  data object Saving : SessionSave
+
+  class AwaitingUnlock(val session: JanitorSession) : SessionSave
+}
+
 class JanitorSignInViewModel(
   private val coordinator: JanitorSessionCoordinator,
   private val vault: KeyVault,
@@ -59,8 +66,7 @@ class JanitorSignInViewModel(
     ),
   )
 
-  private var pendingSession: JanitorSession? = null
-  private var activeSaveJob: Job? = null
+  private var sessionSave: SessionSave = SessionSave.Idle
 
   private val unlockFlow = UnlockFlow(
     vault = vault,
@@ -81,9 +87,7 @@ class JanitorSignInViewModel(
     coordinator.beginSignIn()
     viewModelScope.launch {
       when (vault.prepare(KeysOpening.IfPassphraseProtected)) {
-        VaultState.Locked, VaultState.PassphraseDamaged -> unlockFlow.open { prompt ->
-          mutableState.update { it.copy(unlockPrompt = prompt) }
-        }
+        VaultState.Locked, VaultState.PassphraseDamaged -> askToUnlock()
         VaultState.NoKeychain -> mutableState.update { it.copy(needsPassphrase = true) }
         else -> Unit
       }
@@ -92,14 +96,13 @@ class JanitorSignInViewModel(
 
   override fun onCleared() {
     coordinator.endSignIn()
-    val saving = activeSaveJob?.isActive == true
-    if (!saving && mutableState.value.phase != JanitorSignInPhase.SignedIn) {
+    if (sessionSave != SessionSave.Saving && mutableState.value.phase != JanitorSignInPhase.SignedIn) {
       appScope.launch { coordinator.completeSignIn(JanitorSignInResult.Cancelled) }
     }
   }
 
   fun onWebViewResult(result: JanitorSignInResult) {
-    if (mutableState.value.phase == JanitorSignInPhase.SignedIn || activeSaveJob?.isActive == true) return
+    if (mutableState.value.phase == JanitorSignInPhase.SignedIn || sessionSave == SessionSave.Saving) return
     when (result) {
       is JanitorSignInResult.SignedIn -> saveSession(result.session)
       else -> viewModelScope.launch { applyOutcome(coordinator.completeSignIn(result)) }
@@ -107,7 +110,7 @@ class JanitorSignInViewModel(
   }
 
   fun onRetry() {
-    pendingSession = null
+    if (sessionSave is SessionSave.AwaitingUnlock) sessionSave = SessionSave.Idle
     mutableState.update { current ->
       current.copy(
         attempt = current.attempt + 1,
@@ -117,18 +120,10 @@ class JanitorSignInViewModel(
   }
 
   fun onUnlockIntent(intent: PassphraseIntent) {
-    val dismissingPending = intent == PassphraseIntent.Cancel &&
-      mutableState.value.unlockPrompt?.busy == false &&
-      pendingSession != null
-    unlockFlow.on(intent) {
-      val pending = pendingSession
-      if (pending != null) {
-        pendingSession = null
-        saveSession(pending)
-      }
-    }
-    if (dismissingPending) {
-      pendingSession = null
+    unlockFlow.on(intent, onUnlocked = ::saveSessionAwaitingUnlock)
+    val dismissed = intent == PassphraseIntent.Cancel && mutableState.value.unlockPrompt == null
+    if (dismissed && sessionSave is SessionSave.AwaitingUnlock) {
+      sessionSave = SessionSave.Idle
       mutableState.update { it.copy(phase = JanitorSignInPhase.KeepFailed) }
     }
   }
@@ -138,45 +133,47 @@ class JanitorSignInViewModel(
   }
 
   private fun saveSession(session: JanitorSession) {
-    pendingSession = session
-    val saveJob = appScope.launch {
+    sessionSave = SessionSave.Saving
+    appScope.launch {
       val outcome = coordinator.completeSignIn(JanitorSignInResult.SignedIn(session))
-      viewModelScope.launch { applyOutcome(outcome) }
+      viewModelScope.launch {
+        sessionSave = when (outcome) {
+          JanitorSignInOutcome.KeysLocked -> SessionSave.AwaitingUnlock(session)
+          else -> SessionSave.Idle
+        }
+        applyOutcome(outcome)
+      }
     }
-    activeSaveJob = saveJob
-    saveJob.invokeOnCompletion {
-      if (activeSaveJob === saveJob) activeSaveJob = null
-    }
+  }
+
+  private fun saveSessionAwaitingUnlock() {
+    val awaiting = sessionSave as? SessionSave.AwaitingUnlock ?: return
+    saveSession(awaiting.session)
+  }
+
+  private fun askToUnlock() {
+    if (mutableState.value.unlockPrompt != null) return
+    unlockFlow.open { prompt -> mutableState.update { it.copy(unlockPrompt = prompt) } }
+  }
+
+  private fun saveOrAskToUnlock() {
+    if (vault.state.value == VaultState.PassphraseUnlocked) saveSessionAwaitingUnlock() else askToUnlock()
   }
 
   private fun applyOutcome(outcome: JanitorSignInOutcome) {
     when (outcome) {
-      JanitorSignInOutcome.SignedIn -> {
-        pendingSession = null
+      JanitorSignInOutcome.SignedIn ->
         mutableState.update { it.copy(phase = JanitorSignInPhase.SignedIn, unlockPrompt = null) }
-      }
       JanitorSignInOutcome.Cancelled -> Unit
-      JanitorSignInOutcome.NeedsPassphrase -> {
-        pendingSession = null
-        mutableState.update { it.copy(needsPassphrase = true) }
-      }
-      JanitorSignInOutcome.KeysLocked -> unlockFlow.open { prompt ->
-        mutableState.update { it.copy(unlockPrompt = prompt) }
-      }
-      JanitorSignInOutcome.KeychainUnavailable -> {
-        pendingSession = null
+      JanitorSignInOutcome.NeedsPassphrase -> mutableState.update { it.copy(needsPassphrase = true) }
+      JanitorSignInOutcome.KeysLocked -> saveOrAskToUnlock()
+      JanitorSignInOutcome.KeychainUnavailable ->
         mutableState.update { it.copy(phase = JanitorSignInPhase.KeychainUnavailable) }
-      }
-      JanitorSignInOutcome.KeysUnreadable -> {
-        pendingSession = null
+      JanitorSignInOutcome.KeysUnreadable ->
         mutableState.update { it.copy(phase = JanitorSignInPhase.KeysUnreadable) }
-      }
-      JanitorSignInOutcome.KeepFailed -> {
-        pendingSession = null
+      JanitorSignInOutcome.KeepFailed ->
         mutableState.update { it.copy(phase = JanitorSignInPhase.KeepFailed) }
-      }
       is JanitorSignInOutcome.Failed -> {
-        pendingSession = null
         val phase = when (outcome.failure) {
           JanitorFailure.Offline -> JanitorSignInPhase.LoadFailed
           else -> JanitorSignInPhase.KeepFailed
