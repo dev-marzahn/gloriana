@@ -32,12 +32,12 @@ class AndroidSnapshotLinksDeviceTest {
       """<a href="$targetUrl" style="display:block;width:200px;height:60px;">Buy ticket</a>""" +
       """<div style="height:120px;">Plain area</div></div>"""
     val bitmap = render(markup)
-    val rect = assertNotNull(bitmap.links.firstOrNull { it.url == targetUrl })
+    val rect = assertNotNull(bitmap.targets.links.firstOrNull { it.url == targetUrl })
     assertEquals(
       targetUrl,
-      bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
+      bitmap.targets.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
     )
-    assertNull(bitmap.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
+    assertNull(bitmap.targets.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
   }
 
   @Test
@@ -49,7 +49,7 @@ class AndroidSnapshotLinksDeviceTest {
         "<div style='position:absolute;width:100%'>${row("Hidden")}</div>" +
         "<div style='position:relative;background:white'>${row("Notebook")}</div>",
     )
-    assertEquals(listOf("Notebook"), bitmap.summaries.map { it.id })
+    assertEquals(listOf("Notebook"), bitmap.targets.summaries.map { it.id })
   }
 
   @Test
@@ -62,8 +62,8 @@ class AndroidSnapshotLinksDeviceTest {
         "<a href='https://example.org'>Link</a>" +
         "<details data-gloriana-section='status'><summary>Status$grid</summary></details>",
     )
-    assertEquals(true, bitmap.probeLimitReached)
-    assertEquals("https://example.org/", bitmap.links.first().url)
+    assertEquals(true, bitmap.targets.probeLimitReached)
+    assertEquals("https://example.org/", bitmap.targets.links.first().url)
   }
 
   @Test

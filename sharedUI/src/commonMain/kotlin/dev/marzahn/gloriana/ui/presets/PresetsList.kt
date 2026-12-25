@@ -88,6 +88,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -233,9 +234,11 @@ internal fun PresetsContent(
     }
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_preset),
-      onNewFolder = actions.folders.onNewFolder.takeIf { !list.active },
-      reorder = reorder,
+      TitleControls(
+        create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_preset),
+        onNewFolder = actions.folders.onNewFolder.takeIf { !list.active },
+        reorder = reorder,
+      ),
       keyHints = keyHints,
       scroll = list.listState,
     ) {

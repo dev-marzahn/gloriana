@@ -4,7 +4,7 @@ import kotlin.math.ceil
 
 private const val FRAMES_FOR_AN_UNREPORTED_HEIGHT = 10
 
-internal class ContentHeight(val px: Int, val measured: Boolean)
+class ContentHeight(val px: Int, val measured: Boolean)
 
 internal object SnapshotHeightSettler {
   suspend fun settleContentHeight(

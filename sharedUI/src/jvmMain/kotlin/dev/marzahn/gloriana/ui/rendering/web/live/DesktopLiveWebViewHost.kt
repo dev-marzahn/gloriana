@@ -40,7 +40,6 @@ import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.capturePaint
-import dev.marzahn.gloriana.ui.rendering.web.evaluateOnceInPageOrNull
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -186,7 +185,7 @@ internal fun LiveWebRequest.rememberDesktopSectionTaps(
     renderer = session.renderer,
     targeting = TapTargeting.UnderThePointer,
     onApply = applyWithSnapshots.takeIf { coordinated },
-  ) { evaluateOnceInPageOrNull(it) }
+  ) { devTools.evaluateOnceInPageOrNull(it) }
 }
 
 internal suspend fun applyCoordinatedDesktop(
@@ -570,7 +569,7 @@ private suspend fun loadInitialDesktopFrame(
   viewport: LiveViewportSize,
   onLinkTap: (String) -> Unit,
 ): ImageBitmap? {
-  val loaded = renderer.loadAndAwaitFinished(
+  val loaded = renderer.loader.loadAndAwaitFinished(
     page = request.page,
     javaScriptRequested = request.javaScriptRequested,
     timeout = LIVE_LOAD_TIMEOUT,

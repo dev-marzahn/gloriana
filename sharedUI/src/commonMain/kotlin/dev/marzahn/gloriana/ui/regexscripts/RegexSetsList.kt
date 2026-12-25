@@ -57,6 +57,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -182,7 +183,9 @@ internal fun RegexSetsContent(
     val list = rememberKeyedList(listState)
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_regex_set),
+      TitleControls(
+        create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_regex_set),
+      ),
       keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded && listing.items.isNotEmpty() },
       scroll = list.listState,
     ) {

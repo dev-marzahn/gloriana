@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -35,14 +34,15 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTargets
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SummaryRow
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -72,7 +72,7 @@ class HeaderStaysWhileClosingTest {
         val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
         val height = if (isOpen) OPEN_PX else CLOSED_PX
         val summary = SummaryRow(sha256Hex("Status"), isOpen, Rect(0f, 0f, width.toFloat(), 48f), row = 0)
-        val bitmap = SnapshotBitmap(ImageBitmap(width, height), width, height, height, summaries = listOf(summary))
+        val bitmap = testSnapshot(width, height, SnapshotTargets(summaries = listOf(summary)))
         return SnapshotResult.Ready(bitmap)
       }
     }

@@ -69,13 +69,7 @@ class SnapshotHeightSettlerTest {
       density = 2f,
       fallbackHeightPx = 32,
     )
-    val drawn = SnapshotBitmap(
-      image = ImageBitmap(10, height.px),
-      widthPx = 10,
-      heightPx = height.px,
-      contentHeightPx = height.px,
-      heightMeasured = height.measured,
-    )
+    val drawn = SnapshotBitmap(ImageBitmap(10, height.px), height)
 
     cache.put(key, environment, drawn)
 

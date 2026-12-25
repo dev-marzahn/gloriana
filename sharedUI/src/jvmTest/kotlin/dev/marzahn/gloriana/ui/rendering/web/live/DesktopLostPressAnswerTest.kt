@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.IntOffset
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
@@ -25,7 +24,6 @@ import dev.marzahn.gloriana.ui.rendering.blocks.indexWebDetails
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
-import dev.marzahn.gloriana.ui.rendering.web.evaluateOnceInPageOrNull
 import dev.marzahn.gloriana.ui.rendering.web.fakeDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
@@ -72,13 +70,6 @@ private fun pageWithOpenSection(id: String) = """
   };
   'ready'
 """.trimIndent()
-
-private object DefaultTouch : ViewConfiguration {
-  override val longPressTimeoutMillis = 500L
-  override val doubleTapTimeoutMillis = 300L
-  override val doubleTapMinTimeMillis = 40L
-  override val touchSlop = 8f
-}
 
 private object NoNodes : AbstractApplier<Unit>(Unit) {
   override fun insertTopDown(index: Int, instance: Unit) = Unit
@@ -227,7 +218,7 @@ class DesktopLostPressAnswerTest {
       RecordedFallbacks().use { fallbacks ->
         val close = SectionTapScripts.apply(mapOf(sectionId to false), toggledByThePage = null)
 
-        assertNull(renderer.evaluateOnceInPageOrNull(close))
+        assertNull(renderer.devTools.evaluateOnceInPageOrNull(close))
         assertEquals(false, page.sectionOpen)
         assertEquals(emptyList(), fallbacks.entries)
       }
@@ -248,7 +239,7 @@ class DesktopLostPressAnswerTest {
   @Test
   fun `a closing script whose answer is lost leaves a section opened since alone`() = withPage { page, renderer ->
     val close = SectionTapScripts.apply(mapOf(sectionId to false), toggledByThePage = null)
-    val closing = launch { renderer.evaluateOnceInPageOrNull(close) }
+    val closing = launch { renderer.devTools.evaluateOnceInPageOrNull(close) }
     testScheduler.runCurrent()
     assertEquals(false, page.sectionOpen)
 

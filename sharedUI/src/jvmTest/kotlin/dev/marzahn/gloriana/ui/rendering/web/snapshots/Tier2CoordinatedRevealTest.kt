@@ -146,6 +146,6 @@ class Tier2CoordinatedRevealTest {
     val skia = Bitmap().apply { allocPixels(ImageInfo.makeN32(widthPx, heightPx, ColorAlphaType.PREMUL)) }
     skia.erase(color.toArgb())
     val image: ImageBitmap = Image.makeFromBitmap(skia).use { it.toComposeImageBitmap() }
-    return SnapshotBitmap(image, widthPx, heightPx, heightPx)
+    return SnapshotBitmap(image, ContentHeight(heightPx, measured = true))
   }
 }

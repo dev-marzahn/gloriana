@@ -55,10 +55,10 @@ import dev.marzahn.gloriana.ui.characters.ImportState
 import dev.marzahn.gloriana.ui.chats.ChatRow
 import dev.marzahn.gloriana.ui.chats.ChatRowExcerpt
 import dev.marzahn.gloriana.ui.chats.ChatRowPicture
-import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.chats.testChatsActions
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.IsSkeleton
@@ -212,10 +212,11 @@ class TopLevelScreenTest {
     val taps = mutableListOf<String>()
     show(WidthClass.Compact, PHONE_WIDTH) {
       TitleActions(
-        create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
-        reorder = null,
-        size = ButtonSize.Regular,
-        onNewFolder = { taps.add("folder") },
+        TitleControls(
+          create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
+          onNewFolder = { taps.add("folder") },
+        ),
+        ButtonSize.Regular,
       )
     }
     val folder = onNodeWithContentDescription(string(Res.string.folder_new))
@@ -504,7 +505,7 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       ChatsContent(
         state = ChatsState.Loaded(chats),
-        actions = ChatsActions({}, {}, {}, {}, {}, {}, {}),
+        actions = testChatsActions(),
         selected = null,
         times = rememberChatTimes(),
       )
@@ -561,7 +562,7 @@ class TopLevelScreenTest {
   @Composable
   private fun ChatsIn(state: ChatsState) = ChatsContent(
     state = state,
-    actions = ChatsActions({}, {}, {}, {}, {}, {}, {}),
+    actions = testChatsActions(),
     selected = null,
     times = rememberChatTimes(),
   )

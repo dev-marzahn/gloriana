@@ -57,6 +57,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -146,9 +147,11 @@ internal fun PersonasContent(
   }
   val content = TopLevelContent.Items(
     nothingPicked,
-    create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_persona),
-    onNewFolder = actions.browse.onNewFolder.takeIf { !searching && !list.active },
-    reorder = reorder,
+    TitleControls(
+      create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_persona),
+      onNewFolder = actions.browse.onNewFolder.takeIf { !searching && !list.active },
+      reorder = reorder,
+    ),
     keyHints = hints,
     scroll = list.listState,
   ) {

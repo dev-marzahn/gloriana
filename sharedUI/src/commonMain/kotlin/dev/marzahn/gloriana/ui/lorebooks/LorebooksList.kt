@@ -63,6 +63,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -180,8 +181,10 @@ internal fun LorebooksContent(
     }
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_lorebook),
-      onNewFolder = actions.browse.onNewFolder.takeIf { listing is Listing.Loaded && !searching },
+      TitleControls(
+        create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_lorebook),
+        onNewFolder = actions.browse.onNewFolder.takeIf { listing is Listing.Loaded && !searching },
+      ),
       keyHints = hints,
       scroll = list.listState,
     ) {

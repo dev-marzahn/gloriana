@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.DETAIL_KEY
 import dev.marzahn.gloriana.ui.rendering.blocks.WebDetails
@@ -21,7 +22,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 
 internal class LiveSections(details: WebDetails, states: BlockStates) {
   val choices = details.choices(states)
@@ -63,10 +63,11 @@ internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
   val config = LocalViewConfiguration.current
   val scope = rememberCoroutineScope()
   val latestOnApply by rememberUpdatedState(onApply)
-  val taps = remember(renderer, density, config, input, targeting) {
-    SectionTaps(
-      scope, density, config.touchSlop, config.longPressTimeoutMillis,
-      evaluate = { renderer.evaluate(it) },
+  val askPage = remember<suspend (String) -> String?>(renderer) { { renderer.evaluate(it) } }
+  val commits = remember(askPage, input, targeting) {
+    SectionCommits(
+      scope = scope,
+      evaluate = askPage,
       repeatChoice = { id, open -> current.toggle(id, open) && current.choices[id] == !open },
       toggles = input.toggles,
       targeting = targeting,
@@ -80,7 +81,7 @@ internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
       },
     )
   }
-  LaunchedEffect(taps) {
+  LaunchedEffect(commits) {
     var applied = input.initial
     snapshotFlow { current.choices to input.liveReveal.value }.collect { (choices, live) ->
       val changes = choices.filter { (id, open) -> applied[id] != open }
@@ -90,11 +91,13 @@ internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
       }
       val outcome = live?.awaitSnapshotsReady()
       if (outcome == RevealOutcome.Superseded) return@collect
-      taps.applyChoices(changes)
+      commits.applyChoices(changes)
       applied = choices
     }
   }
-  return taps
+  return remember(commits, density, config) {
+    SectionTaps(scope, density, config, askPage, commits)
+  }
 }
 
 internal sealed class SectionHit(val id: String, val open: Boolean) {
@@ -238,18 +241,13 @@ private fun Deferred<String?>.knownHit(): SectionHit? =
 internal class SectionTaps(
   private val scope: CoroutineScope,
   private val density: Float,
-  private val slop: Float,
-  private val timeout: Long,
+  private val viewConfiguration: ViewConfiguration,
   private val evaluate: suspend (String) -> String?,
-  private val repeatChoice: (String, Boolean) -> Boolean,
-  private val toggles: SectionToggles,
-  private val targeting: TapTargeting,
-  private val onApply: suspend (apply: suspend () -> Unit) -> Unit = { it() },
+  private val commits: SectionCommits,
 ) {
   private var down = Offset.Zero
   private var started = 0L
   private var hit: Deferred<String?>? = null
-  private var lastTap: Pair<String, Boolean>? = null
 
   fun start(position: Offset, time: Long): Deferred<String?> {
     cancel()
@@ -261,13 +259,13 @@ internal class SectionTaps(
   fun activateFocused(deliverKey: () -> Unit) {
     val pending = sample("document.activeElement")
     pending.invokeOnCompletion { deliverKey() }
-    commit(pending, nativeToggled = true)
+    commits.commit(pending, nativeToggled = true)
   }
 
   fun activateAt(position: Offset, dispatch: () -> Boolean): Boolean {
     val pending = sampleAt(position)
     val handled = dispatch()
-    if (handled) commit(pending, nativeToggled = false) else pending.cancel()
+    if (handled) commits.commit(pending, nativeToggled = false) else pending.cancel()
     return handled
   }
 
@@ -278,7 +276,7 @@ internal class SectionTaps(
     scope.async(start = CoroutineStart.UNDISPATCHED) { evaluate(SectionTapScripts.press(node)) }
 
   fun move(position: Offset) {
-    if ((position - down).getDistance() > slop) cancel()
+    if ((position - down).getDistance() > viewConfiguration.touchSlop) cancel()
   }
 
   fun cancel() {
@@ -290,46 +288,11 @@ internal class SectionTaps(
     move(position)
     val pending = hit ?: return null
     hit = null
-    return if (time - started >= timeout) {
+    return if (time - started >= viewConfiguration.longPressTimeoutMillis) {
       pending.cancel()
       null
     } else {
-      SectionTap(pending, density, ::commit)
-    }
-  }
-
-  private fun commit(
-    pending: Deferred<String?>,
-    nativeToggled: Boolean,
-    onNoRetarget: () -> Unit = {},
-  ) {
-    scope.launch {
-      val direct = SectionHit.parse(pending.await())
-      val hit = direct ?: sectionThePageToggledInstead()
-      if (hit == null) {
-        onNoRetarget()
-        return@launch
-      }
-      toggles.toggled()
-      lastTap = if (nativeToggled) hit.id to !hit.open else null
-      if (repeatChoice(hit.id, hit.open)) applyChoices(mapOf(hit.id to !hit.open))
-    }
-  }
-
-  private suspend fun sectionThePageToggledInstead(): SectionHit? = when (targeting) {
-    TapTargeting.UnderThePointer -> null
-    is TapTargeting.RetargetedByThePage -> {
-      targeting.releaseDrawn.await()
-      SectionHit.parse(evaluate(SectionTapScripts.retarget))
-    }
-  }
-
-  suspend fun applyChoices(changes: Map<String, Boolean>) {
-    val script = SectionTapScripts.apply(changes, toggledByThePage = lastTap)
-    lastTap = null
-    onApply {
-      toggles.toggled()
-      val _ = evaluate(script)
+      SectionTap(pending, density, commits::commit)
     }
   }
 }

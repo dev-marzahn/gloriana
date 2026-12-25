@@ -16,6 +16,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.api.SentValue
+import dev.marzahn.gloriana.logic.presets.OfferChoice
 import dev.marzahn.gloriana.logic.presets.PresetSamplers
 import dev.marzahn.gloriana.logic.presets.SamplerChange
 import dev.marzahn.gloriana.logic.presets.SamplerDifference

@@ -3,14 +3,11 @@ package dev.marzahn.gloriana.ui.rendering.web
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.IntSize
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveViewportSurface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -18,7 +15,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.cef.browser.CefBrowser
 import org.jetbrains.skia.Image
-import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -30,52 +26,26 @@ private const val AWAIT_IMAGES_DECODED_SCRIPT =
   "Promise.all(Array.from(document.images).map(i => i.decode().catch(() => {}))).then(() => 'ok')"
 
 class DesktopWebRenderer internal constructor(
-  private val disposeClient: () -> Unit,
-  internal val browser: CefBrowser,
-  private val requestState: DesktopRequestState,
+  private val session: DesktopBrowserSession,
+  internal val loader: DesktopPageLoader,
   internal val renderHandler: DesktopOsrRenderHandler,
-  private val loadSignals: DesktopLoadSignals,
-  private val fetchScope: CoroutineScope,
-  private val evaluateJavaScript: suspend () -> JavaScriptGateDecision,
-  internal val devToolsTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  internal val devTools: DesktopDevTools,
   private val resetTimeout: Duration = RESET_TIMEOUT,
   private val decoding: CoroutineDispatcher = Dispatchers.IO,
-  internal val executeDevToolsMethod: (String, String?) -> CompletableFuture<String>? = { method, params ->
-    browser.devToolsClient?.executeDevToolsMethod(method, params)
-  },
 ) : WebRenderer, LiveViewportSurface {
-  @Volatile private var jsEnabled: Boolean = false
   @Volatile private var hasDeviceMetricsOverride: Boolean = false
 
-  override val javaScriptEnabled: Boolean
-    get() = jsEnabled
+  internal val browser: CefBrowser get() = session.browser
+
+  override val javaScriptEnabled: Boolean get() = loader.javaScriptEnabled
 
   override suspend fun load(
     page: WebPage,
     javaScriptRequested: Boolean,
     onLinkTap: ((String) -> Unit)?,
-  ) {
-    val allowJs = javaScriptRequested && evaluateJavaScript().allowsJavaScript(requested = true)
-    applyLoad(page, allowJs, onLinkTap)
-  }
+  ) = loader.load(page, javaScriptRequested, onLinkTap)
 
-  internal suspend fun loadAndAwaitFinished(
-    page: WebPage,
-    javaScriptRequested: Boolean,
-    timeout: Duration,
-    onLinkTap: ((String) -> Unit)?,
-  ): Boolean {
-    val allowJs = javaScriptRequested && evaluateJavaScript().allowsJavaScript(requested = true)
-    val done = loadSignals.armLoadWait(WebDocument.DOCUMENT_URL)
-    return try {
-      applyLoad(page, allowJs, onLinkTap)
-      withTimeoutOrNull(timeout) { done.await() } == true
-    } finally {
-      loadSignals.clearLoadWait()
-    }
-  }
-
-  override suspend fun read(script: String): String? = askLivePageOrNull(script)
+  override suspend fun read(script: String): String? = devTools.askLivePageOrNull(script)
 
   override fun configureViewport(viewport: DesktopViewport) {
     renderHandler.configureViewport(viewport)
@@ -96,18 +66,18 @@ class DesktopWebRenderer internal constructor(
     }.toString()
     val attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT)
     hasDeviceMetricsOverride = true
-    executeIdempotentDevToolsCall(
+    devTools.executeIdempotentCall(
       call = IdempotentDevToolsCall("Emulation.setDeviceMetricsOverride", metricsParams),
       attemptTimeout = attemptTimeout,
     )
-    executeIdempotentDevToolsCall(
+    devTools.executeIdempotentCall(
       call = IdempotentDevToolsCall(
         "Emulation.setDefaultBackgroundColorOverride",
         TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS,
       ),
       attemptTimeout = attemptTimeout,
     )
-    val imagesDecoded = evaluateIdempotentString(
+    val imagesDecoded = devTools.evaluateIdempotentString(
       AWAIT_IMAGES_DECODED_SCRIPT,
       attemptTimeout = attemptTimeout,
       awaitPromise = true,
@@ -128,7 +98,7 @@ class DesktopWebRenderer internal constructor(
         },
       )
     }.toString()
-    val raw = executeIdempotentDevToolsCall(
+    val raw = devTools.executeIdempotentCall(
       call = IdempotentDevToolsCall("Page.captureScreenshot", screenshotParams),
       attemptTimeout = attemptTimeout,
     )
@@ -143,17 +113,12 @@ class DesktopWebRenderer internal constructor(
 
   @Suppress("TooGenericExceptionCaught")
   override suspend fun reset() {
-    requestState.activePage = null
-    requestState.allowJavaScript = false
-    requestState.onLinkTap = null
-    jsEnabled = false
-    renderHandler.clearPaintWait()
-    renderHandler.setLiveFrameSink(null)
+    letGoOfPage()
     val hadOverride = hasDeviceMetricsOverride
     hasDeviceMetricsOverride = false
     if (hadOverride) {
       try {
-        executeIdempotentDevToolsCall(
+        devTools.executeIdempotentCall(
           call = IdempotentDevToolsCall("Emulation.clearDeviceMetricsOverride"),
           attemptTimeout = resetTimeout,
         )
@@ -161,44 +126,24 @@ class DesktopWebRenderer internal constructor(
         throw cancelled
       } catch (clearFailure: Exception) {
         failingAs({ loadFailure -> clearFailure.addSuppressed(loadFailure) }) {
-          loadAboutBlank()
+          loader.loadAboutBlank(resetTimeout)
         }
         throw clearFailure
       }
     }
-    loadAboutBlank()
+    loader.loadAboutBlank(resetTimeout)
   }
 
   override suspend fun destroy() {
-    requestState.activePage = null
-    requestState.allowJavaScript = false
-    requestState.onLinkTap = null
-    jsEnabled = false
+    letGoOfPage()
+    loader.stopWaiting()
+    session.close()
+  }
+
+  private fun letGoOfPage() {
+    loader.forgetPage()
     renderHandler.clearPaintWait()
     renderHandler.setLiveFrameSink(null)
-    loadSignals.clearLoadWait()
-    fetchScope.cancel()
-    browser.close(true)
-    disposeClient()
-  }
-
-  private fun applyLoad(page: WebPage, allowJs: Boolean, onLinkTap: ((String) -> Unit)?) {
-    jsEnabled = allowJs
-    requestState.allowJavaScript = allowJs
-    requestState.activePage = page
-    requestState.onLinkTap = onLinkTap
-    browser.loadURL(WebDocument.DOCUMENT_URL)
-  }
-
-  private suspend fun loadAboutBlank() {
-    val done = loadSignals.armLoadWait(DesktopJcefConfig.ABOUT_BLANK)
-    try {
-      browser.stopLoad()
-      browser.loadURL(DesktopJcefConfig.ABOUT_BLANK)
-      withTimeoutOrNull(resetTimeout) { done.await() }
-    } finally {
-      loadSignals.clearLoadWait()
-    }
   }
 }
 
@@ -221,11 +166,6 @@ private fun decodePngFrame(pngBytes: ByteArray): PaintedFrame? = try {
   }
 } catch (_: IllegalArgumentException) {
   null
-}
-
-internal suspend fun DesktopWebRenderer.measureContentHeightCss(): Int {
-  val raw = executeIdempotentDevToolsCall(IdempotentDevToolsCall("Page.getLayoutMetrics"))
-  return DesktopJcefConfig.parseLayoutMetricsHeightCss(raw)
 }
 
 internal suspend fun DesktopWebRenderer.capturePaint(

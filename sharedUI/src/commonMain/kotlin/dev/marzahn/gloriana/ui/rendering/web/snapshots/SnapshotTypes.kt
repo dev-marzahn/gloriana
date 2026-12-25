@@ -71,28 +71,23 @@ data class SummaryRow(val id: String, val open: Boolean, val bounds: androidx.co
 
 class SnapshotBitmap(
   val image: ImageBitmap,
-  val widthPx: Int,
-  val heightPx: Int,
-  val contentHeightPx: Int,
+  val content: ContentHeight,
   val offsetYPx: Int = 0,
-  val links: List<SnapshotLinkRect> = emptyList(),
-  val summaries: List<SummaryRow> = emptyList(),
-  val probeLimitReached: Boolean = false,
-  val heightMeasured: Boolean = true,
+  val targets: SnapshotTargets = SnapshotTargets(),
 ) {
+  val widthPx: Int = image.width
+  val heightPx: Int = image.height
+
   init {
     require(widthPx > 0) { "widthPx must be positive" }
     require(heightPx > 0) { "heightPx must be positive" }
     require(offsetYPx >= 0) { "offsetYPx must be non-negative" }
-    require(contentHeightPx >= offsetYPx + heightPx) {
-      "contentHeightPx must be at least offsetYPx + heightPx"
+    require(content.px >= offsetYPx + heightPx) {
+      "content height must be at least offsetYPx + heightPx"
     }
   }
 
   val byteSize: Long get() = widthPx.toLong() * heightPx.toLong() * SnapshotConstants.BYTES_PER_PIXEL
-
-  fun linkAt(xPx: Float, yPx: Float): String? =
-    links.firstOrNull { it.contains(xPx, yPx) }?.url
 }
 
 data class SnapshotRequest(

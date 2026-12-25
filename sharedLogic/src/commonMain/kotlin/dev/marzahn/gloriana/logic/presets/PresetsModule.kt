@@ -14,5 +14,5 @@ val presetsModule = module {
   single { PresetRepository(get(), get(), get(), get(), get()) }
   single { PresetLookup(get(), get()) }
   single { PresetImport(get(), get()) }
-  single { SamplerOffer(get(), get()) }
+  single { SamplerOffer(get(), get(), get()) }
 }

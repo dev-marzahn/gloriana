@@ -145,14 +145,19 @@ private fun menuTransformOrigin(anchorBounds: IntRect, menuRect: IntRect): Trans
 @ReadOnlyComposable
 private fun menuOutline() = BorderStroke(MenuOutlineWidth, GlorianaTheme.colors.borderStrong)
 
+enum class MenuItemTone {
+  Normal,
+  Selected,
+  Danger,
+}
+
 class MenuItem(
   val label: String,
   val icon: DrawableResource,
   val onClick: () -> Unit,
   val enabled: Boolean = true,
   val detail: String? = null,
-  val danger: Boolean = false,
-  val selected: Boolean = false,
+  val tone: MenuItemTone = MenuItemTone.Normal,
 )
 
 class MenuGroup(val items: List<MenuItem>)
@@ -164,7 +169,7 @@ fun deleteMenuItem(enabled: Boolean = true, detail: String? = null, onClick: () 
   onClick = onClick,
   enabled = enabled,
   detail = detail,
-  danger = true,
+  tone = MenuItemTone.Danger,
 )
 
 @Composable
@@ -274,11 +279,11 @@ fun GlorianaGroupedMenu(
 @Composable
 private fun MenuEntryRow(item: MenuItem, onDismiss: () -> Unit) {
   val colors = GlorianaTheme.colors
-  val labelColor = if (item.danger) colors.dangerText else colors.text
-  val iconColor = when {
-    item.danger -> colors.dangerText
-    item.selected -> colors.accentText
-    else -> colors.textMuted
+  val labelColor = if (item.tone == MenuItemTone.Danger) colors.dangerText else colors.text
+  val iconColor = when (item.tone) {
+    MenuItemTone.Normal -> colors.textMuted
+    MenuItemTone.Selected -> colors.accentText
+    MenuItemTone.Danger -> colors.dangerText
   }
   DropdownMenuItem(
     text = {

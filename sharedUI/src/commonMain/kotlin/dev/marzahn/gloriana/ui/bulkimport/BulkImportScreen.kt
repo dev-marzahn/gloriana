@@ -93,10 +93,12 @@ fun BulkImportScreen(route: BulkImportRoute, modifier: Modifier = Modifier) {
     onPickSillyTavernFolder = sillyTavernPicker::pick,
     onPickZip = zipPicker::pick,
     onAnswer = viewModel::answer,
-    onPickOfferChoice = viewModel::pickOfferChoice,
-    onCopyOffer = viewModel::copyOffer,
-    onDeclineOffer = viewModel::declineOffer,
-    onSkipRemainingOffers = viewModel::skipRemainingOffers,
+    samplers = BulkSamplerActions(
+      onPick = viewModel::pickOfferChoice,
+      onCopy = viewModel::copyOffer,
+      onDecline = viewModel::declineOffer,
+      onSkipRest = viewModel::skipRemainingOffers,
+    ),
   )
   BulkImportContent(route.origin, state, actions, modifier)
 }
@@ -199,11 +201,11 @@ private fun FinishedBulkImport(
       state.samplers.active?.let { activeOffer ->
         SamplerOfferSheet(
           offer = activeOffer,
-          onPick = actions.onPickOfferChoice,
-          onCopy = actions.onCopyOffer,
-          onDecline = actions.onDeclineOffer,
+          onPick = actions.samplers.onPick,
+          onCopy = actions.samplers.onCopy,
+          onDecline = actions.samplers.onDecline,
           position = state.samplers.position,
-          onSkipRest = actions.onSkipRemainingOffers.takeIf { state.samplers.hasMoreAfterActive },
+          onSkipRest = actions.samplers.onSkipRest.takeIf { state.samplers.hasMoreAfterActive },
         )
       }
     }

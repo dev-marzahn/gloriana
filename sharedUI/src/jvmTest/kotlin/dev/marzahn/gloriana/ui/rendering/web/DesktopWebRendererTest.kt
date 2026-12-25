@@ -116,15 +116,15 @@ internal fun fakeDesktopWebRenderer(
   browser: CefBrowser = fakeCefBrowser(),
   onDisposeClient: () -> Unit = {},
   executeDevToolsMethod: (String, String?) -> CompletableFuture<String>?,
-) = DesktopWebRenderer(
-  disposeClient = onDisposeClient,
-  browser = browser,
-  requestState = DesktopRequestState(),
-  renderHandler = DesktopOsrRenderHandler(),
-  loadSignals = loadSignals,
-  fetchScope = CoroutineScope(SupervisorJob()),
-  evaluateJavaScript = { JavaScriptGateDecision(JavaScriptGateStatus.Allowed) },
-  devToolsTimeout = devToolsTimeout,
-  resetTimeout = DEFAULT_DEVTOOLS_TIMEOUT,
-  executeDevToolsMethod = executeDevToolsMethod,
-)
+): DesktopWebRenderer {
+  val session = DesktopBrowserSession(onDisposeClient, CoroutineScope(SupervisorJob())) { browser }
+  return DesktopWebRenderer(
+    session = session,
+    loader = DesktopPageLoader(session.open(),DesktopRequestState(), loadSignals) {
+      JavaScriptGateDecision(JavaScriptGateStatus.Allowed)
+    },
+    renderHandler = DesktopOsrRenderHandler(),
+    devTools = DesktopDevTools(devToolsTimeout) { executeDevToolsMethod(it.method, it.params) },
+    resetTimeout = DEFAULT_DEVTOOLS_TIMEOUT,
+  )
+}

@@ -34,7 +34,7 @@ internal data class VisibleBand(
 )
 
 internal class SnapshotTiles(first: SnapshotBitmap) {
-  val slices = TileLayout.slicesFor(first.contentHeightPx)
+  val slices = TileLayout.slicesFor(first.content.px)
   val loaded = mutableStateMapOf<Int, SnapshotBitmap>()
 
   init {

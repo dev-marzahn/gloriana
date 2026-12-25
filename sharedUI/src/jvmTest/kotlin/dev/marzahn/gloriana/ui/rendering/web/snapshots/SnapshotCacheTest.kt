@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
-import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -31,13 +30,7 @@ class SnapshotCacheTest {
     loadImages = false,
   )
 
-  private fun fakeBitmap(widthPx: Int = 10, heightPx: Int = 10): SnapshotBitmap =
-    SnapshotBitmap(
-      image = ImageBitmap(widthPx, heightPx),
-      widthPx = widthPx,
-      heightPx = heightPx,
-      contentHeightPx = heightPx,
-    )
+  private fun fakeBitmap(widthPx: Int = 10, heightPx: Int = 10): SnapshotBitmap = testSnapshot(widthPx, heightPx)
 
   @Test
   fun `cache evicts least recently used entries to stay within byte budget`() = runTest {
