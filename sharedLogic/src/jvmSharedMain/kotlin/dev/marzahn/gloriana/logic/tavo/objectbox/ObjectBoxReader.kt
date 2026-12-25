@@ -72,28 +72,17 @@ internal class ObjectBoxDatabase(
 
   override suspend fun regexSets(): List<TavoRegexRow> =
     readActiveEntities(lmdb, schema, "Regex") { id, table, entity ->
-      if (table.longField(entity, "recycledAt") != 0L) {
-        null
-      } else {
-        TavoRegexRow(id, table.stringField(entity, "name"), table.stringField(entity, "dbEntries"))
-      }
+      TavoRegexRow(id, table.stringField(entity, "name"), table.entriesJson(entity))
     }
 
   override suspend fun conversations(): List<TavoConversationRow> {
     val entity = schema.entities["Conversation"] ?: return emptyList()
-    val charactersByConv = readToMany(lmdb, entity, "characters")
-    val lorebooksByConv = readToMany(lmdb, entity, "overrideLorebooks")
-    val regexIdsByConv = readRegexIdsByConversation(lmdb, schema)
-    return readActiveEntities(lmdb, schema, "Conversation") { id, table, schemaDef ->
-      decodeConversation(
-        id = id,
-        table = table,
-        entity = schemaDef,
-        characterIds = charactersByConv[id].orEmpty(),
-        overrideLorebookIds = lorebooksByConv[id].orEmpty(),
-        regexIds = regexIdsByConv[id].orEmpty(),
-      )
-    }
+    val links = ConversationLinks(
+      characterIds = readToMany(lmdb, entity, "characters"),
+      overrideLorebookIds = readToMany(lmdb, entity, "overrideLorebooks"),
+      regexIds = readRegexIdsByConversation(lmdb, schema),
+    )
+    return readActiveEntities(lmdb, schema, "Conversation", links::decodeConversation)
   }
 
   override suspend fun messageIdsByConversation(activeConversationIds: Set<Long>): ConversationMessageIds {
@@ -201,7 +190,7 @@ private suspend fun countActiveEntities(lmdb: LmdbReader, schema: ObjectBoxSchem
   val entity = schema.entities[name] ?: return 0
   var count = 0
   scanEntities(lmdb, entity) { _, table ->
-    if (table.longField(entity, "recycledAt") == 0L) count++
+    if (table.isActive(entity)) count++
   }
   return count
 }
@@ -210,15 +199,17 @@ private suspend fun <T> readActiveEntities(
   lmdb: LmdbReader,
   schema: ObjectBoxSchema,
   name: String,
-  decode: (id: Long, table: FlatBufferTable, entity: EntitySchema) -> T?,
+  decode: (id: Long, table: FlatBufferTable, entity: EntitySchema) -> T,
 ): List<T> {
   val entity = schema.entities[name] ?: return emptyList()
   val result = mutableListOf<T>()
   scanEntities(lmdb, entity) { id, table ->
-    decode(id, table, entity)?.let { result += it }
+    if (table.isActive(entity)) result += decode(id, table, entity)
   }
   return result
 }
+
+private fun FlatBufferTable.isActive(entity: EntitySchema): Boolean = longField(entity, "recycledAt") == 0L
 
 private suspend fun scanEntities(
   lmdb: LmdbReader,

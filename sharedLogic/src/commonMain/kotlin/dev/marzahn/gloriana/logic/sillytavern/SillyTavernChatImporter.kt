@@ -7,22 +7,20 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
 import dev.marzahn.gloriana.logic.bulkimport.BulkSkipReason
 import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
-import dev.marzahn.gloriana.logic.chat.ChatFingerprintMessage
 import dev.marzahn.gloriana.logic.chat.ChatImportFingerprint
 import dev.marzahn.gloriana.logic.chat.ImportChatResult
 import dev.marzahn.gloriana.logic.chat.ImportedChat
 import dev.marzahn.gloriana.logic.chat.ImportedMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.NewChatDefaults
-import dev.marzahn.gloriana.logic.chat.chatFingerprint
-import dev.marzahn.gloriana.logic.files.stripFileExtension
+import dev.marzahn.gloriana.logic.chat.fingerprint
 import kotlin.uuid.Uuid
 
 internal suspend fun importChats(state: SillyTavernRunState) {
   if (state.layout.chats.isEmpty()) return
   val defaults = state.stores.chatDefaults()
   val existingFingerprints = state.stores.chatImport.existingFingerprints().toMutableSet()
-  state.forEachUntilStorageFull(state.layout.chats, BulkItemKind.Chat, { it.entry.relativePath }) { _, chatEntry ->
+  state.forEachUntilStorageFull(state.layout.chats, BulkItemKind.Chat, { it.path }) { _, chatEntry ->
     readAndImportChat(state, chatEntry, defaults, existingFingerprints)
   }
 }
@@ -33,28 +31,26 @@ private suspend fun readAndImportChat(
   defaults: NewChatDefaults,
   existingFingerprints: MutableSet<ChatImportFingerprint>,
 ) {
-  val path = chatEntry.entry.relativePath
-  val title = stripFileExtension(path.substringAfterLast('/'))
   val text = state.readTextOrFail(chatEntry.entry, BulkItemKind.Chat) ?: return
   when (val result = SillyTavernChatReader.read(text)) {
     SillyTavernChatRead.GroupChat ->
-      state.tracker.recordSkipped(path, title, BulkItemKind.Chat, BulkSkipReason.GroupChat())
+      state.tracker.recordSkipped(chatEntry.path, chatEntry.title, BulkItemKind.Chat, BulkSkipReason.GroupChat())
     SillyTavernChatRead.Damaged ->
-      state.fail(path, BulkItemKind.Chat, BulkFileFailure.Damaged(DamagedAs.Json))
+      state.fail(chatEntry.path, BulkItemKind.Chat, BulkFileFailure.Damaged(DamagedAs.Json))
     is SillyTavernChatRead.Parsed ->
-      saveParsedChat(state, path, title, chatEntry.characterFolderName, result.chat, defaults, existingFingerprints)
+      saveParsedChat(state, chatEntry, result.chat, defaults, existingFingerprints)
   }
 }
 
 private suspend fun saveParsedChat(
   state: SillyTavernRunState,
-  path: String,
-  title: String,
-  folderName: String,
+  chatEntry: SillyTavernChatEntry,
   parsed: ParsedSillyTavernChat,
   defaults: NewChatDefaults,
   existingFingerprints: MutableSet<ChatImportFingerprint>,
 ) {
+  val path = chatEntry.path
+  val folderName = chatEntry.characterFolderName
   val characterName = parsed.characterName ?: folderName
   val characterId = state.resolveCharacterId(folderName)
   if (characterId == null) {
@@ -72,54 +68,40 @@ private suspend fun saveParsedChat(
     state.fail(path, BulkItemKind.Chat, BulkFileFailure.CouldNotSave)
     return
   }
-  persistChat(state, path, title, characterId, personaId, presetId, parsed.messages, existingFingerprints)
+  val importedChat = ImportedChat(
+    title = chatEntry.title,
+    characterIds = listOf(characterId),
+    personaId = personaId,
+    presetId = presetId,
+    messages = parsed.messages.map { it.toImportedMessage(characterId) },
+  )
+  persistChat(state, path, importedChat, existingFingerprints)
 }
+
+private fun ParsedSillyTavernMessage.toImportedMessage(characterId: Uuid) = ImportedMessage(
+  role = if (isUser) MessageRole.User else MessageRole.Character,
+  speakingCharacterId = if (isUser) null else characterId,
+  hidden = hidden,
+  swipes = swipes,
+  shownSwipe = shownSwipe,
+)
 
 private suspend fun persistChat(
   state: SillyTavernRunState,
   path: String,
-  title: String,
-  characterId: Uuid,
-  personaId: Uuid,
-  presetId: Uuid,
-  parsedMessages: List<ParsedSillyTavernMessage>,
+  chat: ImportedChat,
   existingFingerprints: MutableSet<ChatImportFingerprint>,
 ) {
-  val messages = parsedMessages.map { msg ->
-    ImportedMessage(
-      role = if (msg.isUser) MessageRole.User else MessageRole.Character,
-      speakingCharacterId = if (msg.isUser) null else characterId,
-      hidden = msg.hidden,
-      swipes = msg.swipes,
-      shownSwipe = msg.shownSwipe,
-    )
-  }
-  val fingerprint = chatFingerprint(
-    title = title,
-    characterIds = listOf(characterId),
-    messages = messages.map { msg ->
-      val shown = msg.swipes[msg.shownSwipe]
-      ChatFingerprintMessage(msg.role, msg.speakingCharacterId, msg.hidden, shown.text, shown.reasoning)
-    },
-  )
+  val fingerprint = chat.fingerprint()
   if (fingerprint in existingFingerprints) {
-    state.tracker.recordSkipped(path, title, BulkItemKind.Chat, BulkSkipReason.AlreadyInLibrary)
+    state.tracker.recordSkipped(path, chat.title, BulkItemKind.Chat, BulkSkipReason.AlreadyInLibrary)
     return
   }
-  val importedChat = ImportedChat(
-    title = title,
-    characterIds = listOf(characterId),
-    personaId = personaId,
-    presetId = presetId,
-    messages = messages,
-  )
-  when (val saved = state.stores.chatImport.import(importedChat)) {
+  when (val saved = state.stores.chatImport.import(chat)) {
     is ImportChatResult.Imported -> {
       existingFingerprints += fingerprint
-      state.tracker.recordImported(
-        path,
-        BulkImportedItem(title, BulkItemKind.Chat, saved.chatId, BulkImportedDetail.ChatMessages(messages.size)),
-      )
+      val detail = BulkImportedDetail.ChatMessages(chat.messages.size)
+      state.tracker.recordImported(path, BulkImportedItem(chat.title, BulkItemKind.Chat, saved.chatId, detail))
     }
     ImportChatResult.StorageFull ->
       state.fail(path, BulkItemKind.Chat, BulkFileFailure.StorageFull)

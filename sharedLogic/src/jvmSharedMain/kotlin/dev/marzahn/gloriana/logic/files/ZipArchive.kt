@@ -87,6 +87,70 @@ private data class CentralDirectoryLocation(
   val directoryOffset: Long,
 )
 
+private class CentralDirectoryRecord(private val directory: ByteBuffer, private val start: Int) {
+  private val nameStart = start + CENTRAL_ENTRY_LENGTH
+  private val extraStart: Int
+  private val extraEnd: Int
+  val end: Int
+
+  init {
+    checkZip(nameStart <= directory.limit() && directory.getInt(start) == CENTRAL_ENTRY_SIGNATURE) {
+      "broken central directory entry"
+    }
+    extraStart = nameStart + directory.uShort(start + CENTRAL_NAME_LENGTH_AT)
+    extraEnd = extraStart + directory.uShort(start + CENTRAL_EXTRA_LENGTH_AT)
+    end = extraEnd + directory.uShort(start + CENTRAL_COMMENT_LENGTH_AT)
+    checkZip(end <= directory.limit()) { "truncated central directory entry" }
+  }
+
+  fun entry(): ZipEntryInfo {
+    var size = directory.uInt(start + CENTRAL_SIZE_AT)
+    var compressedSize = directory.uInt(start + CENTRAL_COMPRESSED_SIZE_AT)
+    var localHeaderOffset = directory.uInt(start + CENTRAL_LOCAL_HEADER_AT)
+    if (size == UNSIGNED_INT || compressedSize == UNSIGNED_INT || localHeaderOffset == UNSIGNED_INT) {
+      val zip64 = zip64Extra() ?: throw DamagedFile("missing zip64 extra field")
+      var cursor = 0
+      if (size == UNSIGNED_INT) {
+        size = zip64.longAt(cursor)
+        cursor += LONG_BYTES
+      }
+      if (compressedSize == UNSIGNED_INT) {
+        compressedSize = zip64.longAt(cursor)
+        cursor += LONG_BYTES
+      }
+      if (localHeaderOffset == UNSIGNED_INT) {
+        localHeaderOffset = zip64.longAt(cursor)
+      }
+    }
+    checkZip(size >= 0 && compressedSize >= 0 && localHeaderOffset >= 0) { "negative zip64 entry field" }
+    val flags = directory.uShort(start + CENTRAL_FLAGS_AT)
+    return ZipEntryInfo(
+      name = decodeEntryName(directory.array(), nameStart, extraStart - nameStart, flags),
+      method = directory.uShort(start + CENTRAL_METHOD_AT),
+      flags = flags,
+      crc32 = directory.uInt(start + CENTRAL_CRC_AT),
+      compressedSize = compressedSize,
+      size = size,
+      localHeaderOffset = localHeaderOffset,
+    )
+  }
+
+  private fun zip64Extra(): ByteBuffer? {
+    var offset = extraStart
+    while (offset + EXTRA_HEADER_SIZE <= extraEnd) {
+      val headerId = directory.uShort(offset)
+      val fieldSize = directory.uShort(offset + 2)
+      val dataStart = offset + EXTRA_HEADER_SIZE
+      checkZip(dataStart + fieldSize <= extraEnd) { "truncated zip extra field" }
+      if (headerId == ZIP64_EXTRA_HEADER_ID) {
+        return ByteBuffer.wrap(directory.array(), dataStart, fieldSize).slice().order(ByteOrder.LITTLE_ENDIAN)
+      }
+      offset = dataStart + fieldSize
+    }
+    return null
+  }
+}
+
 internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseable {
   val entries: List<ZipEntryInfo> = readCentralDirectory()
 
@@ -138,83 +202,10 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
     var position = 0
     val count = location.entryCount.toInt()
     return List(count) {
-      checkZip(
-        position + CENTRAL_ENTRY_LENGTH <= directory.limit() &&
-          directory.getInt(position) == CENTRAL_ENTRY_SIGNATURE,
-      ) { "broken central directory entry" }
-      val nameLength = directory.uShort(position + CENTRAL_NAME_LENGTH_AT)
-      val extraLength = directory.uShort(position + CENTRAL_EXTRA_LENGTH_AT)
-      val commentLength = directory.uShort(position + CENTRAL_COMMENT_LENGTH_AT)
-      val recordEnd = position + CENTRAL_ENTRY_LENGTH + nameLength + extraLength + commentLength
-      checkZip(recordEnd <= directory.limit()) { "truncated central directory entry" }
-      val flags = directory.uShort(position + CENTRAL_FLAGS_AT)
-      val name = decodeEntryName(directory.array(), position + CENTRAL_ENTRY_LENGTH, nameLength, flags)
-      val entry = parseEntry(
-        directory = directory,
-        position = position,
-        name = name,
-        flags = flags,
-        extraStart = position + CENTRAL_ENTRY_LENGTH + nameLength,
-        extraLength = extraLength,
-      )
-      position = recordEnd
-      entry
+      val record = CentralDirectoryRecord(directory, position)
+      position = record.end
+      record.entry()
     }
-  }
-
-  private fun parseEntry(
-    directory: ByteBuffer,
-    position: Int,
-    name: String,
-    flags: Int,
-    extraStart: Int,
-    extraLength: Int,
-  ): ZipEntryInfo {
-    var size = directory.uInt(position + CENTRAL_SIZE_AT)
-    var compressedSize = directory.uInt(position + CENTRAL_COMPRESSED_SIZE_AT)
-    var localHeaderOffset = directory.uInt(position + CENTRAL_LOCAL_HEADER_AT)
-    if (size == UNSIGNED_INT || compressedSize == UNSIGNED_INT || localHeaderOffset == UNSIGNED_INT) {
-      val zip64 = findZip64Extra(directory, extraStart, extraLength)
-        ?: throw DamagedFile("missing zip64 extra field")
-      var cursor = 0
-      if (size == UNSIGNED_INT) {
-        size = zip64.longAt(cursor)
-        cursor += LONG_BYTES
-      }
-      if (compressedSize == UNSIGNED_INT) {
-        compressedSize = zip64.longAt(cursor)
-        cursor += LONG_BYTES
-      }
-      if (localHeaderOffset == UNSIGNED_INT) {
-        localHeaderOffset = zip64.longAt(cursor)
-      }
-    }
-    checkZip(size >= 0 && compressedSize >= 0 && localHeaderOffset >= 0) { "negative zip64 entry field" }
-    return ZipEntryInfo(
-      name = name,
-      method = directory.uShort(position + CENTRAL_METHOD_AT),
-      flags = flags,
-      crc32 = directory.uInt(position + CENTRAL_CRC_AT),
-      compressedSize = compressedSize,
-      size = size,
-      localHeaderOffset = localHeaderOffset,
-    )
-  }
-
-  private fun findZip64Extra(directory: ByteBuffer, start: Int, length: Int): ByteBuffer? {
-    var offset = start
-    val end = start + length
-    while (offset + EXTRA_HEADER_SIZE <= end) {
-      val headerId = directory.uShort(offset)
-      val fieldSize = directory.uShort(offset + 2)
-      val dataStart = offset + EXTRA_HEADER_SIZE
-      checkZip(dataStart + fieldSize <= end) { "truncated zip extra field" }
-      if (headerId == ZIP64_EXTRA_HEADER_ID) {
-        return ByteBuffer.wrap(directory.array(), dataStart, fieldSize).slice().order(ByteOrder.LITTLE_ENDIAN)
-      }
-      offset = dataStart + fieldSize
-    }
-    return null
   }
 
   private fun locateCentralDirectory(): CentralDirectoryLocation {

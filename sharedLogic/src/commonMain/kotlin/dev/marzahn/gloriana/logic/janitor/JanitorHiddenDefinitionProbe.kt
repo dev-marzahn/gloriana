@@ -116,28 +116,18 @@ internal class JanitorHiddenDefinitionProbe(
     val runStartSeconds = clock.nowEpochSeconds()
     val nonce = nonceFactory()
     val createdChat = createTemporaryChat(apiBase, expectedCharacterId, bearerToken)
-    val chatId = when (createdChat) {
+    val chat = when (createdChat) {
       is JanitorOutcome.Failed -> return createdChat
-      is JanitorOutcome.Success -> createdChat.value
+      is JanitorOutcome.Success -> ProbeChat(createdChat.value, expectedCharacterId, nonce, runStartSeconds)
     }
 
     var fetchedChatPayload: JsonObject? = null
     var leftover = false
     val probeOutcome = try {
-      sendProbeAndGenerate(apiBase, chatId, expectedCharacterId, nonce, bearerToken) { payload ->
-        fetchedChatPayload = payload
-      }
+      sendProbeAndGenerate(apiBase, chat, bearerToken) { payload -> fetchedChatPayload = payload }
     } finally {
       withContext(NonCancellable) {
-        val deleted = cleanupTemporaryChat(
-          apiBase = apiBase,
-          chatId = chatId,
-          expectedCharacterId = expectedCharacterId,
-          nonce = nonce,
-          runStartSeconds = runStartSeconds,
-          fetchedPayload = fetchedChatPayload,
-          bearerToken = bearerToken,
-        )
+        val deleted = cleanupTemporaryChat(apiBase, chat, fetchedChatPayload, bearerToken)
         if (!deleted) leftover = true
       }
     }
@@ -178,14 +168,12 @@ internal class JanitorHiddenDefinitionProbe(
 
   private suspend fun sendProbeAndGenerate(
     apiBase: Url,
-    chatId: String,
-    expectedCharacterId: String,
-    nonce: String,
+    chat: ProbeChat,
     bearerToken: String,
     onChatPayload: (JsonObject) -> Unit,
   ): JanitorOutcome<Pair<String, String?>> =
-    postProbeMessage(apiBase, chatId, expectedCharacterId, nonce, bearerToken).flatMap {
-      http.getJsonObject(apiUrl(apiBase, "hampter", "chats", chatId), bearerToken).flatMap { chatPayload ->
+    postProbeMessage(apiBase, chat, bearerToken).flatMap {
+      http.getJsonObject(chat.url(apiBase), bearerToken).flatMap { chatPayload ->
         onChatPayload(chatPayload)
         callGenerateAlpha(apiBase, chatPayload, bearerToken).map { systemPrompt ->
           systemPrompt to extractOpeningBotGreeting(chatPayload)
@@ -195,16 +183,14 @@ internal class JanitorHiddenDefinitionProbe(
 
   private suspend fun postProbeMessage(
     apiBase: Url,
-    chatId: String,
-    expectedCharacterId: String,
-    nonce: String,
+    chat: ProbeChat,
     bearerToken: String,
   ): JanitorOutcome<Unit> {
     val msgBody = janitorJson.encodeToString(
       serializer<ProbeMessageRequestDto>(),
-      ProbeMessageRequestDto(chatId = chatId, characterId = expectedCharacterId, message = nonce),
+      ProbeMessageRequestDto(chatId = chat.id, characterId = chat.characterId, message = chat.nonce),
     )
-    return http.postUnit(apiUrl(apiBase, "hampter", "chats", chatId, "messages"), bearerToken, msgBody)
+    return http.postUnit(apiUrl(apiBase, "hampter", "chats", chat.id, "messages"), bearerToken, msgBody)
   }
 
   private suspend fun callGenerateAlpha(
@@ -226,26 +212,16 @@ internal class JanitorHiddenDefinitionProbe(
 
   private suspend fun cleanupTemporaryChat(
     apiBase: Url,
-    chatId: String,
-    expectedCharacterId: String,
-    nonce: String,
-    runStartSeconds: Long,
+    chat: ProbeChat,
     fetchedPayload: JsonObject?,
     bearerToken: String,
   ): Boolean {
     val payload = fetchedPayload
-      ?: (http.getJsonObject(apiUrl(apiBase, "hampter", "chats", chatId), bearerToken) as? JanitorOutcome.Success)
+      ?: (http.getJsonObject(chat.url(apiBase), bearerToken) as? JanitorOutcome.Success)
         ?.value
-    val verified = payload != null && verifyCleanupGuards(
-      payload = payload,
-      expectedChatId = chatId,
-      expectedCharacterId = expectedCharacterId,
-      expectedNonce = nonce,
-      runStartSeconds = runStartSeconds,
-      nowSeconds = clock.nowEpochSeconds(),
-    )
+    val verified = payload != null && chat.isSafeToDelete(payload, nowSeconds = clock.nowEpochSeconds())
     if (!verified) return false
-    return when (val deleted = http.delete(apiUrl(apiBase, "hampter", "chats", chatId), bearerToken)) {
+    return when (val deleted = http.delete(chat.url(apiBase), bearerToken)) {
       is JanitorOutcome.Success -> true
       is JanitorOutcome.Failed -> deleted.failure.isNotFoundOrGone()
     }
@@ -288,31 +264,33 @@ private fun buildGenerateAlphaPayload(chatPayload: JsonObject): String = buildJs
   )
 }.toString()
 
-private fun verifyCleanupGuards(
-  payload: JsonObject,
-  expectedChatId: String,
-  expectedCharacterId: String,
-  expectedNonce: String,
-  runStartSeconds: Long,
-  nowSeconds: Long,
-): Boolean {
-  val chat = payload["chat"] as? JsonObject ?: return false
-  val idsMatch = (chat["id"] as? JsonPrimitive)?.contentOrNull == expectedChatId &&
-    (chat["character_id"] as? JsonPrimitive)?.contentOrNull == expectedCharacterId
-  val createdAtSeconds = parseCreatedAtEpochSeconds(chat)
-  val timeOk = createdAtSeconds != null &&
-    createdAtSeconds >= runStartSeconds - CLEANUP_WINDOW_SECONDS &&
-    createdAtSeconds <= nowSeconds + CLEANUP_WINDOW_SECONDS
-  val chatUserId = (chat["user_id"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
-  val profileUserId = ((payload["profile"] as? JsonObject)?.get("id") as? JsonPrimitive)
-    ?.contentOrNull
-    ?.takeIf(String::isNotBlank)
-  val ownerOk = chatUserId != null && profileUserId != null && chatUserId == profileUserId
-  val messages = (payload["chatMessages"] as? JsonArray).orEmpty()
-  val hasNonce = messages.mapNotNull { it as? JsonObject }.any { msg ->
-    (msg["message"] as? JsonPrimitive)?.contentOrNull == expectedNonce
+private class ProbeChat(
+  val id: String,
+  val characterId: String,
+  val nonce: String,
+  private val runStartSeconds: Long,
+) {
+  fun url(apiBase: Url): Url = apiUrl(apiBase, "hampter", "chats", id)
+
+  fun isSafeToDelete(payload: JsonObject, nowSeconds: Long): Boolean {
+    val chat = payload["chat"] as? JsonObject ?: return false
+    val idsMatch = (chat["id"] as? JsonPrimitive)?.contentOrNull == id &&
+      (chat["character_id"] as? JsonPrimitive)?.contentOrNull == characterId
+    val createdAtSeconds = parseCreatedAtEpochSeconds(chat)
+    val timeOk = createdAtSeconds != null &&
+      createdAtSeconds >= runStartSeconds - CLEANUP_WINDOW_SECONDS &&
+      createdAtSeconds <= nowSeconds + CLEANUP_WINDOW_SECONDS
+    val chatUserId = (chat["user_id"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
+    val profileUserId = ((payload["profile"] as? JsonObject)?.get("id") as? JsonPrimitive)
+      ?.contentOrNull
+      ?.takeIf(String::isNotBlank)
+    val ownerOk = chatUserId != null && profileUserId != null && chatUserId == profileUserId
+    val messages = (payload["chatMessages"] as? JsonArray).orEmpty()
+    val hasNonce = messages.mapNotNull { it as? JsonObject }.any { msg ->
+      (msg["message"] as? JsonPrimitive)?.contentOrNull == nonce
+    }
+    return idsMatch && timeOk && ownerOk && hasNonce
   }
-  return idsMatch && timeOk && ownerOk && hasNonce
 }
 
 private fun parseCreatedAtEpochSeconds(chat: JsonObject): Long? {

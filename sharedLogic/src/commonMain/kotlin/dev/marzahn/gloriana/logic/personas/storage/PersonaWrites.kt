@@ -81,17 +81,7 @@ internal class PersonaWrites(
     refusedOr(fields) { named ->
       database.writeTransaction {
         val previous = dao.find(id) ?: return@writeTransaction PersonaSaveResult.Gone
-        dao.update(
-          named.toEntity(
-            id = id,
-            position = previous.position,
-            updatedAt = clock.updatedAt(previous.updatedAt),
-            folderId = previous.folderId,
-            favourite = previous.favourite,
-            tagsText = previous.tagsText,
-          ),
-        )
-        faults.reached(PersonaWritePoint.UpdateRowWritten)
+        updateRow(previous.withFields(named, clock.updatedAt(previous.updatedAt)))
         links.inSaveOf(id)
         if (tagChange is TagChange.Replace) tags.replaceForItem(LibraryItemKind.Persona, id, tagChange.names)
         PersonaSaveResult.Saved(id)
@@ -105,12 +95,16 @@ internal class PersonaWrites(
         previous == null -> AvatarAttachResult.Gone
         previous.avatarHash != null -> AvatarAttachResult.AlreadyHasAvatar
         else -> {
-          dao.update(previous.copy(avatarHash = avatar.hex, updatedAt = clock.updatedAt(previous.updatedAt)))
-          faults.reached(PersonaWritePoint.UpdateRowWritten)
+          updateRow(previous.copy(avatarHash = avatar.hex, updatedAt = clock.updatedAt(previous.updatedAt)))
           AvatarAttachResult.Attached
         }
       }
     }
+
+  private suspend fun updateRow(persona: PersonaEntity) {
+    dao.update(persona)
+    faults.reached(PersonaWritePoint.UpdateRowWritten)
+  }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
     lorebooks.inDeleteOfPersona(id)

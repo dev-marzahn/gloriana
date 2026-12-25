@@ -2,18 +2,19 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
-import dev.marzahn.gloriana.logic.connection.ApiFormat
+import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
-import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.draft
+import dev.marzahn.gloriana.logic.connection.withFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
@@ -312,36 +313,38 @@ internal class ReplyHarness(
 
   suspend fun chat(
     mode: String = "normal",
-    format: ApiFormat = ApiFormat.OpenAiChatCompletions,
-    streaming: Boolean = true,
-    key: KeyInput = KeyInput.Entered(TEST_KEY),
-    baseUrl: String = stub.host.baseUrl(mode),
     description: String = "",
-    headers: List<HeaderDraft> = emptyList(),
     greeting: String = "Hello, {{user}}. I am {{char}}.",
     exampleMessages: String = "",
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
-    val connectionId = connected(mode, format, streaming, key, baseUrl, headers, fields)
+    val connectionId = connected(mode, fields)
     val character =
       library.character(firstMessage = greeting, description = description, exampleMessages = exampleMessages)
-    return library.started(library.newChat(character).copy(connectionId = connectionId))
+    return started(character, connectionId)
   }
 
+  suspend fun chatOn(host: ConnectionDraft): Chat {
+    val connectionId = connections.created(host).id
+    return started(library.character(), connectionId)
+  }
+
+  private suspend fun started(character: Character, connectionId: Uuid): Chat =
+    library.started(library.newChat(character).copy(connectionId = connectionId))
+
   suspend fun chatThatTimesOut(description: String = ""): Chat =
-    chat("delay-3000", streaming = false, description = description, fields = { it.copy(timeoutSeconds = 1) })
+    chat("delay-3000", description) { it.copy(streaming = false, timeoutSeconds = 1) }
 
   suspend fun connected(
     mode: String = "normal",
-    format: ApiFormat = ApiFormat.OpenAiChatCompletions,
-    streaming: Boolean = true,
-    key: KeyInput = KeyInput.Entered(TEST_KEY),
-    baseUrl: String = stub.host.baseUrl(mode),
-    headers: List<HeaderDraft> = emptyList(),
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Uuid {
-    val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
-    return connections.created(made.copy(fields = fields(made.fields.copy(streaming = streaming)))).id
+    val host = draft(
+      name = "Host ${Uuid.random()}",
+      baseUrl = stub.host.baseUrl(mode),
+      key = KeyInput.Entered(TEST_KEY),
+    )
+    return connections.created(host.withFields { fields(it.copy(streaming = true)) }).id
   }
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =

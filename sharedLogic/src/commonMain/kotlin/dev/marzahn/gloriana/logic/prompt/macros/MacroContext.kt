@@ -1,8 +1,5 @@
 package dev.marzahn.gloriana.logic.prompt.macros
 
-import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.Pronouns
-import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlin.random.Random
 import kotlin.uuid.Uuid
@@ -16,9 +13,7 @@ fun interface MacroMoments {
 }
 
 class MacroContext private constructor(
-  val character: CharacterFields,
-  val characterPronouns: Pronouns,
-  val persona: PersonaInPrompt,
+  val speakers: MacroSpeakers,
   val clock: ClockReading,
   val random: Random,
   val pickSeed: Long,
@@ -27,9 +22,7 @@ class MacroContext private constructor(
   private val filled: Map<CoreMacro, String> = emptyMap(),
 ) {
   fun filling(macro: CoreMacro, value: String): MacroContext = MacroContext(
-    character,
-    characterPronouns,
-    persona,
+    speakers,
     clock,
     random,
     pickSeed,
@@ -42,21 +35,14 @@ class MacroContext private constructor(
     filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
 
   companion object {
-    val DefaultCharacter = CharacterFields("Character")
-    val DefaultPersona = PersonaInPrompt("User", description = "", Pronouns.None)
-
     fun inChat(
-      character: CharacterFields?,
-      characterPronouns: Pronouns?,
-      persona: PersonaInPrompt?,
+      speakers: MacroSpeakers,
       moment: MacroMoment,
       chatId: Uuid,
       variables: VariableSession,
       summary: String = "",
     ): MacroContext = MacroContext(
-      character ?: DefaultCharacter,
-      characterPronouns ?: Pronouns.None,
-      persona ?: DefaultPersona,
+      speakers,
       moment.clock,
       Random(moment.seed),
       pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },

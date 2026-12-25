@@ -83,11 +83,8 @@ private suspend fun saveLorebook(
 ) = saveKeyedItem(
   state = state,
   path = path,
-  name = lorebook.name,
-  kind = BulkItemKind.Lorebook,
-  dedupeKey = lorebookDedupeKey(lorebook),
+  item = KeyedItem(lorebook.name, BulkItemKind.Lorebook, lorebookDedupeKey(lorebook), BulkImportedDetail.New),
   existingKeys = existingKeys,
-  detail = BulkImportedDetail.New,
 ) {
   saveKeyedLorebook(state.stores.lorebooks, lorebook)
 }
@@ -161,35 +158,43 @@ internal suspend fun importGlobalRegexSet(state: SillyTavernRunState, settings: 
 private suspend fun saveGlobalRegexSet(state: SillyTavernRunState, set: RegexSet) = saveKeyedItem(
   state = state,
   path = null,
-  name = set.name,
-  kind = BulkItemKind.RegexSet,
-  dedupeKey = regexSetDedupeKey(set),
+  item = KeyedItem(
+    set.name,
+    BulkItemKind.RegexSet,
+    regexSetDedupeKey(set),
+    BulkImportedDetail.RegexSet(set.scripts.size),
+  ),
   existingKeys = state.keyIndex.regexSetKeys(),
-  detail = BulkImportedDetail.RegexSet(set.scripts.size),
 ) {
   saveKeyedRegexSet(state.stores.regexSets, set)
+}
+
+private class KeyedItem<K>(
+  val name: String,
+  val kind: BulkItemKind,
+  val dedupeKey: K,
+  private val detail: BulkImportedDetail,
+) {
+  fun imported(id: Uuid) = BulkImportedItem(name, kind, id, detail)
 }
 
 private suspend fun <K> saveKeyedItem(
   state: SillyTavernRunState,
   path: String?,
-  name: String,
-  kind: BulkItemKind,
-  dedupeKey: K,
+  item: KeyedItem<K>,
   existingKeys: MutableMap<K, Uuid>,
-  detail: BulkImportedDetail,
   save: suspend () -> KeyedSaveOutcome,
 ) {
-  if (dedupeKey in existingKeys) {
-    state.tracker.recordSkipped(path, name, kind, BulkSkipReason.AlreadyInLibrary)
+  if (item.dedupeKey in existingKeys) {
+    state.tracker.recordSkipped(path, item.name, item.kind, BulkSkipReason.AlreadyInLibrary)
     return
   }
   when (val saved = save()) {
     is KeyedSaveOutcome.Saved -> {
-      existingKeys[dedupeKey] = saved.id
-      state.tracker.recordImported(path, BulkImportedItem(name, kind, saved.id, detail))
+      existingKeys[item.dedupeKey] = saved.id
+      state.tracker.recordImported(path, item.imported(saved.id))
     }
-    KeyedSaveOutcome.StorageFull -> state.fail(path, kind, BulkFileFailure.StorageFull)
-    KeyedSaveOutcome.CouldNotSave -> state.fail(path, kind, BulkFileFailure.CouldNotSave)
+    KeyedSaveOutcome.StorageFull -> state.fail(path, item.kind, BulkFileFailure.StorageFull)
+    KeyedSaveOutcome.CouldNotSave -> state.fail(path, item.kind, BulkFileFailure.CouldNotSave)
   }
 }

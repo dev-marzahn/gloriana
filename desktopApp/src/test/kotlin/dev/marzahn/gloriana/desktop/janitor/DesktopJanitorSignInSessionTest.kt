@@ -335,9 +335,7 @@ class DesktopJanitorSignInSessionTest {
     val helperCmd = DesktopJanitorSignInLaunch.buildHelperCommand(
       loginUrl = LOGIN_URL,
       apiBaseUrl = API_BASE_URL,
-      javaHome = "/opt/jbr",
-      classPath = "/app/gloriana.jar",
-      osName = "Mac OS X",
+      jvm = HelperJvm(home = "/opt/jbr", classPath = "/app/gloriana.jar", osName = "Mac OS X"),
     )
     assertTrue(helperCmd.contains("--add-modules=jcef"))
     assertFalse(helperCmd.any { it.contains("useSystemProxies") })

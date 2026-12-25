@@ -56,8 +56,6 @@ class RegexTimingIntegrationTest {
     replace: String,
     timing: RegexTiming,
     placements: List<RegexPlacement>,
-    minDepth: Int? = null,
-    maxDepth: Int? = null,
   ) = RegexScript(
     id = UuidV7IdFactory.newId(),
     scriptName = name,
@@ -67,8 +65,6 @@ class RegexTimingIntegrationTest {
     markdownOnly = timing.markdownOnly,
     promptOnly = timing.promptOnly,
     runOnEdit = timing.runOnEdit,
-    minDepth = minDepth,
-    maxDepth = maxDepth,
   )
 
   private fun allTimingsSet() = RegexSet(
@@ -488,15 +484,8 @@ class RegexTimingIntegrationTest {
         id = UuidV7IdFactory.newId(),
         name = "Depth edit",
         scripts = listOf(
-          script(
-            "Depth 1 only",
-            "/\\[D\\]/g",
-            "REWRITTEN",
-            RegexTiming.ReceiveAndEdit,
-            USER_AND_AI,
-            minDepth = 1,
-            maxDepth = 1,
-          ),
+          script("Depth 1 only", "/\\[D\\]/g", "REWRITTEN", RegexTiming.ReceiveAndEdit, USER_AND_AI)
+            .copy(minDepth = 1, maxDepth = 1),
         ),
       )
       repo.save(set)

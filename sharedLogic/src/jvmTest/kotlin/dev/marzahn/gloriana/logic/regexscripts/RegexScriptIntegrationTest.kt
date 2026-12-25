@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.PromptSource
@@ -133,14 +134,12 @@ class RegexScriptIntegrationTest {
     replace: String,
     placement: RegexPlacement,
     markdownOnly: Boolean = false,
-    disabled: Boolean = false,
   ) = RegexScript(
     id = UuidV7IdFactory.newId(),
     scriptName = name,
     findRegex = find,
     replaceString = replace,
     placement = listOf(placement.code),
-    disabled = disabled,
     markdownOnly = markdownOnly,
     promptOnly = !markdownOnly,
   )
@@ -197,12 +196,10 @@ class RegexScriptIntegrationTest {
     val target = target(contextTokens = Int.MAX_VALUE)
     val assembled = PromptAssembly(lengthCounter(), generousEjs).assemble(
       source,
-      messages,
+      ChatInPrompt(UuidV7IdFactory.newId(), messages, Variables.None),
       PromptAsk.NextReply,
       fixedMoment,
-      UuidV7IdFactory.newId(),
       target,
-      Variables.None,
     )
 
     val texts = assembled.promptSections.map { it.text }
@@ -226,30 +223,44 @@ class RegexScriptIntegrationTest {
     assertTrue("AI tag" in logged.used.regexScripts)
   }
 
-  private fun summaryRequester(
-    chats: ChatLibrary,
-    connections: ConnectionLibrary,
-    chatScripts: ChatRegexScripts,
-    engine: ScriptEngine,
-    macroContexts: ChatMacroContexts,
-    clock: UpdatedAtClock,
-    captured: MutableList<PromptSection>,
-  ): SummaryRequester {
-    val stubApi = ModelApi { sections, _ ->
-      captured += sections
+  private inner class SummaryRequests(
+    private val chats: ChatLibrary,
+    private val connections: ConnectionLibrary,
+    private val connectionId: Uuid,
+    private val chatScripts: ChatRegexScripts,
+    private val clock: UpdatedAtClock,
+  ) {
+    private val counter = lengthCounter()
+
+    suspend fun sectionsSentFor(chat: Chat, sample: String): List<PromptSection> {
+      val sent = mutableListOf<PromptSection>()
+      val requester = requester(recordingTo(sent))
+      val reply = requester.request(
+        chat,
+        requester.speakers(chat),
+        SummarySettings(summaryConnection = ConnectionPick.Chosen(connectionId)),
+        sample,
+      )
+      assertIs<SummaryReply.Text>(reply)
+      return sent
+    }
+
+    private fun recordingTo(sent: MutableList<PromptSection>) = ModelApi { sections, _ ->
+      sent += sections
       flowOf(ModelEvent.TextDelta("Summary text"), ModelEvent.Finish(FinishReason.Completed))
     }
-    val counter = lengthCounter()
-    return SummaryRequester(
+
+    private fun requester(api: ModelApi) = SummaryRequester(
       characters = chats.characters.lookup,
       personas = chats.personas.prompts,
       connections = connections.repository,
       tokenFactors = connections.tokenFactors,
-      collector = ReplyCollector(stubApi, connections.tokenFactors, ProblemLog { _, _ -> }),
+      collector = ReplyCollector(api, connections.tokenFactors, ProblemLog { _, _ -> }),
       tokens = counter,
       windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, counter),
       contextLogs = chats.contextLogs,
-      transform = SummarisationRegexTransform(chatScripts, engine, macroContexts, ProblemLog { _, _ -> }),
+      transform =
+        SummarisationRegexTransform(chatScripts, generousEngine, macroContexts(chats), ProblemLog { _, _ -> }),
       moments = MacroMoments { fixedMoment },
       variables = chats.variables,
       problems = ProblemLog { _, _ -> },
@@ -280,9 +291,11 @@ class RegexScriptIntegrationTest {
       name = "Display and prompt",
       scripts = listOf(
         promptScript("Display on", "/\\[D\\]/g", "DISPLAY_ON", RegexPlacement.AiOutput, markdownOnly = true),
-        promptScript("Display off", "/\\[D_OFF\\]/g", "SHOULD_NOT_RUN", RegexPlacement.AiOutput, true, disabled = true),
+        promptScript("Display off", "/\\[D_OFF\\]/g", "SHOULD_NOT_RUN", RegexPlacement.AiOutput, markdownOnly = true)
+          .copy(disabled = true),
         promptScript("Prompt on", "/\\[P\\]/g", "PROMPT_ON", RegexPlacement.AiOutput, markdownOnly = false),
-        promptScript("Prompt off", "/\\[P_OFF\\]/g", "SHOULD_NOT_RUN", RegexPlacement.AiOutput, false, disabled = true),
+        promptScript("Prompt off", "/\\[P_OFF\\]/g", "SHOULD_NOT_RUN", RegexPlacement.AiOutput, markdownOnly = false)
+          .copy(disabled = true),
         RegexScript(
           id = UuidV7IdFactory.newId(),
           scriptName = "Summary only",
@@ -315,12 +328,10 @@ class RegexScriptIntegrationTest {
           chatScripts.forChat(attachedChat.id),
           cast = ChatCast.of(attachedChat.characterIds.toSet(), emptySet()),
         ),
-        listOf(message(MessageRole.Character, sample, position = 0)),
+        ChatInPrompt(attachedChat.id, listOf(message(MessageRole.Character, sample, position = 0)), Variables.None),
         PromptAsk.NextReply,
         fixedMoment,
-        attachedChat.id,
         target(contextTokens = Int.MAX_VALUE),
-        Variables.None,
       )
       val promptTexts = assembled.promptSections.map { it.text }
       assertTrue(promptTexts.any { "PROMPT_ON" in it })
@@ -377,8 +388,8 @@ class RegexScriptIntegrationTest {
         assertTrue(repo.attachToChat(attachedChat.id, summarySet.id))
 
         val sample = "We log every lantern watch. [SUMMARISE-NOTE]"
-        val attachedCaptured =
-          captureSummarySections(chats, connections, chatScripts, clock, connection.id, attachedChat, sample)
+        val requests = SummaryRequests(chats, connections, connection.id, chatScripts, clock)
+        val attachedCaptured = requests.sectionsSentFor(attachedChat, sample)
         assertTrue(attachedCaptured.any { marker in it.text })
         assertTrue(attachedCaptured.none { "[SUMMARISE-NOTE]" in it.text })
         assertTrue(attachedCaptured.none { "DISABLED-SUMMARY" in it.text || "UNATTACHED_SUMMARY" in it.text })
@@ -388,8 +399,7 @@ class RegexScriptIntegrationTest {
           checkNotNull(chats.contextLogs.log(summaryLogId).first()).used.regexScripts,
         )
 
-        val freshCaptured =
-          captureSummarySections(chats, connections, chatScripts, clock, connection.id, freshChat, sample)
+        val freshCaptured = requests.sectionsSentFor(freshChat, sample)
         assertTrue(freshCaptured.none { marker in it.text } && freshCaptured.any { "[SUMMARISE-NOTE]" in it.text })
       }
     }
@@ -423,28 +433,6 @@ class RegexScriptIntegrationTest {
       assertTrue(entry.startsWith("A summarisation regex script failed: Invalid regular expression\n"), entry)
       assertFalse("marker-" in entry || "SyntaxError" in entry, entry)
     }
-  }
-
-  private suspend fun captureSummarySections(
-    chats: ChatLibrary,
-    connections: ConnectionLibrary,
-    chatScripts: ChatRegexScripts,
-    clock: UpdatedAtClock,
-    connectionId: Uuid,
-    chat: Chat,
-    sample: String,
-  ): List<PromptSection> {
-    val captured = mutableListOf<PromptSection>()
-    val requester =
-      summaryRequester(chats, connections, chatScripts, generousEngine, macroContexts(chats), clock, captured)
-    val reply = requester.request(
-      chat,
-      requester.speakers(chat),
-      SummarySettings(summaryConnection = ConnectionPick.Chosen(connectionId)),
-      sample,
-    )
-    assertIs<SummaryReply.Text>(reply)
-    return captured
   }
 
   private companion object {

@@ -166,6 +166,7 @@ class PromptAssemblyBenchmark {
 
   @Benchmark
   fun assemble(): AssembledPrompt = runBlocking {
-    assembly.assemble(source, messages, PromptAsk.NextReply, moment, Uuid.random(), target, Variables.None)
+    val chat = ChatInPrompt(Uuid.random(), messages, Variables.None)
+    assembly.assemble(source, chat, PromptAsk.NextReply, moment, target)
   }
 }

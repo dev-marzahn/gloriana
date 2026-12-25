@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.prompt.macros.MacroSpeakers
 import dev.marzahn.gloriana.logic.variables.VariableRepository
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlinx.coroutines.flow.first
@@ -32,9 +33,7 @@ internal class ChatMacroContexts(
     val persona = resolvedChat?.let { personas.persona(it.personaId) }
     val storedVariables = variables.inChat(chatId)
     val context = MacroContext.inChat(
-      character = character?.fields,
-      characterPronouns = character?.pronouns,
-      persona = persona,
+      speakers = MacroSpeakers.of(character, persona),
       moment = moments.now(),
       chatId = chatId,
       variables = VariableSession(storedVariables),

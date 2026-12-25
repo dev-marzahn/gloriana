@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.prompt.macros.MacroSpeakers
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptError
 import dev.marzahn.gloriana.logic.regexscripts.runPromptRegex
@@ -66,7 +67,13 @@ data class PromptSource(
   val regexScripts: List<RegexScript> = emptyList(),
 ) {
   fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
-    MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables, summary.text)
+    MacroContext.inChat(
+      MacroSpeakers(character, characterPronouns, persona),
+      moment,
+      chatId,
+      variables,
+      summary.text,
+    )
 }
 
 sealed interface SectionOrigin {
@@ -167,22 +174,22 @@ class AssembledPrompt(
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
 
+class ChatInPrompt(val id: Uuid, val messages: List<ChatMessage>, val variables: Variables)
+
 class PromptTarget(val connection: ConnectionFields, val factor: TokenFactor)
 
 class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRenderer) {
   suspend fun assemble(
     source: PromptSource,
-    messages: List<ChatMessage>,
+    chat: ChatInPrompt,
     ask: PromptAsk,
     moment: MacroMoment,
-    chatId: Uuid,
     target: PromptTarget,
-    variables: Variables,
   ): AssembledPrompt {
-    val verbatim = VerbatimWindow.of(messages, source.summary.lastCoveredPosition).messages
-    val session = VariableSession(variables)
-    val macros = source.macroContext(moment, chatId, session)
-    val context = EjsContext(source.character, source.persona, chatId, verbatim, source.lorebooks, moment)
+    val verbatim = VerbatimWindow.of(chat.messages, source.summary.lastCoveredPosition).messages
+    val session = VariableSession(chat.variables)
+    val macros = source.macroContext(moment, chat.id, session)
+    val context = EjsContext(source.character, source.persona, chat.id, verbatim, source.lorebooks, moment)
     val budget = LoreBudget.shareOf(target.connection.promptBudget) { text ->
       counter.count(text, target.connection.model, target.factor).tokens
     }
@@ -190,7 +197,7 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       val rendering = FieldRendering(source, generation, session, macros)
       val scan = LoreScan.of(verbatim, source.character, source.persona) { rendering.scanned(it).text }
       val turn = LoreTurn.of(
-        messages,
+        chat.messages,
         ask.generationType,
         moment.seed,
         source.timedStates,

@@ -97,11 +97,8 @@ internal class JvmTavoBackupOpener(
   }
 
   private fun classifyEntries(judged: List<JudgedZipEntry<ZipEntryVerdict>>): List<TavoArchiveEntry> {
-    val seen = mutableSetOf<String>()
-    return judged.mapIndexed { index, judgedEntry ->
-      val entry = judgedEntry.entry
-      buildArchiveEntry(index, entry.name, judgedEntry.verdict, entry.size, entry.isDirectory, seen)
-    }
+    val listing = TavoArchiveListing()
+    return judged.map { listing.add(it.entry.name, it.verdict, it.entry.size, it.entry.isDirectory) }
   }
 
   private fun openSequential(file: PickedFile, onEntriesScanned: (Int) -> Unit): TavoBackupOpenResult =
@@ -123,14 +120,13 @@ internal class JvmTavoBackupOpener(
   }
 
   private fun readSequentialEntries(zip: ZipInputStream, onEntriesScanned: (Int) -> Unit): SequentialScan {
-    val entries = mutableListOf<TavoArchiveEntry>()
-    val seen = mutableSetOf<String>()
+    val listing = TavoArchiveListing()
     val drainBuffer = ByteArray(DRAIN_BUFFER_BYTES)
     var infoText: String? = null
     var infoProblem: TavoBackupProblem? = null
     var totalBytes = 0L
     var entry = zip.nextEntry
-    while (entry != null && !policy.hasTooManyEntries(entries.size + 1)) {
+    while (entry != null && !policy.hasTooManyEntries(listing.entries.size + 1)) {
       val path = ZipPath.of(entry.name)
       val isInfo = path == BACKUP_INFO_ENTRY && !entry.isDirectory && infoText == null && infoProblem == null
       val declaredSize = entry.size.takeIf { it >= 0L }
@@ -140,45 +136,18 @@ internal class JvmTavoBackupOpener(
       if (isInfo) infoText = payload.infoText
       totalBytes += payload.inflatedBytes
       zip.closeEntry()
-      val classified = buildArchiveEntry(
-        entries.size,
-        entry.name,
-        policy.verdictOn(entry.name, payload.inflatedBytes, entry.compressedSize),
-        payload.inflatedBytes,
-        entry.isDirectory,
-        seen,
-      )
+      val verdict = policy.verdictOn(entry.name, payload.inflatedBytes, entry.compressedSize)
+      val classified = listing.add(entry.name, verdict, payload.inflatedBytes, entry.isDirectory)
       if (isInfo && classified.unsafe) infoProblem = TavoBackupProblem.Unsafe
-      entries += classified
-      onEntriesScanned(entries.size)
+      onEntriesScanned(listing.entries.size)
       entry = zip.nextEntry
     }
     val readWholeArchive = entry == null
     return if (readWholeArchive) {
-      sequentialScanResult(entries, infoText, infoProblem)
+      sequentialScanResult(listing.entries, infoText, infoProblem)
     } else {
       SequentialScan.Failed(TavoBackupProblem.Unsafe)
     }
-  }
-
-  private fun buildArchiveEntry(
-    index: Int,
-    rawName: String,
-    verdict: ZipEntryVerdict,
-    size: Long,
-    isDirectory: Boolean,
-    seen: MutableSet<String>,
-  ): TavoArchiveEntry {
-    val path = verdict.path
-    return TavoArchiveEntry(
-      index = index,
-      path = path,
-      characterCardName = characterCardName(rawName, path, isDirectory),
-      size = size,
-      isDirectory = isDirectory,
-      unsafe = verdict is ZipEntryVerdict.Unsafe,
-      duplicate = path != null && !isDirectory && !seen.add(path),
-    )
   }
 
   private fun sequentialScanResult(
@@ -205,6 +174,25 @@ internal class JvmTavoBackupOpener(
       )
       else -> TavoBackupOpenResult.Opened(OpenedTavoArchive(info, entries, limits.maxDatabaseBytes, content))
     }
+  }
+}
+
+private class TavoArchiveListing {
+  private val seenPaths = mutableSetOf<String>()
+  private val added = mutableListOf<TavoArchiveEntry>()
+  val entries: List<TavoArchiveEntry> get() = added
+
+  fun add(rawName: String, verdict: ZipEntryVerdict, size: Long, isDirectory: Boolean): TavoArchiveEntry {
+    val path = verdict.path
+    return TavoArchiveEntry(
+      index = added.size,
+      path = path,
+      characterCardName = characterCardName(rawName, path, isDirectory),
+      size = size,
+      isDirectory = isDirectory,
+      unsafe = verdict is ZipEntryVerdict.Unsafe,
+      duplicate = path != null && !isDirectory && !seenPaths.add(path),
+    ).also(added::add)
   }
 }
 

@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
 import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import kotlin.uuid.Uuid
 
 internal class BatchTransactionRunner(
   private val stores: BulkWriterStores,
@@ -153,12 +154,11 @@ internal sealed interface PlannedWrite : AutoCloseable {
       val name = card.parsed.fields.name.ifBlank { path.substringAfterLast('/') }
       return when (val result = stores.characters.writeCommittedCard(card, decision)) {
         is FileImportResult.Imported -> {
-          val detail = if (result.copied) BulkImportedDetail.Copied else BulkImportedDetail.New
-          staged.imported += BulkImportedItem(name, BulkItemKind.Character, result.id, detail)
+          staged.recordCharacter(name, result.id, result.bulkDetail())
           true
         }
         is FileImportResult.Updated -> {
-          staged.imported += BulkImportedItem(name, BulkItemKind.Character, result.id, BulkImportedDetail.Updated)
+          staged.recordCharacter(name, result.id, BulkImportedDetail.Updated)
           true
         }
         FileImportResult.LeftOut -> {
@@ -297,6 +297,13 @@ internal sealed interface PlannedWrite : AutoCloseable {
     }
   }
 }
+
+private fun BatchDelta.recordCharacter(name: String, id: Uuid, detail: BulkImportedDetail) {
+  imported += BulkImportedItem(name, BulkItemKind.Character, id, detail)
+}
+
+internal fun FileImportResult.Imported.bulkDetail(): BulkImportedDetail =
+  if (copied) BulkImportedDetail.Copied else BulkImportedDetail.New
 
 internal fun ImportFailure.toBulkFailure(): BulkFileFailure = when (this) {
   ImportFailure.CantBeOpened -> BulkFileFailure.CantBeOpened

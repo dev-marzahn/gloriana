@@ -76,9 +76,8 @@ private fun assembled(
   promptSource: PromptSource = source,
 ): AssembledPrompt = runBlocking {
   val target = target(contextTokens, format)
-  PromptAssembly(counter, ejsInTests).assemble(
-    promptSource, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target, Variables.None,
-  )
+  val chat = ChatInPrompt(Uuid.random(), messages, Variables.None)
+  PromptAssembly(counter, ejsInTests).assemble(promptSource, chat, PromptAsk.NextReply, fixedMoment, target)
 }
 
 private val AssembledPrompt.messageIds: List<Uuid>

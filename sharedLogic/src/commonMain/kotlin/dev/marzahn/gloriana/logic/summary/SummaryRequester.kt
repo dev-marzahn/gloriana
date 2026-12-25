@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.prompt.macros.MacroSpeakers
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -41,9 +42,10 @@ import kotlin.uuid.Uuid
 
 internal const val SOURCE_JOIN = "\n\n"
 
-internal class SummarySpeakers(val persona: PersonaInPrompt?, val character: Character?) {
-  val personaName: String get() = persona?.name ?: MacroContext.DefaultPersona.name
-  val characterName: String get() = character?.fields?.name ?: MacroContext.DefaultCharacter.name
+internal class SummarySpeakers(persona: PersonaInPrompt?, val character: Character?) {
+  val inMacros = MacroSpeakers.of(character, persona)
+  val personaName: String get() = inMacros.persona.name
+  val characterName: String get() = inMacros.character.name
 }
 
 internal sealed interface SummaryReply {
@@ -165,14 +167,9 @@ internal class SummaryRequester(
   }
 
   private suspend fun expandPrompt(chatId: Uuid, speakers: SummarySpeakers, rawPrompt: String): String {
-    val context = MacroContext.inChat(
-      character = speakers.character?.fields,
-      characterPronouns = speakers.character?.pronouns,
-      persona = speakers.persona,
-      moment = moments.now(),
-      chatId = chatId,
-      variables = VariableSession(variables.inChat(chatId)),
-    )
+    val moment = moments.now()
+    val session = VariableSession(variables.inChat(chatId))
+    val context = MacroContext.inChat(speakers.inMacros, moment, chatId, session)
     return rawPrompt.expandMacros(context)
   }
 

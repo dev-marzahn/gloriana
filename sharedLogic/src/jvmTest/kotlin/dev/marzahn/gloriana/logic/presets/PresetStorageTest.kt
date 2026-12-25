@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntriesEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetsEntityType
+import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.PromptSource
@@ -263,12 +264,10 @@ class PresetStorageTest {
           cast = ChatCast.Empty,
           summary = PromptSummary.None,
         ),
-        messages = emptyList(),
+        chat = ChatInPrompt(Uuid.random(), messages = emptyList(), Variables.None),
         ask = PromptAsk.NextReply,
         moment = fixedMoment,
-        chatId = Uuid.random(),
         target = target(contextTokens = Int.MAX_VALUE),
-        variables = Variables.None,
       )
       val sent = assembled.promptSections.map { it.role to it.text }
       assertEquals(

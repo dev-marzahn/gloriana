@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.tavo
 
-import dev.marzahn.gloriana.logic.chat.ChatFingerprintMessage
 import dev.marzahn.gloriana.logic.chat.ChatImport
 import dev.marzahn.gloriana.logic.chat.ChatImportFingerprint
 import dev.marzahn.gloriana.logic.chat.ChatRepository
@@ -9,7 +8,7 @@ import dev.marzahn.gloriana.logic.chat.ImportedChat
 import dev.marzahn.gloriana.logic.chat.ImportedMessage
 import dev.marzahn.gloriana.logic.chat.ImportedSwipe
 import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.chat.chatFingerprint
+import dev.marzahn.gloriana.logic.chat.fingerprint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -66,22 +65,20 @@ internal class TavoChatImporter(
       state.failed += TavoFailedItem(work.label, TavoItemKind.Chat, TavoItemFailure.Damaged)
       return
     }
-    val fingerprint = fingerprintFor(work.label, inputs.characterIds, messages)
-    if (fingerprint in context.existingFingerprints) {
-      state.skipped += TavoSkippedItem(work.label, TavoItemKind.Chat, TavoSkipReason.AlreadyInLibrary)
-      return
-    }
-    val lorebookIds = work.conv.overrideLorebookIds.mapNotNull { state.lorebookIds[it] }
-    val regexSetIds = work.conv.regexIds.mapNotNull { state.regexSetIds[it] }
     val imported = ImportedChat(
       title = work.label,
       characterIds = inputs.characterIds,
       personaId = inputs.personaId,
       presetId = inputs.presetId,
       messages = messages,
-      lorebookIds = lorebookIds,
-      regexSetIds = regexSetIds,
+      lorebookIds = work.conv.overrideLorebookIds.mapNotNull { state.lorebookIds[it] },
+      regexSetIds = work.conv.regexIds.mapNotNull { state.regexSetIds[it] },
     )
+    val fingerprint = imported.fingerprint()
+    if (fingerprint in context.existingFingerprints) {
+      state.skipped += TavoSkippedItem(work.label, TavoItemKind.Chat, TavoSkipReason.AlreadyInLibrary)
+      return
+    }
     when (val saved = chatImport.import(imported)) {
       is ImportChatResult.Imported -> {
         context.existingFingerprints += fingerprint
@@ -183,16 +180,3 @@ private fun readChatMessages(
     )
   }
 }
-
-private fun fingerprintFor(
-  title: String,
-  characterIds: List<Uuid>,
-  messages: List<ImportedMessage>,
-): ChatImportFingerprint = chatFingerprint(
-  title = title,
-  characterIds = characterIds,
-  messages = messages.map { msg ->
-    val shown = msg.swipes[msg.shownSwipe]
-    ChatFingerprintMessage(msg.role, msg.speakingCharacterId, msg.hidden, shown.text, shown.reasoning)
-  },
-)

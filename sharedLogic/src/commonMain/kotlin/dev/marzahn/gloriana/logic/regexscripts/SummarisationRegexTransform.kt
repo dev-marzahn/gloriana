@@ -25,8 +25,7 @@ internal class SummarisationRegexTransform(
         RegexScriptRunner.runAll(
           scripts = summaryScripts,
           rawText = text,
-          placement = RegexPlacement.AiOutput,
-          mode = RegexRunMode.Summarisation,
+          pass = RegexPass(RegexPlacement.AiOutput, RegexRunMode.Summarisation),
           macros = macros,
           matcher = session::regexMatches,
         )

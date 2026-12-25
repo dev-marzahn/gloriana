@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.prompt.macros.MacroSpeakers
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.template.ejs.EjsContext
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
@@ -45,9 +46,7 @@ internal class ChatOpenings(
       val moment = moments.now()
       val variables = VariableSession(storedVariables.inChat(chatId))
       val macros = MacroContext.inChat(
-        validated.character.fields,
-        validated.character.pronouns,
-        validated.persona,
+        MacroSpeakers.of(validated.character, validated.persona),
         moment,
         chatId,
         variables,

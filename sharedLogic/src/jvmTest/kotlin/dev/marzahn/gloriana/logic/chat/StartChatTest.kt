@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.PromptSource
@@ -197,12 +198,10 @@ class StartChatTest {
       )
       val assembled = PromptAssembly(lengthCounter(), ejsInTests).assemble(
         source = source,
-        messages = listOf(greeting, userMessage),
+        chat = ChatInPrompt(chat.id, listOf(greeting, userMessage), library.variables.inChat(chat.id)),
         ask = PromptAsk.NextReply,
         moment = fixedMoments.now(),
-        chatId = chat.id,
         target = target(Int.MAX_VALUE),
-        variables = library.variables.inChat(chat.id),
       )
       val sentTexts = assembled.sections.map { it.section.text }
       assertTrue(sentTexts.any { golden.greetingText in it }, "expected rendered greeting in prompt: $sentTexts")
