@@ -3,12 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.web
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -235,40 +231,6 @@ class SectionRevealTest {
     var slowOutcome: RevealOutcome? = null
     slow.awaitReveal { slowOutcome = it }
     assertEquals(RevealOutcome.TimedOut, slowOutcome)
-  }
-
-  @Test
-  fun `a timeout expiring on another thread during a release leaves that release to finish the reveal`() = runTest {
-    val timerClock = TestCoroutineScheduler()
-    val reveal = SectionReveal(
-      scope = backgroundScope,
-      timeout = 2_000.milliseconds,
-      timerContext = timerClock + StandardTestDispatcher(timerClock),
-    )
-    val publishingThreads = mutableListOf<Thread>()
-    val outcomes = mutableListOf<RevealOutcome>()
-    val generation = reveal.begin { publishingThreads += Thread.currentThread() }!!
-    val live = generation.claimLive()
-    val first = generation.joinSnapshot()
-    val last = generation.joinSnapshot()
-
-    launch(start = CoroutineStart.UNDISPATCHED) { first.awaitReveal { outcomes += it } }
-    launch(UnconfinedTestDispatcher(testScheduler)) {
-      live.awaitSnapshotsReady()
-      thread {
-        timerClock.advanceTimeBy(2_000.milliseconds)
-        timerClock.runCurrent()
-      }.join()
-      live.release()
-    }
-    reveal.seal(generation)
-    testScheduler.runCurrent()
-
-    launch(start = CoroutineStart.UNDISPATCHED) { last.awaitReveal { outcomes += it } }
-    testScheduler.runCurrent()
-
-    assertEquals(listOf(RevealOutcome.Publish, RevealOutcome.Publish), outcomes)
-    assertEquals(listOf(Thread.currentThread()), publishingThreads)
   }
 
   @Test

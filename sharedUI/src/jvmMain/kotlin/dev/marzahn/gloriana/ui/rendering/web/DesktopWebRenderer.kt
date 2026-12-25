@@ -75,7 +75,7 @@ class DesktopWebRenderer internal constructor(
     }
   }
 
-  override suspend fun evaluate(script: String): String? = evaluateStringOnceOrNull(script)
+  override suspend fun read(script: String): String? = askLivePageOrNull(script)
 
   override fun configureViewport(viewport: DesktopViewport) {
     renderHandler.configureViewport(viewport)
