@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.capturePaint
+import dev.marzahn.gloriana.ui.rendering.web.evaluateOnceInPageOrNull
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -113,12 +114,7 @@ class DesktopLiveWebViewHost internal constructor(
     val activeRenderer = session.renderer
     val anchor = LocalSectionMoveAnchor.current
     val coordinated = anchor.reveal.coordinated && request.sectionToggles?.easing == null
-    val onApply: (suspend (LiveReveal?, suspend () -> Unit) -> Unit)? = if (coordinated) {
-      { live, apply -> applyCoordinatedDesktop(live, session, apply) }
-    } else {
-      null
-    }
-    val taps = request.rememberSectionTaps(activeRenderer, TapTargeting.UnderThePointer, onApply) { evaluate(it) }
+    val taps = request.rememberDesktopSectionTaps(session, coordinated)
     val heldKeys = remember(activeRenderer) { HeldKeys<AwtKeyEvent> { activeRenderer?.browser?.sendKeyEvent(it) } }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
@@ -167,6 +163,21 @@ class DesktopLiveWebViewHost internal constructor(
       }
     }
   }
+}
+
+@Composable
+internal fun LiveWebRequest.rememberDesktopSectionTaps(
+  session: DesktopLiveSession,
+  coordinated: Boolean,
+): SectionTaps? {
+  val applyWithSnapshots: suspend (LiveReveal?, suspend () -> Unit) -> Unit = { live, apply ->
+    applyCoordinatedDesktop(live, session, apply)
+  }
+  return rememberSectionTaps(
+    renderer = session.renderer,
+    targeting = TapTargeting.UnderThePointer,
+    onApply = applyWithSnapshots.takeIf { coordinated },
+  ) { evaluateOnceInPageOrNull(it) }
 }
 
 internal suspend fun applyCoordinatedDesktop(
