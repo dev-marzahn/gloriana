@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.ui.App
+import dev.marzahn.gloriana.ui.di.scopePerViewModel
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.app_name
@@ -114,7 +115,10 @@ internal fun launchDesktopApp(
 fun main() {
   System.setProperty(SLF4J_VERBOSITY, ONLY_ERRORS)
   System.setProperty(USE_SYSTEM_PROXIES, true.toString())
-  val koin = startKoin { modules(desktopAppModule) }.koin
+  val koin = startKoin {
+    scopePerViewModel()
+    modules(desktopAppModule)
+  }.koin
   val quits = koin.get<QuitRequests>()
   val signInProcesses = koin.get<DesktopJanitorSignInProcesses>()
   val openingAppearance = runBlocking { koin.get<Appearances>().current() }

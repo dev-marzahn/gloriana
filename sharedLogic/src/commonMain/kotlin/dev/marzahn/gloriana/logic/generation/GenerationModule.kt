@@ -22,7 +22,7 @@ val generationModule = module {
   singleOf(::ImpersonationRun)
   singleOf(::GenerationStarts)
   singleOf(::ReplyDraftStarts)
-  singleOf(::ReplyWriter)
+  singleOf(::ReplyWriter) bind ReplyRequests::class
   singleOf(::ImpersonationWriter)
   singleOf(::MessageRemovals)
 }

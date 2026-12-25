@@ -1,12 +1,11 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.SavedStateHandle
 import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.connection.KeysUnlock
+import dev.marzahn.gloriana.logic.generation.ReplyRequests
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
-import dev.marzahn.gloriana.logic.generation.ReplyStarts
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
-import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CompletableDeferred
@@ -25,7 +24,7 @@ import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 
-private class ScriptedStarts : ReplyStarts {
+private class ScriptedReplies : ReplyRequests {
   val sent = mutableListOf<String>()
   val answer = CompletableDeferred<ReplyStartResult>()
 
@@ -35,6 +34,13 @@ private class ScriptedStarts : ReplyStarts {
   }
 
   override suspend fun retry(chatId: Uuid): ReplyStartResult = ReplyStartResult.NothingToRetry
+
+  override suspend fun swipe(chatId: Uuid, messageId: Uuid): ReplyStartResult = ReplyStartResult.MessageNotLive
+
+  override suspend fun continueMessage(chatId: Uuid, messageId: Uuid): ReplyStartResult =
+    ReplyStartResult.MessageNotLive
+
+  override fun stop(chatId: Uuid) = Unit
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,8 +48,8 @@ class ChatSenderTest {
   private val job = SupervisorJob()
   private val scope = CoroutineScope(job + UnconfinedTestDispatcher())
   private val drafts = ChatDrafts()
-  private val prompts = ChatPrompts(AppMessages())
-  private val starts = ScriptedStarts()
+  private val shown = ShownChat(AppMessages(), drafts, SavedStateHandle(), scope)
+  private val starts = ScriptedReplies()
 
   private inline fun <T> sending(block: (LiveLibrary) -> T): T = LiveLibrary.use { library ->
     try {
@@ -53,12 +59,13 @@ class ChatSenderTest {
     }
   }
 
-  private fun LiveLibrary.sender(): ChatSender {
-    val keyUnlock = ChatKeyUnlock(prompts) { slot ->
-      UnlockFlow(koin.get(), koin.get<KeysUnlock>()::holding, scope, slot)
-    }
-    return ChatSender(koin.get(), starts, koin.get(), drafts, prompts, keyUnlock, scope)
-  }
+  private fun LiveLibrary.sender() = ChatSender(
+    starts,
+    drafts,
+    shown,
+    ChatKeyUnlock(shown, koin.get(), koin.get()),
+    ChatPicks(koin.get(), koin.get(), koin.get(), shown),
+  )
 
   private suspend fun LiveLibrary.page(id: Uuid): ChatPage = withTimeout(WAIT_MILLIS) {
     assertIs<ChatPageState.Shown>(koin.get<ChatPageSource>().of(id).first { it is ChatPageState.Shown }).page
@@ -77,9 +84,9 @@ class ChatSenderTest {
     typed(id, "Hi")
     sender.send(page(id))
     settled()
-    assertEquals(ChatAsk.PickConnectionToSend, prompts.ask.value)
+    assertEquals(ChatAsk.PickConnectionToSend, shown.ask.value)
     typed(id, draftWhilePicking)
-    sender.sendWith(id, picked)
+    sender.answerConnection(id, ChatIntent.SendWith(picked), connectionBefore = null)
     settled()
     assertEquals(picked, koin.get<ChatRepository>().chat(id).first()?.connectionId)
     return id
@@ -114,7 +121,7 @@ class ChatSenderTest {
       typed(id, "  ")
       library.sender().send(library.page(id))
       settled()
-      assertEquals(null, prompts.ask.value)
+      assertEquals(null, shown.ask.value)
       assertEquals(emptyList(), starts.sent)
     }
   }
@@ -123,11 +130,11 @@ class ChatSenderTest {
   fun aBlankSendKeepsTheNoteThatIsShowing() = sending { library ->
     runBlocking {
       val id = library.startedChat()
-      prompts.note.value = ChatNote.StorageFull
+      shown.note.value = ChatNote.StorageFull
       typed(id, "  ")
       library.sender().send(library.page(id))
       settled()
-      assertEquals(ChatNote.StorageFull, prompts.note.value)
+      assertEquals(ChatNote.StorageFull, shown.note.value)
     }
   }
 
@@ -168,7 +175,7 @@ class ChatSenderTest {
       starts.answer.complete(ReplyStartResult.Failed)
       settled()
       assertEquals("Hi and then", drafts.current(id))
-      assertEquals(ChatNote.Failed, prompts.note.value)
+      assertEquals(ChatNote.Failed, shown.note.value)
     }
   }
 

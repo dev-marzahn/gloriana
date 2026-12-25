@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-class ChatSpeakers(private val characters: CharacterRepository, private val assets: AssetFiles) {
+internal class ChatSpeakers(private val characters: CharacterRepository, private val assets: AssetFiles) {
   fun of(chat: Chat): Flow<ChatSpeaker> {
     val id = chat.characterIds.firstOrNull() ?: return flowOf(ChatSpeaker.Deleted)
     return characters.storedCharacter(id).map { stored ->

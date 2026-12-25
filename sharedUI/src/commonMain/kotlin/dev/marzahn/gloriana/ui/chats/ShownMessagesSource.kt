@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlin.uuid.Uuid
 
-class ShownMessagesSource(
+internal class ShownMessagesSource(
   private val chats: ChatRepository,
   private val replies: ReplyWriter,
   private val impersonations: ImpersonationWriter,
@@ -63,7 +63,7 @@ class ShownMessagesSource(
       .fallingBackTo(KeptLogs.Unknown)
 }
 
-class MessagesNow(
+internal class MessagesNow(
   val shown: List<ShownMessage>,
   val writing: Boolean,
   val impersonation: LiveImpersonation?,

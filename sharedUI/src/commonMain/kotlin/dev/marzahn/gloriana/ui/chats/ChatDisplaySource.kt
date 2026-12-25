@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.uuid.Uuid
 
-class ChatDisplaySource(
+internal class ChatDisplaySource(
   private val javaScript: JavaScriptPolicySource,
   private val tierOverrides: TierOverrideRepository,
   private val blockStates: BlockStateRepository,

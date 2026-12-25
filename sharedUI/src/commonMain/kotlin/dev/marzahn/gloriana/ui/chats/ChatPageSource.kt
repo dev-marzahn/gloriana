@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ChatPageSource(
+internal class ChatPageSource(
   private val chats: ChatRepository,
   private val speakers: ChatSpeakers,
   private val messages: ShownMessagesSource,
