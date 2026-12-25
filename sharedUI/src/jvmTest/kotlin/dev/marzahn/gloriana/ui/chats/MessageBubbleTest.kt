@@ -83,17 +83,11 @@ class MessageBubbleTest {
   }
 
   private fun streamingReply(text: String, reasoning: String) =
-    shownMessage(Uuid.random(), byUser = false, text = text, look = MessageLook.Writing, reasoning = reasoning)
+    shownMessage(Uuid.random(), byUser = false, text = text, look = MessageLook.Writing).copy(reasoning = reasoning)
 
   private fun completeReply(text: String, reasoning: String = "", hidden: Boolean = false) =
-    shownMessage(
-      Uuid.random(),
-      byUser = false,
-      text = text,
-      look = MessageLook.Complete,
-      reasoning = reasoning,
-      hidden = hidden,
-    )
+    shownMessage(Uuid.random(), byUser = false, text = text, look = MessageLook.Complete)
+      .copy(reasoning = reasoning, hidden = hidden)
 
   private fun render(message: ShownMessage): RenderedMessage =
     runBlocking { pipeline.render(MessageSwipe(message.id, 0, message.text), page.chat) }
@@ -101,10 +95,11 @@ class MessageBubbleTest {
   private fun ComposeUiTest.show(rig: Rig, koin: KoinApplication? = null) {
     setContent {
       val shown = rig.message
-      val actions = testBubbleActions(
-        onSetBlockOpen = { kind, open ->
-          rig.toggles += kind to open
-          rig.blockStates = rig.blockStates + (kind to open)
+      val actions = testBubbleActions.copy(
+        onSetBlockOpen = { block ->
+          val toggle = block.kind to block.open
+          rig.toggles += toggle
+          rig.blockStates = rig.blockStates + toggle
         },
       )
       val context = BubbleContext(

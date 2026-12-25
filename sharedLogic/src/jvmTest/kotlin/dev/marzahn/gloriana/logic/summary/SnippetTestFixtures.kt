@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
+import dev.marzahn.gloriana.logic.connection.RequestConnections
 import dev.marzahn.gloriana.logic.generation.ReplyHarness
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -17,7 +18,10 @@ import kotlin.uuid.Uuid
 
 internal fun ChatLibrary.windowTokenCounter(
   tokens: TokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))),
-): WindowTokenCounter = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens)
+): WindowTokenCounter {
+  val requests = RequestConnections(connections.repository, connections.tokenFactors, connections.vault)
+  return WindowTokenCounter(requests, tokens)
+}
 
 internal suspend fun ChatLibrary.insertMessage(chatId: Uuid, position: Long, text: String, clock: UpdatedAtClock) {
   val id = UuidV7IdFactory.newId()

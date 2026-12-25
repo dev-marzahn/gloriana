@@ -158,8 +158,7 @@ class SummaryScreenTest {
       samplePage(
         chatId = chatId,
         layers = listOf(SummaryLayer(0, listOf(snippet))),
-        edit = SnippetEdit(snippetId, savedText = "Original summary", typed = "Original summary"),
-      ),
+      ).copy(edit = SnippetEdit(snippetId, savedText = "Original summary", typed = "Original summary")),
     )
 
     setContent {
@@ -278,9 +277,7 @@ class SummaryScreenTest {
     val page = samplePage(
       chatId = chatId,
       layers = listOf(SummaryLayer(0, listOf(snippet))),
-      running = true,
-      regenerationFailures = mapOf(snippetId to SummaryFailure.Failed),
-    )
+    ).copy(running = true, regenerationFailures = mapOf(snippetId to SummaryFailure.Failed))
 
     setContent {
       GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
@@ -646,6 +643,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
     chatId = UuidV7IdFactory.newId(),
     layers = listOf(SummaryLayer(1, listOf(parent))),
     chatFailure = SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Unreachable), conn, logId),
+  ).copy(
     presetLeftOut = PresetLeftOut(presetId, "Storyteller", snippetCount = 1),
     keptLogs = setOf(logId),
   )
@@ -655,12 +653,7 @@ private fun samplePage(
   chatId: Uuid,
   readOnly: Boolean = false,
   layers: List<SummaryLayer> = emptyList(),
-  running: Boolean = false,
   chatFailure: SummaryFailure? = null,
-  presetLeftOut: PresetLeftOut? = null,
-  keptLogs: Set<Uuid> = emptySet(),
-  edit: SnippetEdit? = null,
-  regenerationFailures: Map<Uuid, SummaryFailure> = emptyMap(),
   countedMessages: Int = 8,
 ): SummaryPage = SummaryPage(
   chatId = chatId,
@@ -676,13 +669,13 @@ private fun samplePage(
     snippetCount = layers.sumOf { it.snippets.size },
     lastCoveredPosition = null,
   ),
-  running = running,
+  running = false,
   regeneratingId = null,
   chatFailure = chatFailure,
-  presetLeftOut = presetLeftOut,
-  keptLogs = keptLogs,
+  presetLeftOut = null,
+  keptLogs = emptySet(),
   layers = layers,
-  edit = edit,
-  regenerationFailures = regenerationFailures,
+  edit = null,
+  regenerationFailures = emptyMap(),
   confirm = null,
 )

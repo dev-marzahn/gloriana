@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.characters.DeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
+import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
@@ -15,6 +16,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyDeleteResult
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyHarness
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
+import dev.marzahn.gloriana.logic.keys.KeyFileResult
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -99,6 +101,20 @@ class WritingImproverTest {
 
       assertEquals(ConnectionDeleteResult.Deleted, harness.library.connections.repository.delete(connectionId))
       assertEquals(WritingStartResult.NoConnection, harness.writingImprover.improve(chat.id, "another draft"))
+    }
+  }
+
+  @Test
+  fun aKeyThatCannotBeOpenedRefusesTheImprovementAndLogsNothing() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat()
+      val erased = harness.library.connections.vault.erase(assertNotNull(chat.connectionId))
+      assertEquals(KeyFileResult.Done, erased)
+
+      val refused = assertIs<WritingStartResult.KeysNotReady>(harness.writingImprover.improve(chat.id, "quick draft"))
+
+      assertEquals(ModelApiError.KeysMissing(HeldSecrets.Key), refused.error)
+      assertEquals(emptyList(), harness.library.contextLogs.logs(chat.id).first())
     }
   }
 

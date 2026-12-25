@@ -69,17 +69,11 @@ class ChatSettingsPanelTest {
   private val panelHeight = 800.dp
 
   private val ada = testChatPage(
-    characterId = characterId,
-    connectionId = null,
-    title = "Tea with Ada",
+    chat = testChat(title = "Tea with Ada", characterIds = listOf(characterId), connectionId = null),
     characterName = "Ada",
   )
 
-  private val deleted = testChatPage(
-    connectionId = null,
-    title = "Tea with Ada",
-    speaker = ChatSpeaker.Deleted,
-  )
+  private val deleted = testChatPage(chat = ada.chat.copy(characterIds = emptyList()))
 
   private class Recorded {
     var renames = 0
@@ -91,15 +85,16 @@ class ChatSettingsPanelTest {
     val detachedLorebooks = mutableListOf<Uuid>()
   }
 
+  private class Widths(val window: Dp, val panel: Dp)
+
   private fun ComposeUiTest.show(
     page: ChatPage,
     recorded: Recorded = Recorded(),
     subpage: PanelSubpage? = null,
     regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
-    windowWidth: Dp = 400.dp,
-    width: Dp = panelWidth,
+    widths: Widths = Widths(window = 400.dp, panel = panelWidth),
   ) {
-    val actions = testPanelActions(
+    val actions = testPanelActions.copy(
       onShow = { recorded.shown += it },
       onDetachLorebook = { recorded.detachedLorebooks += it },
       onRename = { recorded.renames++ },
@@ -109,8 +104,8 @@ class ChatSettingsPanelTest {
       onOpenLorebook = { recorded.openedLorebooks += it },
     )
     setContent {
-      GlorianaTheme(WidthClass.of(windowWidth)) {
-        Column(Modifier.size(width, panelHeight)) {
+      GlorianaTheme(WidthClass.of(widths.window)) {
+        Column(Modifier.size(widths.panel, panelHeight)) {
           ChatSettingsPanel(page, subpage, rememberChatTimes(), actions, regexSlot = regexSlot)
         }
       }
@@ -354,7 +349,7 @@ class ChatSettingsPanelTest {
     lines.forEach { (countdown, line) ->
       runComposeUiTest {
         val summary = ChatSummaryUi.Empty.copy(countdown = countdown)
-        show(ada.copy(summary = summary), windowWidth = 360.dp, width = 360.dp * 0.88f)
+        show(ada.copy(summary = summary), widths = Widths(window = 360.dp, panel = 360.dp * 0.88f))
 
         assertEquals(1, textLayoutOf(line).lineCount, line)
       }
@@ -396,7 +391,7 @@ class ChatSettingsPanelTest {
 
     listOf(400.dp, 900.dp).forEach { windowWidth ->
       runComposeUiTest {
-        show(page, windowWidth = windowWidth)
+        show(page, widths = Widths(window = windowWidth, panel = panelWidth))
 
         val row = onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).getUnclippedBoundsInRoot()
         val value = onNodeWithText(longName, useUnmergedTree = true).getUnclippedBoundsInRoot()

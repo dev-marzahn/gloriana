@@ -2,6 +2,7 @@ plugins {
   id("conventions.android-app")
   id("conventions.android-smoke")
   alias(conventions.plugins.kotlin.compose)
+  alias(conventions.plugins.kotlin.serialization)
   id("gloriana.android-app")
   id("gloriana.offline-smoke")
   id("gloriana.detekt")

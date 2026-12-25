@@ -278,7 +278,7 @@ class ChatPlaceOnReturnTest {
           if (chatShown) {
             screens.SaveableStateProvider(CHAT) {
               val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
-              ChatContent(ui, input, panel, testChatScreenActions(), rememberChatTimes(), rendering = rendering)
+              ChatContent(ui, input, panel, testChatScreenActions, rememberChatTimes(), rendering = rendering)
             }
           }
         }

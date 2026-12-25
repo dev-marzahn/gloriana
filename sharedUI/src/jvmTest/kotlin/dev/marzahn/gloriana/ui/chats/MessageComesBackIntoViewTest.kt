@@ -30,7 +30,7 @@ class MessageComesBackIntoViewTest {
       work = MessageWorkUi.Idle,
       maxWidth = 360.dp,
       latestCharacterMessageId = null,
-      actions = testBubbleActions(),
+      actions = testBubbleActions,
       copy = {},
       rendering = MessageRendering(MessagePipeline(dispatcher = UnconfinedTestDispatcher())),
     )

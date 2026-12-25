@@ -93,7 +93,7 @@ import kotlin.uuid.Uuid
 
 private val ColumnMaxWidth = 700.dp
 
-class ChatScreenActions(
+data class ChatScreenActions(
   val header: HeaderActions,
   val messages: BubbleActions,
   val composer: ComposerActions,
@@ -103,16 +103,8 @@ class ChatScreenActions(
   val onRetryLoading: () -> Unit,
   val onOpenRegexSet: (Uuid) -> Unit = {},
 ) {
-  fun beforeEverySend(first: () -> Unit) = ChatScreenActions(
-    header,
-    messages,
-    composer.beforeSend(first),
-    notes,
-    panel,
-    asks.beforeSendWith(first),
-    onRetryLoading,
-    onOpenRegexSet,
-  )
+  fun beforeEverySend(first: () -> Unit) =
+    copy(composer = composer.beforeSend(first), asks = asks.beforeSendWith(first))
 }
 
 class PanelPlace(val standingOpen: Boolean, val modalOpen: Boolean, val subpage: PanelSubpage?) {

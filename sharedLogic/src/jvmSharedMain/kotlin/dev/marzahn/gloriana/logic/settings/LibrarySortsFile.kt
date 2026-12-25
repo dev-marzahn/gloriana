@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import dev.marzahn.gloriana.logic.storage.createDirectoriesDurably
 import dev.marzahn.gloriana.logic.storage.writeAtomically
+import kotlinx.serialization.serializer
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.nio.file.Files
@@ -17,13 +18,13 @@ internal class LibrarySortsFile(private val library: LibraryDirectory) : Library
 
   override fun read(): SavedLibrarySorts? =
     file.takeIf(Files::isRegularFile)?.let {
-      StoredJson.decodeFromString(SavedLibrarySorts.serializer(), Files.readAllBytes(it).decodeToString())
+      StoredJson.decodeFromString(serializer<SavedLibrarySorts>(), Files.readAllBytes(it).decodeToString())
     }
 
   override fun record(sorts: SavedLibrarySorts) {
     file.parent.createDirectoriesDurably()
     file.writeAtomically {
-      it.write(StoredJson.encodeToString(SavedLibrarySorts.serializer(), sorts).encodeToByteArray())
+      it.write(StoredJson.encodeToString(sorts).encodeToByteArray())
     }
   }
 }

@@ -42,7 +42,6 @@ internal fun summary(
   total: TokenCount = exact(1_240),
   failure: RequestFailure? = null,
   latest: String = "Where did you leave the map?",
-  latestBy: MessageRole = MessageRole.User,
   kind: RequestKind = RequestKind.Reply,
   writesAs: String = "Ada",
 ) = ContextLogSummary(
@@ -54,7 +53,7 @@ internal fun summary(
   model = "stub-model",
   total = total,
   latestMessage = latest,
-  latestMessageBy = latestBy,
+  latestMessageBy = MessageRole.User,
   writesAs = writesAs,
 )
 

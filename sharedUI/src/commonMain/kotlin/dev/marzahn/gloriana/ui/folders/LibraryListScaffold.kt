@@ -6,10 +6,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +69,12 @@ class LibraryListRowCallbacks(
   val showAddRow: Boolean = true,
 )
 
+class LibraryKindRows<Scope : LazyListScope, Item : Any>(
+  val notes: Scope.(Listing.Loaded<Item>) -> Unit,
+  val browsed: Scope.(Listing.Loaded<Item>) -> Unit,
+  val found: @Composable LazyItemScope.(Item) -> Unit,
+)
+
 class LibraryListHostState<Item : Any, Sort>(
   val listing: Listing<Item>,
   val browse: LibraryBrowseState<Sort>,
@@ -95,26 +97,19 @@ fun <Item : Any, Sort> LibraryListHost(
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val searchResults = viewModel.searches.results.collectAsLazyPagingItems()
   val navigator = LocalShellNavigator.current
-  var tagsPickerOpen by rememberSaveable { mutableStateOf(false) }
-  var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
+  val overlays = rememberLibraryOverlays()
   val openFolder = browse.openFolder
 
   OnReselect(Destination.Library, viewModel::resetOnReselect)
-  val backEnabled = openFolder != null && navigator.atRoot &&
-    folderDialog == null && deletePreview == null && !tagsPickerOpen
+  val backEnabled = openFolder != null && navigator.atRoot && deletePreview == null && !overlays.anyOpen
   NavigationBackHandler(
     rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = backEnabled,
     onBackCompleted = { viewModel.folders.goUp() },
   )
-  val browseActions = libraryBrowseActions(
-    folders = viewModel.folders,
-    filters = viewModel.filters,
-    openFolder = openFolder,
-    onRetrySearch = { viewModel.searches.retryWith(searchResults) },
-    onOpenTags = { tagsPickerOpen = true },
-    onOpenDialog = { folderDialog = it },
-  )
+  val browseActions = libraryBrowseActions(viewModel.folders, viewModel.filters, openFolder, overlays) {
+    viewModel.searches.retryWith(searchResults)
+  }
   content(
     LibraryListHostState(
       listing = listing,
@@ -122,33 +117,29 @@ fun <Item : Any, Sort> LibraryListHost(
       searchResults = searchResults,
       browseActions = browseActions,
       focus = DeleteFocus(deleted, viewModel::focused),
-      onOpenDialog = { folderDialog = it },
+      onOpenDialog = { overlays.folderDialog = it },
     ),
   )
   val listedCount = (listing as? Listing.Loaded)?.items?.size ?: 0
   val tagsResultCount = tagsFilterResultCount(browse.filters.isSearchingOrFiltering, browse.searchCount, listedCount)
-  LibraryListOverlays(
-    viewModel.folders, viewModel.filters, copy, tags, browse, tagsResultCount,
-    folderDialog, tagsPickerOpen, { folderDialog = it }, { tagsPickerOpen = false },
-  )
+  LibraryListOverlays(viewModel.folders, viewModel.filters, copy, tags, browse.filters, tagsResultCount, overlays)
 }
 
 internal fun <Sort> libraryBrowseActions(
   folders: LibraryFolderController,
   filters: LibraryFilterController<Sort>,
   openFolder: Folder?,
+  overlays: LibraryOverlays,
   onRetrySearch: () -> Unit,
-  onOpenTags: () -> Unit,
-  onOpenDialog: (FolderDialog) -> Unit,
 ) = LibraryBrowseActions(
   header = LibraryHeaderActions(
     onSearchChange = filters::setSearchText,
     onSort = filters::setSort,
     onToggleFavourites = filters::toggleFavourites,
-    onOpenTags = onOpenTags,
+    onOpenTags = { overlays.tagsPickerOpen = true },
     onToggleHasLorebook = filters.lorebookFilter?.let { it::toggle },
     onClearFilters = filters::clearFilters,
-    folders = folderNavigationActions(folders, openFolder, onOpenDialog),
+    folders = folderNavigationActions(folders, openFolder) { overlays.folderDialog = it },
   ),
   onSearchEverywhere = { folders.open(null) },
   onRetrySearch = onRetrySearch,
@@ -158,9 +149,7 @@ fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
   listing: Listing<Item>,
   context: LibraryListContext<Item, Sort>,
   callbacks: LibraryListRowCallbacks,
-  notes: Scope.(Listing.Loaded<Item>) -> Unit,
-  browseItems: Scope.(Listing.Loaded<Item>) -> Unit,
-  searchRow: @Composable LazyItemScope.(Item) -> Unit,
+  kindRows: LibraryKindRows<Scope, Item>,
 ) {
   when (listing) {
     Listing.Loading -> loadingRows()
@@ -179,26 +168,30 @@ fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
           context.searchFocus,
         )
       }
-      notes(listing)
+      kindRows.notes(this, listing)
       val searchResults = context.searchResults
       if (browse.filters.isSearchingOrFiltering && searchResults != null) {
-        librarySearchRows(context, searchResults, searchRow)
+        librarySearchRows(context, searchResults, kindRows.found)
       } else {
-        libraryBrowseFolders(context)
-        browseItems(listing)
+        folderRows(browse.folders, context.spec.kind, context.density, context.browseActions.header.folders)
+        kindRows.browsed(this, listing)
         libraryBrowseFooter(context, listing.items.isEmpty(), callbacks)
       }
     }
   }
 }
 
-private fun <Item : Any, Sort> LazyListScope.libraryBrowseFolders(context: LibraryListContext<Item, Sort>) {
-  val actions = context.browseActions.header.folders
-  items(context.browse.folders, key = { "folder-${it.folder.id}" }) { folderRow ->
+internal fun LazyListScope.folderRows(
+  folders: List<FolderRow>,
+  kind: LibraryItemKind,
+  density: ListDensity,
+  actions: FolderNavigationActions,
+) {
+  items(folders, key = { "folder-${it.folder.id}" }) { folderRow ->
     FolderListRow(
       item = folderRow,
-      kind = context.spec.kind,
-      density = context.density,
+      kind = kind,
+      density = density,
       onOpen = actions.onOpenFolder,
       onRename = actions.onRenameFolder,
       onMove = actions.onMoveFolder,

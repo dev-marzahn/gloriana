@@ -18,12 +18,12 @@ internal class LastTabFile(private val library: LibraryDirectory) : LastTabStore
 
   override fun read(): Tab? =
     file.takeIf(Files::isRegularFile)?.let {
-      StoredJson.decodedOrNull(Tab.serializer(), Files.readAllBytes(it).decodeToString())
+      StoredJson.decodedOrNull<Tab>(Files.readAllBytes(it).decodeToString())
     }
 
   override fun record(tab: Tab) {
     file.parent.createDirectoriesDurably()
-    file.writeAtomically { it.write(StoredJson.encodeToString(Tab.serializer(), tab).encodeToByteArray()) }
+    file.writeAtomically { it.write(StoredJson.encodeToString(tab).encodeToByteArray()) }
   }
 }
 

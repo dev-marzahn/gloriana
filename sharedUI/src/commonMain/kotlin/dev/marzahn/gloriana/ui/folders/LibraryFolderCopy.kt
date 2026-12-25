@@ -160,24 +160,21 @@ fun <Sort> LibraryListOverlays(
   filters: LibraryFilterController<Sort>,
   copy: LibraryFolderCopy,
   tags: List<TagWithCount>,
-  browse: LibraryBrowseState<Sort>,
+  applied: LibraryFilterState<Sort>?,
   tagsResultCount: Int,
-  dialog: FolderDialog?,
-  tagsPickerOpen: Boolean,
-  onDialogChange: (FolderDialog?) -> Unit,
-  onDismissTags: () -> Unit,
+  overlays: LibraryOverlays,
 ) {
-  FolderOverlays(folders, dialog, onDialogChange)
-  if (tagsPickerOpen) {
+  FolderOverlays(folders, overlays.folderDialog) { overlays.folderDialog = it }
+  if (overlays.tagsPickerOpen) {
     FilterByTagsPicker(
       tags = tags,
-      includeIds = browse.filters.includeTagIds,
-      excludeIds = browse.filters.excludeTagIds,
+      includeIds = applied?.includeTagIds.orEmpty(),
+      excludeIds = applied?.excludeTagIds.orEmpty(),
       helpText = stringResource(copy.tagsHelp),
       showResultLabel = pluralStringResource(copy.tagsShowResult, tagsResultCount, tagsResultCount),
       onCycleTag = filters::cycleTag,
       onClear = filters::clearTagFilters,
-      onDismiss = onDismissTags,
+      onDismiss = { overlays.tagsPickerOpen = false },
     )
   }
 }

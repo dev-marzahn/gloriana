@@ -570,13 +570,29 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
 - detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
   project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
   `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
-  file's allowlist; and `LongParameterList` is off. Existing detekt findings are recorded per module and source set in
+  file's allowlist; and `LongParameterList` lets a constructor have up to 23 parameters for now, while the long ones are
+  split. Functions follow the shared limit of 5. Existing detekt findings are recorded per module and source set in
   `<module>/detekt-baseline-*.xml`.
+- For a function over the `LongParameterList` limit, in tests too, group values that only make sense together into a
+  type, or move the function to the type that holds them. Don't add a class only to get under the limit. The rule skips
+  [composables](https://github.com/dev-marzahn/conventions/blob/108.1.0/docs/quality.md#compose-rules), overrides and
+  the constructors of data classes.
 - A `LaunchedEffect` that calls nothing suspending fails typed detekt (`UnnecessaryLaunchedEffect`). Use a `SideEffect`
   with keys instead. It runs before layout, so for work that needs the content laid out, such as a focus request, use
   `Modifier.focusOnceLaidOut` or `Modifier.onceLaidOut` (`ui/components/OnceLaidOut.kt`).
-- Typed detekt can wrongly report `RedundantSuspendModifier` or `UnsafeCast` on code that passes `X.serializer()` to a
-  call, because it doesn't resolve that function. Pass `serializer<X>()` there instead.
+- For the project's own `@Serializable` classes, pass `serializer<X>()` everywhere, never `X.serializer()`. detekt runs
+  no compiler plugins, so it can't resolve the `X.serializer()` generated for a class it is analysing. In code that uses
+  it, a rule that needs types can miss a finding or report a wrong one, such as `RedundantSuspendModifier` or
+  `UnsafeCast`. `encodeToString(value)` and `decodeFromString<X>(text)` need no serializer at all. Library serializers
+  such as `String.serializer()` do resolve. The module that calls `serializer<X>()`, `encodeToString(value)` or
+  `decodeFromString<X>(text)` must apply the Kotlin serialization plugin itself, even if `X` comes from a module that
+  does: look for `alias(conventions.plugins.kotlin.serialization)` in its `build.gradle.kts`. Without the plugin the
+  call still compiles, but it looks up the serializer by reflection at run time. In a release build, that lookup depends
+  on the shrinker's keep rules. Unit tests run on unshrunk code, so they pass either way.
+- Typed detekt prints "compiler errors found during analysis" for the main code of `sharedLogic` and `sharedUI`. These
+  errors come from `expect`/`actual` pairs, which detekt wrongly rejects
+  ([detekt#9602](https://github.com/detekt/detekt/issues/9602)). `affectedCheck` can also print the line for correct
+  code in any module, because it analyses the changed files alone.
 - A test that asserts on time it measured (`MeasuredTimeAssertion`) or waits on the real clock (`RealTimeWait`) fails
   typed detekt: in `check` and `fastCheck` for a module's JVM test, in `detektNonDebug` for a device test. Assert what
   the code did, and wait for a signal such as a `Flow`, a latch or Compose's `waitUntil`, or use virtual time in

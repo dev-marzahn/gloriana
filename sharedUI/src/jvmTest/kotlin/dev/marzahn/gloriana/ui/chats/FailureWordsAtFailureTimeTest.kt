@@ -265,8 +265,7 @@ class FailureWordsAtFailureTimeTest {
         checkNotNull(library.koin.get<ConnectionRepository>().connection(atFailure.id).first())
       }
 
-      val page = testChatPage(
-        connectionId = updated.id,
+      val page = testChatPage(chat = testChat(connectionId = updated.id)).copy(
         connection = updated,
         summary = ChatSummaryUi(
           snippetCount = 0,

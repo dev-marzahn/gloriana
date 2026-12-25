@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -32,7 +33,7 @@ internal data class StoredShortcutButton(
 }
 
 internal val ShortcutButtonsSetting =
-  LibrarySetting("composerShortcuts", ListSerializer(StoredShortcutButton.serializer()))
+  LibrarySetting("composerShortcuts", ListSerializer(serializer<StoredShortcutButton>()))
 
 private typealias StoredButtons = List<StoredShortcutButton>
 

@@ -19,7 +19,6 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
-import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.PronounFields
 import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.textWithCode
@@ -128,16 +127,20 @@ private fun PrivatePanel(page: PersonaPageState.Shown, editing: PersonaFieldEdit
           Avatar(page.route.avatarId, shownName, AvatarSize.Header, avatarPath = page.avatarPath)
         }
       },
-      textRow(Res.string.persona_field_label, Res.string.persona_label_hint, fields.personaLabel, enabled) {
-        editing.onIntent(PersonaIntent.SetLabel(it))
+      {
+        OptionalTextField(Res.string.persona_field_label, Res.string.persona_label_hint, fields.personaLabel, enabled) {
+          editing.onIntent(PersonaIntent.SetLabel(it))
+        }
       },
-      textRow(
-        Res.string.persona_field_note,
-        Res.string.persona_note_hint,
-        fields.personaNote,
-        enabled,
-        singleLine = false,
-      ) { editing.onIntent(PersonaIntent.SetNote(it)) },
+      {
+        OptionalTextField(
+          Res.string.persona_field_note,
+          Res.string.persona_note_hint,
+          fields.personaNote,
+          enabled,
+          singleLine = false,
+        ) { editing.onIntent(PersonaIntent.SetNote(it)) }
+      },
       {
         TagsField(
           label = stringResource(Res.string.field_tags),
@@ -198,14 +201,15 @@ private fun nameKeys(onDone: (() -> Unit)?): NameKeys = if (onDone == null) {
   NameKeys(KeyboardOptions(imeAction = ImeAction.Done), KeyboardActions(onDone = { onDone() }))
 }
 
-private fun textRow(
+@Composable
+private fun OptionalTextField(
   label: StringResource,
   hint: StringResource,
   value: String,
   enabled: Boolean,
   singleLine: Boolean = true,
   onChange: (String) -> Unit,
-): PanelRow = {
+) {
   OptionalField(label, hint) {
     GlorianaTextField(value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = singleLine)
   }

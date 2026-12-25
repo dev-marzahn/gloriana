@@ -121,14 +121,9 @@ class MessageActionsTest {
   private val greeting =
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete)
   private val sent = shownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete)
-  private val reply = shownMessage(
-    Uuid.random(),
-    byUser = false,
-    text = "Mira looks up.",
-    look = MessageLook.Complete,
-    swipe = ShownSwipe(index = 1, count = 3),
-    swipeControl = SwipeControlMode.SwitchOrNew,
-  )
+  private val reply =
+    shownMessage(Uuid.random(), byUser = false, text = "Mira looks up.", look = MessageLook.Complete)
+      .copy(swipe = ShownSwipe(index = 1, count = 3), swipeControl = SwipeControlMode.SwitchOrNew)
 
   private class Screen(messages: List<ShownMessage>, work: MessageWorkUi, writing: Boolean) {
     var messages by mutableStateOf(messages)
@@ -142,15 +137,14 @@ class MessageActionsTest {
   private fun page(screen: Screen) = testChatPage(
     messages = screen.messages,
     writing = screen.writing,
-    impersonation = screen.impersonation,
-  )
+  ).copy(impersonation = screen.impersonation)
 
-  private fun actions(screen: Screen) = testChatScreenActions(
-    messages = testBubbleActions(
+  private fun actions(screen: Screen) = testChatScreenActions.copy(
+    messages = testBubbleActions.copy(
       onRetry = { screen.retried++ },
       on = { screen.sent += it },
     ),
-    notes = testNoteActions(onMessage = { screen.sent += it }),
+    notes = testNoteActions.copy(onMessage = { screen.sent += it }),
   )
 
   private fun ComposeUiTest.show(
@@ -632,13 +626,8 @@ class MessageActionsTest {
 
   @Test
   fun `an older multi-Swipe Character message shows no Swipe control and ignores arrow keys`() = runComposeUiTest {
-    val older = shownMessage(
-      Uuid.random(),
-      byUser = false,
-      text = "Earlier reply.",
-      look = MessageLook.Complete,
-      swipe = ShownSwipe(index = 1, count = 3),
-    )
+    val older = shownMessage(Uuid.random(), byUser = false, text = "Earlier reply.", look = MessageLook.Complete)
+      .copy(swipe = ShownSwipe(index = 1, count = 3))
     val latest = reply.copy(swipe = ShownSwipe(index = 1, count = 3))
     val screen = show(listOf(greeting, older, sent, latest))
 

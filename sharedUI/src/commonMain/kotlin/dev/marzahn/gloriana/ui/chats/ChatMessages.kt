@@ -56,7 +56,7 @@ private val SkeletonBubbleHeight = 56.dp
 
 private fun bubbleMaxWidth(listWidth: Dp, gutter: Dp): Dp = (listWidth - gutter * 2) * BUBBLE_WIDTH_SHARE
 
-class BubbleActions(
+data class BubbleActions(
   val onRetry: () -> Unit,
   val onOpenConnection: (Uuid) -> Unit,
   val on: (MessageIntent) -> Unit,
@@ -65,20 +65,15 @@ class BubbleActions(
   val onRunChatScripts: (onComplete: (Boolean) -> Unit) -> Unit,
   val onSetBlockOpen: (ChatIntent.SetBlockOpen) -> Unit,
 ) {
-  fun beforeEveryMessageChange(first: () -> Unit) = BubbleActions(
+  fun beforeEveryMessageChange(first: () -> Unit) = copy(
     onRetry = {
       first()
       onRetry()
     },
-    onOpenConnection,
     on = { intent ->
       first()
       on(intent)
     },
-    onOpenLog,
-    onOpenSummary,
-    onRunChatScripts,
-    onSetBlockOpen,
   )
 }
 
@@ -260,7 +255,6 @@ private fun NoGreeting(name: String) {
       .forEach { line -> Text(line, style = style, color = colors.textMuted, textAlign = TextAlign.Center) }
   }
 }
-
 
 @Composable
 internal fun MessageSkeletons(modifier: Modifier = Modifier) {

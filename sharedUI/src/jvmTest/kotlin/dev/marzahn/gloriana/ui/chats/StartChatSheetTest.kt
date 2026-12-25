@@ -317,7 +317,7 @@ class StartChatSheetTest {
     )
 
     for (fontScale in listOf(1f, LARGE_FONT_SCALE)) {
-      showSheet(ExpandedWidth, ExpandedHeight, state, density = 2f, fontScale = fontScale) {
+      showSheet(DpSize(ExpandedWidth, ExpandedHeight), Density(2f, fontScale), state) {
         assertEquals(2, textLayoutOf(longConnection).lineCount)
         for (kindLabel in listOf("Preset", "Connection")) {
           assertPartsLineUp(rowBounds(kindLabel))
@@ -419,18 +419,16 @@ class StartChatSheetTest {
     ready: StartChatState.Ready,
     fontScale: Float = 1f,
     assertions: ComposeUiTest.() -> Unit,
-  ) = showSheet(PhoneWidth, PhoneHeight, ready, density = 1f, fontScale = fontScale, assertions = assertions)
+  ) = showSheet(DpSize(PhoneWidth, PhoneHeight), Density(1f, fontScale), ready, assertions)
 
   private fun showSheet(
-    width: Dp,
-    height: Dp,
+    window: DpSize,
+    density: Density,
     ready: StartChatState.Ready,
-    density: Float,
-    fontScale: Float,
     assertions: ComposeUiTest.() -> Unit,
-  ) = runSkikoComposeUiTest(Size(width.value * density, height.value * density), Density(density, fontScale)) {
+  ) = runSkikoComposeUiTest(with(density) { window.toSize() }, density) {
     setContent {
-      GlorianaTheme(WidthClass.of(width)) {
+      GlorianaTheme(WidthClass.of(window.width)) {
         GlorianaSheet(onDismiss = {}) { StartChatContent(ready, actions) }
       }
     }

@@ -90,14 +90,9 @@ class MessageMenuAndSwipeTest {
   private val greeting =
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete)
   private val sent = shownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete)
-  private val reply = shownMessage(
-    Uuid.random(),
-    byUser = false,
-    text = "Mira looks up.",
-    look = MessageLook.Complete,
-    swipe = ShownSwipe(index = 1, count = 3),
-    swipeControl = SwipeControlMode.SwitchOrNew,
-  )
+  private val reply =
+    shownMessage(Uuid.random(), byUser = false, text = "Mira looks up.", look = MessageLook.Complete)
+      .copy(swipe = ShownSwipe(index = 1, count = 3), swipeControl = SwipeControlMode.SwitchOrNew)
 
   private class Screen(messages: List<ShownMessage>) {
     var messages by mutableStateOf(messages)
@@ -114,7 +109,7 @@ class MessageMenuAndSwipeTest {
     val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
     val input = ComposerInput(TextFieldState(), emptyList(), emptyFlow())
     setContent {
-      val page = testChatPage(messages = screen.messages, display = screen.display)
+      val page = testChatPage(messages = screen.messages).copy(display = screen.display)
       val ui = ChatUi(ChatPageState.Shown(page), null, null, MessageWorkUi.Idle)
       Box(Modifier.size(windowSize)) {
         GlorianaTheme(WidthClass.of(windowSize.width)) {
@@ -123,7 +118,7 @@ class MessageMenuAndSwipeTest {
             ui,
             input,
             closed,
-            testChatScreenActions(messages = testBubbleActions(on = onMessage)),
+            testChatScreenActions.copy(messages = testBubbleActions.copy(on = onMessage)),
             rememberChatTimes(),
           )
         }
@@ -344,7 +339,7 @@ class MessageMenuAndSwipeTest {
   fun `SwipeControl on its own keeps its buttons, their touch targets and the count apart`() =
     runComposeUiTest {
       val page = testChatPage(messages = listOf(greeting, sent, reply))
-      val context = BubbleContext("Mira", page, MessageWorkUi.Idle, PhoneWidth, reply.id, testBubbleActions(), {})
+      val context = BubbleContext("Mira", page, MessageWorkUi.Idle, PhoneWidth, reply.id, testBubbleActions, {})
       val moves = SwipeMoves(reply, SwipeControlMode.SwitchOrNew, context, switchable = true)
       setContent {
         GlorianaTheme(WidthClass.Compact) {
