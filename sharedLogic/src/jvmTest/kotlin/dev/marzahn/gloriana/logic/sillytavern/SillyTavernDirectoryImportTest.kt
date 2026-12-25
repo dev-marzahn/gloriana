@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.fixtures.ImportSearchFixtures
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.LorebookExport
@@ -786,6 +787,12 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
     regexSetLinks = RegexSetLinkSaves(chats.database.regexSetDao(), updatedAt),
   )
 
+  private val library = KeyedLibrary(
+    lorebooks = lorebooks.repository,
+    presets = chats.presets.repository,
+    presetImport = chats.presets.import,
+    regexSets = chats.characters.regexSets,
+  )
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
     SillyTavernStores(
       cardReader = cardReader,
@@ -793,11 +800,8 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
       cardSaver = chats.characters.cardSaver,
       characterLookup = characterLookup,
       personas = personaImport,
-      lorebooks = lorebooks.repository,
-      presets = chats.presets.repository,
-      presetImport = chats.presets.import,
+      library = library,
       presetReader = presetReader,
-      regexSets = chats.characters.regexSets,
       chatDefaults = chats.repository::newChatDefaults,
       chatImport = chatImport,
       ids = UuidV7IdFactory,
@@ -816,10 +820,7 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
       database = chats.database,
       cardMatches = chats.characters.cardMatches,
       cardSaver = chats.characters.cardSaver,
-      lorebooks = lorebooks.repository,
-      presets = chats.presets.repository,
-      presetImport = chats.presets.import,
-      regexSets = chats.characters.regexSets,
+      library = library,
       ids = UuidV7IdFactory,
       faults = chats.faults,
     ),

@@ -2,16 +2,10 @@ package dev.marzahn.gloriana.android.smoke
 
 import android.content.res.AssetManager
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.bulkimport.BulkImporter
 import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
-import dev.marzahn.gloriana.logic.characters.CharacterDraft
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
-import dev.marzahn.gloriana.logic.characters.CharacterSaveResult
-import dev.marzahn.gloriana.logic.characters.CharacterSaves
-import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
@@ -30,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
 private const val LIBRARY_FOLDER = "library"
-private const val CHARACTER_AVATAR = "mira-vale.png"
 
 private val InventedKinds = setOf(
   BulkItemKind.Character,
@@ -53,8 +46,7 @@ private val InventedConnection = ConnectionDraft(
 internal class InventedLibrary(
   private val assets: AssetManager,
   private val importer: BulkImporter,
-  private val characters: CharacterRepository,
-  private val characterSaves: CharacterSaves,
+  private val avatar: InventedAvatar,
   private val connections: ConnectionRepository,
   private val chats: ChatRepository,
   scope: ApplicationScope,
@@ -72,7 +64,7 @@ internal class InventedLibrary(
   private suspend fun fill() {
     val connectionId = createConnection()
     val imported = importFolder()
-    giveAvatar(imported.getValue(BulkItemKind.Character))
+    avatar.giveTo(imported.getValue(BulkItemKind.Character))
     val chatId = imported.getValue(BulkItemKind.Chat)
     changeChat(chatId, ChatSettingChange.Preset(imported.getValue(BulkItemKind.Preset)))
     changeChat(chatId, ChatSettingChange.Connection(connectionId))
@@ -97,16 +89,6 @@ internal class InventedLibrary(
     val missing = InventedKinds - imported.keys
     check(missing.isEmpty()) { "Parts of the invented library are missing: $missing" }
     return imported
-  }
-
-  private suspend fun giveAvatar(characterId: Uuid) {
-    val stored = characters.storedCharacter(characterId).first()
-    check(stored is StoredCharacter.Readable) { "The invented Character can't be read: $stored" }
-    val picked = characterSaves.pickAvatar(assets.pickedFile(CHARACTER_AVATAR))
-    check(picked is AvatarPick.Picked) { "The invented avatar wasn't stored: $picked" }
-    val loaded = CharacterDraft.of(stored.character)
-    val saved = characterSaves.save(characterId, loaded, loaded.copy(avatar = picked.avatar))
-    check(saved is CharacterSaveResult.Saved) { "The invented Character wasn't saved: $saved" }
   }
 
   private suspend fun changeChat(chatId: Uuid, change: ChatSettingChange) {
