@@ -68,7 +68,7 @@ internal class ChatPicks(
   private val lorebooks: ChatLorebookEdits,
   private val shown: ShownChat,
 ) {
-  private var afterConnectionPicked: (() -> Unit)? = null
+  private val afterConnectionPicked = PendingAnswer(shown.scope)
   private val afterConnectionCreated = CreatedConnectionWaits(chats, shown.scope)
 
   val awaitedConnectionForm: Flow<ConnectionRoute.New?> = afterConnectionCreated.awaitedForm
@@ -85,10 +85,9 @@ internal class ChatPicks(
     }
   }
 
-  fun askForConnection(then: () -> Unit) {
-    afterConnectionPicked = then
-    shown.scope.launch {
-      val none = connections.connections().first().isEmpty()
+  fun askForConnection(then: () -> Unit) = afterConnectionPicked.ask(then) {
+    val none = connections.connections().first().isEmpty()
+    shown.onceNothingIsAsked {
       shown.ask.value = if (none) ChatAsk.NoConnectionYet else ChatAsk.PickConnectionToSend
     }
   }
@@ -103,7 +102,7 @@ internal class ChatPicks(
   }
 
   fun forgetPending() {
-    afterConnectionPicked = null
+    afterConnectionPicked.forget()
     afterConnectionCreated.drop()
   }
 
@@ -115,8 +114,9 @@ internal class ChatPicks(
   }
 
   private fun takeAnswered(): (() -> Unit)? {
+    val then = afterConnectionPicked.take()
     shown.ask.value = null
-    return afterConnectionPicked.also { afterConnectionPicked = null }
+    return then
   }
 
   private suspend fun changed(chatId: Uuid, change: ChatSettingChange): Boolean =

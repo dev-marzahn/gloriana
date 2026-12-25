@@ -3,9 +3,13 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.connection.HeldSecrets
+import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyRequests
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
+import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
+import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CompletableDeferred
@@ -20,9 +24,12 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
+
+private val KeysLocked = ModelApiError.KeysNotOpened(KeysBlocked.Locked, HeldSecrets.Key)
 
 private class ScriptedReplies : ReplyRequests {
   val sent = mutableListOf<String>()
@@ -208,6 +215,59 @@ class ChatSenderTest {
     job.cancelChildren()
     assertEquals(listOf("Hi"), starts.sent)
     return id
+  }
+
+  private suspend fun assertAQuestionWaitsForTheRenamePromptToClose() {
+    withTimeout(WAIT_MILLIS) { shown.ask.subscriptionCount.first { waiting -> waiting > 0 } }
+    assertEquals(ChatAsk.Rename(), shown.ask.value)
+  }
+
+  @Test
+  fun aSendThatFindsTheKeysLockedAsksForThePassphraseOnlyOnceTheRenamePromptIsClosed() = sending { library ->
+    runBlocking {
+      val id = library.startedChat()
+      typed(id, "Hi")
+      library.sender().send(library.page(id))
+      shown.ask.value = ChatAsk.Rename()
+
+      starts.answer.complete(ReplyStartResult.KeysNotReady(library.connections().single(), KeysLocked))
+      assertAQuestionWaitsForTheRenamePromptToClose()
+
+      shown.ask.value = null
+      settled()
+      assertEquals(ChatAsk.Unlock(UnlockPrompt.Unlocking()), shown.ask.value)
+    }
+  }
+
+  private suspend fun LiveLibrary.sendNeedingAConnectionWhileRenaming(): ChatSender {
+    val id = startedChat(connected = false)
+    val sender = sender()
+    typed(id, "Hi")
+    shown.ask.value = ChatAsk.Rename()
+    sender.send(page(id))
+    assertAQuestionWaitsForTheRenamePromptToClose()
+    return sender
+  }
+
+  @Test
+  fun aSendThatNeedsAConnectionAsksForItOnlyOnceTheRenamePromptIsClosed() = sending { library ->
+    runBlocking {
+      library.sendNeedingAConnectionWhileRenaming()
+      shown.ask.value = null
+      settled()
+      assertEquals(ChatAsk.PickConnectionToSend, shown.ask.value)
+    }
+  }
+
+  @Test
+  fun aSendForgottenWhileItWaitsForTheRenamePromptToCloseAsksForNoConnection() = sending { library ->
+    runBlocking {
+      val sender = library.sendNeedingAConnectionWhileRenaming()
+      sender.forgetPending()
+      shown.ask.value = null
+      settled()
+      assertNull(shown.ask.value)
+    }
   }
 
   @Test

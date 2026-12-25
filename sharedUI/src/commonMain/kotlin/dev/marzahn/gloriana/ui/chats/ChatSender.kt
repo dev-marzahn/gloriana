@@ -44,25 +44,20 @@ internal class ChatKeyUnlock(private val shown: ShownChat, vault: KeyVault, keys
       }
     },
   )
-  private var afterUnlock: (() -> Unit)? = null
+  private val afterUnlock = PendingAnswer(shown.scope)
 
-  fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) {
-    val then = afterUnlock
-    afterUnlock = null
-    then?.invoke()
-  }
+  fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) { afterUnlock.take()?.invoke() }
 
   fun notReady(
     connection: Connection,
     error: ModelApiError,
     notes: KeysNotReadyNotes,
-    afterUnlock: () -> Unit,
+    then: () -> Unit,
   ) {
     shown.note.value = when {
       error is ModelApiError.KeysMissing -> notes.missing(connection)
       error is ModelApiError.KeysNotOpened && error.why == KeysBlocked.Locked -> {
-        this.afterUnlock = afterUnlock
-        unlocking.open { shown.ask.value = ChatAsk.Unlock(it) }
+        askToUnlock(then)
         null
       }
       error is ModelApiError.KeysNotOpened -> notes.unreadable(connection, error.why)
@@ -70,9 +65,11 @@ internal class ChatKeyUnlock(private val shown: ShownChat, vault: KeyVault, keys
     }
   }
 
-  fun forgetPending() {
-    afterUnlock = null
+  private fun askToUnlock(then: () -> Unit) = afterUnlock.ask(then) {
+    shown.onceNothingIsAsked { unlocking.open { shown.ask.value = ChatAsk.Unlock(it) } }
   }
+
+  fun forgetPending() = afterUnlock.forget()
 }
 
 private val ReplyKeysNotReadyNotes = KeysNotReadyNotes(

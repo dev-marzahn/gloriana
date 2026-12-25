@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
 internal class ShownChat(
@@ -39,6 +40,11 @@ internal class ShownChat(
   }
 
   fun shows(chatId: Uuid): Boolean = shownId.value == chatId
+
+  suspend fun onceNothingIsAsked(place: () -> Unit) {
+    while (ask.value != null) ask.first { it == null }
+    place()
+  }
 
   fun focusComposerIfShown(chatId: Uuid) {
     if (shows(chatId)) focusRequests.tryEmit(Unit)
