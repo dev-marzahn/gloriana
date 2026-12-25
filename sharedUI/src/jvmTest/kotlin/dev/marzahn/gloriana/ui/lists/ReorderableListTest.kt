@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -438,7 +439,7 @@ class ReorderableListTest {
           control = reorder
           val content = TopLevelContent.Items(
             EmptyBlock(Res.drawable.ic_person, "Empty", "None"),
-            reorder = reorder,
+            TitleControls(reorder = reorder),
             scroll = list.listState,
           ) {
             DisposableEffect(Unit) { onDispose { disposes++ } }

@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -148,10 +149,8 @@ internal fun ChatsContent(
     val listState = rememberLazyListState()
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(
-        onClick = actions.onPickCharacter,
-        label = Res.string.create,
-        description = Res.string.chats_start_new,
+      TitleControls(
+        TitleCreate(actions.onPickCharacter, label = Res.string.create, description = Res.string.chats_start_new),
       ),
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
       scroll = listState,

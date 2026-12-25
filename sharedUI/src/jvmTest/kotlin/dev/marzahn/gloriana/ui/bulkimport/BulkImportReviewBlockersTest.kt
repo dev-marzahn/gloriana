@@ -10,8 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.QueuedSamplerOffer
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.reportOrNull
@@ -61,8 +59,6 @@ class BulkImportReviewBlockersTest {
 
     withIsolatedScope { queueScope ->
       val queue = BulkSamplerOfferQueue(
-        connections = library.koin.get<ConnectionRepository>(),
-        connectionLookup = library.koin.get<ConnectionLookup>(),
         offers = library.koin.get<SamplerOffer>(),
         messages = library.koin.get<AppMessages>(),
         scope = queueScope,

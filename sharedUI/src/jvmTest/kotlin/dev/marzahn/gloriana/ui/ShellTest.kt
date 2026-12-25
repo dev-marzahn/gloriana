@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -337,7 +338,7 @@ class ShellTest {
     )
     val content = TopLevelContent.Items(
       nothingPicked,
-      create = create,
+      TitleControls(create),
       scroll = rememberScrollState(),
     ) {}
     TopLevelScreen(Destination.Library, content)

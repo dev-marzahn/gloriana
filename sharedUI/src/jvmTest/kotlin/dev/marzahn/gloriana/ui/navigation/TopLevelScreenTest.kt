@@ -212,10 +212,11 @@ class TopLevelScreenTest {
     val taps = mutableListOf<String>()
     show(WidthClass.Compact, PHONE_WIDTH) {
       TitleActions(
-        create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
-        reorder = null,
-        size = ButtonSize.Regular,
-        onNewFolder = { taps.add("folder") },
+        TitleControls(
+          create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
+          onNewFolder = { taps.add("folder") },
+        ),
+        ButtonSize.Regular,
       )
     }
     val folder = onNodeWithContentDescription(string(Res.string.folder_new))

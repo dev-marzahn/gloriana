@@ -3,17 +3,14 @@ package dev.marzahn.gloriana.ui.bulkimport
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.bulkimport.QueuedSamplerOffer
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SamplersUpdateResult
 import dev.marzahn.gloriana.logic.presets.DifferenceResult
+import dev.marzahn.gloriana.logic.presets.OfferChoice
+import dev.marzahn.gloriana.logic.presets.OfferChoices
 import dev.marzahn.gloriana.logic.presets.SamplerOffer
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.presets.CopyFailed
 import dev.marzahn.gloriana.ui.presets.CopyFailure
-import dev.marzahn.gloriana.ui.presets.OfferChoice
-import dev.marzahn.gloriana.ui.presets.OfferChoiceReads
-import dev.marzahn.gloriana.ui.presets.OfferChoices
 import dev.marzahn.gloriana.ui.presets.copyFailure
 import dev.marzahn.gloriana.ui.presets.showSamplersCopied
 import dev.marzahn.gloriana.ui.state.updateAndClaim
@@ -25,13 +22,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal class BulkSamplerOfferQueue(
-  connections: ConnectionRepository,
-  connectionLookup: ConnectionLookup,
   private val offers: SamplerOffer,
   private val messages: AppMessages,
   private val scope: ApplicationScope,
 ) {
-  private val choiceReads = OfferChoiceReads(connections, connectionLookup)
   private val snapshot = MutableStateFlow(QueueSnapshot())
 
   val settled: Flow<Boolean> = snapshot.map { it.pending.isEmpty() && it.ui.active == null }.distinctUntilChanged()
@@ -153,7 +147,7 @@ internal class BulkSamplerOfferQueue(
   }
 
   private suspend fun checkConnectionsAvailable(generation: Long) {
-    when (val read = choiceReads.read()) {
+    when (val read = offers.choices()) {
       is OfferChoices.Read -> if (read.choices.isEmpty()) {
         snapshot.update { current ->
           if (current.generation != generation) {
@@ -188,7 +182,7 @@ internal class BulkSamplerOfferQueue(
 
     var applied = false
     try {
-      val read = choiceReads.read()
+      val read = offers.choices()
       val openedChoice = snapshot.updateAndClaim { current ->
         if (current.generation != claimed.generation) {
           current to null

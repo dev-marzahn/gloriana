@@ -1,11 +1,11 @@
 package dev.marzahn.gloriana.ui.bulkimport
 
 import dev.marzahn.gloriana.logic.bulkimport.QueuedSamplerOffer
+import dev.marzahn.gloriana.logic.presets.OfferChoice
+import dev.marzahn.gloriana.logic.presets.OfferChoices
 import dev.marzahn.gloriana.logic.presets.PresetSamplers
 import dev.marzahn.gloriana.logic.presets.SamplerDifference
 import dev.marzahn.gloriana.ui.presets.CopyFailed
-import dev.marzahn.gloriana.ui.presets.OfferChoice
-import dev.marzahn.gloriana.ui.presets.OfferChoices
 import dev.marzahn.gloriana.ui.presets.SamplerOfferPosition
 import dev.marzahn.gloriana.ui.presets.SamplerOfferPrompt
 import kotlin.uuid.Uuid
