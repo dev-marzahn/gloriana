@@ -98,7 +98,7 @@ internal class JvmTavoBackupOpener(
 
   private fun classifyEntries(judged: List<JudgedZipEntry<ZipEntryVerdict>>): List<TavoArchiveEntry> {
     val listing = TavoArchiveListing()
-    return judged.map { listing.add(it.entry.name, it.verdict, it.entry.size, it.entry.isDirectory) }
+    return judged.map { listing.add(it.entry.name, it.verdict, it.entry.extent.size, it.entry.isDirectory) }
   }
 
   private fun openSequential(file: PickedFile, onEntriesScanned: (Int) -> Unit): TavoBackupOpenResult =

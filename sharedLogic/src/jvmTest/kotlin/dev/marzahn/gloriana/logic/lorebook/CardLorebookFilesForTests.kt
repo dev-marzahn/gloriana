@@ -12,21 +12,22 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.characterLookup
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.tagLinkStore
+
+internal fun GlorianaDatabase.lorebookWrites(clock: UpdatedAtClock, faults: Faults = Faults.None): LorebookWrites =
+  LorebookWrites(this, lorebookDao(), lorebookLinkRemoval(clock), clock, faults, tagLinkStore(clock))
 
 internal fun GlorianaDatabase.cardLorebookStore(
   clock: UpdatedAtClock,
   faults: Faults,
   personas: PersonaLookup,
 ): CardLorebookStore {
-  val dao = lorebookDao()
-  val attachments = lorebookAttachmentDao()
   val targets = AttachTargets(characterLookup(clock), personas, ChatLookup(chatDao()))
   return CardLorebookFiles(
     this,
-    dao,
-    attachments,
-    LorebookWrites(this, dao, attachments, lorebookTimedStateDao(), clock, faults, tagLinkStore(clock)),
+    lorebookAttachmentDao(),
+    lorebookWrites(clock, faults),
     AttachmentWrites(this, attachmentRows(clock), targets),
     characterLookup(clock),
     UuidV7IdFactory,

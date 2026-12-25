@@ -157,13 +157,6 @@ class DesktopLiveWebViewHostJcefTest {
   private val jsAllowedPool = trackingDesktopJcefPool(allowJsGate, inUseCount) { lastAcquiredRenderer = it }
   private val blockedGatePool = trackingDesktopJcefPool(BlockedJavaScriptGate, inUseCount) { lastAcquiredRenderer = it }
 
-  private fun trackingLiveHost(
-    pool: WebRendererPool<DesktopWebRenderer>,
-    onPressSample: (Deferred<String?>) -> Unit = {},
-    onFramePainted: () -> Unit = {},
-    onState: (LiveWebState) -> Unit,
-  ): LiveWebViewHost = trackingDesktopLiveHost(pool, onPressSample, onFramePainted, onState)
-
   @AfterAll
   fun tearDown() = runBlocking {
     jsAllowedPool.close()
@@ -756,10 +749,10 @@ private val refusingImageFetcher: suspend (String, AllowedWebImages) -> ImageFet
   ImageFetchResult.Refused(ImageRefusalReason.NotAllowed)
 }
 
-internal fun trackingDesktopJcefPool(
+private fun trackingDesktopJcefPool(
   gate: JavaScriptGate,
   inUseCount: MutableStateFlow<Int>,
-  onAcquire: (DesktopWebRenderer) -> Unit = {},
+  onAcquire: (DesktopWebRenderer) -> Unit,
 ): WebRendererPool<DesktopWebRenderer> {
   val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
     onWorkerThread {
@@ -783,7 +776,7 @@ internal fun trackingDesktopJcefPool(
   }
 }
 
-internal fun trackingDesktopLiveHost(
+private fun trackingLiveHost(
   pool: WebRendererPool<DesktopWebRenderer>,
   onPressSample: (Deferred<String?>) -> Unit = {},
   onFramePainted: () -> Unit = {},

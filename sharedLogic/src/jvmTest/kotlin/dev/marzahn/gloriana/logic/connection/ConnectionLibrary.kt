@@ -23,12 +23,14 @@ import java.nio.file.Path
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
+internal fun GlorianaDatabase.defaultConnection(settings: LibrarySettings, clock: UpdatedAtClock): DefaultConnection =
+  DefaultConnection(this, settings, connectionDao(), ChatReferences(chatReferenceDao(), clock))
+
 class ConnectionLibrary(
   val directory: Path,
   val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
   vaults: Vaults = Vaults(directory),
   faults: Faults = Faults.None,
-  keyFaults: Faults = Faults.None,
   ids: IdFactory = UuidV7IdFactory,
   vaultAround: ConnectionLibrary.(KeyVault) -> KeyVault = { it },
 ) : AutoCloseable {
@@ -36,18 +38,15 @@ class ConnectionLibrary(
   private val updatedAt = UpdatedAtClock(clock)
   val settings = LibrarySettings(database, updatedAt)
   internal val vault: TinkKeyVault =
-    vaults.start(faults = keyFaults, stored = ConnectionsNeedingDataKeys(database.connectionDao()))
-  private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
-  internal val default = DefaultConnection(database, settings, database.connectionDao())
+    vaults.start(faults = faults, stored = ConnectionsNeedingDataKeys(database.connectionDao()))
+  internal val default = database.defaultConnection(settings, updatedAt)
   val lookup = ConnectionLookup(database.connectionDao(), default)
   val summarySettings = SummarySettingsStore(database, settings, lookup)
   val writingSettings = WritingSettingsStore(database, settings, lookup)
   private val writes = ConnectionWrites(
     database,
-    database.connectionDao(),
     default,
     Tombstones(database, updatedAt),
-    chats,
     listOf(summarySettings, writingSettings),
     updatedAt,
     faults,
@@ -59,7 +58,6 @@ class ConnectionLibrary(
     default = default,
     vault = vaultAround(vault),
     ids = ids,
-    chats = chats,
     summaries = summarySettings,
   )
 

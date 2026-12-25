@@ -6,9 +6,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -21,7 +18,6 @@ internal class SectionReveal(
   val coordinated: Boolean = true,
   private val scope: CoroutineScope? = null,
   private val timeout: Duration = SNAPSHOT_WAIT_TIMEOUT,
-  private val timerContext: CoroutineContext = EmptyCoroutineContext,
 ) {
   var current: Generation? = null
     private set
@@ -46,7 +42,7 @@ internal class SectionReveal(
   internal fun scheduleTimeout(generation: Generation): Job? {
     val hostScope = scope ?: return null
     return hostScope.launch {
-      withContext(timerContext) { delay(timeout) }
+      delay(timeout)
       generation.finish(RevealOutcome.TimedOut)
     }
   }

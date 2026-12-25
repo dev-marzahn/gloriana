@@ -273,7 +273,7 @@ class PromptAssemblyTest {
       listOf(AppliedLorebook(world, LorebookScope.Global)),
     ).assembledPrompt(listOf(message(MessageRole.User, "Hi")))
 
-    val merged = assertIs<CountedSection.Merged>(prompt.sections.first())
+    val merged = assertIs<CountedSection.Merged>(prompt.sent.sections.first())
     assertEquals(
       System to listOf("First preset", "Second preset", "Note lore", "Note for Ada", "Depth lore").joinToString("\n"),
       merged.section.role to merged.section.text,
@@ -544,7 +544,7 @@ class PromptAssemblyTest {
       summary = summary,
     ).assembledPrompt(messages)
 
-    assertEquals(listOf("Window lore"), prompt.fired.map { it.name })
+    assertEquals(listOf("Window lore"), prompt.activation.fired.map { it.name })
     assertEquals(
       listOf(
         System to "From window",

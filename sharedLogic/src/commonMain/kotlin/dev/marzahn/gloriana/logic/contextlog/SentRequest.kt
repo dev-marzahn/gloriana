@@ -37,7 +37,7 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
     kind = kind,
     failure = null,
     model = connection.model,
-    total = prompt.total,
+    total = prompt.sent.total,
     latestMessage = latestMessage?.text.orEmpty().take(LATEST_MESSAGE_CHARACTERS),
     latestMessageBy = latestMessage?.by ?: MessageRole.User,
     writesAs = writesAs,
@@ -47,14 +47,16 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
   characterName = source.character.name,
   used = UsedLibrary(
     presetName,
-    lorebooks = prompt.lorebooks,
+    lorebooks = prompt.activation.scanned.map { it.lorebook.name },
     regexScripts = source.regexScripts.filterNot { it.disabled }.map { it.scriptName },
   ),
-  sections = prompt.sections.flatMap { logged(it) },
-  dropped = prompt.dropped.flatMap { logged(it) },
-  firedEntries = prompt.fired.map { FiredLorebookEntry(it.name, it.lorebookName, it.keys) },
+  sections = prompt.sent.sections.flatMap { logged(it) },
+  dropped = prompt.sent.dropped.flatMap { logged(it) },
+  firedEntries = prompt.activation.fired.map { FiredLorebookEntry(it.name, it.lorebookName, it.keys) },
   seed = prompt.seed,
-  failedLoreKeys = prompt.failedKeys.map { FailedLorebookKey(it.entryName, it.lorebookName, it.key, it.failure) },
+  failedLoreKeys = prompt.activation.failedKeys.map {
+    FailedLorebookKey(it.entryName, it.lorebookName, it.key, it.failure)
+  },
   failedRegexScripts = prompt.regexErrors.map { FailedRegexScript(it.scriptName, it.describe()) },
 )
 
@@ -141,7 +143,7 @@ private fun hostOf(baseUrl: String): String = try {
 private class LatestMessage(val text: String, val by: MessageRole)
 
 private val SentRequest.latestMessage: LatestMessage?
-  get() = prompt.sections.asReversed().firstNotNullOfOrNull { counted ->
+  get() = prompt.sent.sections.asReversed().firstNotNullOfOrNull { counted ->
     counted.message?.let { LatestMessage(counted.section.text, it.by) }
   }
 

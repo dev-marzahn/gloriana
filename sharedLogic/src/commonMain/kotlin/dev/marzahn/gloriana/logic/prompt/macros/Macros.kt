@@ -114,13 +114,16 @@ internal fun coreMacros(): List<Macro> =
     coreMacro(CoreMacro.Summary, aliases = listOf("sum")) { Expansion.Summary(context.summary) },
     coreMacro(CoreMacro.Time, arity = OptionalArgument) {
       val offset = arguments.firstOrNull()?.let(::utcOffsetSeconds)
-      Expanded((offset?.let(context.clock::faceAt) ?: context.clock.face()).shortTime())
+      val clock = context.occasion.clock
+      Expanded((offset?.let(clock::faceAt) ?: clock.face()).shortTime())
     },
-    coreMacro(CoreMacro.Date) { Expanded(context.clock.face().longDate()) },
-    coreMacro(CoreMacro.Weekday) { Expanded(context.clock.face().weekdayName()) },
-    coreMacro(CoreMacro.Random, arity = AnyArguments) { Expanded(listItems(arguments).pickedWith(context.random)) },
+    coreMacro(CoreMacro.Date) { Expanded(context.occasion.clock.face().longDate()) },
+    coreMacro(CoreMacro.Weekday) { Expanded(context.occasion.clock.face().weekdayName()) },
+    coreMacro(CoreMacro.Random, arity = AnyArguments) {
+      Expanded(listItems(arguments).pickedWith(context.occasion.random))
+    },
     coreMacro(CoreMacro.Pick, arity = AnyArguments) { Expanded(listItems(arguments).pickedWith(stableRandom())) },
-    coreMacro(CoreMacro.Roll, arity = OneArgument) { rolled(arguments.single(), context.random) },
+    coreMacro(CoreMacro.Roll, arity = OneArgument) { rolled(arguments.single(), context.occasion.random) },
     coreMacro(CoreMacro.Newline, arity = OptionalArgument) { newlines(arguments.firstOrNull()) },
     coreMacro(CoreMacro.Trim, arity = OptionalArgument) { Expansion.Trim },
     coreMacro(CoreMacro.Noop) { Expanded("") },

@@ -24,7 +24,7 @@ import dev.marzahn.gloriana.logic.variables.VariableRepository
 import dev.marzahn.gloriana.logic.variables.storage.ChatVariableRemovals
 import dev.marzahn.gloriana.logic.variables.storage.VariableRowWrites
 
-internal fun GlorianaDatabase.lorebookLinkRemoval(clock: UpdatedAtClock): LorebookLinkRemoval =
+internal fun GlorianaDatabase.lorebookLinkRemoval(clock: UpdatedAtClock): LorebookLinkRemovals =
   LorebookLinkRemovals(lorebookDao(), lorebookAttachmentDao(), lorebookTimedStateDao(), clock)
 
 internal fun GlorianaDatabase.tagLinkStore(clock: UpdatedAtClock): TagLinkStore =

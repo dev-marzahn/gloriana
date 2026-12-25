@@ -13,7 +13,6 @@ import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
@@ -25,6 +24,9 @@ import java.nio.file.Path
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
+internal fun GlorianaDatabase.personaWrites(clock: UpdatedAtClock, faults: Faults = Faults.None): PersonaWrites =
+  PersonaWrites(this, UuidV7IdFactory, clock, lorebookLinkRemoval(clock), faults, tagLinkStore(clock))
+
 class PersonaLibrary(
   directory: Path,
   val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
@@ -35,16 +37,7 @@ class PersonaLibrary(
   internal val updatedAt = UpdatedAtClock(TestClock(epochMillis = 1_000))
   private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
   val settings = LibrarySettings(database, updatedAt)
-  internal val writes = PersonaWrites(
-    database,
-    database.personaDao(),
-    UuidV7IdFactory,
-    updatedAt,
-    Tombstones(database, updatedAt),
-    database.lorebookLinkRemoval(updatedAt),
-    faults,
-    database.tagLinkStore(updatedAt),
-  )
+  internal val writes = database.personaWrites(updatedAt, faults)
   internal val default = DefaultPersona(database, settings, database.personaDao(), writes, chats)
   val repository = PersonaRepository(
     database.personaDao(),

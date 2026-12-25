@@ -22,7 +22,9 @@ class FailedConnectionCausesTest {
 
   @Test
   fun `a failed save leaves one entry without the key or header value its cause quotes`() = runTest {
-    val quotingSecrets = Faults { error("refused $KEY $HEADER_VALUE") }
+    val quotingSecrets = Faults {
+      if (it == ConnectionWritePoint.InsertRowWritten) error("refused $KEY $HEADER_VALUE")
+    }
     ConnectionLibrary(directory, faults = quotingSecrets).use { library ->
       RecordedFallbacks().use { fallbacks ->
         val result = library.repository.create(

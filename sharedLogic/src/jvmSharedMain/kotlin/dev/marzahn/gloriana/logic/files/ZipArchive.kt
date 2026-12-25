@@ -65,14 +65,28 @@ private const val CP437_HIGH =
 
 internal class EntryLargerThanDeclared : RuntimeException("a zip entry unpacks past its declared size")
 
+internal class ZipEntryExtent(val size: Long, val compressedSize: Long, val localHeaderOffset: Long) {
+  init {
+    checkZip(size >= 0 && compressedSize >= 0 && localHeaderOffset >= 0) { "negative zip64 entry field" }
+  }
+
+  fun widenedBy(zip64Extra: () -> ByteBuffer?): ZipEntryExtent {
+    if (size != UNSIGNED_INT && compressedSize != UNSIGNED_INT && localHeaderOffset != UNSIGNED_INT) return this
+    val zip64 = zip64Extra() ?: throw DamagedFile("missing zip64 extra field")
+    return ZipEntryExtent(
+      size = zip64.nextLongIfOverflowed(size),
+      compressedSize = zip64.nextLongIfOverflowed(compressedSize),
+      localHeaderOffset = zip64.nextLongIfOverflowed(localHeaderOffset),
+    )
+  }
+}
+
 internal class ZipEntryInfo(
   val name: String,
   val method: Int,
   val flags: Int,
   val crc32: Long,
-  val compressedSize: Long,
-  val size: Long,
-  val localHeaderOffset: Long,
+  val extent: ZipEntryExtent,
 ) {
   val isDirectory: Boolean
     get() = name.endsWith("/")
@@ -104,34 +118,18 @@ private class CentralDirectoryRecord(private val directory: ByteBuffer, private 
   }
 
   fun entry(): ZipEntryInfo {
-    var size = directory.uInt(start + CENTRAL_SIZE_AT)
-    var compressedSize = directory.uInt(start + CENTRAL_COMPRESSED_SIZE_AT)
-    var localHeaderOffset = directory.uInt(start + CENTRAL_LOCAL_HEADER_AT)
-    if (size == UNSIGNED_INT || compressedSize == UNSIGNED_INT || localHeaderOffset == UNSIGNED_INT) {
-      val zip64 = zip64Extra() ?: throw DamagedFile("missing zip64 extra field")
-      var cursor = 0
-      if (size == UNSIGNED_INT) {
-        size = zip64.longAt(cursor)
-        cursor += LONG_BYTES
-      }
-      if (compressedSize == UNSIGNED_INT) {
-        compressedSize = zip64.longAt(cursor)
-        cursor += LONG_BYTES
-      }
-      if (localHeaderOffset == UNSIGNED_INT) {
-        localHeaderOffset = zip64.longAt(cursor)
-      }
-    }
-    checkZip(size >= 0 && compressedSize >= 0 && localHeaderOffset >= 0) { "negative zip64 entry field" }
+    val extent = ZipEntryExtent(
+      size = directory.uInt(start + CENTRAL_SIZE_AT),
+      compressedSize = directory.uInt(start + CENTRAL_COMPRESSED_SIZE_AT),
+      localHeaderOffset = directory.uInt(start + CENTRAL_LOCAL_HEADER_AT),
+    ).widenedBy(::zip64Extra)
     val flags = directory.uShort(start + CENTRAL_FLAGS_AT)
     return ZipEntryInfo(
       name = decodeEntryName(directory.array(), nameStart, extraStart - nameStart, flags),
       method = directory.uShort(start + CENTRAL_METHOD_AT),
       flags = flags,
       crc32 = directory.uInt(start + CENTRAL_CRC_AT),
-      compressedSize = compressedSize,
-      size = size,
-      localHeaderOffset = localHeaderOffset,
+      extent = extent,
     )
   }
 
@@ -170,24 +168,25 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
 
   fun declaredContent(entry: ZipEntryInfo): InputStream {
     checkZip(!entry.isEncrypted) { "encrypted zip entry" }
-    val header = bytesAt(entry.localHeaderOffset, LOCAL_HEADER_LENGTH.toLong())
+    val extent = entry.extent
+    val header = bytesAt(extent.localHeaderOffset, LOCAL_HEADER_LENGTH.toLong())
     checkZip(header.getInt(0) == LOCAL_HEADER_SIGNATURE) { "a zip entry has no local header" }
     checkZip(header.uShort(LOCAL_FLAGS_AT) and FLAG_ENCRYPTED == 0) { "encrypted zip entry" }
     if (entry.method == STORED) {
-      checkZip(entry.compressedSize == entry.size) { "stored zip entry size mismatch" }
+      checkZip(extent.compressedSize == extent.size) { "stored zip entry size mismatch" }
     }
-    val dataStart = entry.localHeaderOffset + LOCAL_HEADER_LENGTH +
+    val dataStart = extent.localHeaderOffset + LOCAL_HEADER_LENGTH +
       header.uShort(LOCAL_NAME_LENGTH_AT) + header.uShort(LOCAL_EXTRA_LENGTH_AT)
-    checkZip(dataStart >= 0 && entry.compressedSize >= 0 && dataStart <= source.size - entry.compressedSize) {
+    checkZip(dataStart >= 0 && dataStart <= source.size - extent.compressedSize) {
       "a zip entry points past the archive"
     }
-    val raw = SeekableSliceInputStream(source, dataStart, entry.compressedSize)
+    val raw = SeekableSliceInputStream(source, dataStart, extent.compressedSize)
     val content = when (entry.method) {
       STORED -> DamageOnZipError(raw)
       DEFLATED -> DamageOnZipError(RawInflaterInputStream(raw))
       else -> throw DamagedFile("unsupported compression method ${entry.method}")
     }
-    return VerifiedContentInputStream(content, entry.size, entry.crc32)
+    return VerifiedContentInputStream(content, extent.size, entry.crc32)
   }
 
   override fun close() = source.close()
@@ -279,9 +278,10 @@ private fun ByteBuffer.uShort(at: Int) = getShort(at).toInt() and UNSIGNED_SHORT
 
 private fun ByteBuffer.uInt(at: Int) = getInt(at).toLong() and UNSIGNED_INT
 
-private fun ByteBuffer.longAt(at: Int): Long {
-  checkZip(at + LONG_BYTES <= limit()) { "truncated zip64 extra field" }
-  return getLong(at)
+private fun ByteBuffer.nextLongIfOverflowed(declared: Long): Long {
+  if (declared != UNSIGNED_INT) return declared
+  checkZip(remaining() >= LONG_BYTES) { "truncated zip64 extra field" }
+  return getLong()
 }
 
 private class SeekableSliceInputStream(

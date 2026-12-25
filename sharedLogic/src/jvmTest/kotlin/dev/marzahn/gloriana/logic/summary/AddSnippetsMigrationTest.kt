@@ -4,7 +4,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.storage.DefaultConnection
+import dev.marzahn.gloriana.logic.connection.defaultConnection
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -43,10 +43,8 @@ class AddSnippetsMigrationTest {
     val migrated = harness.migrateToLatest { database ->
       val clock = UpdatedAtClock(TestClock(epochMillis = 1_000))
       val librarySettings = LibrarySettings(database, clock)
-      val connections = ConnectionLookup(
-        database.connectionDao(),
-        DefaultConnection(database, librarySettings, database.connectionDao()),
-      )
+      val connections =
+        ConnectionLookup(database.connectionDao(), database.defaultConnection(librarySettings, clock))
       val settings = SummarySettingsStore(database, librarySettings, connections)
       assertEquals(SummarySettingsSave.Saved, settings.save(savedSettings))
       val snippet = SnippetEntity(

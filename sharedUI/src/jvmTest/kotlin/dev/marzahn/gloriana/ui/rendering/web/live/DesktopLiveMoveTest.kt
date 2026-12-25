@@ -51,7 +51,7 @@ class DesktopLiveMoveTest {
     private val heights = Answers(heights)
     private val showsTheTap = Answers(showsTheTap)
 
-    override suspend fun evaluate(script: String): String? =
+    override suspend fun read(script: String): String? =
       if (script == PageExtent.READ) heights.next() else showsTheTap.next()
 
     override fun configureViewport(viewport: DesktopViewport) {
