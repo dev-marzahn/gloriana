@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.chat
 
+import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
@@ -248,7 +249,7 @@ class StartChatTest {
         chat = newChat,
         opening = { chat, chatId ->
           val opened = library.chatOpenings.opening(chat, chatId)
-          library.characters.repository.delete(ada.id, emptySet())
+          library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep)
           opened
         },
         refusal = library.chatOpenings::refusal,

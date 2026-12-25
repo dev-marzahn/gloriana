@@ -54,7 +54,7 @@ private class CharacterInFile(val file: CharacterFile, val card: ImportedCard, v
 
 private suspend fun importOneCharacter(state: SillyTavernRunState, character: CharacterInFile, filesLeft: Int) {
   character.card.use { card ->
-    val question = state.stores.characters.matchFor(card, character.file.name, filesLeft)
+    val question = state.stores.cardMatches.matchFor(card, character.file.name, filesLeft)
     val decision = state.duplicateResolver.resolve(question)
     if (decision == ImportDecision.LeaveOut) {
       state.recordLeftOut(character)
@@ -69,12 +69,12 @@ private suspend fun commitAndWriteCharacter(
   character: CharacterInFile,
   decision: ImportDecision,
 ) {
-  val commitFailure = state.stores.characters.commitCardAssets(character.card)
+  val commitFailure = state.stores.cardSaver.commitAssets(character.card)
   if (commitFailure != null) {
     state.recordFailed(character, commitFailure.toBulkFailure())
     return
   }
-  when (val result = state.stores.characters.writeCommittedCard(character.card, decision, character.extraTags)) {
+  when (val result = state.stores.cardSaver.saveCommitted(character.card, decision, character.extraTags)) {
     is FileImportResult.Imported -> state.recordImported(character, result.id, result.bulkDetail())
     is FileImportResult.Updated -> state.recordImported(character, result.id, BulkImportedDetail.Updated)
     FileImportResult.LeftOut -> state.recordLeftOut(character)

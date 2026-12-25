@@ -1,45 +1,29 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
-import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageEditTransform
 import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.RecallResult
 import dev.marzahn.gloriana.logic.chat.RecallUndo
-import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
-import dev.marzahn.gloriana.logic.storage.MessageSnippetChanges
-import dev.marzahn.gloriana.logic.storage.RenderingStateRemoval
-import dev.marzahn.gloriana.logic.storage.RowKey
-import dev.marzahn.gloriana.logic.storage.Tombstones
-import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlin.uuid.Uuid
 
 internal class MessageWrites(
   private val database: GlorianaDatabase,
-  private val dao: ChatDao,
-  private val snippets: MessageSnippetChanges,
-  private val rendering: RenderingStateRemoval,
-  private val tombstones: Tombstones,
-  private val clock: UpdatedAtClock,
-  private val faults: Faults,
+  private val rows: MessageRowChanges,
   private val editTransform: MessageEditTransform,
   private val regexErrors: MessageRegexErrors,
 ) {
+  private val dao = database.chatDao()
+
   suspend fun edit(messageId: Uuid, text: String): MessageActionResult {
     val target = dao.messagePosition(messageId) ?: return MessageActionResult.Gone
     val depth = if (target.hidden) null else dao.visibleMessagesAfter(target.chatId, target.position)
     val rewritten = editTransform.transform(target.chatId, target.role, depth, text)
     val result = database.writeTransaction {
-      unlessBeingWritten(listOf(listOf(messageId))) {
-        val message = dao.messagePosition(messageId) ?: return@unlessBeingWritten MessageActionResult.Gone
-        val changedRows = dao.setShownText(messageId, rewritten.text, clock.now())
-        if (changedRows > 0) snippets.onMessagesChanged(message.chatId, listOf(message.position))
-        faults.reached(ChatWritePoint.MessageEdited)
-        doneIf(changedRows > 0)
-      }
+      unlessBeingWritten(listOf(listOf(messageId))) { rows.edit(messageId, rewritten.text) }
     }
     if (result == MessageActionResult.Done) regexErrors.record(target.chatId, messageId, rewritten.errors)
     return result
@@ -47,11 +31,7 @@ internal class MessageWrites(
 
   suspend fun showSwipe(messageId: Uuid, swipeIndex: Int): MessageActionResult {
     val result = database.writeTransaction {
-      unlessBeingWritten(listOf(listOf(messageId))) {
-        val changedRows = dao.showSwipe(messageId, swipeIndex, clock.now())
-        faults.reached(ChatWritePoint.SwipeShown)
-        doneIf(changedRows > 0)
-      }
+      unlessBeingWritten(listOf(listOf(messageId))) { rows.showSwipe(messageId, swipeIndex) }
     }
     if (result == MessageActionResult.Done) regexErrors.clear(listOf(messageId))
     return result
@@ -59,54 +39,22 @@ internal class MessageWrites(
 
   suspend fun setHidden(chatId: Uuid, messageIds: Set<Uuid>, hidden: Boolean): MessageActionResult =
     selection(chatId, messageIds) { chunks ->
-      unlessBeingWritten(chunks) {
-        val now = clock.now()
-        val changedPositions = chunks.flatMap { chunk -> dao.positionsWithHidden(chunk, !hidden) }
-        chunks.forEach { chunk -> dao.setHidden(chunk, hidden, now) }
-        if (changedPositions.isNotEmpty()) snippets.onMessagesChanged(chatId, changedPositions)
-        faults.reached(ChatWritePoint.HiddenWritten)
-        MessageActionResult.Done
-      }
+      unlessBeingWritten(chunks) { rows.setHidden(chatId, chunks, hidden) }
     }
 
   suspend fun delete(chatId: Uuid, messageIds: Set<Uuid>): MessageActionResult {
-    val result = selection(chatId, messageIds) { chunks ->
-      val positions = chunks.flatMap { chunk -> dao.positionsOf(chunk) }
-      snippets.onMessagesChanged(chatId, positions)
-      rendering.inDeleteOfMessages(messageIds.toList())
-      remove(chunks)
-      MessageActionResult.Done
-    }
+    val result = selection(chatId, messageIds) { chunks -> rows.delete(chatId, chunks) }
     if (result == MessageActionResult.Done) regexErrors.clear(messageIds)
     return result
   }
 
   suspend fun recall(chatId: Uuid, messageId: Uuid): RecallResult {
-    val result = database.writeTransaction {
-      val recalled = dao.messageAndLater(messageId)
-      if (recalled.firstOrNull()?.message?.chatId != chatId) return@writeTransaction RecallResult.Gone
-      val recalledFrom = recalled.first().message.position
-      val lastLeft = dao.lastMessageBefore(chatId, recalledFrom)
-      val recalledSnippets = snippets.onRecall(chatId, recalledFrom, lastLeft?.position)
-      val recalledIds = recalled.map { it.message.id }
-      val recalledRendering = rendering.inRecallOfMessages(recalledIds)
-      remove(recalledIds.chunked(KEYS_PER_QUERY))
-      RecallResult.Recalled(RecallUndo(recalled, lastLeft?.id, recalledSnippets, recalledRendering))
-    }
+    val result = database.writeTransaction { rows.recall(chatId, messageId) }
     if (result is RecallResult.Recalled) regexErrors.clear(result.undo.recalled.map { it.message.id })
     return result
   }
 
-  suspend fun restore(undo: RecallUndo): MessageActionResult = database.writeTransaction {
-    val chatId = undo.recalled.first().message.chatId
-    val unchanged = dao.exists(chatId) && dao.lastMessage(chatId)?.id == undo.lastLeft
-    if (unchanged) {
-      undo.recalledSnippets.restore()
-      putBack(undo.recalled.filter { it.swipes.isNotEmpty() }, dao.charactersOf(chatId).toSet())
-      undo.recalledRendering.restore()
-    }
-    doneIf(unchanged)
-  }
+  suspend fun restore(undo: RecallUndo): MessageActionResult = database.writeTransaction { rows.restore(undo) }
 
   private suspend fun selection(
     chatId: Uuid,
@@ -128,32 +76,4 @@ internal class MessageWrites(
     val beingWritten = chunks.any { chunk -> dao.anyBeingWritten(chunk) }
     return if (beingWritten) MessageActionResult.BeingWritten else write()
   }
-
-  private suspend fun remove(chunks: List<List<Uuid>>) {
-    val now = clock.now()
-    chunks.forEach { chunk ->
-      dao.tombstoneSwipesOf(chunk, now)
-      dao.tombstone(chunk, now)
-      dao.deleteDraftsOf(chunk)
-      dao.deleteSwipesOf(chunk)
-      faults.reached(ChatWritePoint.MessageSwipesRemoved)
-      dao.delete(chunk)
-    }
-  }
-
-  private suspend fun putBack(rows: List<MessageWithSwipes>, characters: Set<Uuid>) {
-    val now = clock.now()
-    val messages = rows.map { row ->
-      val speaker = row.message.speakingCharacterId?.takeIf { it in characters }
-      row.message.copy(speakingCharacterId = speaker, updatedAt = now)
-    }
-    val swipes = rows.flatMap { row -> row.swipes.map { it.copy(updatedAt = now) } }
-    dao.insertMessages(messages)
-    faults.reached(ChatWritePoint.RecalledMessagesWritten)
-    dao.insertSwipes(swipes)
-    tombstones.drop(MessagesEntityType, messages.map { RowKey.Row(it.id) })
-    tombstones.drop(SwipesEntityType, swipes.map { RowKey.Row(it.id) })
-  }
 }
-
-private fun doneIf(found: Boolean) = if (found) MessageActionResult.Done else MessageActionResult.Gone

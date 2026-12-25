@@ -189,17 +189,36 @@ it. The Android app adds `fakeModules()`, which each build type defines in its o
 release, the fake model and the invented library in the [smoke build](#the-smoke-build).
 
 `sharedUI` applies the Koin compiler plugin and uses its DSL (`viewModel<LibraryViewModel>()`), which wires
-constructors at compile time; `sharedLogic` and the apps don't apply it and call constructors in `single { … }`
-lambdas. The plugin's own graph check is off (`compileSafety = false` in `gloriana.koin`): it can't follow modules
-declared in other Gradle modules, so a `verify()` test per platform (`AndroidGraphTest`, `DesktopGraphTest`) is the
-graph check.
+constructors at compile time; `sharedLogic` and the apps don't apply it. The apps call constructors in `single { … }`
+lambdas. `sharedLogic` defines a class with `singleOf(::X)` or by calling its constructor in a `single { … }` lambda.
+`singleOf` calls `get()` for every constructor parameter and never uses a default value, so use the lambda for a class
+with a parameter that `get()` can't fill:
 
-`verify()` checks that the parameters of each defined type's public constructors have a definition. A `String`, a
-parameter with a default value and the types the test lists pass without one. It misses:
+- one that keeps its default value, such as the `CoroutineDispatcher` of `CardSaver`;
+- a list from `getAll()`;
+- a value with no definition of its own, such as a constant.
+
+The plugin's own graph check is off (`compileSafety = false` in `gloriana.koin`): it can't follow modules declared in
+other Gradle modules, so a `verify()` test per platform (`AndroidGraphTest`, `DesktopGraphTest`) is the graph check.
+
+`verify()` checks that the parameters of each defined type's public constructors have a definition. These pass without
+one:
+
+- a `String`, `Int`, `Long` or `Double`, and the types the test lists;
+- a parameter with a default value;
+- a `List` or `Lazy` whose element type has a definition or is one of the types above;
+- a type whose full name is part of a defined type's full name: `logic.chat.Chat` has no definition, but
+  `logic.chat.ChatLookup` does.
+
+`verify()` misses:
 
 - every dependency of a type with no public constructor, such as a class with an `internal constructor`
   (`ChatRepository`) or an implementation defined by its interface;
-- a wrong `get()` in a `single { … }` lambda, since it doesn't run them.
+- a wrong `get()` in a `single { … }` lambda, since it doesn't run them;
+- a parameter that `singleOf(::X)` can't fill, if it is one of those that pass without a definition.
+
+`CharactersAndChatsGraphTest` in `sharedLogic` catches all three in `charactersModule` and `chatsModule`: it builds
+every definition in them, with its own stand-ins for what the platform modules define.
 
 Code that runs on `Dispatchers.IO`, `Dispatchers.Default` or `Dispatchers.Unconfined` takes it as the default value of a
 `CoroutineDispatcher` parameter named after the work it runs:

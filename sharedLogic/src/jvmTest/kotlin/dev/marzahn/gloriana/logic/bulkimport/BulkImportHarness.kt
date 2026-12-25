@@ -131,7 +131,8 @@ internal class BulkImportHarness(
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
     SillyTavernStores(
       cardReader = cardReader,
-      characters = characters.repository,
+      cardMatches = characters.cardMatches,
+      cardSaver = characters.cardSaver,
       characterLookup = characterLookup,
       personas = personaImport,
       lorebooks = lorebooks,
@@ -155,7 +156,8 @@ internal class BulkImportHarness(
     ),
     stores = BulkWriterStores(
       database = database,
-      characters = characters.repository,
+      cardMatches = characters.cardMatches,
+      cardSaver = characters.cardSaver,
       lorebooks = lorebooks,
       presets = presets,
       presetImport = presetImport,

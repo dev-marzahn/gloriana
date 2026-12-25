@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.logic.storage
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatLookup
+import dev.marzahn.gloriana.logic.chat.storage.ChatRowRemovals
+import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentRows
 import dev.marzahn.gloriana.logic.lorebook.storage.ChatLorebookForks
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
@@ -34,29 +36,26 @@ internal fun GlorianaDatabase.characterLookup(clock: UpdatedAtClock): CharacterL
 internal fun GlorianaDatabase.attachmentRows(clock: UpdatedAtClock): AttachmentRows =
   AttachmentRows(lorebookDao(), lorebookAttachmentDao(), clock, Tombstones(this, clock))
 
-internal fun GlorianaDatabase.chatVariableRemoval(clock: UpdatedAtClock): ChatVariableRemoval =
-  ChatVariableRemovals(variableDao(), clock)
-
-internal fun GlorianaDatabase.chatSnippetRemoval(clock: UpdatedAtClock): ChatSnippetRemoval =
-  ChatSnippetRemovals(snippetDao(), clock, SummaryWarnings(LibrarySettings(this, clock), ProblemLog { _, _ -> }))
-
-internal fun GlorianaDatabase.chatSnippetFork(): ChatSnippetFork =
-  ChatSnippetForks(snippetDao(), UuidV7IdFactory)
-
-internal fun GlorianaDatabase.chatLorebookFork(): ChatLorebookFork =
-  ChatLorebookForks(lorebookAttachmentDao())
+internal fun GlorianaDatabase.chatRowRemovals(clock: UpdatedAtClock, faults: Faults): ChatRowRemovals {
+  val linked = ChatLinkedRemovals(
+    lorebookLinkRemoval(clock),
+    ChatRegexSetRemovals(regexSetDao(), Tombstones(this, clock)),
+    ChatVariableRemovals(variableDao(), clock),
+    ChatSnippetRemovals(snippetDao(), clock, SummaryWarnings(LibrarySettings(this, clock), ProblemLog { _, _ -> })),
+    renderingStateRemoval(clock),
+  )
+  return ChatRowRemovals(chatDao(), chatRemovalDao(), linked, clock, faults)
+}
 
 internal fun GlorianaDatabase.renderingStateRemoval(clock: UpdatedAtClock): RenderingStateRemoval =
   RenderingStateRemovals(renderingStorageDao(), clock, Tombstones(this, clock))
 
-internal fun GlorianaDatabase.chatRenderingFork(): ChatRenderingFork =
-  ChatRenderingForks(renderingStorageDao(), UuidV7IdFactory)
-
-internal fun GlorianaDatabase.chatRegexSetRemoval(clock: UpdatedAtClock): ChatRegexSetRemoval =
-  ChatRegexSetRemovals(regexSetDao(), Tombstones(this, clock))
-
-internal fun GlorianaDatabase.chatRegexSetFork(): ChatRegexSetFork =
-  ChatRegexSetForks(regexSetDao())
+internal fun GlorianaDatabase.chatLinkedForks() = ChatLinkedForks(
+  ChatLorebookForks(lorebookAttachmentDao()),
+  ChatRegexSetForks(regexSetDao()),
+  ChatRenderingForks(renderingStorageDao(), UuidV7IdFactory),
+  ChatSnippetForks(snippetDao(), UuidV7IdFactory),
+)
 
 internal fun GlorianaDatabase.messageSnippetChanges(clock: UpdatedAtClock): MessageSnippetChanges =
   SnippetStaleness(snippetDao(), clock, Tombstones(this, clock))
