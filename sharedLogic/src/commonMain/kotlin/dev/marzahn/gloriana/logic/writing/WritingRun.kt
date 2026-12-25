@@ -1,28 +1,21 @@
 package dev.marzahn.gloriana.logic.writing
 
-import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.RequestConnection
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.SentWritingRequest
 import dev.marzahn.gloriana.logic.generation.ChatRequestRun
 import dev.marzahn.gloriana.logic.generation.Interruption
-import dev.marzahn.gloriana.logic.generation.ReplyCollector
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
-import dev.marzahn.gloriana.logic.generation.ReplyRequest
 import dev.marzahn.gloriana.logic.generation.RunFailure
 import dev.marzahn.gloriana.logic.generation.RunOutcomes
 import dev.marzahn.gloriana.logic.generation.StreamEnd
+import dev.marzahn.gloriana.logic.generation.TextRequest
+import dev.marzahn.gloriana.logic.generation.TextRequests
 import dev.marzahn.gloriana.logic.generation.TrackedGeneration
-import dev.marzahn.gloriana.logic.roles.PromptRole
-import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.tokens.TokenCounter
-import dev.marzahn.gloriana.logic.tokens.TokenFactor
-import dev.marzahn.gloriana.logic.tokens.summed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 internal sealed interface WritingEnd {
@@ -35,7 +28,7 @@ internal sealed interface WritingEnd {
   class Failed(val failure: ReplyFailure, val logId: Uuid?) : WritingEnd
 }
 
-internal class ReadyImprovement(val connection: Connection, val factor: TokenFactor, val prompt: String)
+internal class ReadyImprovement(val chosen: RequestConnection, val prompt: String)
 
 internal class RunningWritingImprovement(
   chatId: Uuid,
@@ -58,13 +51,11 @@ private object WritingOutcomes : RunOutcomes<WritingEnd> {
 
 internal class WritingRun(
   private val runner: ChatRequestRun,
-  private val collector: ReplyCollector,
-  private val tokens: TokenCounter,
-  private val clock: UpdatedAtClock,
+  private val requests: TextRequests,
 ) {
   suspend fun firstEnd(run: RunningWritingImprovement, ready: ReadyImprovement): WritingEnd = runner.firstEnd(
     generation = run,
-    connection = ready.connection,
+    connection = ready.chosen.connection,
     requestName = RequestKind.ImproveWriting.name,
     outcomes = WritingOutcomes,
   ) { capture -> written(run, ready, capture) }
@@ -74,27 +65,11 @@ internal class WritingRun(
     ready: ReadyImprovement,
     capture: ContextLogs.RequestCapture,
   ): WritingEnd {
-    val model = ready.connection.fields.model
-    val promptTokens = tokens.count(ready.prompt, model, ready.factor)
-    val draftTokens = tokens.count(run.originalDraft, model, ready.factor)
-    capture.sent(
-      SentWritingRequest(
-        chatId = run.chatId,
-        sentAt = Instant.fromEpochMilliseconds(clock.now()),
-        connection = ready.connection.fields,
-        promptText = ready.prompt,
-        promptTokens = promptTokens,
-        draftText = run.originalDraft,
-        draftTokens = draftTokens,
-      ),
-    )
-    run.sentAs(capture.id)
-    val sections = listOf(
-      TextSection(PromptRole.System, ready.prompt),
-      TextSection(PromptRole.User, run.originalDraft),
-    )
-    val sentTokens = listOf(promptTokens, draftTokens).summed()
-    val end = collector.collect(ReplyRequest(sections, ready.connection, ready.factor, sentTokens), run.arrived)
+    val request = TextRequest(run.chatId, ready.chosen, ready.prompt, run.originalDraft)
+    val end = requests.send(request, run.arrived) { header, text ->
+      capture.sent(SentWritingRequest(header, text))
+      run.sentAs(capture.id)
+    }
     return outcome(end, run.arrived.value.text, capture.id)
   }
 }

@@ -88,7 +88,7 @@ private class ContextJson(
 )
 
 @Serializable
-private class CharacterJson(
+private data class CharacterJson(
   val name: String,
   val description: String,
   val personality: String,

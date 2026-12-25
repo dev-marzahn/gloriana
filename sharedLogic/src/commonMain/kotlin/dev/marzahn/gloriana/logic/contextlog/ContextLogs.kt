@@ -56,6 +56,8 @@ class ContextLogs internal constructor(
 
     suspend fun sent(request: SentWritingRequest) = record(request.logged(id))
 
+    suspend fun rewritten(record: RegexRewriteLog) = recordRegexRewrite(id, record)
+
     suspend fun failed(failure: RequestFailure, held: LoggedFailure) =
       writing("A context log could not be marked failed") {
         dao.markFailed(id, failure)

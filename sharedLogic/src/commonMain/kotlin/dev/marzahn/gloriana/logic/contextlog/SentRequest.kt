@@ -1,28 +1,18 @@
 package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.connection.ConnectionFields
-import dev.marzahn.gloriana.logic.connection.promptBudget
+import dev.marzahn.gloriana.logic.generation.PromptedText
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.prompt.message
-import dev.marzahn.gloriana.logic.roles.PromptRole
-import dev.marzahn.gloriana.logic.tokens.TokenCount
-import dev.marzahn.gloriana.logic.tokens.summed
-import io.ktor.http.Url
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-private const val LATEST_MESSAGE_CHARACTERS = 200
-
 internal class SentRequest(
-  val chatId: Uuid,
+  val header: RequestHeader,
   val kind: RequestKind,
-  val sentAt: Instant,
-  val connection: ConnectionFields,
   val presetName: String,
   val source: PromptSource,
   val greetingId: Uuid?,
@@ -30,20 +20,9 @@ internal class SentRequest(
 )
 
 internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
-  summary = ContextLogSummary(
-    id = id,
-    chatId = chatId,
-    sentAt = sentAt,
-    kind = kind,
-    failure = null,
-    model = connection.model,
-    total = prompt.sent.total,
-    latestMessage = latestMessage?.text.orEmpty().take(LATEST_MESSAGE_CHARACTERS),
-    latestMessageBy = latestMessage?.by ?: MessageRole.User,
-    writesAs = writesAs,
-  ),
-  host = hostOf(connection.baseUrl),
-  budget = connection.promptBudget,
+  summary = header.summary(id, kind, prompt.sent.total, latestMessage, writesAs),
+  host = header.host,
+  budget = header.budget,
   characterName = source.character.name,
   used = UsedLibrary(
     presetName,
@@ -61,91 +40,47 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
 )
 
 internal class SentSummaryRequest(
-  val chatId: Uuid,
-  val sentAt: Instant,
-  val connection: ConnectionFields,
+  val header: RequestHeader,
   val characterName: String,
-  val promptText: String,
-  val promptTokens: TokenCount,
-  val sourceText: String,
-  val sourceTokens: TokenCount,
-  val regexScripts: List<String> = emptyList(),
-  val failedRegexScripts: List<FailedRegexScript> = emptyList(),
+  val text: PromptedText,
+  val regexScripts: List<String>,
+  val failedRegexScripts: List<FailedRegexScript>,
 )
 
 internal fun SentSummaryRequest.logged(id: Uuid): ContextLog = ContextLog(
-  summary = ContextLogSummary(
-    id = id,
-    chatId = chatId,
-    sentAt = sentAt,
-    kind = RequestKind.Summarisation,
-    failure = null,
-    model = connection.model,
-    total = listOf(promptTokens, sourceTokens).summed(),
-    latestMessage = null,
-    latestMessageBy = null,
-    writesAs = null,
-  ),
-  host = hostOf(connection.baseUrl),
-  budget = connection.promptBudget,
+  summary = header.summary(id, RequestKind.Summarisation, text.total),
+  host = header.host,
+  budget = header.budget,
   characterName = characterName,
   used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = regexScripts),
-  sections = listOf(
-    LoggedSection(LogOrigin.SummaryPrompt, PromptRole.System, promptText, promptTokens, ejsErrors = emptyList()),
-    LoggedSection(LogOrigin.SummarySources, PromptRole.User, sourceText, sourceTokens, ejsErrors = emptyList()),
-  ),
+  sections = text.logged(LogOrigin.SummaryPrompt, LogOrigin.SummarySources),
   dropped = emptyList(),
   firedEntries = emptyList(),
   failedRegexScripts = failedRegexScripts,
 )
 
-internal class SentWritingRequest(
-  val chatId: Uuid,
-  val sentAt: Instant,
-  val connection: ConnectionFields,
-  val promptText: String,
-  val promptTokens: TokenCount,
-  val draftText: String,
-  val draftTokens: TokenCount,
-)
+internal class SentWritingRequest(val header: RequestHeader, val text: PromptedText)
 
 internal fun SentWritingRequest.logged(id: Uuid): ContextLog = ContextLog(
-  summary = ContextLogSummary(
-    id = id,
-    chatId = chatId,
-    sentAt = sentAt,
-    kind = RequestKind.ImproveWriting,
-    failure = null,
-    model = connection.model,
-    total = listOf(promptTokens, draftTokens).summed(),
-    latestMessage = draftText.take(LATEST_MESSAGE_CHARACTERS),
-    latestMessageBy = MessageRole.User,
-    writesAs = null,
+  summary = header.summary(
+    id,
+    RequestKind.ImproveWriting,
+    text.total,
+    LatestMessage(text.inputText, MessageRole.User),
   ),
-  host = hostOf(connection.baseUrl),
-  budget = connection.promptBudget,
+  host = header.host,
+  budget = header.budget,
   characterName = "",
   used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = emptyList()),
-  sections = listOf(
-    LoggedSection(LogOrigin.WritingPrompt, PromptRole.System, promptText, promptTokens, ejsErrors = emptyList()),
-    LoggedSection(LogOrigin.WritingDraft, PromptRole.User, draftText, draftTokens, ejsErrors = emptyList()),
-  ),
+  sections = text.logged(LogOrigin.WritingPrompt, LogOrigin.WritingDraft),
   dropped = emptyList(),
   firedEntries = emptyList(),
 )
 
-private fun hostOf(baseUrl: String): String = try {
-  Url(baseUrl).host
-} catch (_: IllegalArgumentException) {
-  baseUrl
-}
-
-private class LatestMessage(val text: String, val by: MessageRole)
-
-private val SentRequest.latestMessage: LatestMessage?
+private val SentRequest.latestMessage: LatestMessage
   get() = prompt.sent.sections.asReversed().firstNotNullOfOrNull { counted ->
     counted.message?.let { LatestMessage(counted.section.text, it.by) }
-  }
+  } ?: LatestMessage("", MessageRole.User)
 
 private val SentRequest.writesAs: String
   get() = when (kind) {

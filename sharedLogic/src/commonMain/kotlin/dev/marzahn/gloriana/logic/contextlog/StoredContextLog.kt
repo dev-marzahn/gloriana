@@ -102,7 +102,7 @@ private class StoredSection(
 )
 
 @Serializable
-private class StoredDetails(
+private data class StoredDetails(
   val host: String,
   val budget: Int,
   val characterName: String,

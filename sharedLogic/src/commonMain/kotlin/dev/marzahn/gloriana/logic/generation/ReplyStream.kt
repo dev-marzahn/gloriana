@@ -20,14 +20,15 @@ internal class ReplyStream(
   private val log: ProblemLog,
   private val saveInterval: Duration = DRAFT_SAVE_INTERVAL,
 ) {
-  suspend fun collectSavingDraft(
-    request: ReplyRequest,
-    draft: ReplyDraft,
-    arrived: MutableStateFlow<ReplyText>,
-  ): StreamEnd = coroutineScope {
-    val saving = launch { saveWhileStreaming(draft, arrived) }
+  suspend fun collect(request: ReplyRequest, generation: RunningGeneration): StreamEnd = when (generation) {
+    is RunningReply -> collectSavingDraft(request, generation)
+    is RunningImpersonation -> collector.collect(request, generation.arrived)
+  }
+
+  private suspend fun collectSavingDraft(request: ReplyRequest, reply: RunningReply): StreamEnd = coroutineScope {
+    val saving = launch { saveWhileStreaming(reply.draft, reply.arrived) }
     try {
-      collector.collect(request, arrived)
+      collector.collect(request, reply.arrived)
     } finally {
       saving.cancel()
     }

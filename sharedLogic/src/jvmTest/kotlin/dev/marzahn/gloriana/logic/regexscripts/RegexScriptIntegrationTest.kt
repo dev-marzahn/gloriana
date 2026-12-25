@@ -11,16 +11,19 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ConnectionLibrary
+import dev.marzahn.gloriana.logic.connection.RequestConnections
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
+import dev.marzahn.gloriana.logic.contextlog.RequestHeader
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.contextlog.logged
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.generation.ReplyCollector
+import dev.marzahn.gloriana.logic.generation.TextRequests
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -52,7 +55,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryReply
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
 import dev.marzahn.gloriana.logic.summary.SummarySettings
-import dev.marzahn.gloriana.logic.summary.WindowTokenCounter
+import dev.marzahn.gloriana.logic.summary.SummaryTranscripts
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ResourceEjsLibrary
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
@@ -210,10 +213,8 @@ class RegexScriptIntegrationTest {
     assertIs<RegexFailureReason.InvalidPattern>(assembled.regexErrors.single().reason)
 
     val logged = SentRequest(
-      UuidV7IdFactory.newId(),
+      RequestHeader(UuidV7IdFactory.newId(), Instant.fromEpochMilliseconds(0), target.connection),
       RequestKind.Reply,
-      Instant.fromEpochMilliseconds(0),
-      target.connection,
       "Default",
       source,
       null,
@@ -230,14 +231,13 @@ class RegexScriptIntegrationTest {
     private val chatScripts: ChatRegexScripts,
     private val clock: UpdatedAtClock,
   ) {
-    private val counter = lengthCounter()
+    private val transcripts = SummaryTranscripts(chats.characters.lookup, chats.personas.prompts)
 
     suspend fun sectionsSentFor(chat: Chat, sample: String): List<PromptSection> {
       val sent = mutableListOf<PromptSection>()
-      val requester = requester(recordingTo(sent))
-      val reply = requester.request(
+      val reply = requester(recordingTo(sent)).request(
         chat,
-        requester.speakers(chat),
+        transcripts.speakers(chat).characterName,
         SummarySettings(summaryConnection = ConnectionPick.Chosen(connectionId)),
         sample,
       )
@@ -251,20 +251,14 @@ class RegexScriptIntegrationTest {
     }
 
     private fun requester(api: ModelApi) = SummaryRequester(
-      characters = chats.characters.lookup,
-      personas = chats.personas.prompts,
-      connections = connections.repository,
-      tokenFactors = connections.tokenFactors,
-      collector = ReplyCollector(api, connections.tokenFactors, ProblemLog { _, _ -> }),
-      tokens = counter,
-      windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, counter),
+      connections = RequestConnections(connections.repository, connections.tokenFactors, connections.vault),
+      requests =
+        TextRequests(ReplyCollector(api, connections.tokenFactors, ProblemLog { _, _ -> }), lengthCounter(), clock),
       contextLogs = chats.contextLogs,
       transform =
         SummarisationRegexTransform(chatScripts, generousEngine, macroContexts(chats), ProblemLog { _, _ -> }),
-      moments = MacroMoments { fixedMoment },
-      variables = chats.variables,
+      macroContexts = macroContexts(chats),
       problems = ProblemLog { _, _ -> },
-      clock = clock,
     )
   }
 
