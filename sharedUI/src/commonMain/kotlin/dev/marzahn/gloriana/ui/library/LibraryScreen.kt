@@ -60,6 +60,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -295,14 +296,14 @@ internal fun LibraryContent(
     )
     LibraryState.Loading -> TopLevelContent.Items(
       nothingPicked,
-      create = addCharacter,
+      TitleControls(addCharacter),
       scroll = gridState,
     ) {
       Grid(gridState) { items(SKELETON_TILES) { SkeletonTile() } }
     }
     LibraryState.CouldNotLoad -> TopLevelContent.Items(
       nothingPicked,
-      create = addCharacter,
+      TitleControls(addCharacter),
       scroll = gridState,
     ) {
       val error = stringResource(Res.string.characters_error)
@@ -310,8 +311,10 @@ internal fun LibraryContent(
     }
     is LibraryState.Shown -> TopLevelContent.Items(
       idle = nothingPicked,
-      create = addCharacter,
-      onNewFolder = actions.browse.onNewFolder.takeIf { !state.filters.isSearchingOrFiltering },
+      controls = TitleControls(
+        create = addCharacter,
+        onNewFolder = actions.browse.onNewFolder.takeIf { !state.filters.isSearchingOrFiltering },
+      ),
       keyHints = state.keyHints,
       scroll = gridState,
     ) {

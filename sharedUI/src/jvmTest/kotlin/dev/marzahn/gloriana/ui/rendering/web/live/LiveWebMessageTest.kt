@@ -21,16 +21,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,13 +48,13 @@ import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.WebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -280,7 +279,7 @@ class LiveWebMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -341,7 +340,7 @@ class LiveWebMessageTest {
         val key = if (request.page.html.contains("First")) "first" else "second"
         renderCounts.compute(key) { _, count -> (count ?: 0) + 1 }
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 100), width, 100, 100))
+        return SnapshotResult.Ready(testSnapshot(width, 100))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -404,7 +403,7 @@ class LiveWebMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -450,7 +449,7 @@ class LiveWebMessageTest {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         renderCalls++
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -514,7 +513,7 @@ class LiveWebMessageTest {
   private fun constantSnapshotRenderer(heightPx: Int = 120): SnapshotRenderer = object : SnapshotRenderer {
     override suspend fun render(request: SnapshotRequest): SnapshotResult {
       val width = request.environment.widthPx
-      return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, heightPx), width, heightPx, heightPx))
+      return SnapshotResult.Ready(testSnapshot(width, heightPx))
     }
   }
 
@@ -595,7 +594,7 @@ class LiveWebMessageTest {
           jsSnapshotGate.await()
         }
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -755,7 +754,7 @@ class LiveWebMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)

@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
-import dev.marzahn.gloriana.ui.presets.OfferChoice
+import dev.marzahn.gloriana.logic.presets.OfferChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -24,10 +24,14 @@ internal class BulkImportActions(
   val onPickSillyTavernFolder: () -> Unit = {},
   val onPickZip: () -> Unit = {},
   val onAnswer: (AlreadyInLibraryAnswer) -> Unit = {},
-  val onPickOfferChoice: (OfferChoice) -> Unit = {},
-  val onCopyOffer: () -> Unit = {},
-  val onDeclineOffer: () -> Unit = {},
-  val onSkipRemainingOffers: () -> Unit = {},
+  val samplers: BulkSamplerActions = BulkSamplerActions(),
+)
+
+internal class BulkSamplerActions(
+  val onPick: (OfferChoice) -> Unit = {},
+  val onCopy: () -> Unit = {},
+  val onDecline: () -> Unit = {},
+  val onSkipRest: () -> Unit = {},
 )
 
 class BulkImportOriginState(

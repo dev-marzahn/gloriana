@@ -45,7 +45,7 @@ class PresetLibrary(
   val lookup = PresetLookup(database.presetDao(), default)
   val import = PresetImport(writes, reader)
   val global = GlobalModelSettings(settings)
-  val offer = SamplerOffer(connections.repository, global)
+  val offer = SamplerOffer(connections.repository, connections.lookup, global)
 
   suspend fun imported(corpusName: String): PresetImportResult.Imported =
     assertIs<PresetImportResult.Imported>(import.import(PresetCorpus.file(corpusName)))

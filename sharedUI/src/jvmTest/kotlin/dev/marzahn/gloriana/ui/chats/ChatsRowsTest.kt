@@ -75,7 +75,7 @@ class ChatsRowsTest {
         GlorianaApp(
           entryProvider<NavKey> {
             entry<ChatsRoute> {
-              ChatsContent(state, ChatsActions({}, {}, {}, {}, {}, {}, {}), null, times)
+              ChatsContent(state, testChatsActions(), null, times)
             }
             entry<LibraryRoute> { }
             entry<SettingsRoute> { }

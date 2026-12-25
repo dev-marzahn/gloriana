@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -99,10 +100,12 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
     onPickCharacter = { navigator.showLibrary() },
     onOpen = navigator::pickChat,
     onRetry = viewModel::retry,
-    onSearchChange = viewModel::setSearchText,
-    onOpenCharacterFilter = { characterPickerOpen = true },
-    onSelectCharacter = viewModel::setFilterCharacter,
-    onRetrySearch = viewModel::retrySearch,
+    search = ChatSearchActions(
+      onSearchChange = viewModel::setSearchText,
+      onOpenCharacterFilter = { characterPickerOpen = true },
+      onSelectCharacter = viewModel::setFilterCharacter,
+      onRetrySearch = viewModel::retrySearch,
+    ),
   )
   ChatsContent(state, actions, navigator.shownChat()?.takeIf { onWorkbench }, rememberChatTimes(), modifier)
   val loaded = state as? ChatsState.Loaded
@@ -148,10 +151,8 @@ internal fun ChatsContent(
     val listState = rememberLazyListState()
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(
-        onClick = actions.onPickCharacter,
-        label = Res.string.create,
-        description = Res.string.chats_start_new,
+      TitleControls(
+        TitleCreate(actions.onPickCharacter, label = Res.string.create, description = Res.string.chats_start_new),
       ),
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
       scroll = listState,
@@ -187,7 +188,7 @@ private fun ChatRows(
       ChatsState.CouldNotLoad ->
         couldNotLoadNote(Res.string.chats_error, Res.string.chats_error_detail, density, actions.onRetry)
       is ChatsState.Loaded -> {
-        chatSearchRows(state, actions, density, searchFocus)
+        chatSearchRows(state, actions.search, density, searchFocus)
         foundChatRows(state, actions, selected, times, density)
       }
     }
@@ -204,7 +205,7 @@ private fun LazyListScope.foundChatRows(
   val noMatchReason = state.noMatchReason
   if (noMatchReason != null) {
     item(key = "chat-no-match") {
-      ChatSearchNoMatch(noMatchReason, density, onClearCharacter = { actions.onSelectCharacter(null) })
+      ChatSearchNoMatch(noMatchReason, density, onClearCharacter = actions.search::clearCharacter)
     }
   } else {
     val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }

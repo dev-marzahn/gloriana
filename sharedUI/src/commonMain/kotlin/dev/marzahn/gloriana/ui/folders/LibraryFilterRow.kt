@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaFilterChip
 import dev.marzahn.gloriana.ui.components.GlorianaMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.MenuItemTone
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_clear
@@ -179,7 +180,7 @@ private fun <S> SortFilterChip(
           label = option.label,
           icon = if (picked) Res.drawable.ic_radio_button_checked else Res.drawable.ic_radio_button_unchecked,
           onClick = { onSort(option.value) },
-          selected = picked,
+          tone = if (picked) MenuItemTone.Selected else MenuItemTone.Normal,
         )
       },
     )

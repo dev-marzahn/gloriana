@@ -150,19 +150,13 @@ class AndroidSnapshotRenderer internal constructor(
     if (linkRead !is PageRead.Value) {
       return@withContext failed("Link extraction failed")
     }
-    val targets = SnapshotLinkRects.parseLines(linkRead.text, request.environment.density)
 
     SnapshotResult.Ready(
       SnapshotBitmap(
         image = bitmap.asImageBitmap(),
-        widthPx = widthPx,
-        heightPx = snapshotHeightPx,
-        contentHeightPx = contentHeightPx,
+        content = contentHeight,
         offsetYPx = request.offsetYPx,
-        links = targets.links,
-        summaries = targets.summaries,
-        probeLimitReached = targets.probeLimitReached,
-        heightMeasured = contentHeight.measured,
+        targets = SnapshotLinkRects.parseLines(linkRead.text, request.environment.density),
       ),
     )
   }

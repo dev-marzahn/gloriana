@@ -28,11 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.chats.testChatsActions
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -126,7 +127,7 @@ class ShellTest {
             entry<ChatsRoute> {
               ChatsContent(
                 ChatsState.Loaded(emptyList()),
-                ChatsActions({}, {}, {}, {}, {}, {}, {}),
+                testChatsActions(),
                 null,
                 rememberChatTimes(),
               )
@@ -337,7 +338,7 @@ class ShellTest {
     )
     val content = TopLevelContent.Items(
       nothingPicked,
-      create = create,
+      TitleControls(create),
       scroll = rememberScrollState(),
     ) {}
     TopLevelScreen(Destination.Library, content)

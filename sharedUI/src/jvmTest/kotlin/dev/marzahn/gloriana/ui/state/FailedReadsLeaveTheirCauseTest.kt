@@ -1,12 +1,12 @@
 package dev.marzahn.gloriana.ui.state
 
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.presets.OfferChoice
+import dev.marzahn.gloriana.logic.presets.OfferChoices
+import dev.marzahn.gloriana.logic.presets.SamplerOffer
 import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
-import dev.marzahn.gloriana.ui.presets.OfferChoice
-import dev.marzahn.gloriana.ui.presets.OfferChoiceReads
-import dev.marzahn.gloriana.ui.presets.OfferChoices
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -51,7 +51,7 @@ class FailedReadsLeaveTheirCauseTest {
     library.assertFallsBackWithOneEntry(OfferChoices.Read(listOf(unmarked))) { offerChoices() }
   }
 
-  private suspend fun LiveLibrary.offerChoices(): OfferChoices = OfferChoiceReads(koin.get(), koin.get()).read()
+  private suspend fun LiveLibrary.offerChoices(): OfferChoices = koin.get<SamplerOffer>().choices()
 
   private fun <T> LiveLibrary.assertFallsBackWithOneEntry(
     fallback: T,

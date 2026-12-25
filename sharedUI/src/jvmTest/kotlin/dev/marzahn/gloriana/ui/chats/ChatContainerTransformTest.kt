@@ -305,15 +305,7 @@ class ChatContainerTransformTest {
             }
             else -> ChatsContent(
               ChatsState.Loaded(listOf(row)),
-              ChatsActions(
-                onPickCharacter = {},
-                onOpen = navigator::pickChat,
-                onRetry = {},
-                onSearchChange = {},
-                onOpenCharacterFilter = {},
-                onSelectCharacter = {},
-                onRetrySearch = {},
-              ),
+              testChatsActions(onOpen = navigator::pickChat),
               selected = null,
               times = times,
             )

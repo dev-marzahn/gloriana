@@ -155,7 +155,9 @@ class TopRowInsetTest {
             destination = Destination.Chats,
             content = TopLevelContent.Items(
               idle = idleBlock,
-              create = TitleCreate(onClick = {}, label = Res.string.create, description = Res.string.chats_start_new),
+              controls = TitleControls(
+                TitleCreate(onClick = {}, label = Res.string.create, description = Res.string.chats_start_new),
+              ),
               scroll = rememberScrollState(),
               list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
             ),
@@ -183,7 +185,9 @@ class TopRowInsetTest {
             destination = Destination.Library,
             content = TopLevelContent.Items(
               idle = idleBlock,
-              create = TitleCreate(onClick = {}, label = Res.string.add, description = Res.string.create_title),
+              controls = TitleControls(
+                TitleCreate(onClick = {}, label = Res.string.add, description = Res.string.create_title),
+              ),
               scroll = rememberScrollState(),
               list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
             ),
@@ -215,7 +219,9 @@ class TopRowInsetTest {
               destination = Destination.Settings,
               content = TopLevelContent.Items(
                 idle = idleBlock,
-                reorder = ReorderControl("Connections", active = true, onStart = {}, onDone = {}, scroll = scroll),
+                controls = TitleControls(
+                  reorder = ReorderControl("Connections", active = true, onStart = {}, onDone = {}, scroll = scroll),
+                ),
                 scroll = scroll,
                 list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
               ),
@@ -241,7 +247,9 @@ class TopRowInsetTest {
               destination = Destination.Library,
               content = TopLevelContent.Items(
                 idle = idleBlock,
-                reorder = ReorderControl("Personas", active = true, onStart = {}, onDone = {}, scroll = scroll),
+                controls = TitleControls(
+                  reorder = ReorderControl("Personas", active = true, onStart = {}, onDone = {}, scroll = scroll),
+                ),
                 scroll = scroll,
                 list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
               ),

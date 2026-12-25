@@ -42,14 +42,14 @@ internal class SnapshotActions(
   private val variants: SnapshotVariants,
 ) {
   fun press(bitmap: SnapshotBitmap, offset: Offset) {
-    if (bitmap.linkAt(offset.x, offset.y) != null) return
-    val row = bitmap.summaryAt(offset) ?: return
+    if (bitmap.targets.linkAt(offset.x, offset.y) != null) return
+    val row = bitmap.targets.summaryAt(offset) ?: return
     variants.prefetch(toggled(row.id, row.open))
   }
 
   fun tap(bitmap: SnapshotBitmap, offset: Offset) {
-    val url = bitmap.linkAt(offset.x, offset.y)
-    val row = bitmap.summaryAt(offset)
+    val url = bitmap.targets.linkAt(offset.x, offset.y)
+    val row = bitmap.targets.summaryAt(offset)
     when {
       url != null -> onLinkTap(url)
       row != null -> toggle(row.id, row.open)
@@ -63,8 +63,6 @@ internal class SnapshotActions(
   }
 
   private fun toggled(id: String, open: Boolean) = sections.choices + (id to !open)
-
-  private fun SnapshotBitmap.summaryAt(offset: Offset) = summaries.firstOrNull { offset in it.bounds }
 }
 
 @Composable
@@ -73,7 +71,7 @@ internal fun SnapshotTile(bitmap: SnapshotBitmap, actions: SnapshotActions?, mod
     Image(bitmap.image, null, Modifier.matchParentSize(), contentScale = ContentScale.FillWidth)
     if (actions != null) {
       val overlay = Modifier.matchParentSize().snapshotTap(bitmap, actions)
-      if (bitmap.summaries.isEmpty()) Spacer(overlay) else SnapshotSummaryButtons(bitmap, actions, overlay)
+      if (bitmap.targets.summaries.isEmpty()) Spacer(overlay) else SnapshotSummaryButtons(bitmap, actions, overlay)
     }
   }
 }
@@ -81,7 +79,8 @@ internal fun SnapshotTile(bitmap: SnapshotBitmap, actions: SnapshotActions?, mod
 @Composable
 private fun SnapshotSummaryButtons(bitmap: SnapshotBitmap, actions: SnapshotActions, modifier: Modifier = Modifier) {
   val rows = remember(bitmap) {
-    bitmap.summaries.groupBy { it.row }.values.map { parts -> parts.maxBy { it.bounds.width * it.bounds.height } }
+    bitmap.targets.summaries.groupBy { it.row }.values
+      .map { parts -> parts.maxBy { it.bounds.width * it.bounds.height } }
   }
   val fallback = stringResource(Res.string.details_summary)
   val density = LocalDensity.current
@@ -116,9 +115,10 @@ internal fun Modifier.snapshotActivation(actions: SnapshotActions?): Modifier {
 
 @Composable
 private fun Modifier.snapshotTap(bitmap: SnapshotBitmap, actions: SnapshotActions): Modifier {
-  if (actions.goLive == null && bitmap.links.isEmpty() && bitmap.summaries.isEmpty()) return this
+  val targets = bitmap.targets
+  if (actions.goLive == null && targets.links.isEmpty() && targets.summaries.isEmpty()) return this
   val latest by rememberUpdatedState(actions)
-  val links = remember(bitmap) { bitmap.links.map { it.url }.distinct() }
+  val links = remember(targets) { targets.links.map { it.url }.distinct() }
   val base = if (links.isEmpty()) this else semantics {
     customActions = links.map { url ->
       CustomAccessibilityAction(label = url) {

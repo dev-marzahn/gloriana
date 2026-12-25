@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.api.SentValue
 import dev.marzahn.gloriana.logic.presets.NotCopied
 import dev.marzahn.gloriana.logic.presets.NotCopiedBecause
+import dev.marzahn.gloriana.logic.presets.OfferChoice
 import dev.marzahn.gloriana.logic.presets.PresetSampler
 import dev.marzahn.gloriana.logic.presets.SamplerChange
 import dev.marzahn.gloriana.logic.presets.SamplerDifference

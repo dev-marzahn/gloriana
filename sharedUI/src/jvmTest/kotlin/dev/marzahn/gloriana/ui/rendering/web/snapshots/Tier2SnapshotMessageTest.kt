@@ -143,7 +143,7 @@ class Tier2SnapshotMessageTest {
         if (isOpen && failsOpen) return SnapshotResult.Failed()
         val height = if (isOpen) 360 else 220
         val summary = SummaryRow(sha256Hex("Status"), isOpen, Rect(0f, 0f, width.toFloat(), 48f), row = 0)
-        val bitmap = SnapshotBitmap(ImageBitmap(width, height), width, height, height, summaries = listOf(summary))
+        val bitmap = testSnapshot(width, height, SnapshotTargets(summaries = listOf(summary)))
         return SnapshotResult.Ready(bitmap)
       }
     }
@@ -515,7 +515,7 @@ class Tier2SnapshotMessageTest {
   private fun tiledSnapshot(width: Int, offsetYPx: Int, color: Color): SnapshotBitmap {
     val image = ImageBitmap(width, 2048)
     Canvas(image).drawRect(0f, 0f, width.toFloat(), 2048f, Paint().apply { this.color = color })
-    return SnapshotBitmap(image, width, 2048, 6144, offsetYPx)
+    return testTile(contentHeightPx = 6144, offsetYPx, image)
   }
 
   private fun ComposeUiTest.showPicture(renderer: SnapshotRenderer, scroll: ScrollState? = null, open: () -> Boolean) {
@@ -547,7 +547,7 @@ class Tier2SnapshotMessageTest {
   private fun filledSnapshot(width: Int, color: Color, height: Int = SNAPSHOT_HEIGHT): SnapshotBitmap {
     val image = ImageBitmap(width, height)
     Canvas(image).drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint().apply { this.color = color })
-    return SnapshotBitmap(image, width, height, height)
+    return SnapshotBitmap(image, ContentHeight(height, measured = true))
   }
 
   @Test
@@ -559,7 +559,7 @@ class Tier2SnapshotMessageTest {
         renderCalls++
         gate.await()
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -595,7 +595,7 @@ class Tier2SnapshotMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+        return SnapshotResult.Ready(testSnapshot(width, 96))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -628,7 +628,7 @@ class Tier2SnapshotMessageTest {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         seenEnvironments += request.environment
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 80), width, 80, 80))
+        return SnapshotResult.Ready(testSnapshot(width, 80))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -681,7 +681,7 @@ class Tier2SnapshotMessageTest {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         renderCalls++
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 80), width, 80, 80))
+        return SnapshotResult.Ready(testSnapshot(width, 80))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -789,7 +789,7 @@ class Tier2SnapshotMessageTest {
         override suspend fun render(request: SnapshotRequest): SnapshotResult {
           renderCalls++
           val width = request.environment.widthPx
-          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+          return SnapshotResult.Ready(testSnapshot(width, 96))
         }
       }
 
@@ -819,7 +819,7 @@ class Tier2SnapshotMessageTest {
         override suspend fun render(request: SnapshotRequest): SnapshotResult {
           seenLoadImages += request.environment.loadImages
           val width = request.environment.widthPx
-          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+          return SnapshotResult.Ready(testSnapshot(width, 96))
         }
       }
 
@@ -859,7 +859,7 @@ class Tier2SnapshotMessageTest {
         override suspend fun render(request: SnapshotRequest): SnapshotResult {
           seenLoadImages += request.environment.loadImages
           val width = request.environment.widthPx
-          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+          return SnapshotResult.Ready(testSnapshot(width, 96))
         }
       }
 

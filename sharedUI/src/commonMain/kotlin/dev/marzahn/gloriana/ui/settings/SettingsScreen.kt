@@ -65,6 +65,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.navigation.detailPage
@@ -210,7 +211,7 @@ internal fun SettingsContent(
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    reorder = reorder,
+    TitleControls(reorder = reorder),
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
     scroll = list.listState,
   ) {

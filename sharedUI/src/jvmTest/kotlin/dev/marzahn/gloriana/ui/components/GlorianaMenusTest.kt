@@ -89,7 +89,7 @@ class GlorianaMenusTest {
           ),
           MenuGroup(emptyList()),
           MenuGroup(listOf(MenuItem("Third", Res.drawable.ic_add_20, {}))),
-          MenuGroup(listOf(MenuItem("Fourth", Res.drawable.ic_delete, {}, danger = true))),
+          MenuGroup(listOf(MenuItem("Fourth", Res.drawable.ic_delete, {}, tone = MenuItemTone.Danger))),
           MenuGroup(emptyList()),
         ),
       )
@@ -356,7 +356,7 @@ class GlorianaMenusTest {
         GlorianaMenu(
           expanded = true,
           onDismiss = {},
-          items = listOf(MenuItem("Delete", Res.drawable.ic_delete, {}, danger = true)),
+          items = listOf(MenuItem("Delete", Res.drawable.ic_delete, {}, tone = MenuItemTone.Danger)),
         )
       }
     }
