@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.chat
 
-import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
@@ -18,8 +17,7 @@ class ChatRepository internal constructor(
   private val removals: ChatRemovals,
   private val openings: ChatOpenings,
   private val targets: ChatSettingTargets,
-  private val shippedDefaults: ShippedDefaultsAtStart,
-  private val summaryLeftOut: SummaryLeftOutEvents = SummaryLeftOutEvents.None,
+  private val summaryLeftOut: SummaryLeftOutEvents,
 ) {
   fun chats(): Flow<List<ChatSummary>> = observeChatSummaries(dao)
 
@@ -50,10 +48,7 @@ class ChatRepository internal constructor(
   internal suspend fun holdsMessage(chatId: Uuid, messageId: Uuid): Boolean =
     dao.countOfChat(chatId, listOf(messageId)) > 0
 
-  suspend fun newChatDefaults(): NewChatDefaults {
-    shippedDefaults.written.await()
-    return targets.defaults()
-  }
+  suspend fun newChatDefaults(): NewChatDefaults = targets.defaults()
 
   suspend fun start(chat: NewChat): StartChatResult =
     failingAs(StartChatResult.Failed, storageFull = StartChatResult.StorageFull) {

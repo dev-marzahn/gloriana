@@ -803,7 +803,8 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
     SillyTavernStores(
       cardReader = cardReader,
-      characters = chats.characters.repository,
+      cardMatches = chats.characters.cardMatches,
+      cardSaver = chats.characters.cardSaver,
       characterLookup = characterLookup,
       personas = personaImport,
       lorebooks = lorebooks.repository,
@@ -827,7 +828,8 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
     ),
     stores = BulkWriterStores(
       database = chats.database,
-      characters = chats.characters.repository,
+      cardMatches = chats.characters.cardMatches,
+      cardSaver = chats.characters.cardSaver,
       lorebooks = lorebooks.repository,
       presets = chats.presets.repository,
       presetImport = chats.presets.import,

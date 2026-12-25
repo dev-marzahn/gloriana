@@ -7,7 +7,8 @@ internal val sillyTavernImportModule = module {
   single {
     SillyTavernStores(
       cardReader = get(),
-      characters = get(),
+      cardMatches = get(),
+      cardSaver = get(),
       characterLookup = get(),
       personas = get(),
       lorebooks = get(),

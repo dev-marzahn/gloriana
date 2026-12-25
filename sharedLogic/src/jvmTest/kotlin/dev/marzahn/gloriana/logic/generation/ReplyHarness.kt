@@ -309,7 +309,7 @@ internal class ReplyHarness(
   val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =
-    CharacterDeletes(library.characters.repository, chats, live, scope, log)
+    CharacterDeletes(library.characters.removal, chats, live, scope, log)
 
   suspend fun chat(
     mode: String = "normal",

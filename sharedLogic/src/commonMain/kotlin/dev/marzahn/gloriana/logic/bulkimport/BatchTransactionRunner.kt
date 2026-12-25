@@ -46,7 +46,7 @@ internal class BatchTransactionRunner(
         continue
       }
       val assetFailure = if (item is PlannedWrite.CharacterWrite) {
-        stores.characters.commitCardAssets(item.card)
+        stores.cardSaver.commitAssets(item.card)
       } else {
         null
       }
@@ -152,7 +152,7 @@ internal sealed interface PlannedWrite : AutoCloseable {
 
     override suspend fun execute(stores: BulkWriterStores, keyIndex: LibraryKeyIndex, staged: BatchDelta): Boolean {
       val name = card.parsed.fields.name.ifBlank { path.substringAfterLast('/') }
-      return when (val result = stores.characters.writeCommittedCard(card, decision)) {
+      return when (val result = stores.cardSaver.saveCommitted(card, decision)) {
         is FileImportResult.Imported -> {
           staged.recordCharacter(name, result.id, result.bulkDetail())
           true

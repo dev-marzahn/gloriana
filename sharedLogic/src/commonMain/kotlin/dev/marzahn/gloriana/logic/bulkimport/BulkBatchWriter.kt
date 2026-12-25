@@ -3,7 +3,8 @@ package dev.marzahn.gloriana.logic.bulkimport
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.characters.CardMatches
+import dev.marzahn.gloriana.logic.characters.CardSaver
 import dev.marzahn.gloriana.logic.characters.ImportDecision
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -23,7 +24,8 @@ private val CHARACTER_CANDIDATE_EXTENSIONS = setOf(".png", ".charx", ".json")
 
 internal class BulkWriterStores(
   val database: GlorianaDatabase,
-  val characters: CharacterRepository,
+  val cardMatches: CardMatches,
+  val cardSaver: CardSaver,
   val lorebooks: LorebookRepository,
   val presets: PresetRepository,
   val presetImport: PresetImport,
@@ -112,7 +114,7 @@ internal class BulkBatchWriter(
     if (key in pendingCharacterKeys) flushBatch()
     val fileName = item.path.substringAfterLast('/')
     val filesLeft = remainingCharacterCandidates.size
-    val question = stores.characters.matchFor(item.card, fileName, filesLeft)
+    val question = stores.cardMatches.matchFor(item.card, fileName, filesLeft)
     val decision = duplicateResolver.resolve(question, beforeAsk = ::flushBatch)
     if (decision == ImportDecision.LeaveOut) {
       item.close()

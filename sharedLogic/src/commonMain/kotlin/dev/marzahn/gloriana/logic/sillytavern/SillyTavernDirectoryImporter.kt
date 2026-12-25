@@ -10,9 +10,10 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.bulkimport.CharacterDuplicateResolver
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CardFileRead
+import dev.marzahn.gloriana.logic.characters.CardMatches
 import dev.marzahn.gloriana.logic.characters.CardReader
+import dev.marzahn.gloriana.logic.characters.CardSaver
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.chat.ChatImport
@@ -40,7 +41,8 @@ import kotlin.uuid.Uuid
 
 internal class SillyTavernStores(
   val cardReader: CardReader,
-  val characters: CharacterRepository,
+  val cardMatches: CardMatches,
+  val cardSaver: CardSaver,
   val characterLookup: CharacterLookup,
   val personas: PersonaImport,
   val lorebooks: LorebookRepository,
