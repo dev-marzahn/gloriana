@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.logic.sillytavern
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
+import dev.marzahn.gloriana.logic.bulkimport.BatchTransactionRunner
+import dev.marzahn.gloriana.logic.bulkimport.BulkEntryReader
 import dev.marzahn.gloriana.logic.bulkimport.BulkFileClassifier
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportProblem
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportReport
@@ -10,9 +12,10 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkImportedDetail
 import dev.marzahn.gloriana.logic.bulkimport.BulkImporter
 import dev.marzahn.gloriana.logic.bulkimport.BulkImports
 import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
+import dev.marzahn.gloriana.logic.bulkimport.BulkPipeline
 import dev.marzahn.gloriana.logic.bulkimport.BulkSkipReason
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
-import dev.marzahn.gloriana.logic.bulkimport.BulkWriterStores
+import dev.marzahn.gloriana.logic.bulkimport.BulkSourceOpener
 import dev.marzahn.gloriana.logic.bulkimport.ControllableKeepAlive
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.JvmBulkZipOpener
@@ -32,6 +35,7 @@ import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.fixtures.ImportSearchFixtures
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.LorebookExport
@@ -786,42 +790,29 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
     regexSetLinks = RegexSetLinkSaves(chats.database.regexSetDao(), updatedAt),
   )
 
+  private val library = KeyedLibrary(
+    lorebooks = lorebooks.repository,
+    presets = chats.presets.repository,
+    presetImport = chats.presets.import,
+    regexSets = chats.characters.regexSets,
+  )
+  private val reader = SillyTavernReader(cardReader, presetReader, characterLookup, UuidV7IdFactory)
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
-    SillyTavernStores(
-      cardReader = cardReader,
-      cardMatches = chats.characters.cardMatches,
-      cardSaver = chats.characters.cardSaver,
-      characterLookup = characterLookup,
-      personas = personaImport,
-      lorebooks = lorebooks.repository,
-      presets = chats.presets.repository,
-      presetImport = chats.presets.import,
-      presetReader = presetReader,
-      regexSets = chats.characters.regexSets,
-      chatDefaults = chats.repository::newChatDefaults,
-      chatImport = chatImport,
-      ids = UuidV7IdFactory,
-    ),
+    reader = reader,
+    characters = SillyTavernCharacterImporter(reader, chats.characters.cardMatches, chats.characters.cardSaver),
+    personas = personaImport,
+    library = library,
+    chats = SillyTavernChatImporter(reader, chats.repository::newChatDefaults, chatImport),
   )
 
   val importer = BulkImporter(
-    zipOpener = JvmBulkZipOpener(),
-    classifier = BulkFileClassifier(
-      cardReader = cardReader,
-      regexZipReader = JvmRegexZipReader(),
-      presetReader = presetReader,
-      ids = UuidV7IdFactory,
-    ),
-    stores = BulkWriterStores(
-      database = chats.database,
+    sources = BulkSourceOpener(JvmBulkZipOpener()),
+    pipeline = BulkPipeline(
+      reader = BulkEntryReader(BulkFileClassifier(cardReader, JvmRegexZipReader(), presetReader, UuidV7IdFactory)),
+      transactions = BatchTransactionRunner(chats.database, chats.characters.cardSaver, library, chats.faults),
       cardMatches = chats.characters.cardMatches,
-      cardSaver = chats.characters.cardSaver,
-      lorebooks = lorebooks.repository,
-      presets = chats.presets.repository,
-      presetImport = chats.presets.import,
-      regexSets = chats.characters.regexSets,
+      library = library,
       ids = UuidV7IdFactory,
-      faults = chats.faults,
     ),
     sillyTavernImporter = sillyTavernImporter,
     assetLock = chats.characters.lock,

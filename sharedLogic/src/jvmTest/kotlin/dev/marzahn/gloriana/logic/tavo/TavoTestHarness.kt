@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.chat.ChatImport
 import dev.marzahn.gloriana.logic.chat.ChatImportFingerprint
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaImport
@@ -67,17 +68,19 @@ internal class TavoTestHarness(
     characters: CharacterRepository = chats.characters.repository,
     dbOpener: TavoDatabaseOpener = databaseOpener,
   ): TavoBackupImporter {
-    val stores = TavoLibraryStores(
-      characters = characters,
-      characterLookup = chats.database.characterLookup(updatedAt),
-      personaImport = personaImport,
-      lorebooks = lorebooks.repository,
-      presets = chats.presets.repository,
-      presetImport = chats.presets.import,
-      regexSets = chats.characters.regexSets,
+    val dbImporter = TavoDatabaseImporter(
+      reader = TavoSnapshotReader(),
+      characters = TavoCharacters(characters, chats.database.characterLookup(updatedAt)),
+      personas = personaImport,
+      library = KeyedLibrary(
+        lorebooks = lorebooks.repository,
+        presets = chats.presets.repository,
+        presetImport = chats.presets.import,
+        regexSets = chats.characters.regexSets,
+      ),
+      chatImporter = TavoChatImporter(chats.repository, chatImport),
+      ids = UuidV7IdFactory,
     )
-    val chatImporter = TavoChatImporter(chats.repository, chatImport)
-    val dbImporter = TavoDatabaseImporter(stores, chatImporter, UuidV7IdFactory)
     return TavoBackupImporter(opener, dbOpener, characters, dbImporter)
   }
 

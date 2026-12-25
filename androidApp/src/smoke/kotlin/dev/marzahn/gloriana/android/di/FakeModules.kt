@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.android.di
 
 import dev.marzahn.gloriana.android.smoke.FakeModel
+import dev.marzahn.gloriana.android.smoke.InventedAvatar
 import dev.marzahn.gloriana.android.smoke.InventedLibrary
 import dev.marzahn.gloriana.logic.connection.api.ModelHttpClients
 import dev.marzahn.gloriana.logic.connection.api.modelHttpClient
@@ -16,6 +17,7 @@ internal fun fakeModules(): List<Module> = listOf(
       val client = modelHttpClient(httpEngine(Dns.SYSTEM) { addInterceptor(FakeModel) })
       ModelHttpClients { client }
     }
-    single { InventedLibrary(androidContext().assets, get(), get(), get(), get(), get(), get()) }
+    single { InventedAvatar(androidContext().assets, get(), get()) }
+    single { InventedLibrary(androidContext().assets, get(), get(), get(), get(), get()) }
   },
 )

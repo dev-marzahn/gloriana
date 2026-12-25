@@ -9,36 +9,75 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.bulkimport.bulkDetail
 import dev.marzahn.gloriana.logic.bulkimport.toBulkFailure
 import dev.marzahn.gloriana.logic.characters.CardFileRead
+import dev.marzahn.gloriana.logic.characters.CardMatches
+import dev.marzahn.gloriana.logic.characters.CardSaver
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.ImportDecision
 import dev.marzahn.gloriana.logic.characters.ImportedCard
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.files.stripFileExtension
+import dev.marzahn.gloriana.logic.personas.PersonaImport
 import dev.marzahn.gloriana.logic.personas.PersonaImportResult
 import kotlin.uuid.Uuid
 
-internal suspend fun importCharacters(state: SillyTavernRunState, settings: SillyTavernSettings) {
-  val total = state.layout.characters.size
-  state.forEachUntilStorageFull(state.layout.characters, BulkItemKind.Character, { it.relativePath }) { index, entry ->
-    readAndImportCharacter(state, entry, filesLeft = total - index - 1, settings)
-  }
-}
-
-private suspend fun readAndImportCharacter(
-  state: SillyTavernRunState,
-  entry: BulkSourceEntry,
-  filesLeft: Int,
-  settings: SillyTavernSettings,
+internal class SillyTavernCharacterImporter(
+  private val reader: SillyTavernReader,
+  private val cardMatches: CardMatches,
+  private val cardSaver: CardSaver,
 ) {
-  val file = CharacterFile(entry.relativePath)
-  when (val readResult = state.readCard(entry)) {
-    is CardFileRead.Failed -> {
-      state.recordNotImportedCharacter(file.stem)
-      state.fail(file.path, BulkItemKind.Character, readResult.reason.toBulkFailure())
+  suspend fun importAll(state: SillyTavernRunState, settings: SillyTavernSettings) {
+    val entries = state.layout.characters
+    state.forEachUntilStorageFull(entries, BulkItemKind.Character, { it.relativePath }) { index, entry ->
+      readAndImport(state, entry, filesLeft = entries.size - index - 1, settings)
     }
-    is CardFileRead.Card -> {
-      val extraTags = settings.characterTagNamesByFile[file.name].orEmpty()
-      importOneCharacter(state, CharacterInFile(file, readResult.card, extraTags), filesLeft)
+  }
+
+  private suspend fun readAndImport(
+    state: SillyTavernRunState,
+    entry: BulkSourceEntry,
+    filesLeft: Int,
+    settings: SillyTavernSettings,
+  ) {
+    val file = CharacterFile(entry.relativePath)
+    when (val readResult = reader.card(entry)) {
+      is CardFileRead.Failed -> {
+        state.recordNotImportedCharacter(file.stem)
+        state.fail(file.path, BulkItemKind.Character, readResult.reason.toBulkFailure())
+      }
+      is CardFileRead.Card -> {
+        val extraTags = settings.characterTagNamesByFile[file.name].orEmpty()
+        importOne(state, CharacterInFile(file, readResult.card, extraTags), filesLeft)
+      }
+    }
+  }
+
+  private suspend fun importOne(state: SillyTavernRunState, character: CharacterInFile, filesLeft: Int) {
+    character.card.use { card ->
+      val question = cardMatches.matchFor(card, character.file.name, filesLeft)
+      val decision = state.duplicateResolver.resolve(question)
+      if (decision == ImportDecision.LeaveOut) {
+        state.recordLeftOut(character)
+      } else {
+        commitAndWrite(state, character, decision)
+      }
+    }
+  }
+
+  private suspend fun commitAndWrite(
+    state: SillyTavernRunState,
+    character: CharacterInFile,
+    decision: ImportDecision,
+  ) {
+    val commitFailure = cardSaver.commitAssets(character.card)
+    if (commitFailure != null) {
+      state.recordFailed(character, commitFailure.toBulkFailure())
+      return
+    }
+    when (val result = cardSaver.saveCommitted(character.card, decision, character.extraTags)) {
+      is FileImportResult.Imported -> state.recordImported(character, result.id, result.bulkDetail())
+      is FileImportResult.Updated -> state.recordImported(character, result.id, BulkImportedDetail.Updated)
+      FileImportResult.LeftOut -> state.recordLeftOut(character)
+      is FileImportResult.Failed -> state.recordFailed(character, result.reason.toBulkFailure())
     }
   }
 }
@@ -50,36 +89,6 @@ private class CharacterFile(val path: String) {
 
 private class CharacterInFile(val file: CharacterFile, val card: ImportedCard, val extraTags: List<String>) {
   val name = card.parsed.fields.name.ifBlank { file.stem }
-}
-
-private suspend fun importOneCharacter(state: SillyTavernRunState, character: CharacterInFile, filesLeft: Int) {
-  character.card.use { card ->
-    val question = state.stores.cardMatches.matchFor(card, character.file.name, filesLeft)
-    val decision = state.duplicateResolver.resolve(question)
-    if (decision == ImportDecision.LeaveOut) {
-      state.recordLeftOut(character)
-    } else {
-      commitAndWriteCharacter(state, character, decision)
-    }
-  }
-}
-
-private suspend fun commitAndWriteCharacter(
-  state: SillyTavernRunState,
-  character: CharacterInFile,
-  decision: ImportDecision,
-) {
-  val commitFailure = state.stores.cardSaver.commitAssets(character.card)
-  if (commitFailure != null) {
-    state.recordFailed(character, commitFailure.toBulkFailure())
-    return
-  }
-  when (val result = state.stores.cardSaver.saveCommitted(character.card, decision, character.extraTags)) {
-    is FileImportResult.Imported -> state.recordImported(character, result.id, result.bulkDetail())
-    is FileImportResult.Updated -> state.recordImported(character, result.id, BulkImportedDetail.Updated)
-    FileImportResult.LeftOut -> state.recordLeftOut(character)
-    is FileImportResult.Failed -> state.recordFailed(character, result.reason.toBulkFailure())
-  }
 }
 
 private fun SillyTavernRunState.recordImported(character: CharacterInFile, id: Uuid, detail: BulkImportedDetail) {
@@ -102,15 +111,23 @@ private fun SillyTavernRunState.recordFailed(character: CharacterInFile, failure
   fail(character.file.path, BulkItemKind.Character, failure)
 }
 
-internal suspend fun importPersonas(state: SillyTavernRunState, settings: SillyTavernSettings) {
+internal suspend fun importPersonas(
+  state: SillyTavernRunState,
+  personas: PersonaImport,
+  settings: SillyTavernSettings,
+) {
   state.forEachUntilStorageFull(settings.personas, BulkItemKind.Persona, { null }) { _, persona ->
-    importOnePersona(state, persona)
+    importOnePersona(state, personas, persona)
   }
 }
 
-private suspend fun importOnePersona(state: SillyTavernRunState, persona: SillyTavernPersona) {
+private suspend fun importOnePersona(
+  state: SillyTavernRunState,
+  personas: PersonaImport,
+  persona: SillyTavernPersona,
+) {
   val avatarFile = state.layout.findAvatar(persona.avatarKey)
-  when (val result = state.stores.personas.importOrFind(persona.name, persona.description, avatarFile)) {
+  when (val result = personas.importOrFind(persona.name, persona.description, avatarFile)) {
     is PersonaImportResult.Imported -> {
       state.personaIdsByKey[matchKey(persona.name)] = result.id
       state.tracker.recordImported(
