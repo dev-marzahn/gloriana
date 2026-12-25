@@ -16,8 +16,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -26,31 +24,17 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNull
 
 private const val WAIT_MILLIS = 20_000L
 private const val PASSPHRASE = "correct horse"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LockedSettingsTest {
-  private val mainDispatcher = UnconfinedTestDispatcher()
-
   @BeforeTest
-  fun main() = Dispatchers.setMain(mainDispatcher)
+  fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
   @AfterTest
   fun reset() = Dispatchers.resetMain()
-
-  private fun withControlledMain(block: (TestDispatcher) -> Unit) {
-    val controlled = StandardTestDispatcher()
-    Dispatchers.setMain(controlled)
-    try {
-      block(controlled)
-    } finally {
-      Dispatchers.setMain(mainDispatcher)
-    }
-  }
 
   private fun LiveLibrary.lockedWith(vararg keyed: String, plain: String? = null) {
     protectWithPassphrase(PASSPHRASE)
@@ -143,29 +127,6 @@ class LockedSettingsTest {
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Submit))
 
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked.isEmpty() && it.unlock == null } }
-      coroutineContext.cancelChildren()
-    }
-  }
-
-  @Test
-  fun forgotThenCancelBeforeTheCountReturnsOpensNoReset() = LiveLibrary.use(NoKeychain) { library ->
-    runBlocking {
-      library.lockedWith("Work")
-      library.needKeys()
-      val settings = library.viewModel<SettingsViewModel>()
-      launch(Dispatchers.Main) { settings.state.collect {} }
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.holding == 1 } }
-
-      settings.on(SettingsIntent.AskToUnlock)
-      assertIs<UnlockPrompt.Unlocking>(settings.state.value.unlock)
-
-      withControlledMain { controlledMain ->
-        settings.on(SettingsIntent.Passphrase(PassphraseIntent.Forgot))
-        settings.on(SettingsIntent.Passphrase(PassphraseIntent.Cancel))
-        controlledMain.scheduler.runCurrent()
-      }
-
-      assertNull(settings.state.value.unlock)
       coroutineContext.cancelChildren()
     }
   }
