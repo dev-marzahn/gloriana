@@ -12,12 +12,10 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
-import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.json.arrayAt
 import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.json.string
-import dev.marzahn.gloriana.logic.personas.PersonaImport
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -98,8 +96,8 @@ internal class SillyTavernRunState(
 internal class SillyTavernDirectoryImporter(
   private val reader: SillyTavernReader,
   private val characters: SillyTavernCharacterImporter,
-  private val personas: PersonaImport,
-  private val library: KeyedLibrary,
+  private val personas: SillyTavernPersonaImporter,
+  private val library: SillyTavernLibraryImporter,
   private val chats: SillyTavernChatImporter,
 ) {
   suspend fun import(
@@ -117,10 +115,8 @@ internal class SillyTavernDirectoryImporter(
     val state = SillyTavernRunState(sourceName, layout, tracker, alreadyInLibrary)
     val settings = readSettings(state)
     characters.importAll(state, settings)
-    importPersonas(state, personas, settings)
-    importLorebooks(state, reader, library, settings)
-    importPresets(state, reader, library)
-    importGlobalRegexSet(state, reader, library, settings)
+    personas.importAll(state, settings)
+    library.importAll(state, settings)
     chats.importAll(state)
     recordSkippedFiles(state)
     if (state.storageFull) tracker.failRemainingAsStorageFull()

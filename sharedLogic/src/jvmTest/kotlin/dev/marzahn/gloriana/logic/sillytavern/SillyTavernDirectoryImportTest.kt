@@ -796,12 +796,12 @@ private class SillyTavernHarness(directory: Path) : AutoCloseable {
     presetImport = chats.presets.import,
     regexSets = chats.characters.regexSets,
   )
-  private val reader = SillyTavernReader(cardReader, presetReader, characterLookup, UuidV7IdFactory)
+  private val reader = SillyTavernReader(cardReader, presetReader, UuidV7IdFactory)
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
     reader = reader,
     characters = SillyTavernCharacterImporter(reader, chats.characters.cardMatches, chats.characters.cardSaver),
-    personas = personaImport,
-    library = library,
+    personas = SillyTavernPersonaImporter(personaImport),
+    library = SillyTavernLibraryImporter(reader, library, characterLookup, UuidV7IdFactory),
     chats = SillyTavernChatImporter(reader, chats.repository::newChatDefaults, chatImport),
   )
 
