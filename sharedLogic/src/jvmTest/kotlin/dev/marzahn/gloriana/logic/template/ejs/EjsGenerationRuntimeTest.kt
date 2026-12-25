@@ -11,6 +11,8 @@ import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptLimits
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
+import dev.marzahn.gloriana.logic.template.engine.generousPerCall
+import dev.marzahn.gloriana.logic.template.engine.generousPerTask
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -43,12 +45,15 @@ private class TrackingEngine : ScriptEngine {
   private val engine = QuickJsScriptEngine()
   val opened = mutableListOf<TrackedSession>()
 
-  override fun open(limits: ScriptLimits): ScriptSession = TrackedSession(engine.open(limits)).also { opened += it }
+  override fun open(limits: ScriptLimits): ScriptSession {
+    val generousLimits = limits.copy(perCall = generousPerCall, perTask = generousPerTask)
+    return TrackedSession(engine.open(generousLimits)).also { opened += it }
+  }
 }
 
 private suspend fun EjsGeneration.slowKey() = regex("(a+)+$", "", "a".repeat(40) + "b", keyLimit)
 
-private suspend fun EjsGeneration.fastKey() = regex("lit", "", "the lantern is lit", keyLimit)
+private suspend fun EjsGeneration.fastKey() = regex("lit", "", "the lantern is lit", generousPerCall)
 
 private val litAt = ScriptResult.Value(RegexOutcome.Match(index = 15, groups = listOf("lit")))
 
