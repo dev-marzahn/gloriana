@@ -250,9 +250,8 @@ private fun buildScanText(inlines: List<NativeInline>): String = flattenInlines(
   inlines = inlines,
   lineBreak = "\n",
   includeQuotes = true,
-  onCode = { OBJECT_REPLACEMENT.toString() },
   onCheckbox = { OBJECT_REPLACEMENT.toString() },
-  onAsWritten = { OBJECT_REPLACEMENT.toString() },
+  onVerbatim = { OBJECT_REPLACEMENT.toString() },
 )
 
 @Composable

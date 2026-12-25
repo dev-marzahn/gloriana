@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CompletableDeferred
 import org.cef.browser.CefBrowser
 import org.cef.handler.CefRenderHandlerAdapter
@@ -54,25 +55,26 @@ internal fun effectiveOsrScale(density: Float): Double = density.toDouble().coer
 internal fun expectedOsrSizePx(logicalSize: Int, density: Float): Int =
   ceil(logicalSize.coerceAtLeast(1) * effectiveOsrScale(density)).toInt().coerceAtLeast(1)
 
-private class TargetBounds(
-  val minWidthPx: Int,
-  val maxWidthPx: Int,
-  val minHeightPx: Int,
-  val maxHeightPx: Int,
-) {
-  fun matches(width: Int, height: Int): Boolean =
-    width in minWidthPx..maxWidthPx && height in minHeightPx..maxHeightPx
+internal class TargetBounds(expectedPx: IntSize, maxPx: IntSize = expectedPx) {
+  private val widths = pixelRange(expectedPx.width, maxPx.width)
+  private val heights = pixelRange(expectedPx.height, maxPx.height)
+
+  fun matches(width: Int, height: Int): Boolean = width in widths && height in heights
+
+  private fun pixelRange(expected: Int, max: Int): IntRange {
+    val least = expected.coerceAtLeast(1)
+    return least..max.coerceAtLeast(least)
+  }
 }
 
-private fun targetBounds(
-  expectedWidthPx: Int,
-  expectedHeightPx: Int,
-  maxWidthPx: Int,
-  maxHeightPx: Int,
-): TargetBounds {
-  val minW = expectedWidthPx.coerceAtLeast(1)
-  val minH = expectedHeightPx.coerceAtLeast(1)
-  return TargetBounds(minW, maxWidthPx.coerceAtLeast(minW), minH, maxHeightPx.coerceAtLeast(minH))
+class DesktopViewport(logicalWidth: Int, logicalHeight: Int, val density: Float) {
+  val logicalWidth: Int = logicalWidth.coerceAtLeast(1)
+  val logicalHeight: Int = logicalHeight.coerceAtLeast(1)
+
+  internal fun targetBounds(expectedPx: IntSize): TargetBounds = TargetBounds(
+    expectedPx,
+    maxPx = IntSize(expectedOsrSizePx(logicalWidth, density), expectedOsrSizePx(logicalHeight, density)),
+  )
 }
 
 private class PaintWait(
@@ -88,21 +90,17 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var transparentFallback: RawPaintFrame? = null
   @Volatile private var liveFrameSink: ((RawPaintFrame) -> Unit)? = null
 
-  fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
-    viewWidth = logicalWidth.coerceAtLeast(1)
-    viewHeight = logicalHeight.coerceAtLeast(1)
-    scaleFactor = effectiveOsrScale(density)
+  fun configureViewport(viewport: DesktopViewport) {
+    viewWidth = viewport.logicalWidth
+    viewHeight = viewport.logicalHeight
+    scaleFactor = effectiveOsrScale(viewport.density)
   }
 
-  fun armPaintWait(
-    expectedWidthPx: Int,
-    expectedHeightPx: Int,
-    maxWidthPx: Int = expectedWidthPx,
-    maxHeightPx: Int = expectedHeightPx,
-  ): CompletableDeferred<PaintedFrame> = CompletableDeferred<PaintedFrame>().also { deferred ->
-    transparentFallback = null
-    paintWait = PaintWait(targetBounds(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx), deferred)
-  }
+  fun armPaintWait(bounds: TargetBounds): CompletableDeferred<PaintedFrame> =
+    CompletableDeferred<PaintedFrame>().also { deferred ->
+      transparentFallback = null
+      paintWait = PaintWait(bounds, deferred)
+    }
 
   fun clearPaintWait() {
     paintWait = null

@@ -48,10 +48,12 @@ internal class PageExtentReads(private val density: Float, private val read: sus
     requests.trySend(Unit)
   }
 
+  suspend fun readNow(): Int? = PageExtent.devicePx(read(PageExtent.READ), density)
+
   suspend fun follow(onChange: (Int) -> Unit) {
     var px: Int? = null
     while (true) {
-      val next = PageExtent.devicePx(read(PageExtent.READ), density)
+      val next = readNow()
       if (next != null && next != px) {
         px = next
         onChange(next)

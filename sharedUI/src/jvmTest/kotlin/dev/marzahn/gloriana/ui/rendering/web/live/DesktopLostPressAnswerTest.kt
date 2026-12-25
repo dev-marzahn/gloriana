@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.unit.IntOffset
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
@@ -189,7 +190,7 @@ class DesktopLostPressAnswerTest {
       coordinated = true,
       scope = this,
     )
-    releases.handle(taps.tap(), wasDown = true, x = PRESS_X, y = PRESS_Y, uptime = 30L)
+    releases.handle(taps.tap(), wasDown = true, at = IntOffset(PRESS_X, PRESS_Y), uptime = 30L)
     testScheduler.advanceUntilIdle()
     return released
   }
