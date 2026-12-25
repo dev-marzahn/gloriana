@@ -3,47 +3,47 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fleeksoft.ksoup.Ksoup
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
+import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTargets
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SummaryRow
-import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
-import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
-import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
-import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
-import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -155,7 +155,7 @@ class ShownBlockStatesTest {
           }
           val w = request.environment.widthPx
           val summary = SummaryRow(sha256Hex("Status"), isOpen, Rect(0f, 0f, w.toFloat(), 48f), row = 0)
-          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(w, 120), w, 120, 120, summaries = listOf(summary)))
+          return SnapshotResult.Ready(testSnapshot(w, 120, SnapshotTargets(summaries = listOf(summary))))
         }
       }
       val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)

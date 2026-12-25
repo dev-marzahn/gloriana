@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import dev.marzahn.gloriana.ui.rendering.web.DesktopViewport
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
-import dev.marzahn.gloriana.ui.rendering.web.evaluateOnceInPageOrNull
 import dev.marzahn.gloriana.ui.rendering.web.fakeDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
@@ -88,7 +87,7 @@ class DesktopLostCloseAnswerTest {
     backgroundScope.launch { otherRow.awaitReveal { liveHeightsAsOtherRowCloses += session.frame?.height } }
     reveal.seal(generation)
     backgroundScope.launch {
-      applyCoordinatedDesktop(live, session, apply = { val _ = renderer.evaluateOnceInPageOrNull("'$CLOSE'") })
+      applyCoordinatedDesktop(live, session, apply = { val _ = renderer.devTools.evaluateOnceInPageOrNull("'$CLOSE'") })
     }
 
     advanceTimeBy(10.seconds)

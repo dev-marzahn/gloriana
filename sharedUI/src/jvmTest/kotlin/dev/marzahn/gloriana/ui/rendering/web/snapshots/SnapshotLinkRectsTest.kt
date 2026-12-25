@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -141,15 +140,8 @@ class SnapshotLinkRectsTest {
   ): SnapshotRenderer = object : SnapshotRenderer {
     override suspend fun render(request: SnapshotRequest): SnapshotResult {
       onRender()
-      return SnapshotResult.Ready(
-        SnapshotBitmap(
-          image = ImageBitmap(request.environment.widthPx, 160),
-          widthPx = request.environment.widthPx,
-          heightPx = 160,
-          contentHeightPx = 160,
-          links = listOf(linkRect),
-        ),
-      )
+      val targets = SnapshotTargets(links = listOf(linkRect))
+      return SnapshotResult.Ready(testSnapshot(request.environment.widthPx, heightPx = 160, targets))
     }
   }
 

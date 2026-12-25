@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.cef.CefClient
@@ -60,10 +59,16 @@ internal suspend fun createDesktopWebRenderer(
   val app = DesktopJcefApp.acquire(sandboxDecision)
   val client = app.createClient()
   val fetchScope = CoroutineScope(SupervisorJob() + imageFetches)
-  var browser: CefBrowser? = null
+  val renderHandler = DesktopOsrRenderHandler()
+  val session = DesktopBrowserSession(client::dispose, fetchScope) {
+    client.createBrowser(
+      DesktopJcefConfig.ABOUT_BLANK,
+      CefRendering.CefRenderingWithHandler(renderHandler, null),
+      true,
+    )
+  }
   try {
     val requestState = DesktopRequestState()
-    val renderHandler = DesktopOsrRenderHandler()
     val loadSignals = DesktopLoadSignals()
     val created = CompletableDeferred<Unit>()
     val resourceHandler = wrapResourceHandler(
@@ -77,13 +82,8 @@ internal suspend fun createDesktopWebRenderer(
     attachHardenedHandlers(client, requestState, resourceHandler, loadSignals, created)
 
     val initialLoad = loadSignals.armLoadWait(DesktopJcefConfig.ABOUT_BLANK)
-    val createdBrowser = client.createBrowser(
-      DesktopJcefConfig.ABOUT_BLANK,
-      CefRendering.CefRenderingWithHandler(renderHandler, null),
-      true,
-    )
-    browser = createdBrowser
-    createdBrowser.createImmediately()
+    val browser = session.open()
+    browser.createImmediately()
     val ready = try {
       withTimeoutOrNull(BROWSER_CREATE_TIMEOUT) {
         created.await()
@@ -94,18 +94,13 @@ internal suspend fun createDesktopWebRenderer(
     }
     check(ready == true) { "Timed out waiting for JCEF browser creation" }
     return DesktopWebRenderer(
-      disposeClient = client::dispose,
-      browser = createdBrowser,
-      requestState = requestState,
+      session = session,
+      loader = DesktopPageLoader(browser, requestState, loadSignals, gate::evaluate),
       renderHandler = renderHandler,
-      loadSignals = loadSignals,
-      fetchScope = fetchScope,
-      evaluateJavaScript = gate::evaluate,
+      devTools = DesktopDevTools { browser.devToolsClient?.executeDevToolsMethod(it.method, it.params) },
     )
   } catch (failure: Throwable) {
-    fetchScope.cancel()
-    fallingBackTo(Unit) { browser?.close(true) }
-    fallingBackTo(Unit, client::dispose)
+    fallingBackTo(Unit, session::close)
     throw failure
   }
 }

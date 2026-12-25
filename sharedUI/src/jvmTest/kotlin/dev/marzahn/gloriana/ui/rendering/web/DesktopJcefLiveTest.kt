@@ -188,12 +188,12 @@ class DesktopJcefLiveTest {
 
     jsAllowedPool.useRenderer { renderer ->
       assertTrue(
-        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+        renderer.loader.loads(page, javaScriptRequested = true),
       )
       assertTrue(renderer.javaScriptEnabled)
       assertEquals(
         "1",
-        renderer.evaluateIdempotentString("document.documentElement.dataset.hostileScriptStarted ?? ''"),
+        renderer.devTools.evaluateIdempotentString("document.documentElement.dataset.hostileScriptStarted ?? ''"),
       )
 
       val results = awaitProbeJson(renderer, "probe-results")
@@ -224,14 +224,14 @@ class DesktopJcefLiveTest {
     val page = buildWebPageFromMarkdown(fixtureGreeting(HOSTILE_WEB_SCRIPT_FIXTURE))
     productionGatePool.useRenderer { renderer ->
       assertTrue(
-        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+        renderer.loader.loads(page, javaScriptRequested = true),
       )
       assertFalse(renderer.javaScriptEnabled)
       assertEquals(
         "",
-        renderer.evaluateIdempotentString("document.documentElement.dataset.hostileScriptStarted ?? ''"),
+        renderer.devTools.evaluateIdempotentString("document.documentElement.dataset.hostileScriptStarted ?? ''"),
       )
-      val text = renderer.evaluateIdempotentString(
+      val text = renderer.devTools.evaluateIdempotentString(
         "document.fonts.ready.then(() => document.getElementById('probe-results')?.textContent ?? '')",
         awaitPromise = true,
       )
@@ -247,11 +247,11 @@ class DesktopJcefLiveTest {
 
     jsAllowedPool.useRenderer { renderer ->
       assertTrue(
-        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+        renderer.loader.loads(page, javaScriptRequested = true),
       )
       assertEquals(
         "ready",
-        renderer.evaluateIdempotentString("document.fonts.ready.then(() => 'ready')", awaitPromise = true),
+        renderer.devTools.evaluateIdempotentString("document.fonts.ready.then(() => 'ready')", awaitPromise = true),
       )
       val served = interceptedRequests.filter { it.statusCode == WebAssetResponder.STATUS_OK }.map { it.url }
       assertEquals(listOf(WebDocument.DOCUMENT_URL), served)
@@ -263,11 +263,13 @@ class DesktopJcefLiveTest {
       )
       assertEquals(
         "script-not-loaded",
-        renderer.evaluateIdempotentString("document.getElementById('remote-script-status')?.textContent ?? ''"),
+        renderer.devTools.evaluateIdempotentString(
+          "document.getElementById('remote-script-status')?.textContent ?? ''",
+        ),
       )
       assertEquals(
         "0",
-        renderer.evaluateIdempotentString(
+        renderer.devTools.evaluateIdempotentString(
           "String(Array.from(document.fonts).filter(f => f.status === 'loaded').length)",
         ),
       )
@@ -288,7 +290,7 @@ class DesktopJcefLiveTest {
 
       jsAllowedPool.useRenderer { renderer ->
         assertTrue(
-        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+        renderer.loader.loads(page, javaScriptRequested = true),
       )
         val results = awaitProbeJson(renderer, "trap-results")
         assertEquals(
@@ -415,7 +417,7 @@ class DesktopJcefLiveTest {
 
       val slowJob = async {
         slowPool.useRenderer { renderer ->
-          renderer.loadAndAwaitFinished(slowPage, javaScriptRequested = false, timeout = LOAD_TIMEOUT, onLinkTap = null)
+          renderer.loader.loads(slowPage, javaScriptRequested = false)
         }
       }
       fetchStarted.await()
@@ -626,7 +628,7 @@ class DesktopJcefLiveTest {
     productionGatePool.useRenderer { renderer ->
       renderer.configureViewport(viewport)
       assertTrue(
-        renderer.loadAndAwaitFinished(
+        renderer.loader.loadAndAwaitFinished(
           page = page,
           javaScriptRequested = false,
           timeout = LOAD_TIMEOUT,
@@ -668,11 +670,15 @@ class DesktopJcefLiveTest {
     val result = assertIs<SnapshotResult.Ready>(
       snapshotRenderer.render(SnapshotRequest(page = page, environment = env, javaScriptRequested = false)),
     )
-    val rect = result.bitmap.links.firstOrNull { it.url == targetUrl }
+    val targets = result.bitmap.targets
+    val rect = targets.links.firstOrNull { it.url == targetUrl }
     assertTrue(rect != null, "Expected snapshot to capture link rect for $targetUrl")
-    assertEquals(targetUrl, result.bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f))
-    assertEquals(null, result.bitmap.linkAt(350f, result.bitmap.heightPx - 5f))
+    assertEquals(targetUrl, targets.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f))
+    assertEquals(null, targets.linkAt(350f, result.bitmap.heightPx - 5f))
   }
+
+  private suspend fun DesktopPageLoader.loads(page: WebPage, javaScriptRequested: Boolean): Boolean =
+    loadAndAwaitFinished(page, javaScriptRequested, timeout = LOAD_TIMEOUT, onLinkTap = null)
 
   private suspend fun dispatchMouseClick(renderer: DesktopWebRenderer, x: Int, y: Int) =
     onWorkerThread {
@@ -713,7 +719,7 @@ private fun buildWebPageFromMarkdown(markdown: String): WebPage {
 }
 
 private suspend fun awaitProbeJson(renderer: DesktopWebRenderer, elementId: String): Map<String, String> {
-  val text = renderer.evaluateIdempotentString(
+  val text = renderer.devTools.evaluateIdempotentString(
     expression = probeReadyExpression(elementId),
     attemptTimeout = LOAD_TIMEOUT,
     awaitPromise = true,

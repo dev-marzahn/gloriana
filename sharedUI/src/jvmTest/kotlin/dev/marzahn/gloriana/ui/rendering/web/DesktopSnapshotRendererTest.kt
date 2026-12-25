@@ -69,7 +69,7 @@ class DesktopSnapshotRendererTest {
       ),
     )
 
-    assertEquals(listOf("https://example.org/"), result.bitmap.links.map { it.url })
+    assertEquals(listOf("https://example.org/"), result.bitmap.targets.links.map { it.url })
   }
 
   @Test
@@ -96,7 +96,7 @@ class DesktopSnapshotRendererTest {
     val result = DesktopSnapshotRenderer(pool).render(testSnapshotRequest())
 
     val ready = assertIs<SnapshotResult.Ready>(result)
-    assertEquals(120, ready.bitmap.contentHeightPx)
+    assertEquals(120, ready.bitmap.content.px)
     assertTrue(browserClosed)
     assertTrue(clientDisposed)
   }

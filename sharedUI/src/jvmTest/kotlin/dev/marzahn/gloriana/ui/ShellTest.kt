@@ -28,11 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.chats.testChatsActions
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
@@ -127,7 +127,7 @@ class ShellTest {
             entry<ChatsRoute> {
               ChatsContent(
                 ChatsState.Loaded(emptyList()),
-                ChatsActions({}, {}, {}, {}, {}, {}, {}),
+                testChatsActions(),
                 null,
                 rememberChatTimes(),
               )

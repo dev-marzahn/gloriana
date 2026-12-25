@@ -41,36 +41,44 @@ private sealed interface DevToolsAttempt {
   data object Lost : DevToolsAttempt
 }
 
-internal suspend fun DesktopWebRenderer.executeIdempotentDevToolsCall(
-  call: IdempotentDevToolsCall,
-  attemptTimeout: Duration = devToolsTimeout,
-  maxAttempts: Int = MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS,
-): String = awaitIdempotentDevToolsResult(call, attemptTimeout, maxAttempts) { dispatched ->
-  executeDevToolsMethod(dispatched.method, dispatched.params)
-}
+internal class DesktopDevTools(
+  private val timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  private val dispatch: IdempotentDevToolsDispatch,
+) {
+  suspend fun executeIdempotentCall(
+    call: IdempotentDevToolsCall,
+    attemptTimeout: Duration = timeout,
+    maxAttempts: Int = MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS,
+  ): String = awaitIdempotentDevToolsResult(call, attemptTimeout, maxAttempts, dispatch)
 
-internal suspend fun DesktopWebRenderer.evaluateIdempotentString(
-  expression: String,
-  attemptTimeout: Duration = devToolsTimeout,
-  awaitPromise: Boolean = false,
-): String? = parseEvalStringValue(
-  executeIdempotentDevToolsCall(
-    IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(expression, awaitPromise)),
-    attemptTimeout,
-  ),
-)
-
-internal suspend fun DesktopWebRenderer.evaluateOnceInPageOrNull(script: String): String? =
-  askLivePageOrNull("((window.glorianaAnswers ??= {})['${Uuid.random()}'] ??= [($script)])[0]")
-
-internal suspend fun DesktopWebRenderer.askLivePageOrNull(script: String): String? = failingAs(null) {
-  val attemptTimeout = minOf(LIVE_PAGE_ATTEMPT_TIMEOUT, devToolsTimeout)
-  val answer = executeIdempotentDevToolsCall(
-    call = IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(script, awaitPromise = false)),
-    attemptTimeout = attemptTimeout,
-    maxAttempts = ceil(devToolsTimeout / attemptTimeout).toInt(),
+  suspend fun evaluateIdempotentString(
+    expression: String,
+    attemptTimeout: Duration = timeout,
+    awaitPromise: Boolean = false,
+  ): String? = parseEvalStringValue(
+    executeIdempotentCall(
+      IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(expression, awaitPromise)),
+      attemptTimeout,
+    ),
   )
-  parseEvalStringValue(answer)
+
+  suspend fun evaluateOnceInPageOrNull(script: String): String? =
+    askLivePageOrNull("((window.glorianaAnswers ??= {})['${Uuid.random()}'] ??= [($script)])[0]")
+
+  suspend fun askLivePageOrNull(script: String): String? = failingAs(null) {
+    val attemptTimeout = minOf(LIVE_PAGE_ATTEMPT_TIMEOUT, timeout)
+    val answer = executeIdempotentCall(
+      call = IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(script, awaitPromise = false)),
+      attemptTimeout = attemptTimeout,
+      maxAttempts = ceil(timeout / attemptTimeout).toInt(),
+    )
+    parseEvalStringValue(answer)
+  }
+
+  suspend fun contentHeightCss(): Int {
+    val metrics = executeIdempotentCall(IdempotentDevToolsCall("Page.getLayoutMetrics"))
+    return DesktopJcefConfig.parseLayoutMetricsHeightCss(metrics)
+  }
 }
 
 private fun runtimeEvaluateParams(expression: String, awaitPromise: Boolean): String = buildJsonObject {

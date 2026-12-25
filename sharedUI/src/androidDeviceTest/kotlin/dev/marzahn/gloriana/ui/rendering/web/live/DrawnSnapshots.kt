@@ -24,7 +24,7 @@ internal class DrawnSnapshots(private val delegate: SnapshotRenderer) : Snapshot
   override suspend fun render(request: SnapshotRequest): SnapshotResult = delegate.render(request).also {
     if (request.offsetYPx == 0) {
       environment = request.environment
-      latestHeight.value = it.drawn().contentHeightPx
+      latestHeight.value = it.drawn().content.px
     }
   }
 
@@ -32,7 +32,7 @@ internal class DrawnSnapshots(private val delegate: SnapshotRenderer) : Snapshot
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     val headStyle = SnapshotDocument.headStyle(environment, Color.Black.toArgb())
     val request = SnapshotRequest(WebDocument.build(rendered.tree, headStyle), environment)
-    delegate.render(request).drawn().contentHeightPx
+    delegate.render(request).drawn().content.px
   }
 
   private fun SnapshotResult.drawn(): SnapshotBitmap = assertIs<SnapshotResult.Ready>(this).bitmap

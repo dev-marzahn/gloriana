@@ -81,7 +81,7 @@ private sealed interface CharacterFilterOption {
 
 internal fun LazyListScope.chatSearchRows(
   state: ChatsState.Loaded,
-  actions: ChatsActions,
+  actions: ChatSearchActions,
   density: ListDensity,
   searchFocus: FocusRequester,
 ) {
@@ -104,7 +104,7 @@ private fun ColumnScope.ChatSearchParts(
   state: ChatsState.Loaded,
   density: ListDensity,
   gutter: Dp,
-  actions: ChatsActions,
+  actions: ChatSearchActions,
   searchFocus: FocusRequester,
 ) {
   SearchField(
@@ -113,12 +113,12 @@ private fun ColumnScope.ChatSearchParts(
     placeholder = pluralStringResource(Res.plurals.chats_search_placeholder, state.totalChats, state.totalChats),
     modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).focusRequester(searchFocus),
     density = density,
-    onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.onSelectCharacter(null) } },
+    onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.clearCharacter() } },
   )
   CharacterFilterChip(
     selected = state.filterCharacter,
     onOpen = actions.onOpenCharacterFilter,
-    onClear = { actions.onSelectCharacter(null) },
+    onClear = actions::clearCharacter,
     modifier = Modifier.padding(horizontal = gutter),
   )
 }

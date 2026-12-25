@@ -43,7 +43,7 @@ class DesktopSnapshotRenderer(
     val logicalWidth = ceil(env.widthPx / env.density).toInt()
     renderer.configureViewport(DesktopViewport(logicalWidth, INITIAL_LAYOUT_HEIGHT_CSS, env.density))
 
-    val loaded = renderer.loadAndAwaitFinished(
+    val loaded = renderer.loader.loadAndAwaitFinished(
       page = request.page,
       javaScriptRequested = request.javaScriptRequested,
       timeout = SNAPSHOT_LOAD_TIMEOUT,
@@ -51,10 +51,9 @@ class DesktopSnapshotRenderer(
     )
     if (!loaded) return SnapshotResult.Failed("Timed out waiting for document load")
 
-    val contentHeightCss = renderer.measureContentHeightCss()
     val fallbackHeightPx = ceil(env.fontSizeCssPx * env.density).toInt()
     val contentHeight = SnapshotHeightSettler.resolveContentHeight(
-      contentHeightCss = contentHeightCss,
+      contentHeightCss = renderer.devTools.contentHeightCss(),
       density = env.density,
       fallbackHeightPx = fallbackHeightPx,
     )
@@ -72,7 +71,7 @@ class DesktopSnapshotRenderer(
         )
       },
       evaluateString = { expression, timeout ->
-        renderer.evaluateIdempotentString(
+        renderer.devTools.evaluateIdempotentString(
           expression = expression,
           attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT),
         )
@@ -95,17 +94,11 @@ internal suspend fun captureAndReadLinks(
   return if (rawLinks == null) {
     SnapshotResult.Failed("Link extraction returned no result")
   } else {
-    val targets = SnapshotLinkRects.parseLines(rawLinks, density)
     SnapshotResult.Ready(
       SnapshotBitmap(
         image = painted.bitmap,
-        widthPx = painted.widthPx,
-        heightPx = painted.heightPx,
-        contentHeightPx = maxOf(contentHeight.px, painted.heightPx),
-        links = targets.links,
-        summaries = targets.summaries,
-        probeLimitReached = targets.probeLimitReached,
-        heightMeasured = contentHeight.measured,
+        content = ContentHeight(maxOf(contentHeight.px, painted.heightPx), contentHeight.measured),
+        targets = SnapshotLinkRects.parseLines(rawLinks, density),
       ),
     )
   }

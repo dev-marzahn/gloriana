@@ -98,7 +98,7 @@ private sealed interface SnapshotUiState {
     val bitmap: SnapshotBitmap,
     val height: HeightChange = HeightChange.Snaps,
   ) : SnapshotUiState {
-    val tiles = if (TileLayout.isTiled(bitmap.contentHeightPx)) SnapshotTiles(bitmap) else null
+    val tiles = if (TileLayout.isTiled(bitmap.content.px)) SnapshotTiles(bitmap) else null
 
     fun canShowImmediately(state: SnapshotUiState, variants: SnapshotVariants): Boolean {
       val current = state as? Ready
@@ -111,7 +111,7 @@ private sealed interface SnapshotUiState {
       snapshots: VariantSnapshots,
     ): Boolean {
       if (tiles == null || previous == null || previous.variant.key == variant.key) return true
-      return tiles.prepare(previous.bitmap.contentHeightPx, visibleBand, variant, snapshots)
+      return tiles.prepare(previous.bitmap.content.px, visibleBand, variant, snapshots)
     }
   }
 
@@ -418,7 +418,7 @@ private fun ReadyWebMessage(
       coordinator = live.coordinator,
       host = live.host,
       request = liveRequest,
-      initialHeightPx = shown.bitmap.contentHeightPx,
+      initialHeightPx = shown.bitmap.content.px,
       onStateChange = { liveState = it },
       onLinkTap = onLinkTap,
       liveState = liveState,
@@ -438,8 +438,8 @@ private fun SnapshotCrossFade(
     contentKey = { it.variant.key },
     contentAlignment = Alignment.TopStart,
     transitionSpec = {
-      val from = initialState.bitmap.contentHeightPx
-      val to = targetState.bitmap.contentHeightPx
+      val from = initialState.bitmap.content.px
+      val to = targetState.bitmap.content.px
       val snapSwap = heightSpec == null && to > from
       val enter = if (snapSwap) EnterTransition.None else motion.fadeInLayout()
       val exit = when {
