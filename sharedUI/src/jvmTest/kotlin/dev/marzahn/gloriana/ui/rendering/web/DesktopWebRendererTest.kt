@@ -21,11 +21,13 @@ class DesktopWebRendererTest {
     val loadSignals = DesktopLoadSignals()
     val renderer = fakeDesktopWebRenderer(
       loadSignals = loadSignals,
-      onLoadUrl = { url ->
-        loadedUrls += url
-        loadSignals.onLoadEnd(url)
-      },
-      onClose = { browserClosed = true },
+      browser = fakeCefBrowser(
+        onLoadUrl = { url ->
+          loadedUrls += url
+          loadSignals.onLoadEnd(url)
+        },
+        onClose = { browserClosed = true },
+      ),
       onDisposeClient = { clientDisposed = true },
     ) { method, _ ->
       when (method) {
@@ -38,9 +40,7 @@ class DesktopWebRendererTest {
     val pool = BoundedWebRendererPool(capacity = 1) { renderer }
     val acquired = pool.acquire()
     acquired.captureSnapshot(
-      logicalWidth = 100,
-      logicalHeight = 100,
-      density = 1f,
+      DesktopViewport(logicalWidth = 100, logicalHeight = 100, density = 1f),
       timeout = DEFAULT_DEVTOOLS_TIMEOUT,
     )
 
@@ -56,7 +56,7 @@ class DesktopWebRendererTest {
   @Test
   fun resetSuppressesBlankLoadFailureWhenClearOverrideAlsoFails() = runTest {
     val renderer = fakeDesktopWebRenderer(
-      onLoadUrl = { throw IllegalStateException("blank load failed") },
+      browser = fakeCefBrowser(onLoadUrl = { throw IllegalStateException("blank load failed") }),
     ) { method, _ ->
       when (method) {
         "Emulation.clearDeviceMetricsOverride" ->
@@ -67,9 +67,7 @@ class DesktopWebRendererTest {
     }
     try {
       renderer.captureSnapshot(
-        logicalWidth = 100,
-        logicalHeight = 100,
-        density = 1f,
+        DesktopViewport(logicalWidth = 100, logicalHeight = 100, density = 1f),
         timeout = DEFAULT_DEVTOOLS_TIMEOUT,
       )
       val failure = assertFailsWith<IllegalStateException> {
@@ -84,16 +82,8 @@ class DesktopWebRendererTest {
   }
 }
 
-internal fun fakeDesktopWebRenderer(
-  loadSignals: DesktopLoadSignals = DesktopLoadSignals(),
-  devToolsTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-  resetTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-  onLoadUrl: (String) -> Unit = {},
-  onClose: () -> Unit = {},
-  onDisposeClient: () -> Unit = {},
-  executeDevToolsMethod: (String, String?) -> CompletableFuture<String>?,
-): DesktopWebRenderer {
-  val browser = Proxy.newProxyInstance(
+internal fun fakeCefBrowser(onLoadUrl: (String) -> Unit = {}, onClose: () -> Unit = {}): CefBrowser =
+  Proxy.newProxyInstance(
     CefBrowser::class.java.classLoader,
     arrayOf(CefBrowser::class.java),
   ) { proxy, method, args ->
@@ -119,16 +109,22 @@ internal fun fakeDesktopWebRenderer(
       }
     }
   } as CefBrowser
-  return DesktopWebRenderer(
-    disposeClient = onDisposeClient,
-    browser = browser,
-    requestState = DesktopRequestState(),
-    renderHandler = DesktopOsrRenderHandler(),
-    loadSignals = loadSignals,
-    fetchScope = CoroutineScope(SupervisorJob()),
-    evaluateJavaScript = { JavaScriptGateDecision(JavaScriptGateStatus.Allowed) },
-    devToolsTimeout = devToolsTimeout,
-    resetTimeout = resetTimeout,
-    executeDevToolsMethod = executeDevToolsMethod,
-  )
-}
+
+internal fun fakeDesktopWebRenderer(
+  loadSignals: DesktopLoadSignals = DesktopLoadSignals(),
+  devToolsTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  browser: CefBrowser = fakeCefBrowser(),
+  onDisposeClient: () -> Unit = {},
+  executeDevToolsMethod: (String, String?) -> CompletableFuture<String>?,
+) = DesktopWebRenderer(
+  disposeClient = onDisposeClient,
+  browser = browser,
+  requestState = DesktopRequestState(),
+  renderHandler = DesktopOsrRenderHandler(),
+  loadSignals = loadSignals,
+  fetchScope = CoroutineScope(SupervisorJob()),
+  evaluateJavaScript = { JavaScriptGateDecision(JavaScriptGateStatus.Allowed) },
+  devToolsTimeout = devToolsTimeout,
+  resetTimeout = DEFAULT_DEVTOOLS_TIMEOUT,
+  executeDevToolsMethod = executeDevToolsMethod,
+)

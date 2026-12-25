@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import dev.marzahn.gloriana.ui.rendering.web.DesktopViewport
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
@@ -148,7 +150,7 @@ class DesktopLiveSessionTest {
         scope = this,
       )
 
-      coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.handle(tap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
       coordinator.flush()
 
       assertTrue(events.isEmpty())
@@ -186,7 +188,7 @@ class DesktopLiveSessionTest {
         scope = this,
       )
 
-      coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.handle(tap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
       coordinator.flush()
 
       assertTrue(events.isEmpty())
@@ -225,9 +227,9 @@ class DesktopLiveSessionTest {
         scope = this,
       )
 
-      coordinator.handle(firstTap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.handle(firstTap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
       coordinator.flush()
-      coordinator.handle(secondTap, wasDown = true, x = 80, y = 24, uptime = 200L)
+      coordinator.handle(secondTap, wasDown = true, at = IntOffset(80, 24), uptime = 200L)
 
       firstSample.complete("1|120|status")
       testScheduler.advanceUntilIdle()
@@ -262,7 +264,7 @@ class DesktopLiveSessionTest {
       scope = this,
     )
 
-    coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+    coordinator.handle(tap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
     moving.show(120)
 
     assertEquals(listOf(-180), reported)
@@ -296,8 +298,8 @@ class DesktopLiveSessionTest {
           }
         }
 
-        override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
-          configuredHeights += logicalHeight
+        override fun configureViewport(viewport: DesktopViewport) {
+          configuredHeights += viewport.logicalHeight
         }
 
         override fun invalidate() = Unit

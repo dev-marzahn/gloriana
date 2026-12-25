@@ -562,7 +562,7 @@ class JanitorBrowseScreenTest {
         req.path == "/hampter/characters/f1" && req.authorization != null ->
           StubHttpResponse.json("""{"message":"unauthorized"}""", status = 401)
         req.path == "/hampter/characters/f1" ->
-          StubHttpResponse.json(detailJson("f1", "Followed Star", "Ally", "A followed star.", true, true, false))
+          StubHttpResponse.json(detailJson("f1", "Followed Star", "Ally", "A followed star."))
         else -> signedInFeedResponse(req, followingEmpty = false)
       }
     }.use { server ->
@@ -752,13 +752,19 @@ private fun previewAndImportResponse(req: RecordedHttpRequest): StubHttpResponse
     ),
   )
   "/hampter/characters/pub-1" -> StubHttpResponse.json(
-    detailJson("pub-1", "Sera", "Kira", "A warm tavern keeper.", true, true, true),
+    detailJson("pub-1", "Sera", "Kira", "A warm tavern keeper.", CreatorLimits(hasPrivateLorebook = true)),
   )
   "/hampter/characters/hid-open" -> StubHttpResponse.json(
-    detailJson("hid-open", "Veil", "Kira", "Mysterious figure.", false, true, false),
+    detailJson("hid-open", "Veil", "Kira", "Mysterious figure.", CreatorLimits(showsDefinition = false)),
   )
   "/hampter/characters/hid-closed" -> StubHttpResponse.json(
-    detailJson("hid-closed", "Vault", "Kira", "Locked away.", false, false, false),
+    detailJson(
+      "hid-closed",
+      "Vault",
+      "Kira",
+      "Locked away.",
+      CreatorLimits(showsDefinition = false, allowsProxy = false),
+    ),
   )
   else -> StubHttpResponse.json("""{"message":"not found"}""", status = 404)
 }
@@ -776,10 +782,10 @@ private fun twoCardsImportResponse(req: RecordedHttpRequest): StubHttpResponse =
     ),
   )
   "/hampter/characters/fc-1" -> StubHttpResponse.json(
-    detailJson("fc-1", "Followed Character One", "Ally", "First card description.", true, true, false),
+    detailJson("fc-1", "Followed Character One", "Ally", "First card description."),
   )
   "/hampter/characters/fc-2" -> StubHttpResponse.json(
-    detailJson("fc-2", "Followed Character Two", "Ally", "Second card description.", true, true, false),
+    detailJson("fc-2", "Followed Character Two", "Ally", "Second card description."),
   )
   else -> StubHttpResponse.json("""{"message":"not found"}""", status = 404)
 }
@@ -814,22 +820,27 @@ private fun cardItem(id: String, name: String, creator: String): String =
   """{"id":"$id","name":"$name","creator_id":"u1","creator_name":"$creator",""" +
     """"description":"Short blurb","tags":[{"name":"Fantasy"},{"name":"OC"}],"custom_tags":["Adventure"]}"""
 
+private class CreatorLimits(
+  val showsDefinition: Boolean = true,
+  val allowsProxy: Boolean = true,
+  val hasPrivateLorebook: Boolean = false,
+)
+
 private fun detailJson(
   id: String,
   name: String,
   creator: String,
   description: String,
-  showDefinition: Boolean,
-  allowProxy: Boolean,
-  hasPrivateLorebook: Boolean,
+  limits: CreatorLimits = CreatorLimits(),
 ): String {
-  val scripts = if (hasPrivateLorebook) {
+  val scripts = if (limits.hasPrivateLorebook) {
     """[{"id":"lb-priv","type":"lorebook","is_public":false,"title":"Secret"}]"""
   } else {
     "[]"
   }
   return """{"id":"$id","name":"$name","creator_id":"u1","creator_name":"$creator",""" +
-    """"description":"$description","showdefinition":$showDefinition,"allow_proxy":$allowProxy,""" +
-    """"personality":"Warm and kind.","scenario":"A quiet inn.","first_message":"Welcome in!",""" +
+    """"description":"$description","showdefinition":${limits.showsDefinition},""" +
+    """"allow_proxy":${limits.allowsProxy},"personality":"Warm and kind.",""" +
+    """"scenario":"A quiet inn.","first_message":"Welcome in!",""" +
     """"example_dialogs":"","tags":[{"name":"Fantasy"}],"custom_tags":["Cozy"],"scripts":$scripts}"""
 }

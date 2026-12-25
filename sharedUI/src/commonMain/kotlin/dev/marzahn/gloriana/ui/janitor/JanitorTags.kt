@@ -58,83 +58,56 @@ private fun SubcomposeMeasureScope.measureTwoRowTags(
   val natural = tags.mapIndexed { index, tag ->
     subcompose("tag-$index") { JanitorTagChip(tag) }.first().measure(Constraints())
   }
-  val row0 = mutableListOf<Placeable>()
-  val row1 = mutableListOf<Placeable>()
-  var nextIndex = fillFirstRow(tags, natural, row0, maxWidth, gapPx, loose)
-  var row1Width = 0
-  while (nextIndex < natural.size) {
-    val item = natural[nextIndex]
-    val needed = if (row1.isEmpty()) item.width else gapPx + item.width
-    if (row1Width + needed <= maxWidth) {
-      row1.add(item)
-      row1Width += needed
-      nextIndex += 1
-    } else {
-      break
-    }
-  }
-  if (nextIndex < tags.size) {
-    appendOverflowBadge(row1, row1Width, tags.size - nextIndex, maxWidth, gapPx, loose)
-  }
-  return listOf(row0, row1)
-}
-
-private fun SubcomposeMeasureScope.fillFirstRow(
-  tags: List<String>,
-  natural: List<Placeable>,
-  row0: MutableList<Placeable>,
-  maxWidth: Int,
-  gapPx: Int,
-  loose: Constraints,
-): Int {
-  if (natural.first().width > maxWidth) {
+  val firstRow = TagRow(maxWidth, gapPx)
+  val secondRow = TagRow(maxWidth, gapPx)
+  val inFirstRow = if (natural.first().width > maxWidth) {
     val ellipsized = subcompose("tag-0-ellipsized") { JanitorTagChip(tags.first()) }.first().measure(loose)
-    row0.add(ellipsized)
-    return 1
+    firstRow.addWhileFitting(listOf(ellipsized))
+  } else {
+    firstRow.addWhileFitting(natural)
   }
-  var width = 0
-  var index = 0
-  while (index < natural.size) {
-    val item = natural[index]
-    val needed = if (row0.isEmpty()) item.width else gapPx + item.width
-    if (width + needed <= maxWidth) {
-      row0.add(item)
-      width += needed
-      index += 1
-    } else {
-      break
-    }
-  }
-  return index
+  val shown = inFirstRow + secondRow.addWhileFitting(natural.drop(inFirstRow))
+  if (shown < tags.size) addOverflowBadge(secondRow, tags.size - shown, loose)
+  return listOf(firstRow.chips, secondRow.chips)
 }
 
-private fun SubcomposeMeasureScope.appendOverflowBadge(
-  row1: MutableList<Placeable>,
-  initialWidth: Int,
-  initialRemaining: Int,
-  maxWidth: Int,
-  gapPx: Int,
-  loose: Constraints,
-) {
-  var width = initialWidth
-  var remaining = initialRemaining
-  var probe = 0
-  var badge = measureMoreBadge("more-${probe++}", remaining, loose)
-  while (row1.isNotEmpty() && width + gapPx + badge.width > maxWidth) {
-    val removed = row1.removeAt(row1.lastIndex)
-    width -= if (row1.isEmpty()) removed.width else gapPx + removed.width
-    remaining += 1
-    badge = measureMoreBadge("more-${probe++}", remaining, loose)
+private class TagRow(private val maxWidth: Int, private val gapPx: Int) {
+  private val fitted = mutableListOf<Placeable>()
+  private var width = 0
+  val chips: List<Placeable> get() = fitted
+
+  fun addWhileFitting(chips: List<Placeable>): Int = chips.takeWhile(::addIfFitting).size
+
+  fun addIfFitting(chip: Placeable): Boolean {
+    val needed = spaceFor(chip)
+    val fits = width + needed <= maxWidth
+    if (fits) {
+      fitted += chip
+      width += needed
+    }
+    return fits
   }
-  val fits = if (row1.isEmpty()) badge.width <= maxWidth else width + gapPx + badge.width <= maxWidth
-  if (fits) row1.add(badge)
+
+  fun removeLast() {
+    val removed = fitted.removeAt(fitted.lastIndex)
+    width -= spaceFor(removed)
+  }
+
+  private fun spaceFor(chip: Placeable): Int = if (fitted.isEmpty()) chip.width else gapPx + chip.width
+}
+
+private fun SubcomposeMeasureScope.addOverflowBadge(row: TagRow, leftOut: Int, constraints: Constraints) {
+  var count = leftOut
+  while (!row.addIfFitting(measureMoreBadge(count, constraints)) && row.chips.isNotEmpty()) {
+    row.removeLast()
+    count += 1
+  }
 }
 
 private fun SubcomposeMeasureScope.measureMoreBadge(
-  slotId: String,
   count: Int,
   constraints: Constraints,
-): Placeable = subcompose(slotId) {
+): Placeable = subcompose("more-$count") {
   JanitorTagChip(stringResource(Res.string.janitor_tags_more, count))
 }.first().measure(constraints)
 

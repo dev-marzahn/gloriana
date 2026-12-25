@@ -82,7 +82,6 @@ private fun runChromeHarness(
   widthClass: WidthClass,
   boxModifier: Modifier,
   dark: Boolean = false,
-  safeArea: WindowInsets = WindowInsets(0),
   content: @Composable () -> Unit,
   verify: ComposeUiTest.(FocusManager, InputModeManager) -> Unit,
 ) = runComposeUiTest {
@@ -92,7 +91,7 @@ private fun runChromeHarness(
     focusManager = LocalFocusManager.current
     inputModeManager = LocalInputModeManager.current
     GlorianaTheme(widthClass, dark = dark, reducedMotion = true) {
-      CompositionLocalProvider(LocalSafeArea provides safeArea) {
+      CompositionLocalProvider(LocalSafeArea provides WindowInsets(0)) {
         Box(boxModifier.testTag(CHROME_TAG)) {
           content()
         }
@@ -148,8 +147,9 @@ private fun assertRailKeepsContentWidthBesideStartInset(
   runChromeHarness(
     widthClass = widthClass,
     boxModifier = Modifier.height(RailHeight),
-    safeArea = WindowInsets(left = StartCutoutInset),
-    content = content,
+    content = {
+      CompositionLocalProvider(LocalSafeArea provides WindowInsets(left = StartCutoutInset), content)
+    },
   ) { focusManager, inputModeManager ->
     waitForIdle()
     val chromeBounds = onNodeWithTag(CHROME_TAG).fetchSemanticsNode().boundsInRoot

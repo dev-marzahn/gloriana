@@ -50,20 +50,29 @@ class FailedReadsShowTheErrorStateTest {
   @Test
   fun `folders that can't be read show the Personas error until Retry`() = LiveLibrary.use { library ->
     val list = library.viewModel<PersonasViewModel>()
-    library.failsUntilRetried("folders", list.listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry)
+    library.failsUntilRetried(
+      "folders",
+      RetriedRead(list.listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry),
+    )
   }
 
   @Test
   fun `folders that can't be read show the Lorebooks error until Retry`() = LiveLibrary.use { library ->
     val list = library.viewModel<LorebooksViewModel>()
-    library.failsUntilRetried("folders", list.listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry)
+    library.failsUntilRetried(
+      "folders",
+      RetriedRead(list.listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry),
+    )
   }
 
   @Test
   fun `folders that can't be read show the Presets error until Retry`() = LiveLibrary.use { library ->
     val list = library.viewModel<PresetsViewModel>()
     val listing = list.state.map { it.listing }
-    library.failsUntilRetried("folders", listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry)
+    library.failsUntilRetried(
+      "folders",
+      RetriedRead(listing, Listing.CouldNotLoad, { it is Listing.Loaded }, list::retry),
+    )
   }
 
   @Test
@@ -74,10 +83,12 @@ class FailedReadsShowTheErrorStateTest {
     page.show(RegexSetRoute(set.id))
     library.failsUntilRetried(
       "chat_regex_sets",
-      page.state,
-      RegexSetPageState.CouldNotLoad,
-      { it is RegexSetPageState.Shown },
-      { page.on(RegexSetIntent.Retry) },
+      RetriedRead(
+        page.state,
+        RegexSetPageState.CouldNotLoad,
+        { it is RegexSetPageState.Shown },
+        { page.on(RegexSetIntent.Retry) },
+      ),
     )
   }
 
@@ -94,10 +105,12 @@ class FailedReadsShowTheErrorStateTest {
       library.marksTheFavouriteAfterRetry(
         "characters",
         list.searches.results,
-        list.state,
-        LibraryState.CouldNotLoad,
-        { state -> state is LibraryState.Shown && state.tiles.single().favourite && state.totalCharacters == 1 },
-        list::retry,
+        RetriedRead(
+          list.state,
+          LibraryState.CouldNotLoad,
+          { state -> state is LibraryState.Shown && state.tiles.single().favourite && state.totalCharacters == 1 },
+          list::retry,
+        ),
       )
     }
 
@@ -112,27 +125,39 @@ class FailedReadsShowTheErrorStateTest {
       library.marksTheFavouriteAfterRetry(
         "personas",
         list.searches.results,
-        list.listing,
-        Listing.CouldNotLoad,
-        { listing -> listing is Listing.Loaded && listing.items.any { it.id == ada.id && it.favourite } },
-        list::retry,
+        RetriedRead(
+          list.listing,
+          Listing.CouldNotLoad,
+          { listing -> listing is Listing.Loaded && listing.items.any { it.id == ada.id && it.favourite } },
+          list::retry,
+        ),
       )
     }
 
-  private fun <S> LiveLibrary.marksTheFavouriteAfterRetry(
+  private class RetriedRead<S>(
+    private val states: Flow<S>,
+    private val failed: S,
+    private val isRecovered: (S) -> Boolean,
+    private val retry: () -> Unit,
+  ) {
+    suspend fun awaitFailed() = withTimeout(WAIT_MILLIS) { states.first { it == failed } }
+
+    suspend fun retryUntilRecovered() {
+      retry()
+      withTimeout(WAIT_MILLIS) { states.first(isRecovered) }
+    }
+  }
+
+  private fun LiveLibrary.marksTheFavouriteAfterRetry(
     unreadableTable: String,
     searchResults: Flow<Any>,
-    states: Flow<S>,
-    failed: S,
-    isMarked: (S) -> Boolean,
-    retry: () -> Unit,
+    read: RetriedRead<*>,
   ) = runBlocking {
     keptOnScreenOnceFavouritesAreRead(searchResults)
-    withTimeout(WAIT_MILLIS) { states.first { it == failed } }
+    read.awaitFailed()
 
     makeReadableAgain(unreadableTable)
-    retry()
-    withTimeout(WAIT_MILLIS) { states.first(isMarked) }
+    read.retryUntilRecovered()
     coroutineContext.cancelChildren()
   }
 
@@ -142,21 +167,14 @@ class FailedReadsShowTheErrorStateTest {
     withTimeout(WAIT_MILLIS) { favouritesRead.await() }
   }
 
-  private fun <S> LiveLibrary.failsUntilRetried(
-    table: String,
-    states: Flow<S>,
-    failed: S,
-    isShown: (S) -> Boolean,
-    retry: () -> Unit,
-  ) = runBlocking<Unit> {
+  private fun LiveLibrary.failsUntilRetried(table: String, read: RetriedRead<*>) = runBlocking {
     hideColumnsOf(table)
     RecordedFallbacks().use { fallbacks ->
-      withTimeout(WAIT_MILLIS) { states.first { it == failed } }
+      read.awaitFailed()
       assertContains(fallbacks.entries.single(), "SQLiteException")
 
       showColumnsAgain(table)
-      retry()
-      withTimeout(WAIT_MILLIS) { states.first(isShown) }
+      read.retryUntilRecovered()
     }
   }
 }
