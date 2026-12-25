@@ -85,7 +85,7 @@ private suspend fun ApplicationCall.serve(
 ) {
   val modelRequest: ModelRequest
   try {
-    modelRequest = wireJson.decodeFromString(ModelRequest.serializer(), body)
+    modelRequest = wireJson.decodeFromString<ModelRequest>(body)
   } catch (invalid: SerializationException) {
     val reason = "The request body is not valid: ${invalid.message}"
     return respondFailure(target.format, Failure(FailureKind.BAD_REQUEST, reason))

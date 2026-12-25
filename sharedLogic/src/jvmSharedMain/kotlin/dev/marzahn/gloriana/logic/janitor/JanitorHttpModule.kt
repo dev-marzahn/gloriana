@@ -50,7 +50,7 @@ internal class FileJanitorWrapperStore(private val library: LibraryDirectory) : 
     if (!Files.isRegularFile(file)) {
       null
     } else {
-      janitorJson.decodeFromString(JanitorWrapper.serializer(), Files.readAllBytes(file).decodeToString())
+      janitorJson.decodeFromString<JanitorWrapper>(Files.readAllBytes(file).decodeToString())
     }
   } catch (_: Exception) {
     null
@@ -61,7 +61,7 @@ internal class FileJanitorWrapperStore(private val library: LibraryDirectory) : 
       val file = path()
       file.parent?.createDirectoriesDurably()
       file.writeAtomically { out ->
-        out.write(janitorJson.encodeToString(JanitorWrapper.serializer(), wrapper).encodeToByteArray())
+        out.write(janitorJson.encodeToString(wrapper).encodeToByteArray())
       }
     }
   }

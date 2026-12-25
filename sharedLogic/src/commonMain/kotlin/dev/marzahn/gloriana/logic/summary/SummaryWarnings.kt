@@ -12,6 +12,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.serializer
 import kotlin.uuid.Uuid
 
 private enum class WrittenSummaryWarning(val persisted: PersistedSummaryWarning) {
@@ -37,7 +38,7 @@ internal enum class PersistedSummaryWarning {
 
 internal val SummaryWarningsSetting = LibrarySetting(
   "summaryWarnings",
-  MapSerializer(String.serializer(), PersistedSummaryWarning.serializer()),
+  MapSerializer(String.serializer(), serializer<PersistedSummaryWarning>()),
 )
 
 internal class SummaryWarnings(private val settings: LibrarySettings, private val problems: ProblemLog) {

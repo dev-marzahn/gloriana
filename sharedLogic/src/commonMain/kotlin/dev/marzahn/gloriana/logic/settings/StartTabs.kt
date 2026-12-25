@@ -7,8 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.serializer
 
-internal val FixedStartTabSetting = LibrarySetting("startTab", Tab.serializer())
+internal val FixedStartTabSetting = LibrarySetting("startTab", serializer<Tab>())
 
 private val OpeningWhenNoTabRecorded = Tab.Chats
 
