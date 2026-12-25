@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import androidx.compose.ui.unit.IntSize
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.testing.awaitStateOrEnd
@@ -269,10 +270,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterUndersizedFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -293,10 +292,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintReturnsNullWhenOnlyUndersizedFramesArrive() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 60.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -311,10 +308,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterOversizedStaleFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -335,10 +330,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterFullyTransparentFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -359,10 +352,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintReturnsTransparentFrameWhenPageStaysTransparent() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 500.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -557,10 +548,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRequireOpaqueWaitsPastRepeatedTransparentFramesAndReturnsNullOnTimeout() = runTest {
     val recoveringHandler = DesktopOsrRenderHandler()
     var recoveringRequests = 0
-    val recovered = awaitTargetPaint(
-      renderHandler = recoveringHandler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val recovered = recoveringHandler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 500.milliseconds,
       retryInterval = 20.milliseconds,
       allowTransparentFallback = false,
@@ -575,10 +564,8 @@ class DesktopJcefPolicyTest {
     assertEquals(100, ready.heightPx)
 
     val blankHandler = DesktopOsrRenderHandler()
-    val timedOut = awaitTargetPaint(
-      renderHandler = blankHandler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val timedOut = blankHandler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 100.milliseconds,
       retryInterval = 20.milliseconds,
       allowTransparentFallback = false,

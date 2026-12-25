@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.IntSize
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.cef.browser.CefBrowser
@@ -75,27 +77,21 @@ class DesktopWebRenderer internal constructor(
 
   override suspend fun read(script: String): String? = askLivePageOrNull(script)
 
-  override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
-    renderHandler.configureViewport(logicalWidth, logicalHeight, density)
+  override fun configureViewport(viewport: DesktopViewport) {
+    renderHandler.configureViewport(viewport)
     browser.notifyScreenInfoChanged()
-    browser.wasResized(logicalWidth.coerceAtLeast(1), logicalHeight.coerceAtLeast(1))
+    browser.wasResized(viewport.logicalWidth, viewport.logicalHeight)
   }
 
   override fun invalidate() {
     browser.invalidate()
   }
 
-  internal suspend fun captureSnapshot(
-    logicalWidth: Int,
-    logicalHeight: Int,
-    density: Float,
-    timeout: Duration,
-  ): PaintedFrame? {
-    configureViewport(logicalWidth, logicalHeight, density)
+  internal suspend fun captureSnapshot(viewport: DesktopViewport, timeout: Duration): PaintedFrame? {
+    configureViewport(viewport)
     val metricsParams = buildJsonObject {
-      put("width", logicalWidth.coerceAtLeast(1))
-      put("height", logicalHeight.coerceAtLeast(1))
-      put("deviceScaleFactor", density.toDouble())
+      putLogicalSize(viewport)
+      put("deviceScaleFactor", viewport.density.toDouble())
       put("mobile", false)
     }.toString()
     val attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT)
@@ -127,8 +123,7 @@ class DesktopWebRenderer internal constructor(
         buildJsonObject {
           put("x", 0)
           put("y", 0)
-          put("width", logicalWidth.coerceAtLeast(1))
-          put("height", logicalHeight.coerceAtLeast(1))
+          putLogicalSize(viewport)
           put("scale", 1.0)
         },
       )
@@ -207,6 +202,11 @@ class DesktopWebRenderer internal constructor(
   }
 }
 
+private fun JsonObjectBuilder.putLogicalSize(viewport: DesktopViewport) {
+  put("width", viewport.logicalWidth)
+  put("height", viewport.logicalHeight)
+}
+
 private fun decodePngFrame(pngBytes: ByteArray): PaintedFrame? = try {
   Image.makeFromEncoded(pngBytes).use { image ->
     if (image.width <= 0 || image.height <= 0) {
@@ -229,39 +229,27 @@ internal suspend fun DesktopWebRenderer.measureContentHeightCss(): Int {
 }
 
 internal suspend fun DesktopWebRenderer.capturePaint(
-  logicalWidth: Int,
-  logicalHeight: Int,
-  density: Float,
-  expectedWidthPx: Int,
-  expectedHeightPx: Int,
+  viewport: DesktopViewport,
+  expectedPx: IntSize,
   timeout: Duration,
   allowTransparentFallback: Boolean = true,
-): PaintedFrame? = awaitTargetPaint(
-  renderHandler = renderHandler,
-  expectedWidthPx = expectedWidthPx,
-  expectedHeightPx = expectedHeightPx,
-  maxWidthPx = maxOf(expectedWidthPx, expectedOsrSizePx(logicalWidth, density)),
-  maxHeightPx = maxOf(expectedHeightPx, expectedOsrSizePx(logicalHeight, density)),
-  timeout = timeout,
-  retryInterval = PAINT_RETRY_INTERVAL,
+): PaintedFrame? = renderHandler.awaitTargetPaint(
+  viewport.targetBounds(expectedPx),
+  timeout,
   allowTransparentFallback = allowTransparentFallback,
 ) {
-  configureViewport(logicalWidth, logicalHeight, density)
+  configureViewport(viewport)
   browser.invalidate()
 }
 
-internal suspend fun awaitTargetPaint(
-  renderHandler: DesktopOsrRenderHandler,
-  expectedWidthPx: Int,
-  expectedHeightPx: Int,
+internal suspend fun DesktopOsrRenderHandler.awaitTargetPaint(
+  bounds: TargetBounds,
   timeout: Duration,
-  maxWidthPx: Int = expectedWidthPx,
-  maxHeightPx: Int = expectedHeightPx,
   retryInterval: Duration = PAINT_RETRY_INTERVAL,
   allowTransparentFallback: Boolean = true,
   requestPaint: () -> Unit,
 ): PaintedFrame? {
-  val paintWait = renderHandler.armPaintWait(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx)
+  val paintWait = armPaintWait(bounds)
   return try {
     withTimeoutOrNull(timeout) {
       var frame: PaintedFrame? = null
@@ -269,17 +257,17 @@ internal suspend fun awaitTargetPaint(
       while (frame == null) {
         requestPaint()
         frame = withTimeoutOrNull(retryInterval) { paintWait.await() }
-        if (frame == null && allowTransparentFallback && renderHandler.hasTransparentFallback) {
+        if (frame == null && allowTransparentFallback && hasTransparentFallback) {
           if (transparentSettled) {
-            frame = renderHandler.takeTransparentFallback()
+            frame = takeTransparentFallback()
           } else {
             transparentSettled = true
           }
         }
       }
       frame
-    } ?: if (allowTransparentFallback) renderHandler.takeTransparentFallback() else null
+    } ?: if (allowTransparentFallback) takeTransparentFallback() else null
   } finally {
-    renderHandler.clearPaintWait()
+    clearPaintWait()
   }
 }

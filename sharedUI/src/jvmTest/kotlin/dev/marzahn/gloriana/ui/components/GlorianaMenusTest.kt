@@ -177,13 +177,8 @@ class GlorianaMenusTest {
   fun menuPositionProviderRespectsSafeAreaAndRtl() {
     val window = IntSize(412, 800)
     val bounds = menuBounds(
-      windowSize = window,
-      safeLeft = 10,
-      safeTop = 24,
-      safeRight = 12,
-      safeBottom = 20,
-      horizontalMarginPx = 16,
-      verticalMarginPx = 48,
+      safeWindow = IntRect(left = 10, top = 24, right = window.width - 12, bottom = window.height - 20),
+      margin = IntSize(16, 48),
     )
     val provider = MenuPositionProvider(offset = IntOffset.Zero, bounds = bounds)
     val popup = IntSize(200, 300)
@@ -207,13 +202,8 @@ class GlorianaMenusTest {
   fun menuPositionProviderUsesSingleSafeBoundsWhenPopupPassesSmallerVisibleDisplayFrame() {
     val containerSize = IntSize(412, 915)
     val bounds = menuBounds(
-      windowSize = containerSize,
-      safeLeft = 0,
-      safeTop = 48,
-      safeRight = 0,
-      safeBottom = 24,
-      horizontalMarginPx = 16,
-      verticalMarginPx = 48,
+      safeWindow = IntRect(left = 0, top = 48, right = containerSize.width, bottom = containerSize.height - 24),
+      margin = IntSize(16, 48),
     )
     assertEquals(IntRect(16, 96, 396, 843), bounds)
 
@@ -240,15 +230,7 @@ class GlorianaMenusTest {
   @Test
   fun menuPositionProviderComputesTransformOriginForOverlapAndZeroSizeMenus() {
     val window = IntSize(412, 800)
-    val bounds = menuBounds(
-      windowSize = window,
-      safeLeft = 0,
-      safeTop = 0,
-      safeRight = 0,
-      safeBottom = 0,
-      horizontalMarginPx = 16,
-      verticalMarginPx = 48,
-    )
+    val bounds = menuBounds(safeWindow = IntRect(IntOffset.Zero, window), margin = IntSize(16, 48))
     val provider = MenuPositionProvider(offset = IntOffset.Zero, bounds = bounds)
 
     provider.calculatePosition(

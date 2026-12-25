@@ -79,8 +79,7 @@ class DesktopSnapshotRendererTest {
     var clientDisposed = false
     val renderer = fakeDesktopWebRenderer(
       loadSignals = loadSignals,
-      onLoadUrl = { url -> loadSignals.onLoadEnd(url) },
-      onClose = { browserClosed = true },
+      browser = fakeCefBrowser(onLoadUrl = loadSignals::onLoadEnd, onClose = { browserClosed = true }),
       onDisposeClient = { clientDisposed = true },
     ) { method, _ ->
       when (method) {
@@ -107,7 +106,7 @@ class DesktopSnapshotRendererTest {
     val loadSignals = DesktopLoadSignals()
     val renderer = fakeDesktopWebRenderer(
       loadSignals = loadSignals,
-      onLoadUrl = { url -> loadSignals.onLoadEnd(url) },
+      browser = fakeCefBrowser(onLoadUrl = loadSignals::onLoadEnd),
     ) { method, _ ->
       if (method == "Page.getLayoutMetrics") {
         CompletableFuture.failedFuture(IllegalStateException("metrics boom"))

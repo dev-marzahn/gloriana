@@ -215,15 +215,13 @@ fun androidWebViewPool(
   context: Context,
   imageFetcher: ImageFetcher,
   gate: JavaScriptGate,
-  deadProxy: ProcessDeadProxy = AndroidDeadProxy.Process,
-  capacity: Int = AndroidWebViewHardening.ANDROID_POOL_CAPACITY,
   mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ): WebRendererPool<AndroidWebRenderer> {
   val appContext = context.applicationContext
   return createGatedWebRendererPool(
-    capacity = capacity,
+    capacity = AndroidWebViewHardening.ANDROID_POOL_CAPACITY,
     gate = gate,
-    deadProxy = deadProxy,
+    deadProxy = AndroidDeadProxy.Process,
     matches = { renderer, dark -> renderer.dark == dark && renderer.renderProcess.isActive },
   ) { dark, evaluateJavaScript ->
     withContext(mainDispatcher) {

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.ui.graphics.ImageBitmap
+import dev.marzahn.gloriana.ui.rendering.web.DesktopViewport
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.evaluateOnceInPageOrNull
@@ -57,8 +58,8 @@ class DesktopLostCloseAnswerTest {
     val paintingSurface = object : LiveViewportSurface by renderer {
       private var heightPx = OPEN_PX
 
-      override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
-        heightPx = logicalHeight
+      override fun configureViewport(viewport: DesktopViewport) {
+        heightPx = viewport.logicalHeight
       }
 
       override fun invalidate() {

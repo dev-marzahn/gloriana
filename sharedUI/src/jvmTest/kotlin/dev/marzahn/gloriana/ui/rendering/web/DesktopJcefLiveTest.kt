@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
@@ -621,8 +622,9 @@ class DesktopJcefLiveTest {
       """<a href="$targetUrl" style="display:block;width:320px;height:120px;">Buy ticket</a>""",
     )
     val tapped = CompletableDeferred<String>()
+    val viewport = DesktopViewport(logicalWidth = 400, logicalHeight = 200, density = 1f)
     productionGatePool.useRenderer { renderer ->
-      renderer.configureViewport(logicalWidth = 400, logicalHeight = 200, density = 1f)
+      renderer.configureViewport(viewport)
       assertTrue(
         renderer.loadAndAwaitFinished(
           page = page,
@@ -634,11 +636,8 @@ class DesktopJcefLiveTest {
       )
       assertTrue(
         renderer.capturePaint(
-          logicalWidth = 400,
-          logicalHeight = 200,
-          density = 1f,
-          expectedWidthPx = 400,
-          expectedHeightPx = 200,
+          viewport,
+          expectedPx = IntSize(400, 200),
           timeout = LOAD_TIMEOUT,
           allowTransparentFallback = false,
         ) != null,

@@ -102,7 +102,7 @@ class AndroidLiveWebViewHost(
       targeting = touchRetargeting,
       onApply = if (coordinated) {
         { live, apply ->
-          applyCoordinatedSection(live, frameRef[0], renderer?.webView, reader, density, apply)
+          applyCoordinatedSection(live, frameRef[0], renderer?.webView, extent, apply)
         }
       } else {
         null
@@ -146,27 +146,32 @@ class AndroidLiveWebViewHost(
     var activeRenderer by remember { mutableStateOf<AndroidWebRenderer?>(null) }
     val widthPx = request.environment.widthPx
     LaunchedEffect(request) {
-      runPooledLiveSession(
-        pool = pool,
-        dark = request.environment.theme.dark,
-        prepare = { renderer ->
+      val steps = object : LivePageSteps<AndroidWebRenderer> {
+        override suspend fun prepare(renderer: AndroidWebRenderer) =
           prepareLiveWebView(renderer.webView, widthPx, liveHeightPx(initialHeightPx, widthPx))
-        },
-        loadAndAwait = { renderer ->
-          renderer.loadAndAwaitFinished(
-            page = request.page,
-            javaScriptRequested = request.javaScriptRequested,
-            timeout = LIVE_LOAD_TIMEOUT,
-            onLinkTap = { url -> latestLinkTap(url) },
-          )
-        },
-        onReady = { activeRenderer = it },
-        awaitShown = { renderer -> withContext(mainDispatcher) { awaitDrawnInPlace(renderer.webView) } },
-        onCleanup = { renderer -> withContext(mainDispatcher) { detachFromParent(renderer.webView) } },
-        onStateChange = { latestCallback(it) },
-        releasePolicy = LiveReleasePolicy.Discard,
-        pageProcess = { it.renderProcess },
-      )
+
+        override suspend fun loadAndAwait(renderer: AndroidWebRenderer): Boolean = renderer.loadAndAwaitFinished(
+          page = request.page,
+          javaScriptRequested = request.javaScriptRequested,
+          timeout = LIVE_LOAD_TIMEOUT,
+          onLinkTap = { url -> latestLinkTap(url) },
+        )
+
+        override fun onReady(renderer: AndroidWebRenderer?) {
+          activeRenderer = renderer
+        }
+
+        override suspend fun awaitShown(renderer: AndroidWebRenderer) =
+          withContext(mainDispatcher) { awaitDrawnInPlace(renderer.webView) }
+
+        override suspend fun cleanUp(renderer: AndroidWebRenderer) =
+          withContext(mainDispatcher) { detachFromParent(renderer.webView) }
+
+        override fun processOf(renderer: AndroidWebRenderer) = renderer.renderProcess
+      }
+      runPooledLiveSession(pool, request.environment.theme.dark, steps, LiveReleasePolicy.Discard) {
+        latestCallback(it)
+      }
     }
     return activeRenderer
   }
@@ -175,17 +180,14 @@ class AndroidLiveWebViewHost(
     live: LiveReveal?,
     container: PageHeightFrame?,
     webView: WebView?,
-    reader: PageReader?,
-    density: Float,
+    extent: PageExtentReads?,
     apply: suspend () -> Unit,
   ) {
     var completed = false
     try {
       withContext(mainDispatcher) { container?.coordinatedSection?.begin() }
       apply()
-      val nextPx = withContext(mainDispatcher) {
-        PageExtent.devicePx(reader?.read(PageExtent.READ), density)
-      }
+      val nextPx = withContext(mainDispatcher) { extent?.readNow() }
       withContext(mainDispatcher) {
         if (nextPx != null && container != null && webView != null) {
           val surfacePx = container.coordinatedSection.prepare(nextPx)

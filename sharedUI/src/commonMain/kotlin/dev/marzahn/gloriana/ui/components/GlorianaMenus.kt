@@ -68,19 +68,11 @@ private val MenuVerticalMargin = 48.dp
 private val MenuMaxWidth = 280.dp
 private const val MENU_DETAIL_MAX_LINES = 2
 
-internal fun menuBounds(
-  windowSize: IntSize,
-  safeLeft: Int,
-  safeTop: Int,
-  safeRight: Int,
-  safeBottom: Int,
-  horizontalMarginPx: Int,
-  verticalMarginPx: Int,
-): IntRect {
-  val left = safeLeft + horizontalMarginPx
-  val top = safeTop + verticalMarginPx
-  val right = (windowSize.width - safeRight - horizontalMarginPx).coerceAtLeast(left)
-  val bottom = (windowSize.height - safeBottom - verticalMarginPx).coerceAtLeast(top)
+internal fun menuBounds(safeWindow: IntRect, margin: IntSize): IntRect {
+  val left = safeWindow.left + margin.width
+  val top = safeWindow.top + margin.height
+  val right = (safeWindow.right - margin.width).coerceAtLeast(left)
+  val bottom = (safeWindow.bottom - margin.height).coerceAtLeast(top)
   return IntRect(left, top, right, bottom)
 }
 
@@ -197,15 +189,15 @@ fun GlorianaMenu(
 ) {
   val density = LocalDensity.current
   val layoutDirection = LocalLayoutDirection.current
-  val bounds = menuBounds(
-    windowSize = LocalWindowInfo.current.containerSize,
-    safeLeft = safeArea.getLeft(density, layoutDirection),
-    safeTop = safeArea.getTop(density),
-    safeRight = safeArea.getRight(density, layoutDirection),
-    safeBottom = safeArea.getBottom(density),
-    horizontalMarginPx = with(density) { GlorianaTheme.gutter.roundToPx() },
-    verticalMarginPx = with(density) { MenuVerticalMargin.roundToPx() },
+  val window = LocalWindowInfo.current.containerSize
+  val safeWindow = IntRect(
+    left = safeArea.getLeft(density, layoutDirection),
+    top = safeArea.getTop(density),
+    right = window.width - safeArea.getRight(density, layoutDirection),
+    bottom = window.height - safeArea.getBottom(density),
   )
+  val margin = with(density) { IntSize(GlorianaTheme.gutter.roundToPx(), MenuVerticalMargin.roundToPx()) }
+  val bounds = menuBounds(safeWindow, margin)
   val offsetPx = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
   val positionProvider = remember(offsetPx, bounds) { MenuPositionProvider(offsetPx, bounds) }
   val maxWidth = with(density) { bounds.width.toDp() }.coerceAtMost(MenuMaxWidth)

@@ -40,8 +40,8 @@ class DesktopSnapshotRenderer(
     request: SnapshotRequest,
   ): SnapshotResult {
     val env = request.environment
-    val logicalWidth = ceil(env.widthPx / env.density).toInt().coerceAtLeast(1)
-    renderer.configureViewport(logicalWidth, INITIAL_LAYOUT_HEIGHT_CSS, env.density)
+    val logicalWidth = ceil(env.widthPx / env.density).toInt()
+    renderer.configureViewport(DesktopViewport(logicalWidth, INITIAL_LAYOUT_HEIGHT_CSS, env.density))
 
     val loaded = renderer.loadAndAwaitFinished(
       page = request.page,
@@ -60,16 +60,14 @@ class DesktopSnapshotRenderer(
     )
     val contentHeightPx = contentHeight.px
     val snapshotHeightPx = contentHeightPx.coerceIn(1, request.maxHeightPx)
-    val logicalHeight = ceil(snapshotHeightPx / env.density).toInt().coerceAtLeast(1)
+    val logicalHeight = ceil(snapshotHeightPx / env.density).toInt()
 
     return captureAndReadLinks(
       contentHeight = contentHeight,
       density = env.density,
       capture = {
         renderer.captureSnapshot(
-          logicalWidth = logicalWidth,
-          logicalHeight = logicalHeight,
-          density = env.density,
+          DesktopViewport(logicalWidth, logicalHeight, env.density),
           timeout = SNAPSHOT_PAINT_TIMEOUT,
         )
       },

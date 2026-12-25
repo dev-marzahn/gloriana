@@ -30,6 +30,9 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import dev.marzahn.gloriana.ui.rendering.web.DesktopViewport
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.LiveReveal
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
@@ -55,6 +58,7 @@ import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.cef.browser.CefBrowser
 import java.awt.Component
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
@@ -141,6 +145,14 @@ class DesktopLiveWebViewHost internal constructor(
       session = session,
     )
 
+    val density = request.environment.density
+    val pointerForwarding = activeRenderer?.browser?.let { browser ->
+      Modifier.pointerInput(browser, density, taps, onTap, coordinated, moveScope, onPressSample) {
+        val releases = DesktopReleaseCoordinator(browser::sendMouseEvent, onTap, coordinated, moveScope)
+        val pointer = DesktopLivePointer(browser, density, focusRequester, taps, releases, onPressSample)
+        awaitPointerEventScope { while (true) pointer.on(awaitPointerEvent()) }
+      }
+    } ?: Modifier
     Box(
       modifier
         .height(with(LocalDensity.current) { pageHeightPx.toDp() })
@@ -148,10 +160,7 @@ class DesktopLiveWebViewHost internal constructor(
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
         .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps, heldKeys) }
         .focusable()
-        .desktopLivePointerInput(
-          activeRenderer, request.environment.density, focusRequester, taps,
-          onTap, coordinated, moveScope, onPressSample,
-        ),
+        .then(pointerForwarding),
     ) {
       frame?.let { current ->
         Image(
@@ -373,21 +382,21 @@ private fun DesktopLiveSessionEffect(
     val frames = Channel<ReceivedFrame>(Channel.CONFLATED)
     val repaintRequests = Channel<Unit>(Channel.CONFLATED)
     var followJob: Job? = null
-    runPooledLiveSession(
-      pool = pool,
-      dark = request.environment.theme.dark,
-      prepare = { renderer ->
+    val steps = object : LivePageSteps<DesktopWebRenderer> {
+      override suspend fun prepare(renderer: DesktopWebRenderer) {
         withContext(browserCalls) { viewport.applyTo(renderer) }
         renderer.setLiveFrameSink { raw -> frames.trySend(ReceivedFrame(raw, session.appliedStage())) }
-      },
-      loadAndAwait = { renderer ->
+      }
+
+      override suspend fun loadAndAwait(renderer: DesktopWebRenderer): Boolean {
         val initial = withContext(browserCalls) {
           loadInitialDesktopFrame(renderer, request, viewport) { url -> scope.launch { latestLinkTap(url) } }
         }
         session.loaded(initial)
-        initial != null
-      },
-      onReady = { renderer ->
+        return initial != null
+      }
+
+      override fun onReady(renderer: DesktopWebRenderer?) {
         session.renderer = renderer
         if (renderer != null) {
           session.onCoordinatedRepaint = { repaintRequests.trySend(Unit) }
@@ -395,24 +404,24 @@ private fun DesktopLiveSessionEffect(
             LiveFrameFollower(viewport, session, renderer).follow(frames, repaintRequests)
           }
         }
-      },
-      onCleanup = { renderer ->
+      }
+
+      override suspend fun cleanUp(renderer: DesktopWebRenderer) {
         session.onCoordinatedRepaint = null
         followJob?.cancelAndJoin()
         renderer.setLiveFrameSink(null)
         frames.close()
         repaintRequests.close()
         withContext(browserCalls) { renderer.browser.setFocus(false) }
-      },
-      onStateChange = { latestStateChange(it) },
-      releasePolicy = LiveReleasePolicy.Reuse,
-    )
+      }
+    }
+    runPooledLiveSession(pool, request.environment.theme.dark, steps) { latestStateChange(it) }
   }
 }
 
 interface LiveViewportSurface {
   suspend fun read(script: String): String?
-  fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float)
+  fun configureViewport(viewport: DesktopViewport)
   fun invalidate()
 }
 
@@ -517,11 +526,12 @@ internal class LiveViewportSize(environment: SnapshotEnvironment, initialHeightP
   private var remainingRereads = MAX_PAGE_REREADS
   private val logicalHeight get() = sizing.current
   private val heightPx get() = ceil(logicalHeight * density).toInt()
+  private val viewport get() = DesktopViewport(logicalWidth, logicalHeight, density)
 
   fun matches(raw: RawPaintFrame): Boolean = raw.widthPx in widthPx..surfaceWidth && raw.heightPx == heightPx
 
   fun applyTo(surface: LiveViewportSurface) {
-    surface.configureViewport(logicalWidth, logicalHeight, density)
+    surface.configureViewport(viewport)
   }
 
   fun renewAttempts() {
@@ -548,11 +558,8 @@ internal class LiveViewportSize(environment: SnapshotEnvironment, initialHeightP
   }
 
   suspend fun capturePaint(renderer: DesktopWebRenderer): ImageBitmap? = renderer.capturePaint(
-    logicalWidth = logicalWidth,
-    logicalHeight = logicalHeight,
-    density = density,
-    expectedWidthPx = widthPx,
-    expectedHeightPx = heightPx,
+    viewport,
+    expectedPx = IntSize(widthPx, heightPx),
     timeout = LIVE_PAINT_TIMEOUT,
   )?.bitmap
 }
@@ -576,56 +583,88 @@ private suspend fun loadInitialDesktopFrame(
 
 private val SyntheticAwtComponent: Component = object : Component() {}
 
-private fun Modifier.desktopLivePointerInput(
-  renderer: DesktopWebRenderer?,
-  density: Float,
-  focusRequester: FocusRequester,
-  taps: SectionTaps?,
-  onTap: (SectionTap) -> Unit,
-  coordinated: Boolean,
-  scope: CoroutineScope,
-  onPressSample: (Deferred<String?>) -> Unit,
-): Modifier {
-  if (renderer == null) return this
-  return pointerInput(renderer, density, taps, onTap, coordinated, scope, onPressSample) {
-    var primaryDown = false
-    val releases = DesktopReleaseCoordinator(renderer.browser::sendMouseEvent, onTap, coordinated, scope)
-    val wheelAccumulator = WheelDeltaAccumulator()
-    awaitPointerEventScope {
-      while (true) {
-        val event = awaitPointerEvent()
-        val change = event.changes.firstOrNull()
-        if (!event.buttons.isSecondaryPressed && change != null) {
-          val x = (change.position.x / density).roundToInt().coerceAtLeast(0)
-          val y = (change.position.y / density).roundToInt().coerceAtLeast(0)
-          if (event.type == PointerEventType.Release) {
-            val tap = taps?.finish(change.position, change.uptimeMillis)
-            if (tap != null) {
-              val wasDown = primaryDown
-              if (wasDown) change.consume()
-              primaryDown = false
-              releases.handle(tap, wasDown, x, y, change.uptimeMillis)
-              continue
-            }
-          } else {
-            when (event.type) {
-              PointerEventType.Press -> {
-                releases.flush()
-                taps?.start(change.position, change.uptimeMillis)?.let(onPressSample)
-              }
-              PointerEventType.Move -> taps?.move(change.position)
-              else -> taps?.cancel()
-            }
-          }
-          primaryDown = if (event.type == PointerEventType.Scroll) {
-            forwardScrollEvent(renderer, wheelAccumulator, change, x, y)
-            primaryDown
-          } else {
-            forwardMouseEvent(renderer, focusRequester, event, change, x, y, primaryDown)
-          }
-        }
+private class DesktopLivePointer(
+  private val browser: CefBrowser,
+  private val density: Float,
+  private val focusRequester: FocusRequester,
+  private val taps: SectionTaps?,
+  private val releases: DesktopReleaseCoordinator,
+  private val onPressSample: (Deferred<String?>) -> Unit,
+) {
+  private val wheel = WheelDeltaAccumulator()
+  private var primaryDown = false
+
+  fun on(event: PointerEvent) {
+    val change = event.changes.firstOrNull()
+    if (event.buttons.isSecondaryPressed || change == null) return
+    val at = IntOffset(
+      (change.position.x / density).roundToInt().coerceAtLeast(0),
+      (change.position.y / density).roundToInt().coerceAtLeast(0),
+    )
+    when (event.type) {
+      PointerEventType.Press -> press(change, at)
+      PointerEventType.Release -> release(change, at)
+      PointerEventType.Move -> {
+        taps?.move(change.position)
+        val held = if (event.buttons.isPrimaryPressed) InputEvent.BUTTON1_DOWN_MASK else 0
+        browser.sendMouseEvent(mouseEvent(MouseEvent.MOUSE_MOVED, change.uptimeMillis, at, held))
       }
+      PointerEventType.Scroll -> {
+        taps?.cancel()
+        scroll(change, at)
+      }
+      PointerEventType.Enter -> cross(MouseEvent.MOUSE_ENTERED, change, at)
+      PointerEventType.Exit -> cross(MouseEvent.MOUSE_EXITED, change, at)
+      else -> taps?.cancel()
     }
+  }
+
+  private fun press(change: PointerInputChange, at: IntOffset) {
+    val uptime = change.uptimeMillis
+    releases.flush()
+    taps?.start(change.position, uptime)?.let(onPressSample)
+    focusRequester.requestFocus()
+    browser.setFocus(true)
+    browser.sendMouseEvent(mouseEvent(MouseEvent.MOUSE_MOVED, uptime, at))
+    change.consume()
+    primaryDown = true
+    browser.sendMouseEvent(mouseEvent(MouseEvent.MOUSE_PRESSED, uptime, at, InputEvent.BUTTON1_DOWN_MASK))
+  }
+
+  private fun release(change: PointerInputChange, at: IntOffset) {
+    val uptime = change.uptimeMillis
+    val tap = taps?.finish(change.position, uptime)
+    val wasDown = primaryDown
+    primaryDown = false
+    if (wasDown) change.consume()
+    when {
+      tap != null -> releases.handle(tap, wasDown, at, uptime)
+      wasDown -> browser.sendMouseEvent(mouseEvent(MouseEvent.MOUSE_RELEASED, uptime, at))
+    }
+  }
+
+  private fun cross(id: Int, change: PointerInputChange, at: IntOffset) {
+    taps?.cancel()
+    browser.sendMouseEvent(mouseEvent(id, change.uptimeMillis, at))
+  }
+
+  private fun scroll(change: PointerInputChange, at: IntOffset) {
+    val pixels = wheel.accumulatePixels(change.scrollDelta.y)
+    if (pixels == 0) return
+    val event = MouseWheelEvent(
+      SyntheticAwtComponent,
+      MouseEvent.MOUSE_WHEEL,
+      change.uptimeMillis,
+      0,
+      at.x,
+      at.y,
+      0,
+      false,
+      MouseWheelEvent.WHEEL_UNIT_SCROLL,
+      1,
+      -pixels,
+    )
+    browser.sendMouseWheelEvent(event)
   }
 }
 
@@ -638,8 +677,7 @@ internal class DesktopReleaseCoordinator(
   private class PendingRelease(
     val tap: SectionTap,
     val wasDown: Boolean,
-    val x: Int,
-    val y: Int,
+    val at: IntOffset,
     val uptime: Long,
     var settled: Boolean = false,
   )
@@ -655,8 +693,8 @@ internal class DesktopReleaseCoordinator(
     }
   }
 
-  fun handle(tap: SectionTap, wasDown: Boolean, x: Int, y: Int, uptime: Long) {
-    val release = PendingRelease(tap, wasDown, x, y, uptime)
+  fun handle(tap: SectionTap, wasDown: Boolean, at: IntOffset, uptime: Long) {
+    val release = PendingRelease(tap, wasDown, at, uptime)
     when {
       !coordinated -> releaseToPage(release)
       tap.decided -> settle(release, tap.section)
@@ -681,11 +719,7 @@ internal class DesktopReleaseCoordinator(
   }
 
   private fun releaseToPage(release: PendingRelease) {
-    if (release.wasDown) {
-      sendMouseEvent(
-        syntheticMouseEvent(MouseEvent.MOUSE_RELEASED, release.uptime, 0, release.x, release.y, 1, MouseEvent.BUTTON1),
-      )
-    }
+    if (release.wasDown) sendDuring(release, MouseEvent.MOUSE_RELEASED, release.at)
     release.tap.commitNative()
     onTap(release.tap)
   }
@@ -697,14 +731,13 @@ internal class DesktopReleaseCoordinator(
 
   private fun cancelNativePress(release: PendingRelease) {
     if (release.wasDown) {
-      sendMouseEvent(
-        syntheticMouseEvent(MouseEvent.MOUSE_EXITED, release.uptime, 0, release.x, release.y, 0, MouseEvent.NOBUTTON),
-      )
-      sendMouseEvent(
-        syntheticMouseEvent(MouseEvent.MOUSE_RELEASED, release.uptime, 0, -1, -1, 1, MouseEvent.BUTTON1),
-      )
+      sendDuring(release, MouseEvent.MOUSE_EXITED, release.at)
+      sendDuring(release, MouseEvent.MOUSE_RELEASED, IntOffset(-1, -1))
     }
   }
+
+  private fun sendDuring(release: PendingRelease, id: Int, at: IntOffset) =
+    sendMouseEvent(mouseEvent(id, release.uptime, at))
 
   private fun coordinate(release: PendingRelease) {
     onTap(release.tap)
@@ -712,101 +745,9 @@ internal class DesktopReleaseCoordinator(
   }
 }
 
-private fun forwardScrollEvent(
-  renderer: DesktopWebRenderer,
-  wheelAccumulator: WheelDeltaAccumulator,
-  change: PointerInputChange,
-  x: Int,
-  y: Int,
-) {
-  val pixels = wheelAccumulator.accumulatePixels(change.scrollDelta.y)
-  if (pixels == 0) return
-  val wheel = MouseWheelEvent(
-    SyntheticAwtComponent,
-    MouseEvent.MOUSE_WHEEL,
-    change.uptimeMillis,
-    0,
-    x,
-    y,
-    0,
-    false,
-    MouseWheelEvent.WHEEL_UNIT_SCROLL,
-    1,
-    -pixels,
-  )
-  renderer.browser.sendMouseWheelEvent(wheel)
+private fun mouseEvent(id: Int, uptime: Long, at: IntOffset, modifiers: Int = 0): MouseEvent {
+  val pressesOrReleases = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_RELEASED
+  val clicks = if (pressesOrReleases) 1 else 0
+  val button = if (pressesOrReleases) MouseEvent.BUTTON1 else MouseEvent.NOBUTTON
+  return MouseEvent(SyntheticAwtComponent, id, uptime, modifiers, at.x, at.y, clicks, false, button)
 }
-
-private fun forwardMouseEvent(
-  renderer: DesktopWebRenderer,
-  focusRequester: FocusRequester,
-  event: PointerEvent,
-  change: PointerInputChange,
-  x: Int,
-  y: Int,
-  wasPrimaryDown: Boolean,
-): Boolean {
-  val mouseEvent = toAwtMouseEvent(event, x, y, change.uptimeMillis, wasPrimaryDown)
-  val nextPrimaryDown = when (event.type) {
-    PointerEventType.Press -> {
-      focusRequester.requestFocus()
-      renderer.browser.setFocus(true)
-      val move = syntheticMouseEvent(MouseEvent.MOUSE_MOVED, change.uptimeMillis, 0, x, y, 0, MouseEvent.NOBUTTON)
-      renderer.browser.sendMouseEvent(move)
-      change.consume()
-      true
-    }
-    PointerEventType.Release -> {
-      if (wasPrimaryDown) change.consume()
-      false
-    }
-    else -> wasPrimaryDown
-  }
-  mouseEvent?.let { renderer.browser.sendMouseEvent(it) }
-  return nextPrimaryDown
-}
-
-private fun toAwtMouseEvent(
-  event: PointerEvent,
-  x: Int,
-  y: Int,
-  uptimeMillis: Long,
-  wasPrimaryDown: Boolean,
-): MouseEvent? = when (event.type) {
-  PointerEventType.Press -> syntheticMouseEvent(
-    MouseEvent.MOUSE_PRESSED,
-    uptimeMillis,
-    InputEvent.BUTTON1_DOWN_MASK,
-    x,
-    y,
-    1,
-    MouseEvent.BUTTON1,
-  )
-  PointerEventType.Release -> if (wasPrimaryDown) {
-    syntheticMouseEvent(MouseEvent.MOUSE_RELEASED, uptimeMillis, 0, x, y, 1, MouseEvent.BUTTON1)
-  } else {
-    null
-  }
-  PointerEventType.Move -> syntheticMouseEvent(
-    MouseEvent.MOUSE_MOVED,
-    uptimeMillis,
-    if (event.buttons.isPrimaryPressed) InputEvent.BUTTON1_DOWN_MASK else 0,
-    x,
-    y,
-    0,
-    MouseEvent.NOBUTTON,
-  )
-  PointerEventType.Enter -> syntheticMouseEvent(MouseEvent.MOUSE_ENTERED, uptimeMillis, 0, x, y, 0, MouseEvent.NOBUTTON)
-  PointerEventType.Exit -> syntheticMouseEvent(MouseEvent.MOUSE_EXITED, uptimeMillis, 0, x, y, 0, MouseEvent.NOBUTTON)
-  else -> null
-}
-
-private fun syntheticMouseEvent(
-  id: Int,
-  uptimeMillis: Long,
-  modifiers: Int,
-  x: Int,
-  y: Int,
-  clickCount: Int,
-  button: Int,
-): MouseEvent = MouseEvent(SyntheticAwtComponent, id, uptimeMillis, modifiers, x, y, clickCount, false, button)
