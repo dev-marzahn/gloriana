@@ -575,8 +575,15 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
 - A `LaunchedEffect` that calls nothing suspending fails typed detekt (`UnnecessaryLaunchedEffect`). Use a `SideEffect`
   with keys instead. It runs before layout, so for work that needs the content laid out, such as a focus request, use
   `Modifier.focusOnceLaidOut` or `Modifier.onceLaidOut` (`ui/components/OnceLaidOut.kt`).
-- Typed detekt can wrongly report `RedundantSuspendModifier` or `UnsafeCast` on code that passes `X.serializer()` to a
-  call, because it doesn't resolve that function. Pass `serializer<X>()` there instead.
+- For the project's own `@Serializable` classes, pass `serializer<X>()` everywhere, never `X.serializer()`. detekt runs
+  no compiler plugins, so it can't resolve the `X.serializer()` generated for a class it is analysing. In code that uses
+  it, a rule that needs types can miss a finding or report a wrong one, such as `RedundantSuspendModifier` or
+  `UnsafeCast`. `encodeToString(value)` and `decodeFromString<X>(text)` need no serializer at all. Library serializers
+  such as `String.serializer()` do resolve.
+- Typed detekt prints "compiler errors found during analysis" for the main code of `sharedLogic` and `sharedUI`. These
+  errors come from `expect`/`actual` pairs, which detekt wrongly rejects
+  ([detekt#9602](https://github.com/detekt/detekt/issues/9602)). `affectedCheck` can also print the line for correct
+  code in any module, because it analyses the changed files alone.
 - A test that asserts on time it measured (`MeasuredTimeAssertion`) or waits on the real clock (`RealTimeWait`) fails
   typed detekt: in `check` and `fastCheck` for a module's JVM test, in `detektNonDebug` for a device test. Assert what
   the code did, and wait for a signal such as a `Flow`, a latch or Compose's `waitUntil`, or use virtual time in
