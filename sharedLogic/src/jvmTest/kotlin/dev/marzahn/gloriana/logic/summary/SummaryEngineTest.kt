@@ -212,7 +212,7 @@ class SummaryEngineTest {
 
       assertTrue(harness.snippets.layers(chat.id).isEmpty())
       assertEquals(8, harness.snippets.observeVerbatimWindow(chat.id).first().countedSize)
-      assertEquals(SummaryFailure.Interrupted, harness.scheduler.observeFailure(chat.id).first())
+      assertEquals(SummaryFailure.Interrupted, harness.warnings.find(chat.id))
     }
 
     SummaryHarness(directory).use { reopened ->
@@ -799,6 +799,7 @@ private class SummaryHarness(
     settings,
     windowTokens,
   )
+  val warnings = SummaryWarnings(librarySettings, log)
   val scheduler = SummaryScheduler(
     SummaryJobRunner(
       chats = library.repository,
@@ -822,7 +823,7 @@ private class SummaryHarness(
       ),
     ),
     snippets,
-    SummaryWarnings(librarySettings, log),
+    warnings,
     tasks,
     log,
   )

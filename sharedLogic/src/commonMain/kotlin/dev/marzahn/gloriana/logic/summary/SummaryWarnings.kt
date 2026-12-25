@@ -49,9 +49,14 @@ internal class SummaryWarnings(private val settings: LibrarySettings, private va
     }
     .distinctUntilChanged()
 
+  suspend fun find(chatId: Uuid): SummaryFailure? = failingAs({ cause ->
+    problems.record("Summary warning could not be read", cause)
+    null
+  }) { settings.read(SummaryWarningsSetting)?.get(chatId.toString())?.toFailure() }
+
   suspend fun markInFlight(chatId: Uuid) = update(chatId, WrittenSummaryWarning.Interrupted)
 
-  suspend fun markFailed(chatId: Uuid, failure: SummaryFailure.Live) = update(chatId, failure.persisted())
+  suspend fun markFailed(chatId: Uuid, failure: SummaryFailure) = update(chatId, failure.persisted())
 
   suspend fun clear(chatId: Uuid) = update(chatId, null)
 
@@ -77,7 +82,7 @@ private fun parseUuid(raw: String): Uuid? = try {
   null
 }
 
-private fun SummaryFailure.Live.persisted(): WrittenSummaryWarning = when (this) {
+private fun SummaryFailure.persisted(): WrittenSummaryWarning = when (this) {
   SummaryFailure.NoConnection -> WrittenSummaryWarning.NoConnection
   SummaryFailure.Interrupted -> WrittenSummaryWarning.Interrupted
   SummaryFailure.ConnectionUnreadable,
@@ -85,6 +90,7 @@ private fun SummaryFailure.Live.persisted(): WrittenSummaryWarning = when (this)
   SummaryFailure.StorageFull,
   SummaryFailure.Failed,
   is SummaryFailure.RequestFailed,
+  SummaryFailure.Restored,
   -> WrittenSummaryWarning.Failed
 }
 
