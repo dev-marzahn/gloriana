@@ -95,21 +95,16 @@ class MessageBubbleTest {
   private fun ComposeUiTest.show(rig: Rig, koin: KoinApplication? = null) {
     setContent {
       val shown = rig.message
-      val actions = testBubbleActions.copy(
-        onSetBlockOpen = { block ->
-          val toggle = block.kind to block.open
-          rig.toggles += toggle
-          rig.blockStates = rig.blockStates + toggle
-        },
-      )
-      val context = BubbleContext(
-        speakerName = "Ada",
-        page = page.copy(messages = listOf(shown), display = ChatDisplayState(blockStates = rig.blockStates)),
-        work = MessageWorkUi.Idle,
-        maxWidth = 360.dp,
-        latestCharacterMessageId = null,
-        actions = actions,
-        copy = {},
+      val context = testBubbleContext(
+        page.copy(messages = listOf(shown), display = ChatDisplayState(blockStates = rig.blockStates)),
+        chat = testChatPageActions.copy(
+          on = { intent ->
+            val block = intent as ChatIntent.SetBlockOpen
+            val toggle = block.kind to block.open
+            rig.toggles += toggle
+            rig.blockStates = rig.blockStates + toggle
+          },
+        ),
       )
       val rendered = remember(shown.text) { render(shown) }
       GlorianaTheme(WidthClass.of(400.dp)) {
