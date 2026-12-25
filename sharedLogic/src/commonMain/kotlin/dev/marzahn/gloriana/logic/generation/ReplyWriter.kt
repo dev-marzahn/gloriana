@@ -13,7 +13,7 @@ class ReplyWriter internal constructor(
   private val run: ReplyRun,
   private val live: LiveReplies,
   private val summary: SummaryScheduler,
-) : ReplyStarts {
+) : ReplyRequests {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
   val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = live.summaryLeftOut
 
@@ -29,13 +29,13 @@ class ReplyWriter internal constructor(
   override suspend fun retry(chatId: Uuid): ReplyStartResult =
     start(chatId) { material -> drafts.retry(chatId, material) }
 
-  suspend fun swipe(chatId: Uuid, messageId: Uuid): ReplyStartResult =
+  override suspend fun swipe(chatId: Uuid, messageId: Uuid): ReplyStartResult =
     start(chatId) { drafts.swipe(chatId, messageId) }
 
-  suspend fun continueMessage(chatId: Uuid, messageId: Uuid): ReplyStartResult =
+  override suspend fun continueMessage(chatId: Uuid, messageId: Uuid): ReplyStartResult =
     start(chatId) { material -> drafts.continueMessage(chatId, messageId, material) }
 
-  fun stop(chatId: Uuid) = live.stop(chatId)
+  override fun stop(chatId: Uuid) = live.stop(chatId)
 
   suspend fun delete(chatId: Uuid): ReplyDeleteResult {
     if (!live.claim(chatId)) return ReplyDeleteResult.ReplyRunning

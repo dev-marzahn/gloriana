@@ -2,14 +2,14 @@ package dev.marzahn.gloriana.ui.chats
 
 import kotlin.uuid.Uuid
 
-internal class NotesForReturn(private val prompts: ChatPrompts, private val composer: ShownComposer) {
+internal class NotesForReturn(private val shown: ShownChat) {
   private val waiting = mutableMapOf<Uuid, ChatNote>()
 
   fun showOrKeep(chatId: Uuid, note: ChatNote) {
-    if (composer.shows(chatId)) prompts.note.value = note else waiting[chatId] = note
+    if (shown.shows(chatId)) shown.note.value = note else waiting[chatId] = note
   }
 
-  fun shown(chatId: Uuid) {
-    waiting.remove(chatId)?.let { prompts.note.value = it }
+  fun onChatShown(chatId: Uuid) {
+    waiting.remove(chatId)?.let { shown.note.value = it }
   }
 }

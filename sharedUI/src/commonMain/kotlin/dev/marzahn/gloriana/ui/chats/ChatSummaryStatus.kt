@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlin.uuid.Uuid
 
-class ChatSummaryStatus(
+internal class ChatSummaryStatus(
   private val snippets: SnippetRepository,
   private val scheduler: SummaryScheduler,
   private val replies: ReplyWriter,
@@ -45,6 +45,17 @@ class ChatSummaryStatus(
         problems.record("Summary status for chat could not be loaded", cause)
         emit(lastKnown)
       }
+  }
+
+  suspend fun on(page: ChatPage, intent: ChatIntent.Summary) {
+    val chatId = page.chat.id
+    when (intent) {
+      ChatIntent.TrySummaryNow -> scheduler.onMessageSaved(chatId)
+      ChatIntent.DismissSummaryFailure ->
+        page.summary.shownFailure?.let { dismissals.dismissFailure(chatId, it.id) }
+      ChatIntent.DismissPresetSummaryWarning ->
+        page.summary.presetLeftOut?.let { dismissals.dismissPreset(chatId, it.occurrenceId) }
+    }
   }
 
   private fun summaryUi(presetId: Uuid, progress: SummaryProgress, warnings: WarningContext): ChatSummaryUi {

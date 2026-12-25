@@ -242,6 +242,45 @@ and is the one binding of `Faults` and `DebugSwitches`. A write with fault point
 `assets.purge.now=on`, `keys.passphrase=on`). A hook that needs a value is a `DebugSetting` in the same file
 (`janitor.api.baseUrl=…`), and a one-shot hook is a `DebugSignal`: a file in `debug/`, deleted when it is read.
 
+### Classes that belong to one screen
+
+**If a ViewModel and its helpers share a class that holds the screen's state, define them all in a Koin scope named
+after the ViewModel.** Each ViewModel then gets its own instance of every `scoped` class, and all constructors in the
+scope get that same instance. `uiModule` does this for the chat, shortened here:
+
+```kotlin
+scope<ChatViewModel> {
+  scoped<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+  scoped<ShownChat>()
+  scoped<ChatRenamer>()
+  viewModel<ChatViewModel>()
+}
+```
+
+- **Which classes go in:** the shared class (`ShownChat`) and every class that takes a scoped one (`ChatRenamer` takes
+  `ShownChat`). They can also take definitions from outside the scope. Keep a helper that needs neither a scoped class
+  nor state of its own per screen as a `single` outside, such as `MessageSaves`.
+- **Clean-up:** pass the scope's `CoroutineScope`, and each scoped class with a `close()`, to the `ViewModel`
+  constructor, as `ChatViewModel` does. Clearing the ViewModel then cancels the one and closes the others. Koin drops
+  its scope at the same time, but doesn't call `close()` on what is in it.
+- **At start:** each app's `startKoin` has to call `scopePerViewModel()` (`ui/di/UiModule.kt`), which makes Koin open a
+  scope for each ViewModel. `GlorianaApplication` and desktop's `main` do. Without the call, opening the screen throws
+  `NoDefinitionFoundException`.
+- **What `verify()` misses:** it ignores scopes and never runs `startKoin`. It passes a `single` that takes a scoped
+  class, which fails when Koin builds it, and it can't tell that `scopePerViewModel()` is missing.
+
+In a test, get such a ViewModel with `LiveLibrary.viewModel` (`ui/testing/LiveLibrary.kt`), which opens the scope and
+closes it with the ViewModel. `koin.get<ChatViewModel>()` throws `NoDefinitionFoundException`, though it works for a
+ViewModel defined outside a scope. A test that starts its own `koinApplication` and gets the ViewModel through
+`koinViewModel()` has to call `scopePerViewModel()` there too.
+
+If the ViewModel or a scoped class takes a `SavedStateHandle`, as `ShownChat` does, pass one to `LiveLibrary.viewModel`.
+`koinViewModel()` supplies it, but `LiveLibrary.viewModel` doesn't, and building the ViewModel fails without it:
+
+```kotlin
+library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
+```
+
 ## Storage
 
 The library is one Room database, `GlorianaDatabase` in `sharedLogic`'s `storage` package, on the bundled SQLite

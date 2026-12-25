@@ -68,6 +68,7 @@ import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
+import dev.marzahn.gloriana.ui.di.scopePerViewModel
 import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
@@ -90,6 +91,7 @@ import org.koin.core.Koin
 import org.koin.core.KoinApplication
 import org.koin.core.module.Module
 import org.koin.core.parameter.ParametersDefinition
+import org.koin.core.qualifier.TypeQualifier
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.io.IOException
@@ -106,6 +108,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.writeText
+import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.ExperimentalUuidApi
@@ -290,7 +293,14 @@ class LiveLibrary private constructor(
   }
 
   inline fun <reified V : ViewModel> viewModel(noinline parameters: ParametersDefinition? = null): V =
-    kept(koin.get<V>(parameters = parameters))
+    built(V::class, parameters)
+
+  fun <V : ViewModel> built(type: KClass<V>, parameters: ParametersDefinition?): V {
+    val scope = koin.createScope(Uuid.random().toString(), TypeQualifier(type))
+    val viewModel: V = scope.get(type, parameters = parameters)
+    viewModel.addCloseable(scope::close)
+    return kept(viewModel)
+  }
 
   fun <V : ViewModel> kept(viewModel: V): V = viewModels.keep(viewModel)
 
@@ -437,7 +447,10 @@ class LiveLibrary private constructor(
         }
       }
     }
-    return koinApplication { modules(logicModule, uiModule, platform, extraModule) }
+    return koinApplication {
+      scopePerViewModel()
+      modules(logicModule, uiModule, platform, extraModule)
+    }
       .also { started -> viewModels.followAllBuiltBy(started.koin) }
       .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }
   }

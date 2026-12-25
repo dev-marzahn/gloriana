@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlin.uuid.Uuid
 
-class JavaScriptPolicySource(
+internal class JavaScriptPolicySource(
   private val levels: JavaScriptLevels,
   private val gate: JavaScriptGate,
   private val chatScriptsAllowed: ChatScriptsAllowed,

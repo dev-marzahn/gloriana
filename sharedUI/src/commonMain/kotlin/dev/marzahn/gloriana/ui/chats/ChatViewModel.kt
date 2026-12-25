@@ -1,36 +1,14 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.chat.MessageActions
-import dev.marzahn.gloriana.logic.chat.fork.ChatFork
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.connection.KeysUnlock
-import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
-import dev.marzahn.gloriana.logic.generation.MessageRemovals
-import dev.marzahn.gloriana.logic.generation.ReplyWriter
-import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
-import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
-import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
-import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
-import dev.marzahn.gloriana.logic.summary.SummaryScheduler
-import dev.marzahn.gloriana.logic.writing.WritingImprover
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
-import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
-import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookEdits
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
-import dev.marzahn.gloriana.ui.messages.AppMessage
-import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_gone
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -50,8 +28,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -96,19 +72,21 @@ sealed interface ChatIntent {
 
   data object Send : OnPage
 
-  data class SendWith(val connectionId: Uuid) : ChatIntent
+  sealed interface ConnectionAnswer : ChatIntent
+
+  data class SendWith(val connectionId: Uuid) : ConnectionAnswer
 
   data object Retry : OnPage
 
   data object Stop : ChatIntent
 
-  data class Change(val kind: PickerKind, val id: Uuid) : OnPage
+  sealed interface Picking : OnPage
 
-  sealed interface Lorebooks : OnPage
+  data class Change(val kind: PickerKind, val id: Uuid) : Picking
 
-  data class ChangeLorebook(val id: Uuid, val change: LorebookChange) : Lorebooks
+  data class ChangeLorebook(val id: Uuid, val change: LorebookChange) : Picking
 
-  data object ForgetLorebookFailure : Lorebooks
+  data object ForgetLorebookFailure : Picking
 
   data class Export(val target: SaveTarget) : OnPage
 
@@ -126,9 +104,9 @@ sealed interface ChatIntent {
 
   data object DismissAsk : ChatIntent
 
-  data class CreateConnection(val form: ConnectionRoute.New) : ChatIntent
+  data class CreateConnection(val form: ConnectionRoute.New) : ConnectionAnswer
 
-  data class ConnectionFormClosed(val form: ConnectionRoute.New) : ChatIntent
+  data class ConnectionFormClosed(val form: ConnectionRoute.New) : ConnectionAnswer
 
   data object DismissNote : ChatIntent
 
@@ -160,86 +138,40 @@ sealed interface ChatIntent {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ChatViewModel(
-  chats: ChatRepository,
-  private val replies: ReplyWriter,
-  drafts: ChatDrafts,
-  private val exports: ChatExports,
-  private val messages: AppMessages,
-  private val panel: ChatPanelChoice,
-  private val lorebooks: ChatLorebookEdits,
-  private val dismissals: SummaryWarningDismissals,
-  private val summaryScheduler: SummaryScheduler,
-  tierOverrides: TierOverrideRepository,
-  chatScriptsAllowed: ChatScriptsAllowed,
-  private val blockStates: BlockStateRepository,
-  private val problems: ProblemLog,
+class ChatViewModel internal constructor(
+  private val shown: ShownChat,
   pages: ChatPageSource,
-  chatFork: ChatFork,
-  messageActions: MessageActions,
-  removals: MessageRemovals,
-  impersonations: ImpersonationWriter,
-  writingImprover: WritingImprover,
-  connections: ConnectionRepository,
-  vault: KeyVault,
-  keys: KeysUnlock,
-  saved: SavedStateHandle,
-) : ViewModel() {
-  private val blockWrites = Mutex()
-  private val showing = MutableStateFlow<Uuid?>(null)
+  private val sender: ChatSender,
+  private val work: MessageWork,
+  private val settings: ChatSettingsWork,
+  private val summary: ChatSummaryStatus,
+) : ViewModel(shown.scope, shown) {
   private val pageReads = StoredReads.states<ChatPageState>(ChatPageState.Loading(), ChatPageState.CouldNotLoad)
-  private val savedDrafts = SavedDrafts(drafts, saved, viewModelScope).also(::addCloseable)
-  private val prompts = ChatPrompts(messages)
   private val closedChat = MutableStateFlow<Uuid?>(null)
-  private val renamer = ChatRenamer(chats, prompts, viewModelScope)
-  private val keyUnlock = ChatKeyUnlock(prompts) { slot ->
-    UnlockFlow(vault, keys::holding, viewModelScope, slot)
-  }
-  private val sender = ChatSender(chats, replies, connections, drafts, prompts, keyUnlock, viewModelScope)
-  private val deletion = ChatDeletion(replies, prompts, messages, viewModelScope)
-  private val work =
-    MessageWork(
-      messageActions,
-      removals,
-      replies,
-      chatFork,
-      tierOverrides,
-      chatScriptsAllowed,
-      impersonations,
-      writingImprover,
-      drafts,
-      prompts,
-      sender,
-      keyUnlock,
-      shownChat = showing::value,
-      viewModelScope,
-    )
 
-  val focusComposer: SharedFlow<Unit> = work.focusComposer
+  val focusComposer: SharedFlow<Unit> = shown.focusComposer
 
-  val forked: Flow<Uuid> = work.forked
+  val forked: Flow<Uuid> = work.changes.forked
 
   val closed: StateFlow<Uuid?> = closedChat.asStateFlow()
 
   val awaitedConnectionForm: StateFlow<ConnectionRoute.New?> =
     sender.awaitedConnectionForm.stateIn(viewModelScope, WhileCollected, null)
 
-  val standingPanelOpen: StateFlow<Boolean> = panel.open.stateIn(viewModelScope, WhileCollected, false)
+  val standingPanelOpen: StateFlow<Boolean> = settings.panelOpen.stateIn(viewModelScope, WhileCollected, false)
 
-  val ui: StateFlow<ChatUi> = showing.filterNotNull().flatMapLatest { id ->
+  val ui: StateFlow<ChatUi> = shown.id.filterNotNull().flatMapLatest { id ->
     val page = pageReads.follow(id) { pages.of(id) }.steps().onEach { if (it.wentAway) wentAway(id) }.map { it.now }
-    combine(page, prompts.note, prompts.ask, exports.runs.state(id), work.ui) { state, note, ask, export, work ->
-      ChatUi(state, note ?: export.asNote(), ask, work)
+    combine(page, shown.note, shown.ask, settings.exportNote(id), work.ui) { state, note, ask, exportNote, work ->
+      ChatUi(state, note ?: exportNote, ask, work)
     }
   }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading(), null, null, MessageWorkUi.Idle))
 
   fun show(id: Uuid) {
-    if (showing.value == id) return
-    prompts.clear()
+    if (shown.shows(id)) return
     sender.forgetPending()
+    shown.show(id)
     work.show(id)
-    savedDrafts.follow(id)
-    showing.value = id
   }
 
   val losesEditsOnLeave: Boolean get() = work.edits.losesEditsOnLeave
@@ -247,107 +179,60 @@ class ChatViewModel(
   fun leaveEditThen(go: () -> Unit) = work.edits.leaveEditThen(go)
 
   fun on(intent: ChatIntent) {
-    val id = showing.value ?: return
+    val id = shown.id.value ?: return
     when (intent) {
-      is ChatIntent.OnPage -> onPage(intent)
-      is MessageIntent -> ui.value.state.page?.let { work.on(it, intent) }
-      is ChatIntent.SendWith -> sender.sendWith(id, intent.connectionId)
-      ChatIntent.Stop -> replies.stop(id)
+      is ChatIntent.OnPage -> withPage { onPage(it, intent) }
+      is MessageIntent -> withPage { work.on(it, intent) }
+      is ChatIntent.ConnectionAnswer ->
+        sender.answerConnection(id, intent, connectionBefore = ui.value.state.page?.chat?.connectionId)
+      ChatIntent.Stop -> sender.stop(id)
       ChatIntent.DismissAsk -> dismissAsk()
-      is ChatIntent.CreateConnection ->
-        sender.awaitCreatedConnection(id, intent.form, ui.value.state.page?.chat?.connectionId)
-      is ChatIntent.ConnectionFormClosed -> sender.connectionFormClosed(id, intent.form)
-      ChatIntent.DismissNote -> dismissNote(id)
-      is ChatIntent.Passphrase -> keyUnlock.passphrase(intent.intent)
+      ChatIntent.DismissNote -> settings.dismissNote(id)
+      is ChatIntent.Passphrase -> sender.passphrase(intent.intent)
       ChatIntent.RetryLoading -> pageReads.retry()
-      is ChatIntent.KeepStandingPanel -> viewModelScope.launch { panel.keep(intent.open) }
+      is ChatIntent.KeepStandingPanel -> settings.keepPanel(intent.open)
     }
   }
 
-  private fun onPage(intent: ChatIntent.OnPage) {
-    val page = ui.value.state.page ?: return
-    val id = page.chat.id
-    when {
-      intent == ChatIntent.Send -> work.beforeSend { sender.send(page) }
-      intent == ChatIntent.Retry -> sender.generate(page) { replies.retry(id) }
-      intent is ChatIntent.Change -> sender.change(id, intent.kind, intent.id)
-      intent is ChatIntent.Lorebooks -> onLorebooks(page, intent)
-      intent is ChatIntent.Renaming -> renamer.on(page, intent)
-      intent is ChatIntent.Summary -> onSummary(page, intent)
-      intent is ChatIntent.Display -> onDisplay(page, intent)
-      page.writing -> Unit
-      intent is ChatIntent.Export -> export(id, intent.target)
-      intent == ChatIntent.AskToDelete -> deletion.ask()
-      intent == ChatIntent.ConfirmDelete -> deletion.confirm(page)
-      intent == ChatIntent.RetryDelete -> deletion.retry(page)
-    }
+  private inline fun withPage(act: (ChatPage) -> Unit) {
+    ui.value.state.page?.let(act)
   }
 
-  private fun onLorebooks(page: ChatPage, intent: ChatIntent.Lorebooks) {
+  private fun onPage(page: ChatPage, intent: ChatIntent.OnPage) {
     when (intent) {
-      is ChatIntent.ChangeLorebook ->
-        page.lorebooks.named(intent.id)?.let { lorebooks.make(page.chat.id, it, intent.change) }
-      ChatIntent.ForgetLorebookFailure -> lorebooks.forgetFailure(page.chat.id)
+      ChatIntent.Send -> work.beforeSend { sender.send(page) }
+      ChatIntent.Retry -> sender.retry(page)
+      is ChatIntent.Picking -> settings.pick(page, intent)
+      is ChatIntent.Renaming -> settings.rename(page, intent)
+      is ChatIntent.Summary -> viewModelScope.launch { summary.on(page, intent) }
+      is ChatIntent.Display -> work.changes.onDisplay(page, intent)
+      is ChatIntent.Export -> settings.export(page, intent.target)
+      ChatIntent.AskToDelete -> settings.askToDelete(page)
+      ChatIntent.ConfirmDelete -> settings.confirmDelete(page)
+      ChatIntent.RetryDelete -> settings.retryDelete(page)
     }
-  }
-
-  private fun onSummary(page: ChatPage, intent: ChatIntent.Summary) {
-    val id = page.chat.id
-    when (intent) {
-      ChatIntent.TrySummaryNow -> viewModelScope.launch { summaryScheduler.onMessageSaved(id) }
-      ChatIntent.DismissSummaryFailure ->
-        page.summary.shownFailure?.let { dismissals.dismissFailure(id, it.id) }
-      ChatIntent.DismissPresetSummaryWarning ->
-        page.summary.presetLeftOut?.let { dismissals.dismissPreset(id, it.occurrenceId) }
-    }
-  }
-
-  private fun onDisplay(page: ChatPage, intent: ChatIntent.Display) {
-    when (intent) {
-      is ChatIntent.DrawWrite -> work.drawOverrides.onDisplay(page, intent)
-      is ChatIntent.SetBlockOpen -> viewModelScope.launch {
-        val revision = failingAs<Long?>({
-          problems.record("Block state could not be saved", it)
-          null
-        }) {
-          blockWrites.withLock { blockStates.setOpen(page.chat.id, intent.kind, intent.open) }
-        }
-        intent.onSaved(revision)
-      }
-    }
-  }
-
-  private fun export(id: Uuid, target: SaveTarget) {
-    prompts.note.value = null
-    exports.runs.dismiss(id)
-    exports.start(id, target)
-  }
-
-  private fun dismissNote(id: Uuid) {
-    prompts.note.value = null
-    exports.runs.dismiss(id)
   }
 
   private fun dismissAsk() {
-    when (val open = prompts.ask.value) {
-      is ChatAsk.ConfirmDelete -> if (!open.busy) prompts.ask.value = null
-      is ChatAsk.Rename -> if (!open.saving) prompts.ask.value = null
-      is ChatAsk.DeleteMessages -> if (!open.busy) prompts.ask.value = null
-      is ChatAsk.DrawMessage -> if (!open.saving) prompts.ask.value = null
+    when (val open = shown.ask.value) {
+      is ChatAsk.ConfirmDelete -> if (!open.busy) shown.ask.value = null
+      is ChatAsk.Rename -> if (!open.saving) shown.ask.value = null
+      is ChatAsk.DeleteMessages -> if (!open.busy) shown.ask.value = null
+      is ChatAsk.DrawMessage -> if (!open.saving) shown.ask.value = null
       ChatAsk.DiscardEdit -> work.edits.keepEditing()
-      is ChatAsk.Unlock -> keyUnlock.passphrase(PassphraseIntent.Cancel)
+      is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
       ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {
         sender.forgetPending()
-        prompts.ask.value = null
+        shown.ask.value = null
       }
       null -> Unit
     }
   }
 
   private suspend fun wentAway(id: Uuid) {
-    savedDrafts.forget(id)
+    shown.forgetDraft(id)
     closedChat.value = id
-    if (deletion.deletedHere != id) messages.show(AppMessage(getString(Res.string.chat_gone)))
+    if (!settings.deletedHere(id)) shown.say(getString(Res.string.chat_gone))
   }
 }
 
@@ -358,8 +243,3 @@ internal data class PageStep(val before: ChatPageState, val now: ChatPageState) 
 internal fun Flow<ChatPageState>.steps(): Flow<PageStep> =
   runningFold(PageStep(ChatPageState.Loading(), ChatPageState.Loading())) { step, now -> PageStep(step.now, now) }
     .drop(1)
-
-private fun ExportState?.asNote(): ChatNote? = when (this) {
-  is ExportState.NotSaved -> ChatNote.NotExported(this)
-  is ExportState.Running, null -> null
-}

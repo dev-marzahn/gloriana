@@ -2,8 +2,12 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.ChatWritePoint
+import dev.marzahn.gloriana.logic.connection.api.FinishReason
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
@@ -12,6 +16,8 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +29,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -37,6 +45,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -66,6 +75,13 @@ class MessageWorkTest {
     suspend fun awaitLastShown(what: String, last: Uuid): List<ShownMessage> =
       checkNotNull(awaitUi(what) { it.state.page?.messages?.lastOrNull()?.id == last }.state.page).messages
 
+    suspend fun awaitLastWritten(text: String): ShownMessage {
+      val written = awaitUi("\"$text\" to be shown last") { ui ->
+        ui.state.page?.takeUnless { it.generating }?.messages?.last()?.text == text
+      }
+      return checkNotNull(written.state.page).messages.last()
+    }
+
     suspend fun stored(): List<ChatMessage> = awaitStored("the stored messages") { true }
 
     suspend fun awaitStored(what: String, until: (List<ChatMessage>) -> Boolean): List<ChatMessage> =
@@ -83,14 +99,22 @@ class MessageWorkTest {
   }
 
   private suspend fun CoroutineScope.openedWithAFailedReply(library: LiveLibrary): Opened {
-    val id = awaiting("the chat to start") { library.startedChat() }
-    val opened = Opened(library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }, id, library)
+    val opened = startedChatIn(library)
     opened.send("Hi")
     opened.awaitFailedReply()
-    launch(Dispatchers.Main) { opened.chat.ui.collect {} }
-    withContext(Dispatchers.Main) { opened.chat.show(id) }
-    opened.awaitUi("the chat's page") { it.state.page != null }
+    showOnScreen(opened)
     return opened
+  }
+
+  private suspend fun startedChatIn(library: LiveLibrary): Opened {
+    val id = awaiting("the chat to start") { library.startedChat() }
+    return Opened(library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }, id, library)
+  }
+
+  private suspend fun CoroutineScope.showOnScreen(opened: Opened) {
+    launch(Dispatchers.Main) { opened.chat.ui.collect {} }
+    withContext(Dispatchers.Main) { opened.chat.show(opened.id) }
+    opened.awaitUi("the chat's page") { it.state.page != null }
   }
 
   private fun runInLibrary(extraModule: Module = module {}, test: suspend CoroutineScope.(LiveLibrary) -> Unit) =
@@ -192,6 +216,83 @@ class MessageWorkTest {
       withContext(Dispatchers.Main) { chat.show(first) }
       opened.awaitUi("the note that the impersonation failed") { it.note is ChatNote.ImpersonateFailed }
     }
+  }
+
+  @Test
+  fun aNewSwipeIsShownAndSwitchingBackShowsTheOneBeforeItWhichCanBeContinued() {
+    val answers = ArrayDeque(listOf("One", "Two", " and a half"))
+    val answersInTurn = ModelApi { _, _ ->
+      flowOf(ModelEvent.TextDelta(answers.removeFirst()), ModelEvent.Finish(FinishReason.Completed))
+    }
+    runInLibrary(module { single<ModelApi> { answersInTurn } }) { library ->
+      val opened = startedChatIn(library).also { showOnScreen(it) }
+      opened.send("Hi")
+      val reply = opened.awaitLastWritten("One")
+
+      opened.act(MessageIntent.NewSwipe(reply.id))
+      assertEquals(ShownSwipe(index = 1, count = 2), opened.awaitLastWritten("Two").swipe)
+
+      opened.act(MessageIntent.ShowSwipe(reply.id, 0))
+      opened.awaitLastWritten("One")
+
+      opened.act(MessageIntent.Continue(reply.id))
+      opened.awaitLastWritten("One and a half")
+    }
+  }
+
+  @Test
+  fun howAChatAndItsMessagesAreDrawnIsSavedAndShown() = runWithChat {
+    val greeting = stored().first()
+    val blockSaved = CompletableDeferred<Long?>()
+
+    act(ChatIntent.SetChatTierOverride(RenderingTier.Native))
+    act(ChatIntent.SetChatScriptsAllowed(true))
+    act(ChatIntent.SetBlockOpen(BlockKind.Reasoning, open = true, onSaved = blockSaved::complete))
+    act(MessageIntent.AskToDrawAs(greeting.id))
+    act(MessageIntent.SetDrawAs(greeting.id, RenderingTier.Web))
+
+    val drawn = awaitUi("every choice to be shown") { ui ->
+      val display = ui.state.page?.display
+      display?.chatOverride == RenderingTier.Native && display.javaScript.chatScriptsAllowed &&
+        display.blockStates[BlockKind.Reasoning] == true &&
+        display.messageOverrides == mapOf(greeting.id to RenderingTier.Web)
+    }
+    assertEquals(drawn.state.page?.display?.blockRevisions?.get(BlockKind.Reasoning), blockSaved.await())
+    assertNull(awaitUi("the question to close") { it.ask == null }.ask)
+  }
+
+  @Test
+  fun twoChatsOnScreenKeepTheirOwnStateAndClosingOneLeavesTheOtherWorking() = runInLibrary { library ->
+    val selecting = openedWithAFailedReply(library)
+    val editing = openedWithAFailedReply(library)
+    val selected = selecting.stored().last().id
+    val greeting = editing.stored().first().id
+
+    selecting.act(MessageIntent.Select(selected))
+    selecting.act(MessageIntent.AskToDeleteSelected)
+    library.failingWrite = ChatWritePoint.SwipeShown
+    selecting.act(MessageIntent.ShowSwipe(selected, 0))
+    editing.act(MessageIntent.StartEdit(greeting))
+    editing.act(MessageIntent.Typed("Good evening, traveller."))
+
+    val one = selecting.awaitUi("the note that the swipe was not switched") { it.note is ChatNote.NotDone }
+    val other = editing.awaitUi("the typed edit") { it.work.editing?.changed == true }
+    assertIs<ChatAsk.DeleteMessages>(one.ask)
+    assertEquals(setOf(selected), one.work.selection?.ids)
+    assertNull(one.work.editing)
+    assertNull(other.note)
+    assertNull(other.ask)
+    assertNull(other.work.selection)
+
+    val firstScreen = ViewModelStore().apply { put("chat", selecting.chat) }
+    withContext(Dispatchers.Main) { firstScreen.clear() }
+
+    assertFalse(selecting.chat.viewModelScope.isActive)
+    editing.act(MessageIntent.SaveEdit)
+    val rewritten = editing.awaitStored("the edit saved after the other chat closed") {
+      it.first().shown.text == "Good evening, traveller."
+    }
+    assertEquals(greeting, rewritten.first().id)
   }
 
   @Test
