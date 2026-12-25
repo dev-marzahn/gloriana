@@ -5,59 +5,38 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkImportedDetail
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportedItem
 import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
 import dev.marzahn.gloriana.logic.bulkimport.BulkSkipReason
-import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.bulkimport.QueuedSamplerOffer
-import dev.marzahn.gloriana.logic.characters.DamagedAs
-import dev.marzahn.gloriana.logic.files.stripFileExtension
+import dev.marzahn.gloriana.logic.bulkimport.toBulkFailure
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.importing.KeyedPresetSaveOutcome
+import dev.marzahn.gloriana.logic.importing.KeyedSaveFailure
 import dev.marzahn.gloriana.logic.importing.KeyedSaveOutcome
 import dev.marzahn.gloriana.logic.importing.LorebookDedupeKey
 import dev.marzahn.gloriana.logic.importing.PresetDedupeKey
 import dev.marzahn.gloriana.logic.importing.lorebookDedupeKey
 import dev.marzahn.gloriana.logic.importing.presetDedupeKey
 import dev.marzahn.gloriana.logic.importing.regexSetDedupeKey
-import dev.marzahn.gloriana.logic.importing.saveKeyedLorebook
-import dev.marzahn.gloriana.logic.importing.saveKeyedPresetRead
-import dev.marzahn.gloriana.logic.importing.saveKeyedRegexSet
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
-import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
-import dev.marzahn.gloriana.logic.lorebook.file.LorebookFileRead
-import dev.marzahn.gloriana.logic.lorebook.file.LorebookJson
-import dev.marzahn.gloriana.logic.lorebook.file.fileNames
 import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
 import dev.marzahn.gloriana.logic.presets.presetName
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import kotlin.uuid.Uuid
 
-internal suspend fun importLorebooks(state: SillyTavernRunState, settings: SillyTavernSettings) {
-  if (state.layout.worlds.isEmpty()) return
-  val characterFileNames = state.stores.characterLookup.fileNames()
-  val existingKeys = state.keyIndex.lorebookKeys()
-  state.forEachUntilStorageFull(state.layout.worlds, BulkItemKind.Lorebook, { it.relativePath }) { _, entry ->
-    importOneLorebook(state, entry, settings.tagNamesById, characterFileNames, existingKeys)
-  }
-}
-
-private suspend fun importOneLorebook(
+internal suspend fun importLorebooks(
   state: SillyTavernRunState,
-  entry: BulkSourceEntry,
-  tagNamesById: Map<String, String>,
-  characterFileNames: CharacterFileNames,
-  existingKeys: MutableMap<LorebookDedupeKey, Uuid>,
+  reader: SillyTavernReader,
+  library: KeyedLibrary,
+  settings: SillyTavernSettings,
 ) {
-  val text = state.readTextOrFail(entry, BulkItemKind.Lorebook) ?: return
-  val fallbackName = stripFileExtension(entry.relativePath.substringAfterLast('/'))
-  when (val parsed = LorebookJson.read(text, fallbackName, state.stores.ids, characterFileNames)) {
-    LorebookFileRead.Damaged ->
-      state.fail(entry.relativePath, BulkItemKind.Lorebook, BulkFileFailure.Damaged(DamagedAs.Json))
-    LorebookFileRead.NotALorebook ->
-      state.fail(entry.relativePath, BulkItemKind.Lorebook, BulkFileFailure.NotSupported)
-    is LorebookFileRead.Read -> saveLorebook(
-      state = state,
-      path = entry.relativePath,
-      lorebook = applyTagFilterMapping(parsed.lorebook, tagNamesById),
-      existingKeys = existingKeys,
-    )
+  if (state.layout.worlds.isEmpty()) return
+  val characterFileNames = reader.characterFileNames()
+  val existingKeys = library.lorebookKeys()
+  state.forEachRead(
+    entries = state.layout.worlds,
+    kind = BulkItemKind.Lorebook,
+    read = { entry -> reader.lorebook(entry, characterFileNames) },
+  ) { path, read ->
+    saveLorebook(state, library, path, applyTagFilterMapping(read, settings.tagNamesById), existingKeys)
   }
 }
 
@@ -77,6 +56,7 @@ private fun applyTagFilterMapping(lorebook: Lorebook, tagNamesById: Map<String, 
 
 private suspend fun saveLorebook(
   state: SillyTavernRunState,
+  library: KeyedLibrary,
   path: String,
   lorebook: Lorebook,
   existingKeys: MutableMap<LorebookDedupeKey, Uuid>,
@@ -86,46 +66,31 @@ private suspend fun saveLorebook(
   item = KeyedItem(lorebook.name, BulkItemKind.Lorebook, lorebookDedupeKey(lorebook), BulkImportedDetail.New),
   existingKeys = existingKeys,
 ) {
-  saveKeyedLorebook(state.stores.lorebooks, lorebook)
+  library.saveLorebook(lorebook)
 }
 
-internal suspend fun importPresets(state: SillyTavernRunState) {
+internal suspend fun importPresets(state: SillyTavernRunState, reader: SillyTavernReader, library: KeyedLibrary) {
   if (state.layout.presets.isEmpty()) return
-  val existingKeys = state.keyIndex.presetKeys()
-  state.forEachUntilStorageFull(state.layout.presets, BulkItemKind.Preset, { it.relativePath }) { _, entry ->
-    importOnePreset(state, entry, existingKeys)
-  }
-}
-
-private suspend fun importOnePreset(
-  state: SillyTavernRunState,
-  entry: BulkSourceEntry,
-  existingKeys: MutableMap<PresetDedupeKey, Uuid>,
-) {
-  val text = state.readTextOrFail(entry, BulkItemKind.Preset) ?: return
-  val name = presetName(entry.relativePath.substringAfterLast('/'))
-  when (val parsed = state.stores.presetReader.read(text)) {
-    PresetFileRead.Damaged ->
-      state.fail(entry.relativePath, BulkItemKind.Preset, BulkFileFailure.Damaged(DamagedAs.Json))
-    PresetFileRead.NotAPreset ->
-      state.fail(entry.relativePath, BulkItemKind.Preset, BulkFileFailure.NotSupported)
-    is PresetFileRead.Read -> savePreset(state, entry.relativePath, name, parsed, existingKeys)
+  val existingKeys = library.presetKeys()
+  state.forEachRead(state.layout.presets, BulkItemKind.Preset, { reader.preset(it) }) { path, read ->
+    savePreset(state, library, path, read, existingKeys)
   }
 }
 
 private suspend fun savePreset(
   state: SillyTavernRunState,
+  library: KeyedLibrary,
   path: String,
-  name: String,
   parsed: PresetFileRead.Read,
   existingKeys: MutableMap<PresetDedupeKey, Uuid>,
 ) {
+  val name = presetName(path.substringAfterLast('/'))
   val dedupeKey = presetDedupeKey(name, parsed.content)
   if (dedupeKey in existingKeys) {
     state.tracker.recordSkipped(path, name, BulkItemKind.Preset, BulkSkipReason.AlreadyInLibrary)
     return
   }
-  when (val saved = saveKeyedPresetRead(state.stores.presetImport, name, parsed)) {
+  when (val saved = library.savePresetFile(name, parsed)) {
     is KeyedPresetSaveOutcome.Saved -> {
       existingKeys[dedupeKey] = saved.id
       val hasSamplers = !saved.samplers.isEmpty
@@ -141,21 +106,29 @@ private suspend fun savePreset(
         samplerOffer = offer,
       )
     }
-    KeyedPresetSaveOutcome.StorageFull ->
-      state.fail(path, BulkItemKind.Preset, BulkFileFailure.StorageFull)
-    KeyedPresetSaveOutcome.CouldNotSave ->
-      state.fail(path, BulkItemKind.Preset, BulkFileFailure.CouldNotSave)
+    is KeyedSaveFailure -> state.fail(path, BulkItemKind.Preset, saved.toBulkFailure())
   }
 }
 
-internal suspend fun importGlobalRegexSet(state: SillyTavernRunState, settings: SillyTavernSettings) {
+internal suspend fun importGlobalRegexSet(
+  state: SillyTavernRunState,
+  reader: SillyTavernReader,
+  library: KeyedLibrary,
+  settings: SillyTavernSettings,
+) {
   if (settings.regexScripts.isEmpty()) return
-  state.forEachUntilStorageFull(listOf(settings.regexScripts), BulkItemKind.RegexSet, { null }) { _, scripts ->
-    saveGlobalRegexSet(state, RegexSet(state.stores.ids.newId(), state.sourceName, scripts))
+  if (state.storageFull) {
+    state.fail(path = null, BulkItemKind.RegexSet, BulkFileFailure.StorageFull)
+  } else {
+    saveGlobalRegexSet(state, library, reader.globalRegexSet(settings, state.sourceName))
   }
 }
 
-private suspend fun saveGlobalRegexSet(state: SillyTavernRunState, set: RegexSet) = saveKeyedItem(
+private suspend fun saveGlobalRegexSet(
+  state: SillyTavernRunState,
+  library: KeyedLibrary,
+  set: RegexSet,
+) = saveKeyedItem(
   state = state,
   path = null,
   item = KeyedItem(
@@ -164,9 +137,9 @@ private suspend fun saveGlobalRegexSet(state: SillyTavernRunState, set: RegexSet
     regexSetDedupeKey(set),
     BulkImportedDetail.RegexSet(set.scripts.size),
   ),
-  existingKeys = state.keyIndex.regexSetKeys(),
+  existingKeys = library.regexSetKeys(),
 ) {
-  saveKeyedRegexSet(state.stores.regexSets, set)
+  library.saveRegexSet(set)
 }
 
 private class KeyedItem<K>(
@@ -194,7 +167,6 @@ private suspend fun <K> saveKeyedItem(
       existingKeys[item.dedupeKey] = saved.id
       state.tracker.recordImported(path, item.imported(saved.id))
     }
-    KeyedSaveOutcome.StorageFull -> state.fail(path, item.kind, BulkFileFailure.StorageFull)
-    KeyedSaveOutcome.CouldNotSave -> state.fail(path, item.kind, BulkFileFailure.CouldNotSave)
+    is KeyedSaveFailure -> state.fail(path, item.kind, saved.toBulkFailure())
   }
 }
