@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkSizeLimit
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceEntry
 import dev.marzahn.gloriana.logic.characters.CardFileRead
 import dev.marzahn.gloriana.logic.characters.CardReader
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.files.ByteSource
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
@@ -20,10 +19,8 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookFileRead
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookJson
-import dev.marzahn.gloriana.logic.lorebook.file.fileNames
 import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +40,6 @@ internal sealed interface SillyTavernFileRead<out T> {
 internal class SillyTavernReader(
   private val cardReader: CardReader,
   private val presetReader: PresetJsonReader,
-  private val characterLookup: CharacterLookup,
   private val ids: IdFactory,
   private val fileReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -54,8 +50,6 @@ internal class SillyTavernReader(
 
   suspend fun settings(entry: BulkSourceEntry): SillyTavernFileRead<SillyTavernSettings> =
     parsed(entry) { text -> SillyTavernSettingsParser.parse(text, ids) }
-
-  suspend fun characterFileNames(): CharacterFileNames = characterLookup.fileNames()
 
   suspend fun lorebook(entry: BulkSourceEntry, characters: CharacterFileNames): SillyTavernFileRead<Lorebook> =
     parsed(entry) { text ->
@@ -75,8 +69,6 @@ internal class SillyTavernReader(
         is PresetFileRead.Read -> SillyTavernFileRead.Read(read)
       }
     }
-
-  fun globalRegexSet(settings: SillyTavernSettings, name: String) = RegexSet(ids.newId(), name, settings.regexScripts)
 
   private suspend fun <T> parsed(
     entry: BulkSourceEntry,

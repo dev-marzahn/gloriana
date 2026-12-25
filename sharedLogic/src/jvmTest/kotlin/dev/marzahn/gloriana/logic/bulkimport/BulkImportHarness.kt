@@ -33,6 +33,8 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernCharacterImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernChatImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernLibraryImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernPersonaImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernReader
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
@@ -112,12 +114,12 @@ internal class BulkImportHarness(
     writes = characters.tagWrites,
   )
   private val library = KeyedLibrary(lorebooks, presets, presetImport, regexSets)
-  private val sillyTavernReader = SillyTavernReader(cardReader, presetReader, characterLookup, UuidV7IdFactory)
+  private val sillyTavernReader = SillyTavernReader(cardReader, presetReader, UuidV7IdFactory)
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
     reader = sillyTavernReader,
     characters = SillyTavernCharacterImporter(sillyTavernReader, characters.cardMatches, characters.cardSaver),
-    personas = personaImport,
-    library = library,
+    personas = SillyTavernPersonaImporter(personaImport),
+    library = SillyTavernLibraryImporter(sillyTavernReader, library, characterLookup, UuidV7IdFactory),
     chats = SillyTavernChatImporter(
       reader = sillyTavernReader,
       chatDefaults = { NewChatDefaults(personaId = null, presetId = null, connectionId = null) },
