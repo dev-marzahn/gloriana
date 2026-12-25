@@ -579,7 +579,11 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
   no compiler plugins, so it can't resolve the `X.serializer()` generated for a class it is analysing. In code that uses
   it, a rule that needs types can miss a finding or report a wrong one, such as `RedundantSuspendModifier` or
   `UnsafeCast`. `encodeToString(value)` and `decodeFromString<X>(text)` need no serializer at all. Library serializers
-  such as `String.serializer()` do resolve.
+  such as `String.serializer()` do resolve. The module that calls `serializer<X>()`, `encodeToString(value)` or
+  `decodeFromString<X>(text)` must apply the Kotlin serialization plugin itself, even if `X` comes from a module that
+  does: look for `alias(conventions.plugins.kotlin.serialization)` in its `build.gradle.kts`. Without the plugin the
+  call still compiles, but it looks up the serializer by reflection at run time. In a release build, that lookup depends
+  on the shrinker's keep rules. Unit tests run on unshrunk code, so they pass either way.
 - Typed detekt prints "compiler errors found during analysis" for the main code of `sharedLogic` and `sharedUI`. These
   errors come from `expect`/`actual` pairs, which detekt wrongly rejects
   ([detekt#9602](https://github.com/detekt/detekt/issues/9602)). `affectedCheck` can also print the line for correct
