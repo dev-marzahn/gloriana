@@ -47,7 +47,7 @@ internal class ZipEntryPolicy(
   fun hasTooManyEntries(count: Int): Boolean = count > maxEntries
 
   fun judge(entry: ZipEntryInfo): JudgedZipEntry<ZipEntryVerdict> =
-    JudgedZipEntry(entry, verdictOn(entry.name, entry.size, entry.compressedSize))
+    JudgedZipEntry(entry, verdictOn(entry.name, entry.extent.size, entry.extent.compressedSize))
 
   fun judgeUnlessAnyIsUnsafe(entries: List<ZipEntryInfo>): List<JudgedZipEntry<ZipEntryVerdict.Contained>>? =
     entries.map { entry ->

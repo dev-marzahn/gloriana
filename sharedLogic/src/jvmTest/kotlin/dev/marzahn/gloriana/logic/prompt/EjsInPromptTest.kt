@@ -133,7 +133,7 @@ private fun GoldenCase.sentHere(): String {
 
 private fun String.withTheCharMacroExpanded() = replace("{{char}}", "Ada")
 
-private fun AssembledPrompt.errors(): List<List<EjsError>> = sections.map { section ->
+private fun AssembledPrompt.errors(): List<List<EjsError>> = sent.sections.map { section ->
   when (section) {
     is CountedSection.Single -> section.ejsErrors
     is CountedSection.Merged -> section.parts.flatMap { it.ejsErrors }
@@ -219,7 +219,7 @@ class EjsInPromptTest {
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.WorldInfoFormat, "[Lore]\n{0}\n[End]"),
     ).assembled()
 
-    val section = assertIs<CountedSection.Merged>(prompt.sections.single())
+    val section = assertIs<CountedSection.Merged>(prompt.sent.sections.single())
     val lines = listOf("[Lore]", "<% throw new Error('a') %>A", "B", "[End]")
     assertEquals(lines.joinToString("\n"), section.section.text)
     val marker = SectionOrigin.Entry("worldInfoBefore", FilledWith.LorebookEntries)

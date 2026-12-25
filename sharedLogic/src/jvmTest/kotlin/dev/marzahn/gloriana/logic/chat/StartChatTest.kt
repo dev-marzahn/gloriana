@@ -204,7 +204,7 @@ class StartChatTest {
         moment = fixedMoments.now(),
         target = target(Int.MAX_VALUE),
       )
-      val sentTexts = assembled.sections.map { it.section.text }
+      val sentTexts = assembled.promptSections.map { it.text }
       assertTrue(sentTexts.any { golden.greetingText in it }, "expected rendered greeting in prompt: $sentTexts")
       assertTrue(sentTexts.none { "<%" in it || "{{" in it }, "raw EJS or macro leaked into prompt: $sentTexts")
     }

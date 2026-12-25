@@ -253,13 +253,17 @@ class LorebookRepositoryTest {
   fun aFailedDeleteKeepsTheWholeLorebook() = runTest {
     LorebookLibrary(directory).use { library ->
       val ada = library.chats.character()
+      val chat = library.chats.started(library.chats.newChat(ada))
       val harbor = library.created()
+      val state = LorebookTimedState(harbor.entries.first().id, TimedEffect.Cooldown, 2, 5, true)
       library.repository.attach(harbor.id, AttachTarget.Character(ada.id))
+      library.timedStates.replace(chat.id, listOf(state))
       library.chats.faults.failing = LorebookWritePoint.DeleteChildrenRemoved
 
       assertEquals(LorebookDeleteResult.Failed, library.repository.delete(harbor.id))
 
       assertEquals(harbor, library.stored(harbor.id))
+      assertEquals(listOf(state), library.timedStates.of(chat.id))
       assertEquals(listOf(harbor.id), library.attachedIds(AttachTarget.Character(ada.id)))
       assertTrue(library.database.tombstoneDao().all().isEmpty())
     }

@@ -66,18 +66,27 @@ private suspend fun Job.runUntilItEnds(block: suspend () -> Unit) = coroutineSco
   running.cancel()
 }
 
+internal interface LivePageSteps<in T : WebRenderer> {
+  suspend fun prepare(renderer: T) = Unit
+
+  suspend fun loadAndAwait(renderer: T): Boolean
+
+  fun onReady(renderer: T?) = Unit
+
+  suspend fun awaitShown(renderer: T) = Unit
+
+  suspend fun cleanUp(renderer: T) = Unit
+
+  fun processOf(renderer: T): Job = Job()
+}
+
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun <T : WebRenderer> runPooledLiveSession(
   pool: WebRendererPool<T>,
   dark: Boolean,
-  prepare: suspend (T) -> Unit,
-  loadAndAwait: suspend (T) -> Boolean,
-  onReady: (T?) -> Unit,
-  onCleanup: suspend (T) -> Unit,
-  onStateChange: (LiveWebState) -> Unit,
+  steps: LivePageSteps<T>,
   releasePolicy: LiveReleasePolicy = LiveReleasePolicy.Reuse,
-  awaitShown: suspend (T) -> Unit = {},
-  pageProcess: (T) -> Job = { Job() },
+  onStateChange: (LiveWebState) -> Unit,
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
@@ -89,12 +98,12 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
     return
   }
   try {
-    prepare(acquired)
-    if (loadAndAwait(acquired)) {
-      onReady(acquired)
-      val process = pageProcess(acquired)
+    steps.prepare(acquired)
+    if (steps.loadAndAwait(acquired)) {
+      steps.onReady(acquired)
+      val process = steps.processOf(acquired)
       process.runUntilItEnds {
-        awaitShown(acquired)
+        steps.awaitShown(acquired)
         if (process.isActive) {
           onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
         }
@@ -106,10 +115,10 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   } catch (_: Throwable) {
     onStateChange(LiveWebState.Failed)
   } finally {
-    onReady(null)
+    steps.onReady(null)
     withContext(NonCancellable) {
       try {
-        failingAs(Unit) { onCleanup(acquired) }
+        failingAs(Unit) { steps.cleanUp(acquired) }
       } finally {
         failingAs(Unit) {
           when (releasePolicy) {

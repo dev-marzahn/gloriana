@@ -6,9 +6,9 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
-import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
+import dev.marzahn.gloriana.logic.prompt.SentSections
 import dev.marzahn.gloriana.logic.prompt.contextFor
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
@@ -51,7 +51,7 @@ class ReplyBudgetTest {
     return replyId
   }
 
-  private suspend fun assembledFor(chat: Chat, replyId: Uuid): AssembledPrompt {
+  private suspend fun assembledFor(chat: Chat, replyId: Uuid): SentSections {
     val material = (harness.preparation.prepare(chat.id) as Preparation.Ready).material
     val history = messages(chat).filterNot { it.id == replyId }
     return harness.assembly.assemble(
@@ -60,10 +60,10 @@ class ReplyBudgetTest {
       PromptAsk.NextReply,
       fixedMoment,
       material.target,
-    )
+    ).sent
   }
 
-  private suspend fun twoExchanges(chat: Chat): Pair<List<ChatMessage>, AssembledPrompt> {
+  private suspend fun twoExchanges(chat: Chat): Pair<List<ChatMessage>, SentSections> {
     replied(chat, "First.")
     val storedBefore = messages(chat)
     val replyId = replied(chat, "Second.")

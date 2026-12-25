@@ -177,7 +177,7 @@ private fun TagsInputBox(
           state.hadFocus = focus.isFocused
         }
         .onPreviewKeyEvent { event ->
-          handleTagKeyEvent(event, enabled, state, tags, menu.activeOptions, ::onEnter, onChange)
+          enabled && state.onKeyEvent(event, tags, menu.activeOptions, ::onEnter, onChange)
         },
       enabled = enabled,
       placeholder = stringResource(Res.string.tags_field_placeholder),

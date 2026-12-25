@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import androidx.compose.ui.unit.IntSize
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.testing.awaitStateOrEnd
@@ -269,10 +270,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterUndersizedFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -293,10 +292,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintReturnsNullWhenOnlyUndersizedFramesArrive() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 60.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -311,10 +308,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterOversizedStaleFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -335,10 +330,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterFullyTransparentFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -359,10 +352,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintReturnsTransparentFrameWhenPageStaysTransparent() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 500.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -554,68 +545,11 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
-  fun awaitSingleDevToolsResultDispatchesOnceForSlowPromiseAndThrowsOnFailureOrLoss() = runTest {
-    val slowFuture = CompletableFuture<String>()
-    var slowAttempts = 0
-    val completer = launch {
-      delay(3.seconds)
-      slowFuture.complete("settled")
-    }
-    val slowResult = awaitSingleDevToolsResult(method = "Runtime.evaluate", timeout = 5.seconds) {
-      slowAttempts++
-      slowFuture
-    }
-    completer.join()
-    assertEquals("settled", slowResult)
-    assertEquals(1, slowAttempts)
-
-    var failedAttempts = 0
-    val failed = assertFailsWith<IllegalStateException> {
-      awaitSingleDevToolsResult(method = "Runtime.evaluate", timeout = 2.seconds) {
-        failedAttempts++
-        CompletableFuture.failedFuture(IllegalStateException("boom"))
-      }
-    }
-    assertEquals("boom", failed.message)
-    assertEquals(1, failedAttempts)
-
-    val lost = assertFailsWith<LostDevToolsResultException> {
-      awaitSingleDevToolsResult(method = "Runtime.evaluate", timeout = 50.milliseconds) {
-        CompletableFuture()
-      }
-    }
-    assertEquals(1, lost.lostAttempts)
-  }
-
-  @Test
-  fun evaluateSingleOrNullReturnsNullWithoutReissueOnLossOrFailure() = runTest {
-    var lostAttempts = 0
-    assertNull(
-      evaluateSingleOrNull(timeout = 50.milliseconds) {
-        lostAttempts++
-        CompletableFuture()
-      },
-    )
-    assertEquals(1, lostAttempts)
-
-    var failedAttempts = 0
-    assertNull(
-      evaluateSingleOrNull(timeout = 50.milliseconds) {
-        failedAttempts++
-        CompletableFuture.failedFuture(IllegalStateException("boom"))
-      },
-    )
-    assertEquals(1, failedAttempts)
-  }
-
-  @Test
   fun awaitTargetPaintRequireOpaqueWaitsPastRepeatedTransparentFramesAndReturnsNullOnTimeout() = runTest {
     val recoveringHandler = DesktopOsrRenderHandler()
     var recoveringRequests = 0
-    val recovered = awaitTargetPaint(
-      renderHandler = recoveringHandler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val recovered = recoveringHandler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 500.milliseconds,
       retryInterval = 20.milliseconds,
       allowTransparentFallback = false,
@@ -630,10 +564,8 @@ class DesktopJcefPolicyTest {
     assertEquals(100, ready.heightPx)
 
     val blankHandler = DesktopOsrRenderHandler()
-    val timedOut = awaitTargetPaint(
-      renderHandler = blankHandler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val timedOut = blankHandler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 100.milliseconds,
       retryInterval = 20.milliseconds,
       allowTransparentFallback = false,

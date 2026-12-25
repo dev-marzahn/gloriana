@@ -14,15 +14,12 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaImport
-import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.characterLookup
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import java.nio.file.Files
 import java.nio.file.Path
@@ -44,20 +41,10 @@ internal class TavoTestHarness(
   val databaseOpener = JvmTavoDatabaseOpener(extracts)
 
   private val updatedAt = UpdatedAtClock(chats.clock)
-  private val tombstones = Tombstones(chats.database, updatedAt)
   private val linkSaves = LorebookLinkSaves(chats.database.attachmentRows(updatedAt))
   private val personaImport = PersonaImport(
     dao = chats.database.personaDao(),
-    writes = PersonaWrites(
-      database = chats.database,
-      dao = chats.database.personaDao(),
-      ids = UuidV7IdFactory,
-      clock = updatedAt,
-      tombstones = tombstones,
-      faults = chats.faults,
-      lorebooks = chats.database.lorebookLinkRemoval(updatedAt),
-      tags = chats.database.tagLinkStore(updatedAt),
-    ),
+    writes = chats.database.personaWrites(updatedAt, chats.faults),
     lorebookLinks = linkSaves,
     ids = UuidV7IdFactory,
     avatars = AvatarPicker(JvmAvatarFiles(chats.characters.assets), chats.characters.lock),

@@ -106,6 +106,50 @@ internal class TagsInputState {
     resetInput()
     onChange { tags -> addTagNormalized(tags, raw, vocabulary) }
   }
+
+  fun onKeyEvent(
+    event: KeyEvent,
+    tags: List<String>,
+    menuOptions: Int,
+    onEnter: () -> Unit,
+    onChange: (ListChange<String>) -> Unit,
+  ): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    return when (event.key) {
+      Key.Enter, Key.NumPadEnter -> true.also { onEnter() }
+      Key.DirectionDown -> moveHighlight(delta = 1, menuOptions)
+      Key.DirectionUp -> moveHighlight(delta = -1, menuOptions)
+      Key.Escape -> dismissSuggestions(menuOptions)
+      Key.Backspace -> removeLastWhenEmpty(tags, onChange)
+      else -> false
+    }
+  }
+
+  private fun moveHighlight(delta: Int, menuOptions: Int): Boolean {
+    if (menuOptions <= 0) return false
+    highlightedIndex = (highlightedIndex + delta).coerceIn(0, menuOptions - 1)
+    return true
+  }
+
+  private fun dismissSuggestions(menuOptions: Int): Boolean {
+    if (menuOptions <= 0) return false
+    suggestionsDismissed = true
+    highlightedIndex = -1
+    return true
+  }
+
+  private fun removeLastWhenEmpty(tags: List<String>, onChange: (ListChange<String>) -> Unit): Boolean {
+    val canRemove = typing.isEmpty() && tags.isNotEmpty()
+    if (canRemove) {
+      if (selectedLast) {
+        selectedLast = false
+        onChange { it.dropLast(1) }
+      } else {
+        selectedLast = true
+      }
+    }
+    return canRemove
+  }
 }
 
 internal fun handleTypedTagValue(
@@ -124,56 +168,6 @@ internal fun handleTypedTagValue(
   } else {
     state.typing = next
   }
-}
-
-internal fun handleTagKeyEvent(
-  event: KeyEvent,
-  enabled: Boolean,
-  state: TagsInputState,
-  tags: List<String>,
-  menuOptions: Int,
-  onEnter: () -> Unit,
-  onChange: (ListChange<String>) -> Unit,
-): Boolean {
-  if (event.type != KeyEventType.KeyDown || !enabled) return false
-  return when (event.key) {
-    Key.Enter, Key.NumPadEnter -> true.also { onEnter() }
-    Key.DirectionDown -> moveHighlight(state, delta = 1, menuOptions)
-    Key.DirectionUp -> moveHighlight(state, delta = -1, menuOptions)
-    Key.Escape -> dismissSuggestions(state, menuOptions)
-    Key.Backspace -> handleBackspaceOnEmpty(state, tags, onChange)
-    else -> false
-  }
-}
-
-private fun moveHighlight(state: TagsInputState, delta: Int, menuOptions: Int): Boolean {
-  if (menuOptions <= 0) return false
-  state.highlightedIndex = (state.highlightedIndex + delta).coerceIn(0, menuOptions - 1)
-  return true
-}
-
-private fun dismissSuggestions(state: TagsInputState, menuOptions: Int): Boolean {
-  if (menuOptions <= 0) return false
-  state.suggestionsDismissed = true
-  state.highlightedIndex = -1
-  return true
-}
-
-private fun handleBackspaceOnEmpty(
-  state: TagsInputState,
-  tags: List<String>,
-  onChange: (ListChange<String>) -> Unit,
-): Boolean {
-  val canRemove = state.typing.isEmpty() && tags.isNotEmpty()
-  if (canRemove) {
-    if (state.selectedLast) {
-      state.selectedLast = false
-      onChange { it.dropLast(1) }
-    } else {
-      state.selectedLast = true
-    }
-  }
-  return canRemove
 }
 
 internal data class TagMenuModel(

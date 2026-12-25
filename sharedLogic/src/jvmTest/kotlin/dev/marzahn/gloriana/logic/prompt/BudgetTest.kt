@@ -74,16 +74,16 @@ private fun assembled(
   format: ApiFormat = ApiFormat.OpenAiChatCompletions,
   counter: TokenCounter = lengthCounter(),
   promptSource: PromptSource = source,
-): AssembledPrompt = runBlocking {
+): SentSections = runBlocking {
   val target = target(contextTokens, format)
   val chat = ChatInPrompt(Uuid.random(), messages, Variables.None)
-  PromptAssembly(counter, ejsInTests).assemble(promptSource, chat, PromptAsk.NextReply, fixedMoment, target)
+  PromptAssembly(counter, ejsInTests).assemble(promptSource, chat, PromptAsk.NextReply, fixedMoment, target).sent
 }
 
-private val AssembledPrompt.messageIds: List<Uuid>
+private val SentSections.messageIds: List<Uuid>
   get() = sections.mapNotNull { it.message?.id }
 
-private val AssembledPrompt.droppedIds: List<Uuid>
+private val SentSections.droppedIds: List<Uuid>
   get() = dropped.map { assertNotNull(it.message).id }
 
 private val CountedSection.origin: SectionOrigin

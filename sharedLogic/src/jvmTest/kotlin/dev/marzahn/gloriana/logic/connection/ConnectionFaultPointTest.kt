@@ -32,7 +32,7 @@ class ConnectionFaultPointTest {
   private var failAt: FaultPoint? = null
   private val failing = Faults { if (it == failAt) throw FaultInjected(it) }
 
-  private fun library() = ConnectionLibrary(directory, faults = failing, keyFaults = failing, ids = { newId })
+  private fun library() = ConnectionLibrary(directory, faults = failing, ids = { newId })
 
   @Test
   fun aNewConnectionWhoseSaveFailsLeavesNoRowNoDefaultAndNoDataKey() = runTest {
@@ -115,7 +115,7 @@ class ConnectionFaultPointTest {
   @Test
   fun anEraseThatFailsAfterTheDeleteIsReportedAndFinishedByTheNextStartsSweep() = runTest {
     val vaults = Vaults(directory)
-    val deleted = ConnectionLibrary(directory, vaults = vaults, keyFaults = failing).use { library ->
+    val deleted = ConnectionLibrary(directory, vaults = vaults, faults = failing).use { library ->
       val deleted = library.created(draft(name = "Deleted", key = KeyInput.Entered("sk-deleted")))
       library.created(draft(name = "Kept", key = KeyInput.Entered("sk-kept")))
       failAt = KeyWritePoint.BeforeDataKeyRemoved
