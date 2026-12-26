@@ -305,49 +305,54 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
 
 @Composable
 private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
+  val preferences = state.preferences
   when (item) {
     SettingsItem.Row.ModelSettings -> RouteDestinationRow(
       ModelSettingsRoute, Res.string.model_settings,
-      Res.string.model_settings_row, Res.string.model_settings_row_short, Res.drawable.ic_tune_20,
+      ExplanationCopy(Res.string.model_settings_row, Res.string.model_settings_row_short), Res.drawable.ic_tune_20,
     )
     SettingsItem.Row.Passphrase -> RouteDestinationRow(
       PassphraseRoute, Res.string.passphrase,
-      Res.string.passphrase_row, Res.string.passphrase_row_short, Res.drawable.ic_password_20,
+      ExplanationCopy(Res.string.passphrase_row, Res.string.passphrase_row_short), Res.drawable.ic_password_20,
     )
     SettingsItem.Row.AppearanceRow -> AppearanceRow(
-      state.appearance, density, onOpen = { actions.onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
+      preferences.appearance.current, density,
+      onOpen = { actions.onIntent(PreferenceIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
     )
-    SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
-      actions.onIntent(SettingsIntent.LoadImages(it))
+    SettingsItem.Row.LoadImages -> LoadImagesRow(preferences.loadsImages, density) {
+      actions.onIntent(PreferenceIntent.LoadImages(it))
     }
     SettingsItem.Row.JavaScriptLevel -> JavaScriptLevelRow(
-      state.javaScriptLevel, density,
-      onOpen = { actions.onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Open)) },
+      preferences.javaScriptLevel.current, density,
+      onOpen = { actions.onIntent(PreferenceIntent.JavaScriptSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.ShortcutButtons ->
-      ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
+      ShortcutButtonsRow(preferences.shortcutButtons, selected == ShortcutButtonsRoute, density) {
         actions.onOpen(ShortcutButtonsRoute)
       }
     SettingsItem.Row.SummarySettings -> RouteDestinationRow(
       SummarySettingsRoute(), Res.string.summary_settings,
-      Res.string.summary_settings_row, Res.string.summary_settings_row_short, Res.drawable.ic_summarize_20,
+      ExplanationCopy(Res.string.summary_settings_row, Res.string.summary_settings_row_short),
+      Res.drawable.ic_summarize_20,
     )
     SettingsItem.Row.WritingSettings -> RouteDestinationRow(
       WritingSettingsRoute, Res.string.writing_settings,
-      Res.string.writing_settings_row, Res.string.writing_settings_row_short, Res.drawable.ic_auto_fix_high_20,
+      ExplanationCopy(Res.string.writing_settings_row, Res.string.writing_settings_row_short),
+      Res.drawable.ic_auto_fix_high_20,
     )
     SettingsItem.Row.StartTabRow -> StartTabRow(
-      state.startTab, density, onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
+      preferences.startTab.current, density,
+      onOpen = { actions.onIntent(PreferenceIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.SillyTavernImport -> SillyTavernImportRow(
-      status = state.sillyTavernImport,
+      status = state.imports.sillyTavern,
       selected = selected == BulkImportRoute(BulkImportOrigin.Settings),
       density = density,
       onPick = actions.onPickSillyTavern,
       onOpen = { actions.onOpen(BulkImportRoute(BulkImportOrigin.Settings)) },
     )
     SettingsItem.Row.TavoImport -> TavoImportRow(
-      status = state.tavoImport,
+      status = state.imports.tavo,
       selected = selected == TavoImportRoute,
       density = density,
       onPick = actions.onPickTavoBackup,
@@ -360,13 +365,12 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
 private fun ListScope.RouteDestinationRow(
   route: NavKey,
   title: StringResource,
-  full: StringResource,
-  short: StringResource,
+  explanation: ExplanationCopy,
   icon: DrawableResource,
 ) {
   DestinationRow(
     stringResource(title),
-    explanationFor(density, full, short),
+    explanation.line(density),
     icon,
     selected == route,
     density,
@@ -377,7 +381,7 @@ private fun ListScope.RouteDestinationRow(
 private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
   ListRow(
     name = stringResource(Res.string.load_images),
-    line = explanationFor(density, Res.string.load_images_row, Res.string.load_images_row_short),
+    line = ExplanationCopy(Res.string.load_images_row, Res.string.load_images_row_short).line(density),
     onClick = null,
     modifier = Modifier.toggleable(loads, role = Role.Switch, onValueChange = onChange),
     density = density,
