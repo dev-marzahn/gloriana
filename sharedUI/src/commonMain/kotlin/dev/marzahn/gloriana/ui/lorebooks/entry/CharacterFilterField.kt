@@ -51,6 +51,7 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_picker_empty
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_picker_no_match
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_picker_search
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_remove_character
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.StringResource
@@ -85,14 +86,14 @@ internal fun CharacterFilterField(input: EntryInput, characters: FilterCharacter
   var picking by rememberSaveable(input.entryId) { mutableStateOf(false) }
   val pickedIds = input.fields.characterFilter.characterIds
   val picked = pickedIds.mapNotNull { id -> characters.list.firstOrNull { it.id == id } }
-  val edit = { ids: List<Uuid> -> input.edit { copy(characterFilter = characterFilter.withCharacters(ids)) } }
+  val changePicked = { change: ListChange<Uuid> -> input.edit { changingFilterCharacters(change) } }
   LabelledField(
     stringResource(Res.string.lorebook_entry_characters),
     hint = AnnotatedString(stringResource(characters.hint)),
     optional = true,
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-      picked.forEach { character -> PickedRow(character) { edit(pickedIds - character.id) } }
+      picked.forEach { character -> PickedRow(character) { changePicked { it - character.id } } }
       AddRow(
         stringResource(Res.string.lorebook_entry_pick_character),
         { picking = true },
@@ -105,7 +106,7 @@ internal fun CharacterFilterField(input: EntryInput, characters: FilterCharacter
     val entry = entryName(input.fields).text
     PickerDialog({ picking = false }) { frame ->
       CharacterPicker(characters.list, pickedIds.toSet(), entry, frame.exit, onExit = { picking = false }) { id ->
-        edit(pickedIds + id)
+        changePicked { ids -> if (id in ids) ids else ids + id }
         picking = false
       }
     }

@@ -26,6 +26,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
+internal fun GlorianaDatabase.presetWrites(clock: UpdatedAtClock, faults: Faults = Faults.None): PresetWrites =
+  PresetWrites(this, UuidV7IdFactory, clock, Tombstones(this, clock), faults, tagLinkStore(clock))
+
 class PresetLibrary(
   directory: Path,
   database: GlorianaDatabase = guardedGlorianaDatabase(directory),
@@ -35,22 +38,14 @@ class PresetLibrary(
   val settings = connections.settings
   private val updatedAt = UpdatedAtClock(connections.clock)
   private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
-  internal val writes = PresetWrites(
-    database,
-    database.presetDao(),
-    UuidV7IdFactory,
-    updatedAt,
-    Tombstones(database, updatedAt),
-    faults,
-    database.tagLinkStore(updatedAt),
-  )
+  internal val writes = database.presetWrites(updatedAt, faults)
   private val reader = PresetJsonReader(UuidV7IdFactory)
   internal val default = DefaultPreset(database, settings, database.presetDao(), writes, chats)
   val repository = PresetRepository(database.presetDao(), writes, UuidV7IdFactory, default)
   val lookup = PresetLookup(database.presetDao(), default)
   val import = PresetImport(writes, reader)
   val global = GlobalModelSettings(settings)
-  val offer = SamplerOffer(connections.repository, global)
+  val offer = SamplerOffer(connections.repository, connections.lookup, global)
 
   suspend fun imported(corpusName: String): PresetImportResult.Imported =
     assertIs<PresetImportResult.Imported>(import.import(PresetCorpus.file(corpusName)))

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.ui.focus.FocusRequester
+import dev.marzahn.gloriana.ui.components.PageAnswer
 
 class FormEditing(
   val page: ConnectionPageState.Shown,
@@ -10,6 +11,8 @@ class FormEditing(
   val form: ConnectionForm get() = page.form
 
   val enabled: Boolean get() = page.canEdit
+
+  val answer: PageAnswer get() = PageAnswer.Later(page.refusedEdits)
 
   fun error(field: FormField): FieldError? = page.errors[field]
 

@@ -15,9 +15,10 @@ enum class Edge { Start, End }
 data class EdgeAlignment(val edge: Edge, val inset: Dp)
 
 @Composable
-internal fun Modifier.inkOnInset(painter: Painter, inset: Dp, edge: Edge): Modifier {
+internal fun Modifier.inkOnEdge(painter: Painter, alignment: EdgeAlignment?): Modifier {
+  if (alignment == null) return this
   val inkWidth = with(LocalDensity.current) { painter.intrinsicSize.width.toDp() }
-  return centredFromEdge(inset + inkWidth / 2, edge)
+  return centredFromEdge(alignment.inset + inkWidth / 2, alignment.edge)
 }
 
 private fun Modifier.centredFromEdge(centre: Dp, edge: Edge): Modifier = layout { measurable, constraints ->

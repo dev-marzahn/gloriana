@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.MemoryDestination
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -74,7 +73,7 @@ class ChatExportTest {
   fun eachMessageIsOneLineWhateverItsTextHolds() = runTest {
     ChatLibrary(directory).use { library ->
       val chat = library.started(library.newChat(library.character()))
-      val text = "First line\nsecond line\r\n and \"quoted\" ünïcödé"
+      val text = listOf("First line", "second line\r", """ and "quoted" ünïcödé""").joinToString("\n")
       ChatRowsForTests(library, chat).user(text)
 
       val file = exported(library, chat.id)
@@ -208,7 +207,7 @@ class ChatExportTest {
       val rows = ChatRowsForTests(library, chat)
       rows.user("Before.")
       library.faults.onReaching[ChatReadPoint.ExportChatRowsRead] = {
-        runBlocking(Dispatchers.IO) { rows.user("During.") }
+        runBlocking { rows.user("During.") }
       }
 
       val lines = jsonLines(exported(library, chat.id))

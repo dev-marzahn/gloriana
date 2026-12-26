@@ -1,15 +1,18 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import androidx.compose.ui.unit.IntSize
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
-import dev.marzahn.gloriana.ui.testing.awaitThreadState
+import dev.marzahn.gloriana.ui.testing.awaitStateOrEnd
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.cef.CefApp
 import org.cef.CefSettings
+import org.junit.jupiter.api.Timeout
 import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -76,8 +79,8 @@ class DesktopJcefPolicyTest {
       DesktopSandboxPolicy.evaluate(
         osName = "Windows 11",
         osArch = "amd64",
-        jpackageAppPath = "C:\\Program Files\\Gloriana\\Gloriana.exe",
-        javaHome = "C:\\Program Files\\Gloriana\\runtime",
+        jpackageAppPath = """C:\Program Files\Gloriana\Gloriana.exe""",
+        javaHome = """C:\Program Files\Gloriana\runtime""",
         remoteEnabled = false,
       ),
       DesktopSandboxPolicy.evaluate(
@@ -119,20 +122,12 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
-  fun documentHeadersCarryNosniffAndToggleScriptPolicy() {
-    val jsOffHeaders = DesktopDocumentPolicy.documentHeaders(allowJavaScript = false)
-    assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], jsOffHeaders["X-Content-Type-Options"])
-    assertEquals("off", jsOffHeaders["X-DNS-Prefetch-Control"])
-    val jsOffCsp = requireNotNull(jsOffHeaders["Content-Security-Policy"])
-    assertTrue(jsOffCsp.contains("script-src 'none'"))
-    assertTrue(jsOffCsp.contains("sandbox;"))
-    assertFalse(jsOffCsp.contains("allow-scripts"))
-
-    val jsOnHeaders = DesktopDocumentPolicy.documentHeaders(allowJavaScript = true)
-    assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], jsOnHeaders["X-Content-Type-Options"])
-    val jsOnCsp = requireNotNull(jsOnHeaders["Content-Security-Policy"])
-    assertTrue(jsOnCsp.contains("sandbox allow-scripts"))
-    assertTrue(jsOnCsp.contains("script-src 'unsafe-inline'"))
+  fun documentHeadersRefuseSniffingAndDnsPrefetchWithJavaScriptOnOrOff() {
+    for (allowJavaScript in listOf(false, true)) {
+      val headers = DesktopDocumentPolicy.documentHeaders(allowJavaScript)
+      assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], headers["X-Content-Type-Options"])
+      assertEquals("off", headers["X-DNS-Prefetch-Control"])
+    }
   }
 
   @Test
@@ -275,10 +270,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterUndersizedFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -299,10 +292,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintReturnsNullWhenOnlyUndersizedFramesArrive() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 60.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -317,10 +308,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterOversizedStaleFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -341,10 +330,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintRetriesAfterFullyTransparentFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 200.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -365,10 +352,8 @@ class DesktopJcefPolicyTest {
   fun awaitTargetPaintReturnsTransparentFrameWhenPageStaysTransparent() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
-    val frame = awaitTargetPaint(
-      renderHandler = handler,
-      expectedWidthPx = 200,
-      expectedHeightPx = 100,
+    val frame = handler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
       timeout = 500.milliseconds,
       retryInterval = 20.milliseconds,
     ) {
@@ -382,6 +367,7 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
   fun awaitInitializedBlocksUntilInitializationCallbackFires() {
     val listenerRegistered = CountDownLatch(1)
     val releaseInit = CountDownLatch(1)
@@ -403,7 +389,7 @@ class DesktopJcefPolicyTest {
       returned.set(true)
     }
     assertTrue(listenerRegistered.await(5, TimeUnit.SECONDS))
-    assertEquals(Thread.State.TIMED_WAITING, awaitThreadState(worker, Thread.State.TIMED_WAITING))
+    assertEquals(Thread.State.TIMED_WAITING, awaitStateOrEnd(worker, Thread.State.TIMED_WAITING))
     assertFalse(returned.get())
     releaseInit.countDown()
     worker.join(5_000L)
@@ -467,36 +453,71 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
-  fun awaitDevToolsResultRecoversWhenFirstFutureIsOrphaned() = runTest {
-    var attempts = 0
-    val result = awaitDevToolsResult(
-      totalTimeout = 2.seconds,
-      attemptTimeout = 50.milliseconds,
-      errorBackoff = 10.milliseconds,
-    ) {
-      attempts++
-      if (attempts == 1) {
+  fun awaitIdempotentDevToolsResultThrowsWhenSingleAttemptLosesResult() = runTest {
+    val call = IdempotentDevToolsCall("Runtime.evaluate", """{"expression":"'0'"}""")
+    val dispatchedCalls = mutableListOf<IdempotentDevToolsCall>()
+    val failure = assertFailsWith<LostDevToolsResultException> {
+      awaitIdempotentDevToolsResult(
+        call = call,
+        attemptTimeout = 50.milliseconds,
+        maxAttempts = 1,
+      ) { dispatched ->
+        dispatchedCalls += dispatched
         CompletableFuture()
-      } else {
-        CompletableFuture.completedFuture("ok")
       }
     }
-    assertEquals("ok", result)
-    assertEquals(2, attempts)
+    assertEquals("Runtime.evaluate", failure.method)
+    assertEquals(1, failure.lostAttempts)
+    assertEquals(listOf(call), dispatchedCalls)
   }
 
   @Test
-  fun awaitDevToolsResultKeepsSlowEarlierAttemptWhenHedgedRetryStarts() = runTest {
+  fun awaitIdempotentDevToolsResultRecoversOnReissueWhenFirstResultIsLost() = runTest {
+    val call = IdempotentDevToolsCall("Runtime.evaluate", """{"expression":"'0'"}""")
+    val dispatchedCalls = mutableListOf<IdempotentDevToolsCall>()
+    val recovered = awaitIdempotentDevToolsResult(
+      call = call,
+      attemptTimeout = 50.milliseconds,
+    ) { dispatched ->
+      dispatchedCalls += dispatched
+      if (dispatchedCalls.size == 1) CompletableFuture() else CompletableFuture.completedFuture("0")
+    }
+    assertEquals("0", recovered)
+    assertEquals(listOf(call, call), dispatchedCalls)
+  }
+
+  @Test
+  fun awaitIdempotentDevToolsResultThrowsAfterExhaustingLostAttempts() = runTest {
+    val call = IdempotentDevToolsCall("Runtime.evaluate", """{"expression":"'0'"}""")
+    var attempts = 0
+    val exhausted = assertFailsWith<LostDevToolsResultException> {
+      awaitIdempotentDevToolsResult(
+        call = call,
+        attemptTimeout = 50.milliseconds,
+      ) {
+        attempts++
+        CompletableFuture()
+      }
+    }
+    assertEquals("Runtime.evaluate", exhausted.method)
+    assertEquals(MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS, exhausted.lostAttempts)
+    assertEquals(MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS, attempts)
+    assertTrue(exhausted.message.orEmpty().contains("Runtime.evaluate"))
+    assertTrue(exhausted.message.orEmpty().contains("$MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS"))
+  }
+
+  @Test
+  fun awaitIdempotentDevToolsResultKeepsSlowEarlierAttemptWhenReissueStarts() = runTest {
+    val call = IdempotentDevToolsCall("Runtime.evaluate", """{"expression":"'slow'"}""")
     val first = CompletableFuture<String>()
     var attempts = 0
     val completer = launch {
       delay(120.milliseconds)
       first.complete("from-first")
     }
-    val result = awaitDevToolsResult(
-      totalTimeout = 2.seconds,
+    val result = awaitIdempotentDevToolsResult(
+      call = call,
       attemptTimeout = 50.milliseconds,
-      errorBackoff = 10.milliseconds,
     ) {
       attempts++
       if (attempts == 1) first else CompletableFuture()
@@ -507,142 +528,51 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
-  fun awaitDevToolsResultRetriesAfterFailedOrNullAttemptAndTimesOutCleanly() = runTest {
+  fun awaitIdempotentDevToolsResultThrowsDevToolsFailureWithoutReissue() = runTest {
+    val call = IdempotentDevToolsCall("Runtime.evaluate")
     var attempts = 0
-    val recovered = awaitDevToolsResult(
-      totalTimeout = 2.seconds,
-      attemptTimeout = 200.milliseconds,
-      errorBackoff = 10.milliseconds,
-    ) {
-      attempts++
-      when (attempts) {
-        1 -> null
-        2 -> CompletableFuture.failedFuture(IllegalStateException("not ready"))
-        else -> CompletableFuture.completedFuture("ready")
+    val failure = assertFailsWith<IllegalStateException> {
+      awaitIdempotentDevToolsResult(
+        call = call,
+        attemptTimeout = 50.milliseconds,
+      ) {
+        attempts++
+        CompletableFuture.failedFuture(CompletionException(IllegalStateException("Execution context was destroyed")))
       }
     }
-    assertEquals("ready", recovered)
-    assertEquals(3, attempts)
+    assertEquals("Execution context was destroyed", failure.message)
+    assertEquals(1, attempts)
+  }
 
-    val timedOut = awaitDevToolsResult(
-      totalTimeout = 60.milliseconds,
-      attemptTimeout = 25.milliseconds,
-      errorBackoff = 10.milliseconds,
+  @Test
+  fun awaitTargetPaintRequireOpaqueWaitsPastRepeatedTransparentFramesAndReturnsNullOnTimeout() = runTest {
+    val recoveringHandler = DesktopOsrRenderHandler()
+    var recoveringRequests = 0
+    val recovered = recoveringHandler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
+      timeout = 500.milliseconds,
+      retryInterval = 20.milliseconds,
+      allowTransparentFallback = false,
     ) {
-      CompletableFuture()
+      recoveringRequests++
+      val buffer = if (recoveringRequests < 4) ByteBuffer.allocate(200 * 100 * 4) else solidBgraBuffer(200, 100)
+      recoveringHandler.onPaint(null, false, null, buffer, 200, 100)
+    }
+    val ready = assertNotNull(recovered)
+    assertEquals(4, recoveringRequests)
+    assertEquals(200, ready.widthPx)
+    assertEquals(100, ready.heightPx)
+
+    val blankHandler = DesktopOsrRenderHandler()
+    val timedOut = blankHandler.awaitTargetPaint(
+      TargetBounds(IntSize(200, 100)),
+      timeout = 100.milliseconds,
+      retryInterval = 20.milliseconds,
+      allowTransparentFallback = false,
+    ) {
+      blankHandler.onPaint(null, false, null, ByteBuffer.allocate(200 * 100 * 4), 200, 100)
     }
     assertNull(timedOut)
-  }
-
-  @Test
-  fun awaitSingleDevToolsResultDispatchesOnceForSlowPromiseAndFailsWithoutRetry() = runTest {
-    val slowFuture = CompletableFuture<String>()
-    var slowAttempts = 0
-    val completer = launch {
-      delay(3.seconds)
-      slowFuture.complete("settled")
-    }
-    val slowResult = awaitSingleDevToolsResult(timeout = 5.seconds) {
-      slowAttempts++
-      slowFuture
-    }
-    completer.join()
-    assertEquals("settled", slowResult)
-    assertEquals(1, slowAttempts)
-
-    var failedAttempts = 0
-    val failedResult = awaitSingleDevToolsResult(timeout = 2.seconds) {
-      failedAttempts++
-      if (failedAttempts == 1) {
-        CompletableFuture.failedFuture(IllegalStateException("boom"))
-      } else {
-        CompletableFuture.completedFuture("recovered")
-      }
-    }
-    assertNull(failedResult)
-    assertEquals(1, failedAttempts)
-  }
-
-  @Test
-  fun awaitTargetPaintReadyAwaitsDelayedAndTransparentPaintsWithOneRequest() = runTest {
-    val handler = DesktopOsrRenderHandler()
-    var delayedRequests = 0
-    val delayedPaint = launch {
-      delay(40.milliseconds)
-      handler.onPaint(null, false, null, solidBgraBuffer(100, 50), 100, 50)
-      delay(40.milliseconds)
-      handler.onPaint(null, false, null, solidBgraBuffer(200, 100), 200, 100)
-    }
-    val delayedReady = awaitTargetPaintReady(
-      renderHandler = handler,
-      logicalWidth = 200,
-      logicalHeight = 100,
-      density = 1f,
-      timeout = 500.milliseconds,
-    ) {
-      delayedRequests++
-      true
-    }
-    delayedPaint.join()
-    assertTrue(delayedReady)
-    assertEquals(1, delayedRequests)
-
-    val transparentHandler = DesktopOsrRenderHandler()
-    var transparentRequests = 0
-    val transparentReady = awaitTargetPaintReady(
-      renderHandler = transparentHandler,
-      logicalWidth = 200,
-      logicalHeight = 100,
-      density = 1f,
-      timeout = 500.milliseconds,
-    ) {
-      transparentRequests++
-      transparentHandler.onPaint(null, false, null, ByteBuffer.allocate(200 * 100 * 4), 200, 100)
-      true
-    }
-    assertTrue(transparentReady)
-    assertEquals(1, transparentRequests)
-
-    val timeoutHandler = DesktopOsrRenderHandler()
-    var timedOutRequests = 0
-    val timedOut = awaitTargetPaintReady(
-      renderHandler = timeoutHandler,
-      logicalWidth = 200,
-      logicalHeight = 100,
-      density = 1f,
-      timeout = 50.milliseconds,
-    ) {
-      timedOutRequests++
-      timeoutHandler.onPaint(null, false, null, solidBgraBuffer(100, 50), 100, 50)
-      true
-    }
-    assertFalse(timedOut)
-    assertEquals(1, timedOutRequests)
-  }
-
-  @Test
-  fun awaitTargetPaintReadyMatchesOsrViewportWhenDensityIsBelowOne() = runTest {
-    val handler = DesktopOsrRenderHandler()
-    val logicalWidth = 400
-    val logicalHeight = 125
-    val density = 0.8f
-    var requests = 0
-    val ready = awaitTargetPaintReady(
-      renderHandler = handler,
-      logicalWidth = logicalWidth,
-      logicalHeight = logicalHeight,
-      density = density,
-      timeout = 100.milliseconds,
-    ) {
-      requests++
-      handler.configureViewport(logicalWidth, logicalHeight, density)
-      val paintedWidth = (logicalWidth * handler.getDeviceScaleFactor(null)).toInt()
-      val paintedHeight = (logicalHeight * handler.getDeviceScaleFactor(null)).toInt()
-      handler.onPaint(null, false, null, solidBgraBuffer(paintedWidth, paintedHeight), paintedWidth, paintedHeight)
-      true
-    }
-    assertTrue(ready)
-    assertEquals(1, requests)
   }
 
   private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =

@@ -8,11 +8,18 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import kotlin.time.measureTimedValue
 
 private const val DEFAULT_CASE_SENSITIVE = false
 private const val DEFAULT_MATCH_WHOLE_WORDS = true
 
-val KEY_REGEX_LIMIT: Duration = 5.milliseconds
+internal val ALL_KEY_REGEXES_LIMIT: Duration = 1.seconds
+
+private val KEY_REGEX_LIMIT = 5.milliseconds
+private val KEY_REGEX_RETRY_LIMIT = 20.milliseconds
+private val keptForFirstTries = ALL_KEY_REGEXES_LIMIT / 2
 
 private val regexShaped = Regex("^/([\\w\\W]+?)/([gimsuy]*)$")
 private val unescapedSlash = Regex("(^|[^\\\\])/")
@@ -40,11 +47,32 @@ data class FailedKey(val entryName: String, val lorebookName: String, val key: S
 
 private data class RegexCall(val pattern: String, val flags: String, val text: String)
 
-internal class KeyReading(val expand: (String) -> String, private val regex: KeyRegex) {
+internal class KeyReading(
+  val expand: (String) -> String,
+  private val regex: KeyRegex,
+  private val clock: TimeSource,
+) {
   private val results = HashMap<RegexCall, ScriptResult<RegexOutcome>>()
+  private var timeLeft = ALL_KEY_REGEXES_LIMIT
 
-  suspend fun firstMatch(pattern: String, flags: String, text: String): ScriptResult<RegexOutcome> =
-    results.getOrPut(RegexCall(pattern, flags, text)) { regex.firstMatch(pattern, flags, text, KEY_REGEX_LIMIT) }
+  suspend fun firstMatch(pattern: String, flags: String, text: String): ScriptResult<RegexOutcome> {
+    val call = RegexCall(pattern, flags, text)
+    return results.getOrPut(call) { retriedWhenOutOfTime(call) }
+  }
+
+  private suspend fun retriedWhenOutOfTime(call: RegexCall): ScriptResult<RegexOutcome> {
+    val first = tried(call, KEY_REGEX_LIMIT)
+    val retries = first == ScriptResult.OutOfTime && timeLeft > keptForFirstTries
+    return if (retries) tried(call, KEY_REGEX_RETRY_LIMIT) else first
+  }
+
+  private suspend fun tried(call: RegexCall, limit: Duration): ScriptResult<RegexOutcome> {
+    val allowed = minOf(limit, timeLeft)
+    if (!allowed.isPositive()) return ScriptResult.OutOfTime
+    val (result, took) = clock.measureTimedValue { regex.firstMatch(call.pattern, call.flags, call.text, allowed) }
+    timeLeft -= minOf(took, allowed)
+    return result
+  }
 }
 
 private enum class KeyHit { Found, Absent, Failed }
@@ -84,9 +112,9 @@ internal class KeyMatcher(
 
   private suspend fun secondaryMatch(secondaries: List<String>): List<String>? = when (fields.keyLogic) {
     KeyLogic.AndAny -> secondaries.firstOrNull { expandedHit(it) == KeyHit.Found }?.let(::listOf)
-    KeyLogic.NotAll -> emptyList<String>().takeIf { secondaries.any { expandedHit(it) == KeyHit.Absent } }
-    KeyLogic.NotAny -> emptyList<String>().takeIf { secondaries.map { expandedHit(it) }.all { it == KeyHit.Absent } }
-    KeyLogic.AndAll -> secondaries.takeIf { secondaries.map { expandedHit(it) }.all { it == KeyHit.Found } }
+    KeyLogic.NotAll -> if (secondaries.any { expandedHit(it) == KeyHit.Absent }) emptyList() else null
+    KeyLogic.NotAny -> if (secondaries.allHit(KeyHit.Absent, ::expandedHit)) emptyList() else null
+    KeyLogic.AndAll -> if (secondaries.allHit(KeyHit.Found, ::expandedHit)) secondaries else null
   }
 
   private suspend fun expandedHit(key: String): KeyHit {
@@ -122,6 +150,9 @@ internal class KeyMatcher(
 
   private fun String.transformed(): String = if (caseSensitive) this else lowercase()
 }
+
+private suspend fun List<String>.allHit(wanted: KeyHit, hit: suspend (String) -> KeyHit): Boolean =
+  map { hit(it) }.all { it == wanted }
 
 private fun ScriptResult.Failed.asFailure(): KeyFailure = KeyFailure.Threw(message.lineSequence().first())
 

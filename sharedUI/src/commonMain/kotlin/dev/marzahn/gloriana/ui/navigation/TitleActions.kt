@@ -59,32 +59,41 @@ class ReorderControl(
   val scroll: ScrollableState,
 )
 
-@Composable
-internal fun TitleActions(
-  create: TitleCreate?,
-  reorder: ReorderControl?,
-  size: ButtonSize,
-  onNewFolder: (() -> Unit)? = null,
+class TitleControls(
+  val create: TitleCreate? = null,
+  val onNewFolder: (() -> Unit)? = null,
+  val reorder: ReorderControl? = null,
 ) {
-  if (reorder?.active == true) {
-    GlorianaButton(stringResource(Res.string.done), reorder.onDone, icon = Res.drawable.ic_check_20, size = size)
+  val activeReorder: ReorderControl? get() = reorder?.takeIf { it.active }
+
+  val hasIcons: Boolean get() = activeReorder == null && (reorder != null || onNewFolder != null)
+
+  val endsWithIcon: Boolean get() = hasIcons && create == null
+}
+
+@Composable
+internal fun TitleActions(controls: TitleControls, size: ButtonSize) {
+  val activeReorder = controls.activeReorder
+  if (activeReorder != null) {
+    GlorianaButton(stringResource(Res.string.done), activeReorder.onDone, icon = Res.drawable.ic_check_20, size = size)
     return
   }
   val spacing = GlorianaTheme.spacing
   val dense = GlorianaTheme.widthClass.pointerDense
   val iconSize = if (dense) IconButtonSize else TitleIconButtonSize
-  val hasIcons = reorder != null || onNewFolder != null
   Row(
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    if (hasIcons) {
+    if (controls.hasIcons) {
       IconButtonRow {
-        reorder?.let { ReorderButton(it, iconSize) }
-        onNewFolder?.let { NewFolderButton(it, iconSize) }
+        controls.reorder?.let { ReorderButton(it, iconSize) }
+        controls.onNewFolder?.let { NewFolderButton(it, iconSize) }
       }
     }
-    create?.let { CreateButton(it, size, if (hasIcons && !dense) PaddingValues(start = spacing.s8) else null) }
+    controls.create?.let {
+      CreateButton(it, size, if (controls.hasIcons && !dense) PaddingValues(start = spacing.s8) else null)
+    }
   }
 }
 
@@ -128,11 +137,11 @@ internal fun PinnedReorderHeader(
 }
 
 @Composable
-internal fun ReorderHint(withKeys: Boolean, inset: Dp, modifier: Modifier = Modifier) {
+internal fun ReorderHint(withKeys: Boolean, inset: Dp, gapBelow: Dp, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   Row(
-    modifier.fillMaxWidth().padding(horizontal = inset, vertical = spacing.s8),
+    modifier.fillMaxWidth().padding(start = inset, top = spacing.s8, end = inset, bottom = gapBelow),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s6),
   ) {

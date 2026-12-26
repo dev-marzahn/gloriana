@@ -37,13 +37,17 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.reorder_move_row
+import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.awaitCancellation
@@ -111,7 +115,31 @@ class ReorderableListTest {
   }
 
   @Test
-  fun aRowIsFoundAfterEveryItemListedAboveIt() = runComposeUiTest {
+  fun eachTapOnTheShownTabEndsReorderingAndResetsTheListAroundIt() = runComposeUiTest {
+    var resets = 0
+    lateinit var navigator: ShellNavigator
+    lateinit var list: ReorderableList
+    setContent {
+      Shown {
+        navigator = LocalShellNavigator.current
+        OnReselect(Destination.Library) { resets++ }
+        list = rememberReorderableList(rememberMoves()) { it }
+      }
+    }
+
+    repeat(2) { tapsBefore ->
+      runOnIdle { checkNotNull(list.control(KIND, ids.size)).onStart() }
+      runOnIdle { assertTrue(list.active) }
+      runOnIdle { navigator.select(Destination.Library) }
+      runOnIdle {
+        assertFalse(list.active)
+        assertEquals(tapsBefore + 1, resets)
+      }
+    }
+  }
+
+  @Test
+  fun aRowIsFoundAfterEveryItemListedAboveIt()= runComposeUiTest {
     var list: ReorderableList? = null
     setContent {
       Shown {
@@ -195,7 +223,8 @@ class ReorderableListTest {
         CompositionLocalProvider(LocalHapticFeedback provides haptics) {
           val scope = rememberCoroutineScope()
           val moves = remember { UserOrderMoves(scope, reordering, stored) { it } }
-          val arranged by moves.arranged.collectAsStateWithLifecycle(many)
+          val stored by moves.arranged.collectAsStateWithLifecycle(StoredValue.Loading)
+          val arranged = (stored as? StoredValue.Found)?.value ?: many
           val shown = rememberReorderableList(moves) { it }
           list = shown
           control = shown.control(KIND, arranged.size)
@@ -410,7 +439,7 @@ class ReorderableListTest {
           control = reorder
           val content = TopLevelContent.Items(
             EmptyBlock(Res.drawable.ic_person, "Empty", "None"),
-            reorder = reorder,
+            TitleControls(reorder = reorder),
             scroll = list.listState,
           ) {
             DisposableEffect(Unit) { onDispose { disposes++ } }

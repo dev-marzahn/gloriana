@@ -58,12 +58,14 @@
     <string name="summary_countdown_writing">Writing a Snippet…</string>
     <string name="summary_countdown_due">Next Snippet after your next message</string>
     <string name="summary_countdown_overdue">Snippet overdue: tries again after your next message</string>
+    <string name="summary_countdown_stopped">Summarising has stopped</string>
     <string name="summary_status_overdue">Snippet overdue</string>
     <string name="summary_chat_read_only">This chat can't go on, so no Snippets are written.</string>
 
     <string name="summary_warning_failed_because">A Snippet wasn't written: %1$s.</string>
     <string name="summary_warning_failed">A Snippet wasn't written.</string>
     <string name="summary_warning_failed_detail">Your messages stay word for word. Gloriana tries again after your next message.</string>
+    <string name="summary_warning_stopped_detail">Your messages stay word for word. Gloriana waits for Try now, or for your next message after you change Summary settings or the Connection.</string>
     <string name="summary_warning_no_connection">A Snippet wasn't written: there's no Connection to summarise with.</string>
     <string name="summary_warning_no_connection_detail">Pick one in Summary settings.</string>
     <string name="summary_open_settings">Open Summary settings</string>
@@ -113,6 +115,7 @@
         <item quantity="other">When %1$d more messages come in, the oldest %2$d are summarised here. Until then every message is sent word for word.</item>
     </plurals>
     <string name="summary_empty_text_due">When your next message comes in, the oldest %1$d are summarised here. Until then every message is sent word for word.</string>
+    <string name="summary_empty_text_stopped">Every message is sent word for word.</string>
     <string name="summary_load_error">The Summary couldn't be loaded.</string>
     <string name="summary_load_error_detail">Nothing was changed. Retry, or go back to the chat.</string>
 
@@ -126,5 +129,9 @@
     <string name="summary_not_saved_gone_detail">Your text is still here if you want to copy it before closing.</string>
     <string name="summary_reason_connection_unreadable">the Connection's key couldn't be read</string>
     <string name="summary_reason_background_timeout">background time ran out</string>
-    <string name="summary_reason_refused">the host refused the request</string>
+    <string name="summary_reason_refused">the host refused to summarise this</string>
+    <string name="summary_step_refused">Pick another Connection or change the prompt in Summary settings, then retry.</string>
+    <string name="summary_reason_too_long">the summary was too long for its token limit</string>
+    <string name="summary_step_too_long">Ask for a shorter summary in Summary settings, or set a higher token limit in %1$s's custom body, then retry.</string>
+    <string name="summary_step_after_restart">Retry, or check the Connection in Summary settings if it keeps happening.</string>
 </resources>

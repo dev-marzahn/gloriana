@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.connection.api
 import dev.marzahn.gloriana.logic.connection.ContentTypeHeader
 import dev.marzahn.gloriana.logic.connection.contentTypeOrNull
 import dev.marzahn.gloriana.logic.connection.headerFaults
+import dev.marzahn.gloriana.logic.files.readAtMost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -13,11 +14,9 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.prepareRequest
-import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
@@ -27,18 +26,21 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.io.IOException
+import kotlinx.io.readString
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+
+internal const val WHOLE_REPLY_MAX_BYTES = 16L * 1024 * 1024
 
 internal class PlainHttpRefused : IOException()
 
 internal class LocalNetworkRefused : IOException()
 
-internal fun interface ModelHttpClients {
+fun interface ModelHttpClients {
   fun forUrl(url: Url): HttpClient
 }
 
-internal fun modelHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+fun modelHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
   expectSuccess = false
   followRedirects = false
   install(HttpTimeout)
@@ -84,25 +86,23 @@ internal class HostCalls(
 
   private suspend fun wholeOnce(request: HostRequest): HostReply =
     failingOnTheNetworkAs({ HostReply.Failed(failureOf(it)) }) {
-      val response = clients.forUrl(request.url).request { applyTo(request, oneTimeoutSecond) }
-      if (response.status.isSuccess()) {
-        HostReply.Body(response.bodyAsUtf8())
-      } else {
-        HostReply.Failed(statusError(response, request.scrubber))
+      answerTo(request) { response ->
+        if (response.status.isSuccess()) {
+          wholeReply(response, request.scrubber)
+        } else {
+          HostReply.Failed(statusError(response, request.scrubber))
+        }
       }
     }
 
   private suspend fun eventsOnce(request: HostRequest, onData: suspend (String) -> Unit): ModelApiError? {
     val scrubber = request.scrubber
     return failingOnTheNetworkAs(::failureOf) {
-      clients.forUrl(request.url).prepareRequest {
-        applyTo(request, oneTimeoutSecond)
-        accept(ContentType.Text.EventStream)
-      }.execute { response ->
+      answerTo(request, asking = { accept(ContentType.Text.EventStream) }) { response ->
         when {
           !response.status.isSuccess() -> statusError(response, scrubber)
           !response.isEventStream() ->
-            ModelApiError.HostError(response.status.value, scrubber.scrub(response.bodyAsUtf8()))
+            ModelApiError.HostError(response.status.value, scrubber.errorBody(response.bodyAsChannel()))
           else -> {
             response.bodyAsChannel().readEventData { data -> if (data.isNotBlank()) onData(data) }
             null
@@ -111,19 +111,37 @@ internal class HostCalls(
       }
     }
   }
+
+  private suspend fun <T> answerTo(
+    request: HostRequest,
+    asking: HttpRequestBuilder.() -> Unit = {},
+    read: suspend (HttpResponse) -> T,
+  ): T = clients.forUrl(request.url).prepareRequest {
+    applyTo(request, oneTimeoutSecond)
+    asking()
+  }.execute(read)
 }
 
 private fun refusal(request: HostRequest): ModelApiError? = ModelApiError.BadHeader.takeIf {
-  request.headers.any { headerFaults(it.name.canonical, it.value).isNotEmpty() }
+  request.headers.any { header -> headerFaults(header.name.canonical, header.value).isNotEmpty() }
 }
 
-private suspend fun HttpResponse.bodyAsUtf8(): String = readRawBytes().decodeToString()
+private suspend fun wholeReply(response: HttpResponse, scrubber: Scrubber): HostReply {
+  val body = response.bodyAsChannel().readAtMost(WHOLE_REPLY_MAX_BYTES + 1)
+  val tooLong = body.size > WHOLE_REPLY_MAX_BYTES
+  val text = body.readString()
+  return if (tooLong) HostReply.Failed(scrubber.errorSaidIn(text)) else HostReply.Body(text)
+}
 
 private fun HttpResponse.isEventStream(): Boolean =
   headers[HttpHeaders.ContentType]?.let(::contentTypeOrNull)?.match(ContentType.Text.EventStream) == true
 
 private suspend fun statusError(response: HttpResponse, scrubber: Scrubber): ModelApiError =
-  statusError(response.status, scrubber.scrub(response.bodyAsUtf8()), response.headers[HttpHeaders.RetryAfter])
+  statusError(
+    response.status,
+    scrubber.errorBody(response.bodyAsChannel()),
+    response.headers[HttpHeaders.RetryAfter],
+  )
 
 private fun HttpRequestBuilder.applyTo(request: HostRequest, oneTimeoutSecond: Duration) {
   method = request.method

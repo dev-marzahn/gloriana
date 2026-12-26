@@ -4,23 +4,20 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
 internal class ComposerImpersonation(
   private val impersonations: ImpersonationWriter,
   private val drafts: ChatDrafts,
-  private val prompts: ChatPrompts,
+  private val shown: ShownChat,
   private val sender: ChatSender,
-  private val composer: ShownComposer,
-  scope: CoroutineScope,
 ) {
   private val composerBefore = mutableMapOf<Uuid, String>()
-  private val failedWhileAway = mutableMapOf<Uuid, ChatNote.ImpersonateFailed>()
+  private val failures = NotesForReturn(shown)
 
   init {
-    scope.launch {
+    shown.scope.launch {
       impersonations.impersonations.collect { live -> live.forEach { (chatId, run) -> seen(chatId, run) } }
     }
   }
@@ -42,24 +39,17 @@ internal class ComposerImpersonation(
       is LiveImpersonation.Written -> {
         field.setTextAndPlaceCursorAtEnd(live.text)
         ended(chatId)
-        composer.focusIfShown(chatId)
+        shown.focusComposerIfShown(chatId)
       }
       is LiveImpersonation.Failed -> {
         composerBefore[chatId]?.let(field::setTextAndPlaceCursorAtEnd)
+        failures.showOrKeep(chatId, ChatNote.ImpersonateFailed(live.failure, live.connection))
         ended(chatId)
-        val note = ChatNote.ImpersonateFailed(live.failure, live.connection)
-        if (composer.shows(chatId)) {
-          prompts.note.value = note
-        } else {
-          failedWhileAway[chatId] = note
-        }
       }
     }
   }
 
-  fun shown(chatId: Uuid) {
-    failedWhileAway.remove(chatId)?.let { prompts.note.value = it }
-  }
+  fun onChatShown(chatId: Uuid) = failures.onChatShown(chatId)
 
   private fun ended(chatId: Uuid) {
     composerBefore.remove(chatId)

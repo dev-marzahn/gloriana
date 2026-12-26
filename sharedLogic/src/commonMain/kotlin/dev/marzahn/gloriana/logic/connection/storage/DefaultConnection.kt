@@ -4,20 +4,31 @@ import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.LibraryDefault
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
+import dev.marzahn.gloriana.logic.storage.ChatSetting
+import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
-internal class DefaultConnection(database: GlorianaDatabase, settings: LibrarySettings, dao: ConnectionDao) {
-  private val default = LibraryDefault(database, settings, DefaultConnectionSetting, dao)
+internal class DefaultConnection(
+  private val database: GlorianaDatabase,
+  settings: LibrarySettings,
+  dao: ConnectionDao,
+  private val chats: ChatsUsing,
+) {
+  private val libraryDefault = LibraryDefault(database, settings, DefaultConnectionSetting, dao)
 
-  fun observe(): Flow<Uuid?> = default.observe()
+  fun observe(): Flow<Uuid?> = libraryDefault.observe()
 
-  suspend fun make(id: Uuid): MakeDefaultResult = default.make(id)
+  suspend fun make(id: Uuid): MakeDefaultResult = libraryDefault.make(id)
 
-  suspend fun claimIfUnset(id: Uuid) = default.setIfUnset { id }
+  suspend fun claimIfUnset(id: Uuid) = libraryDefault.setIfUnset { id }
 
-  suspend fun chatsOnDelete(id: Uuid, count: suspend () -> Int): ChatsOnDelete = default.chatsOnDelete(id, count)
+  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
+    libraryDefault.chatsOnDelete(id, chats, ChatSetting.Connection)
 
-  suspend fun leaving(id: Uuid): Uuid? = default.leaving(id)
+  suspend fun moveChatsOffDeleted(id: Uuid): Uuid? = database.writeTransaction {
+    libraryDefault.leaving(id).also { replacement -> chats.move(ChatSetting.Connection, id, to = replacement) }
+  }
 }

@@ -11,18 +11,20 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagKey
+import dev.marzahn.gloriana.ui.state.ListChange
 
 internal const val TAG_SEPARATOR = ','
 private const val MAX_SUGGESTIONS = 6
 
 sealed interface TagVocabulary {
-  val knownTags: List<TagWithCount>
+  val library: KnownTags
+  val knownTags: List<TagWithCount> get() = library.loadedTags.orEmpty()
 
   fun resolve(raw: String): String?
 
   fun isKnown(tag: String): Boolean
 
-  data class Open(override val knownTags: List<TagWithCount>) : TagVocabulary {
+  data class Open(override val library: KnownTags) : TagVocabulary {
     override fun resolve(raw: String): String? {
       val trimmed = raw.trim()
       val key = tagKey(trimmed)
@@ -34,11 +36,10 @@ sealed interface TagVocabulary {
   }
 
   data class LibraryOnly(
-    val loadedTags: List<TagWithCount>?,
+    override val library: KnownTags,
     val unknownTagMessage: String,
   ) : TagVocabulary {
-    override val knownTags: List<TagWithCount> = loadedTags.orEmpty()
-    val knownKeys: Set<String>? = loadedTags?.mapTo(hashSetOf()) { tagKey(it.tag.name) }
+    val knownKeys: Set<String>? = library.loadedTags?.mapTo(hashSetOf()) { tagKey(it.tag.name) }
 
     override fun resolve(raw: String): String? {
       val key = tagKey(raw)
@@ -97,94 +98,76 @@ internal class TagsInputState {
     highlightedIndex = -1
   }
 
-  fun commit(
-    raw: String,
-    tags: List<String>,
-    vocabulary: TagVocabulary,
-    onChange: (List<String>) -> Unit,
-  ) {
-    val canonical = vocabulary.resolve(raw)
-    if (canonical == null) {
+  fun commit(raw: String, vocabulary: TagVocabulary, onChange: (ListChange<String>) -> Unit) {
+    if (vocabulary.resolve(raw) == null) {
       if (raw.isBlank()) resetInput()
       return
     }
-    val canonicalKey = tagKey(canonical)
     resetInput()
-    if (tags.none { tagKey(it) == canonicalKey }) onChange(tags + canonical)
+    onChange { tags -> addTagNormalized(tags, raw, vocabulary) }
+  }
+
+  fun onKeyEvent(
+    event: KeyEvent,
+    tags: List<String>,
+    menuOptions: Int,
+    onEnter: () -> Unit,
+    onChange: (ListChange<String>) -> Unit,
+  ): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    return when (event.key) {
+      Key.Enter, Key.NumPadEnter -> true.also { onEnter() }
+      Key.DirectionDown -> moveHighlight(delta = 1, menuOptions)
+      Key.DirectionUp -> moveHighlight(delta = -1, menuOptions)
+      Key.Escape -> dismissSuggestions(menuOptions)
+      Key.Backspace -> removeLastWhenEmpty(tags, onChange)
+      else -> false
+    }
+  }
+
+  private fun moveHighlight(delta: Int, menuOptions: Int): Boolean {
+    if (menuOptions <= 0) return false
+    highlightedIndex = (highlightedIndex + delta).coerceIn(0, menuOptions - 1)
+    return true
+  }
+
+  private fun dismissSuggestions(menuOptions: Int): Boolean {
+    if (menuOptions <= 0) return false
+    suggestionsDismissed = true
+    highlightedIndex = -1
+    return true
+  }
+
+  private fun removeLastWhenEmpty(tags: List<String>, onChange: (ListChange<String>) -> Unit): Boolean {
+    val canRemove = typing.isEmpty() && tags.isNotEmpty()
+    if (canRemove) {
+      if (selectedLast) {
+        selectedLast = false
+        onChange { it.dropLast(1) }
+      } else {
+        selectedLast = true
+      }
+    }
+    return canRemove
   }
 }
 
 internal fun handleTypedTagValue(
   state: TagsInputState,
   next: String,
-  tags: List<String>,
   vocabulary: TagVocabulary,
-  onChange: (List<String>) -> Unit,
+  onChange: (ListChange<String>) -> Unit,
 ) {
   state.selectedLast = false
   state.suggestionsDismissed = false
   state.highlightedIndex = -1
   if (TAG_SEPARATOR in next) {
     val parts = next.split(TAG_SEPARATOR)
-    var acc = tags
-    for (i in 0 until parts.lastIndex) {
-      acc = addTagNormalized(acc, parts[i], vocabulary)
-    }
     state.typing = parts.last()
-    if (acc != tags) onChange(acc)
+    onChange { tags -> parts.dropLast(1).fold(tags) { added, raw -> addTagNormalized(added, raw, vocabulary) } }
   } else {
     state.typing = next
   }
-}
-
-internal fun handleTagKeyEvent(
-  event: KeyEvent,
-  enabled: Boolean,
-  state: TagsInputState,
-  tags: List<String>,
-  menuOptions: Int,
-  onEnter: () -> Unit,
-  onChange: (List<String>) -> Unit,
-): Boolean {
-  if (event.type != KeyEventType.KeyDown || !enabled) return false
-  return when (event.key) {
-    Key.Enter, Key.NumPadEnter -> true.also { onEnter() }
-    Key.DirectionDown -> moveHighlight(state, delta = 1, menuOptions)
-    Key.DirectionUp -> moveHighlight(state, delta = -1, menuOptions)
-    Key.Escape -> dismissSuggestions(state, menuOptions)
-    Key.Backspace -> handleBackspaceOnEmpty(state, tags, onChange)
-    else -> false
-  }
-}
-
-private fun moveHighlight(state: TagsInputState, delta: Int, menuOptions: Int): Boolean {
-  if (menuOptions <= 0) return false
-  state.highlightedIndex = (state.highlightedIndex + delta).coerceIn(0, menuOptions - 1)
-  return true
-}
-
-private fun dismissSuggestions(state: TagsInputState, menuOptions: Int): Boolean {
-  if (menuOptions <= 0) return false
-  state.suggestionsDismissed = true
-  state.highlightedIndex = -1
-  return true
-}
-
-private fun handleBackspaceOnEmpty(
-  state: TagsInputState,
-  tags: List<String>,
-  onChange: (List<String>) -> Unit,
-): Boolean {
-  val canRemove = state.typing.isEmpty() && tags.isNotEmpty()
-  if (canRemove) {
-    if (state.selectedLast) {
-      state.selectedLast = false
-      onChange(tags.dropLast(1))
-    } else {
-      state.selectedLast = true
-    }
-  }
-  return canRemove
 }
 
 internal data class TagMenuModel(

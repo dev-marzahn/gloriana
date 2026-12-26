@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.regexscripts.import
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJson
@@ -9,6 +8,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -74,9 +74,10 @@ class RegexSetZipImporter internal constructor(
   private val reader: RegexZipReader,
   private val repository: RegexSetRepository,
   private val ids: IdFactory,
+  private val zipReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun import(file: PickedFile): RegexSetZipImportResult =
-    when (val read = withContext(Dispatchers.IO) { reader.read(file) }) {
+    when (val read = withContext(zipReads) { reader.read(file) }) {
       is RegexZipReadResult.Failed -> RegexSetZipImportResult.Failed(read.reason)
       is RegexZipReadResult.Read -> persist(file.name, read.entries)
     }
@@ -85,19 +86,13 @@ class RegexSetZipImporter internal constructor(
     val parsed = parseRegexZipEntries(entries, ids)
     if (parsed.scripts.isEmpty()) return RegexSetZipImportResult.NoValidScripts(parsed.skipped)
     val set = RegexSet(id = ids.newId(), name = regexSetNameFromZip(fileName), scripts = parsed.scripts)
-    return failingAs(::saveFailure) {
+    return failingAs(
+      RegexSetZipImportResult.Failed(RegexSetZipImportFailure.CouldNotSave),
+      storageFull = RegexSetZipImportResult.Failed(RegexSetZipImportFailure.StorageFull),
+    ) {
       repository.save(set)
       RegexSetZipImportResult.Imported(set, parsed.skipped)
     }
-  }
-
-  private fun saveFailure(error: Exception): RegexSetZipImportResult.Failed {
-    val reason = if (error.isStorageFull()) {
-      RegexSetZipImportFailure.StorageFull
-    } else {
-      RegexSetZipImportFailure.CouldNotSave
-    }
-    return RegexSetZipImportResult.Failed(reason)
   }
 }
 

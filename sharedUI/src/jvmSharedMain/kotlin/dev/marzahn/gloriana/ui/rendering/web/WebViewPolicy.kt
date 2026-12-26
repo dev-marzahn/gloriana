@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
 import dev.marzahn.gloriana.logic.images.ImageFetcher
+import dev.marzahn.gloriana.ui.rendering.web.document.ContentSecurityPolicy
+import dev.marzahn.gloriana.ui.rendering.web.document.CspSource
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -275,6 +277,8 @@ object AndroidWebViewHardening {
   val ALL_ORIGINS: Set<String> = setOf("*")
   val MINIMUM_ANDROID_WEBVIEW_VERSION: WebViewVersion = WebViewVersion(listOf(83, 0, 0, 0))
   val HardenedSettings: HardenedWebViewSettings = HardenedWebViewSettings()
+  internal val ScriptsRefusedPolicy: ContentSecurityPolicy =
+    ContentSecurityPolicy.Document.copy(scriptSrc = CspSource.None)
 
   fun applyTo(target: WebViewHardeningTarget) {
     target.applySettings(HardenedSettings)
@@ -290,12 +294,8 @@ object AndroidWebViewSelfProbe {
   const val PROBE_REVISION: Int = 2
   private const val PASS_TOKEN: String = "PASS"
 
-  val ProbeContentSecurityPolicy: String = WebDocument.ContentSecurityPolicy
-    .replace("frame-src 'none'", "frame-src about:")
-    .replace("child-src 'none'", "child-src about:")
-
   val ProbeHeaders: Map<String, String> = WebDocument.Headers +
-    ("Content-Security-Policy" to ProbeContentSecurityPolicy) +
+    ContentSecurityPolicy.Document.copy(frameSrc = CspSource.About, childSrc = CspSource.About).header +
     ImageFetcher.ResponseHeaders
 
   val ProbeScript: String = """

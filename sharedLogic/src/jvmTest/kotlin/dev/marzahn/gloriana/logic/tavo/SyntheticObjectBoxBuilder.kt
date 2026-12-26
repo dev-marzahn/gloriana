@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.tavo.objectbox.compareUnsigned
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.IdentityHashMap
 
 private const val LMDB_MAGIC = 0xBEEFC0DE.toInt()
 private const val LMDB_VERSION = 1
@@ -184,28 +185,47 @@ internal class SyntheticObjectBoxBuilder(
     entries += entityKey(entityId, objectId) to rawValue
   }
 
+  fun addRawSchema(entityId: Int, rawValue: ByteArray) {
+    entries += schemaKey(entityId) to rawValue
+  }
+
+  fun addPersonasSharingOneValue(row: TavoPersonaRow, ids: List<Long>) {
+    addPersona(row)
+    val sharedValue = entries.removeLast().second
+    ids.forEach { addRawEntity(schemas.getValue("Persona").id, it, sharedValue) }
+  }
+
   fun build(): ByteArray {
     val allEntries = buildList {
-      schemas.values.forEach { schema -> add(schemaKey(schema.id) to encodeModelEntity(schema)) }
+      schemas.values.forEach { schema -> add(schemaKey(schema.id) to schema.encode()) }
       addAll(entries)
     }.sortedWith { a, b -> compareUnsigned(a.first, b.first) }
 
     val pages = mutableListOf(ByteArray(pageSize), ByteArray(pageSize))
-    val leafRecords = allEntries.map { (key, value) -> prepareLeafNode(key, value, pages) }
+    val overflowPages = IdentityHashMap<ByteArray, Long>()
+    val leafRecords = allEntries.map { (key, value) -> prepareLeafNode(key, value, pages, overflowPages) }
     val leafPages = packLeafPages(leafRecords, pages)
     val rootPage = buildTreeRoot(leafPages, pages)
     val lastPage = (pages.size - 1).toLong()
     val count = allEntries.size.toLong()
     pages[0] = encodeMetaPage(0L, if (meta0TxnId >= meta1TxnId) rootPage else -1L, count, lastPage, meta0TxnId)
     pages[1] = encodeMetaPage(1L, if (meta1TxnId >= meta0TxnId) rootPage else -1L, count, lastPage, meta1TxnId)
-    val out = ByteArray(pages.size * pageSize)
-    pages.forEachIndexed { idx, page -> page.copyInto(out, idx * pageSize) }
-    return out
+    return joinPages(pages)
   }
 
-  private fun prepareLeafNode(key: ByteArray, value: ByteArray, pages: MutableList<ByteArray>): PreparedNode {
+  private fun prepareLeafNode(
+    key: ByteArray,
+    value: ByteArray,
+    pages: MutableList<ByteArray>,
+    overflowPages: MutableMap<ByteArray, Long>,
+  ): PreparedNode {
     val maxInline = (pageSize - PAGE_HEADER_BYTES - 2 - NODE_HEADER_BYTES - key.size) / 2
     if (value.size <= maxInline) return PreparedNode(key, value.size, overflowPage = null, inlineValue = value)
+    val overflowPage = overflowPages.getOrPut(value) { writeOverflowPages(value, pages) }
+    return PreparedNode(key, value.size, overflowPage, inlineValue = null)
+  }
+
+  private fun writeOverflowPages(value: ByteArray, pages: MutableList<ByteArray>): Long {
     val ovPageNo = pages.size.toLong()
     val neededPages = (PAGE_HEADER_BYTES + value.size + pageSize - 1) / pageSize
     val ovBytes = ByteArray(neededPages * pageSize)
@@ -214,7 +234,7 @@ internal class SyntheticObjectBoxBuilder(
     for (i in 0 until neededPages) {
       pages += ovBytes.copyOfRange(i * pageSize, (i + 1) * pageSize)
     }
-    return PreparedNode(key, value.size, ovPageNo, inlineValue = null)
+    return ovPageNo
   }
 
   private fun packLeafPages(
@@ -222,7 +242,7 @@ internal class SyntheticObjectBoxBuilder(
     pages: MutableList<ByteArray>,
   ): List<Pair<ByteArray, Long>> {
     val leafPages = mutableListOf<Pair<ByteArray, Long>>()
-    var currentNodes = mutableListOf<PreparedNode>()
+    val currentNodes = mutableListOf<PreparedNode>()
     var usedBytes = PAGE_HEADER_BYTES
     for (node in leafRecords) {
       val nodeBytes = 2 + NODE_HEADER_BYTES + node.key.size + (node.inlineValue?.size ?: 8)
@@ -230,7 +250,7 @@ internal class SyntheticObjectBoxBuilder(
         val pgno = pages.size.toLong()
         pages += encodeLeafPage(pgno, currentNodes)
         leafPages += currentNodes.first().key to pgno
-        currentNodes = mutableListOf()
+        currentNodes.clear()
         usedBytes = PAGE_HEADER_BYTES
       }
       currentNodes += node
@@ -262,7 +282,7 @@ internal class SyntheticObjectBoxBuilder(
     pages: MutableList<ByteArray>,
   ): List<Pair<ByteArray, Long>> {
     val nextLevel = mutableListOf<Pair<ByteArray, Long>>()
-    var batch = mutableListOf<Pair<ByteArray, Long>>()
+    val batch = mutableListOf<Pair<ByteArray, Long>>()
     var used = PAGE_HEADER_BYTES
     for (child in level) {
       val sepLen = if (batch.isEmpty()) 0 else child.first.size
@@ -271,7 +291,7 @@ internal class SyntheticObjectBoxBuilder(
         val pgno = pages.size.toLong()
         pages += encodeBranchPage(pgno, batch)
         nextLevel += batch.first().first to pgno
-        batch = mutableListOf()
+        batch.clear()
         used = PAGE_HEADER_BYTES
       }
       batch += child
@@ -361,32 +381,6 @@ internal class SyntheticObjectBoxBuilder(
     buf.putShort(10, flags.toShort())
     buf.putShort(12, lower.toShort())
     buf.putShort(14, upper.toShort())
-  }
-
-  private fun encodeModelEntity(schema: SchemaDef): ByteArray {
-    val builder = FlatBufferBuilder()
-    val root = builder.table(26) {
-      str(10, schema.name)
-      tableVec(
-        12,
-        schema.properties.map { (propName, voff) ->
-          22 to { scope: FlatBufferBuilder.TableScope ->
-            scope.str(16, propName)
-            scope.u16(20, voff)
-          }
-        },
-      )
-      tableVec(
-        24,
-        schema.relations.map { (relName, relId) ->
-          14 to { scope: FlatBufferBuilder.TableScope ->
-            scope.u32(4, relId)
-            scope.str(12, relName)
-          }
-        },
-      )
-    }
-    return builder.finish(root)
   }
 
   private fun registerDefaultSchema() {
@@ -492,6 +486,17 @@ internal class SyntheticObjectBoxBuilder(
     val maxVoff: Int get() = (properties.values.maxOrNull() ?: 4) + 2
 
     fun voff(name: String): Int = properties.getValue(name)
+
+    fun encode(): ByteArray = encodeModelEntity(
+      name,
+      properties = properties.map { (propName, voff) -> modelProperty(propName, voff) },
+      relations = relations.map { (relName, relId) ->
+        TableContent(14) {
+          u32(4, relId)
+          str(12, relName)
+        }
+      },
+    )
   }
 
   private class PreparedNode(
@@ -500,6 +505,33 @@ internal class SyntheticObjectBoxBuilder(
     val overflowPage: Long?,
     val inlineValue: ByteArray?,
   )
+}
+
+internal fun joinPages(pages: List<ByteArray>): ByteArray =
+  ByteArrayOutputStream().apply { pages.forEach(::write) }.toByteArray()
+
+internal fun schemaRepeatingProperties(propertyName: String, distinctProperties: Int, listings: Int): ByteArray {
+  val properties = List(distinctProperties) { index -> modelProperty(propertyName, voff = 4 + index * 2) }
+  return encodeModelEntity(
+    name = "Repeating",
+    properties = List(listings) { properties[it % distinctProperties] },
+    relations = emptyList(),
+  )
+}
+
+private fun modelProperty(name: String, voff: Int) = TableContent(22) {
+  str(16, name)
+  u16(20, voff)
+}
+
+private fun encodeModelEntity(
+  name: String,
+  properties: List<TableContent>,
+  relations: List<TableContent>,
+): ByteArray = buildFlatBuffer(26) {
+  str(10, name)
+  tableVec(12, properties)
+  tableVec(24, relations)
 }
 
 private fun schemaKey(entityId: Int): ByteArray =
@@ -527,15 +559,22 @@ private fun buildFlatBuffer(vtableSize: Int, block: FlatBufferBuilder.TableScope
   return builder.finish(root)
 }
 
+private class TableContent(val vtableSize: Int, val write: FlatBufferBuilder.TableScope.() -> Unit)
+
 private class FlatBufferBuilder {
   private val out = ByteArrayOutputStream()
   private val patches = mutableListOf<Pair<Int, Int>>()
+  private val stringReferences = mutableListOf<Pair<Int, String>>()
 
   init {
     writeI32(0)
   }
 
   fun finish(rootPos: Int): ByteArray {
+    val stringPositions = IdentityHashMap<String, Int>()
+    for ((offsetPos, value) in stringReferences) {
+      patches += offsetPos to stringPositions.getOrPut(value) { writeString(value) }
+    }
     val bytes = out.toByteArray()
     val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
     buf.putInt(0, rootPos)
@@ -589,7 +628,11 @@ private class FlatBufferBuilder {
     return tablePos
   }
 
-  fun writeString(value: String): Int {
+  fun referToString(offsetPos: Int, value: String) {
+    stringReferences += offsetPos to value
+  }
+
+  private fun writeString(value: String): Int {
     align(4)
     val pos = out.size()
     val utf8 = value.encodeToByteArray()
@@ -608,14 +651,11 @@ private class FlatBufferBuilder {
       writeI32(0)
       elemPos
     }
-    values.forEachIndexed { idx, value ->
-      val strPos = writeString(value)
-      patches += elemPositions[idx] to strPos
-    }
+    values.forEachIndexed { idx, value -> referToString(elemPositions[idx], value) }
     return vecPos
   }
 
-  fun writeTableVector(tables: List<Pair<Int, (TableScope) -> Unit>>): Int {
+  fun writeTableVector(tables: List<TableContent>): Int {
     align(4)
     val vecPos = out.size()
     writeI32(tables.size)
@@ -624,9 +664,9 @@ private class FlatBufferBuilder {
       writeI32(0)
       elemPos
     }
-    tables.forEachIndexed { idx, (vsize, block) ->
-      val tablePos = table(vsize, block)
-      patches += elemPositions[idx] to tablePos
+    val tablePositions = IdentityHashMap<TableContent, Int>()
+    tables.forEachIndexed { idx, content ->
+      patches += elemPositions[idx] to tablePositions.getOrPut(content) { table(content.vtableSize, content.write) }
     }
     return vecPos
   }
@@ -680,9 +720,9 @@ private class FlatBufferBuilder {
     }
 
     fun str(voff: Int, value: String) {
-      fields += Field(voff, 4, 4) { b, fieldPos, deferred ->
+      fields += Field(voff, 4, 4) { b, fieldPos, _ ->
         b.writeI32(0)
-        deferred += fieldPos to { b.writeString(value) }
+        b.referToString(fieldPos, value)
       }
     }
 
@@ -693,7 +733,7 @@ private class FlatBufferBuilder {
       }
     }
 
-    fun tableVec(voff: Int, tables: List<Pair<Int, (TableScope) -> Unit>>) {
+    fun tableVec(voff: Int, tables: List<TableContent>) {
       fields += Field(voff, 4, 4) { b, fieldPos, deferred ->
         b.writeI32(0)
         deferred += fieldPos to { b.writeTableVector(tables) }

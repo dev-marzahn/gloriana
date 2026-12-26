@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.connection.api.SentValue
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.connection.entered
 import dev.marzahn.gloriana.logic.connection.setValues
+import dev.marzahn.gloriana.logic.connection.withFields
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -35,7 +36,8 @@ class SamplerOfferTest {
   fun theDifferenceListsWhatTheFormatSendsAndDiffersThenWhatItDoesnt() = runTest {
     PresetLibrary(directory).use { library ->
       val connection = library.connections.created(
-        draft(key = KeyInput.Entered("sk-1"), samplers = Samplers(temperature = 0.7, frequencyPenalty = 0.3)),
+        draft(key = KeyInput.Entered("sk-1"))
+          .withFields { it.copy(samplers = Samplers(temperature = 0.7, frequencyPenalty = 0.3)) },
       )
       library.global.setSamplers(Samplers(topP = 0.5))
 
@@ -131,8 +133,7 @@ class SamplerOfferTest {
         draft(
           key = KeyInput.Entered("sk-1"),
           headers = listOf(HeaderDraft("X-Team", entered("MARKER-HEADER-1"))),
-          samplers = Samplers(temperature = 0.7, presencePenalty = 0.4),
-        ),
+        ).withFields { it.copy(samplers = Samplers(temperature = 0.7, presencePenalty = 0.4)) },
       )
       val difference = found(library, fileSamplers, connection.id)
 
@@ -154,7 +155,9 @@ class SamplerOfferTest {
   @Test
   fun copyingSomeChangesLeavesTheOthersAndCopyingNoneWritesNothing() = runTest {
     PresetLibrary(directory).use { library ->
-      val connection = library.connections.created(draft(samplers = Samplers(temperature = 0.7)))
+      val connection = library.connections.created(
+        draft().withFields { it.copy(samplers = Samplers(temperature = 0.7)) },
+      )
       val difference = found(library, fileSamplers, connection.id)
 
       library.offer.copy(connection.id, difference.changes.filter { it.sampler == Sampler.Seed })

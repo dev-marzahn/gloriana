@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.logic.settings
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
-internal val JavaScriptLevelSetting = LibrarySetting("javaScriptLevel", JavaScriptLevel.serializer())
+internal val JavaScriptLevelSetting = LibrarySetting("javaScriptLevel", serializer<JavaScriptLevel>())
 
 private val DefaultLevel = JavaScriptLevel.Off
 
@@ -32,7 +32,7 @@ class JavaScriptLevels(private val settings: LibrarySettings) {
     failingAs(DefaultLevel) { settings.read(JavaScriptLevelSetting) ?: DefaultLevel }
 
   suspend fun choose(level: JavaScriptLevel): JavaScriptLevelFailure? =
-    failingAs({ if (it.isStorageFull()) JavaScriptLevelFailure.NoStorage else JavaScriptLevelFailure.NotChanged }) {
+    failingAs(JavaScriptLevelFailure.NotChanged, storageFull = JavaScriptLevelFailure.NoStorage) {
       settings.write(JavaScriptLevelSetting, level)
       null
     }

@@ -8,39 +8,27 @@ import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetRemovals
 import dev.marzahn.gloriana.logic.summary.storage.SnippetStaleness
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val summaryModule = module {
   single { get<GlorianaDatabase>().snippetDao() }
-  single { ChatSnippetRemovals(get(), get(), get()) } bind ChatSnippetRemoval::class
-  single { SnippetStaleness(get(), get(), get()) } bind MessageSnippetChanges::class
-  single { SummarySettingsStore(get(), get(), get()) } binds arrayOf(
+  singleOf(::ChatSnippetRemovals) bind ChatSnippetRemoval::class
+  singleOf(::SnippetStaleness) bind MessageSnippetChanges::class
+  singleOf(::SummarySettingsStore) binds arrayOf(
     SummaryConnectionChoice::class,
     ConnectionChoice::class,
   )
-  single { SummaryWarnings(get(), get()) }
-  single { SnippetWrites(get(), get(), get(), get(), get()) }
-  single { WindowTokenCounter(get(), get(), get()) }
-  single { SnippetRepository(get(), get(), get(), get(), get(), get()) }
-  single {
-    SummaryRequester(
-      characters = get(),
-      personas = get(),
-      connections = get(),
-      tokenFactors = get(),
-      api = get(),
-      tokens = get(),
-      windowTokens = get(),
-      contextLogs = get(),
-      transform = get(),
-      moments = get(),
-      variables = get(),
-      problems = get(),
-      clock = get(),
-    )
-  }
-  single { SummaryJobRunner(get(), get(), get(), get(), get()) }
-  single { SummaryScheduler(get(), get(), get(), get(), get()) }
+  singleOf(::SummaryWarnings)
+  singleOf(::SnippetWrites)
+  singleOf(::WindowTokenCounter)
+  singleOf(::SnippetRepository)
+  singleOf(::SummaryTranscripts)
+  singleOf(::SummarySetups)
+  singleOf(::SummaryRequester)
+  singleOf(::SummaryJobRunner)
+  singleOf(::DueSummaries)
+  singleOf(::SummaryScheduler)
 }

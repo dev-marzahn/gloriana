@@ -52,13 +52,11 @@ internal fun profileRows(input: PanelInput): List<PanelRow> = listOf(
   { LongTextRow(input, CharacterText.Scenario, Res.string.field_scenario) },
 )
 
-internal fun greetingRows(input: PanelInput): List<PanelRow> = listOf(
-  { GreetingsBox(input) },
-)
+internal fun greetingRows(input: PanelInput): List<PanelRow> = listOf { GreetingsBox(input) }
 
-internal fun dialogueRows(input: PanelInput): List<PanelRow> = listOf(
-  { LongTextRow(input, CharacterText.ExampleMessages, Res.string.field_examples) },
-)
+internal fun dialogueRows(input: PanelInput): List<PanelRow> = listOf {
+  LongTextRow(input, CharacterText.ExampleMessages, Res.string.field_examples)
+}
 
 internal fun promptRows(input: PanelInput): List<PanelRow> = listOf(
   { OverrideRow(input, CharacterText.MainPrompt, Res.string.field_main_prompt) },
@@ -66,21 +64,19 @@ internal fun promptRows(input: PanelInput): List<PanelRow> = listOf(
   { NoteRow(input) },
 )
 
-internal fun lorebookRows(input: PanelInput): List<PanelRow> = listOf(
-  {
-    LorebookAttachments(
-      input.page.attachments,
-      stringResource(Res.string.attach_hint_character),
-      input.enabled,
-      onEdit = { input.edit(CharacterEdit.Lorebooks(it)) },
-    )
-  },
-)
+internal fun lorebookRows(input: PanelInput): List<PanelRow> = listOf {
+  LorebookAttachments(
+    input.page.attachments,
+    stringResource(Res.string.attach_hint_character),
+    input.enabled,
+    onEdit = { input.edit(CharacterEdit.Lorebooks(it)) },
+  )
+}
 
 @Composable
 private fun NameRow(input: PanelInput) {
   val error = if (input.page.session.nameMissing) stringResource(Res.string.character_no_name) else null
-  KeptInViewWhileFocused(view = input.editing.name.view) {
+  KeptInViewWhileFocused(view = input.editing.focus.name.view) {
     LabelledField(
       stringResource(Res.string.field_name),
       hint = textWithCode(Res.string.character_name_hint, NAME_MACRO),
@@ -89,7 +85,7 @@ private fun NameRow(input: PanelInput) {
       GlorianaTextField(
         input.copy.text(CharacterText.Name),
         { input.edit(CharacterEdit.SetText(CharacterText.Name, it)) },
-        Modifier.fillMaxWidth().focusRequester(input.editing.name.focus),
+        Modifier.fillMaxWidth().focusRequester(input.editing.focus.name.focus),
         enabled = input.enabled,
         error = error,
       )

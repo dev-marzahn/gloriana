@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.stubhost.ResponsesStatus.IN_PROGRESS
 import io.ktor.http.Headers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 
 private const val RESPONSE_ID = "resp_stub"
@@ -30,11 +31,12 @@ private const val ONLY_PART = 0
 
 internal data object OpenAiResponses : ApiFormat {
   override val path = "responses"
+  override val keyHeader = BEARER_HEADER
 
   override fun key(headers: Headers): String? = bearerToken(headers)
 
   override fun whole(reply: Reply, request: ModelRequest): String =
-    wireJson.encodeToString(ResponsesResponse.serializer(), completedResponse(request, reply, shapes(reply)))
+    wireJson.encodeToString(completedResponse(request, reply, shapes(reply)))
 
   override fun stream(reply: Reply, request: ModelRequest): List<SseEvent> {
     val shapes = shapes(reply)
@@ -62,7 +64,7 @@ internal data object OpenAiResponses : ApiFormat {
   override fun modelList(models: List<StubModel>): String = openAiModelList(models)
 
   private fun numbered(sequenceNumber: Int, event: ResponsesEvent): SseEvent {
-    val json = wireJson.encodeToJsonElement(ResponsesEvent.serializer(), event).jsonObject
+    val json = wireJson.encodeToJsonElement(event).jsonObject
     return SseEvent.named(JsonObject(json + (SEQUENCE_NUMBER to JsonPrimitive(sequenceNumber))))
   }
 

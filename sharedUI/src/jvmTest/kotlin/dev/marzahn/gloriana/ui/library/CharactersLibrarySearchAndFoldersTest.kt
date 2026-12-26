@@ -7,7 +7,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -35,13 +38,15 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.destination_chats
+import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.favourite
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_title
 import dev.marzahn.gloriana.ui.resources.filter_clear
@@ -54,12 +59,18 @@ import dev.marzahn.gloriana.ui.resources.folder_delete_title
 import dev.marzahn.gloriana.ui.resources.folder_make
 import dev.marzahn.gloriana.ui.resources.folder_more_for
 import dev.marzahn.gloriana.ui.resources.folder_new
+import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.resources.search_count_characters
+import dev.marzahn.gloriana.ui.resources.search_failed_headline
 import dev.marzahn.gloriana.ui.resources.search_no_match_text_filters
 import dev.marzahn.gloriana.ui.resources.sort_name
 import dev.marzahn.gloriana.ui.resources.sort_newest_first
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -98,24 +109,19 @@ class CharactersLibrarySearchAndFoldersTest {
 
   private suspend fun LiveLibrary.saveCharacter(
     name: String,
-    creator: String = "",
-    description: String = "",
-    creatorNotes: String = "",
     tagsText: String = "",
+    lorebookIds: Set<Uuid> = emptySet(),
+  ): Uuid = saveCharacter(CharacterFields(name), tagsText, lorebookIds)
+
+  private suspend fun LiveLibrary.saveCharacter(
+    fields: CharacterFields,
+    tagsText: String,
     lorebookIds: Set<Uuid> = emptySet(),
   ): Uuid {
     val id = koin.get<IdFactory>().newId()
     koin.get<CharacterSaves>().create(
       id,
-      CharacterDraft(
-        fields = CharacterFields(
-          name = name,
-          creator = creator,
-          description = description,
-          creatorNotes = creatorNotes,
-        ),
-        tagsText = tagsText,
-      ),
+      CharacterDraft(fields = fields, tagsText = tagsText),
       CharacterLorebookChanges(AttachChanges(attached = lorebookIds)),
     )
     return id
@@ -184,17 +190,21 @@ class CharactersLibrarySearchAndFoldersTest {
     runComposeUiTest {
       runBlocking {
         library.saveCharacter(
-          name = "Captain Oren",
-          creator = "WrenMaker",
-          description = "Sails the northern tempest.",
-          creatorNotes = "Built for maritime quests.",
+          CharacterFields(
+            name = "Captain Oren",
+            creator = "WrenMaker",
+            description = "Sails the northern tempest.",
+            creatorNotes = "Built for maritime quests.",
+          ),
           tagsText = "seafarer",
         )
         library.saveCharacter(
-          name = "Lyra Vance",
-          creator = "OtherAuthor",
-          description = "A quiet clockmaker.",
-          creatorNotes = "Steampunk setting.",
+          CharacterFields(
+            name = "Lyra Vance",
+            creator = "OtherAuthor",
+            description = "A quiet clockmaker.",
+            creatorNotes = "Steampunk setting.",
+          ),
           tagsText = "clockwork",
         )
       }
@@ -212,6 +222,24 @@ class CharactersLibrarySearchAndFoldersTest {
         }
         onNodeWithText("Captain Oren").assertIsDisplayed()
       }
+    }
+  }
+
+  @Test
+  fun aSearchThatCantBeReadSaysSoAndRetryFindsAndCountsTheTiles() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      runBlocking { library.saveCharacter("Captain Oren") }
+      showWorkbench(library)
+      waitUntilShown("Captain Oren")
+
+      library.hideColumnsOf("characters_fts")
+      onAllNodes(hasSetTextAction()).onFirst().performTextInput("Oren")
+      waitUntilShown(getString(Res.string.search_failed_headline))
+
+      library.showColumnsAgain("characters_fts")
+      onNodeWithText(getString(Res.string.retry)).performClick()
+      waitUntilShown("Captain Oren")
+      waitUntilShown(getPluralString(Res.plurals.search_count_characters, 1, 1))
     }
   }
 
@@ -326,6 +354,86 @@ class CharactersLibrarySearchAndFoldersTest {
       onNodeWithText(getString(Res.string.folder_delete_action)).performClick()
       waitUntilShown("Fantasy (2)")
       onNodeWithText("Fantasy (2)").assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun onceTheLibraryTabWasTappedAgainAFolderAndSearchOpenedLaterStillOutlastAVisitElsewhere() =
+    LiveLibrary.use { library ->
+      runComposeUiTest {
+        runBlocking {
+          val folders = library.koin.get<FolderRepository>()
+          val stories = folders.create(LibraryItemKind.Character, "Stories")
+          val ada = library.saveCharacter("Ada")
+          folders.moveItem(LibraryItemKind.Character, ada, assertIs<FolderCreateResult.Created>(stories).folder.id)
+          library.saveCharacter("Adam")
+        }
+        showWorkbench(library)
+        waitUntilShown("Adam")
+        tapDestination(Res.string.destination_library)
+        waitForIdle()
+
+        onNodeWithText("Stories").performClick()
+        waitUntilGone("Adam")
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Ad")
+        waitUntilShown(getPluralString(Res.plurals.search_count_characters, 1, 1))
+        tapDestination(Res.string.destination_chats)
+        waitUntilGone("Ada")
+        tapDestination(Res.string.destination_library)
+        waitUntilShown("Ada")
+        waitForIdle()
+
+        onNode(hasSetTextAction() and hasText("Ad")).assertIsDisplayed()
+        onNodeWithText("Adam").assertDoesNotExist()
+
+        tapDestination(Res.string.destination_library)
+        waitUntilShown("Adam")
+        onNode(hasSetTextAction() and hasText("Ad")).assertDoesNotExist()
+      }
+    }
+
+  @Test
+  fun aScrolledSearchIsWhereItWasLeftAfterAVisitToAnotherTab() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      runBlocking { repeat(40) { library.saveCharacter("Keeper ${it + 10}") } }
+      showWorkbench(library)
+      waitUntilShown("Keeper 49")
+      onAllNodes(hasSetTextAction()).onFirst().performTextInput("Keeper")
+      waitUntilShown(getPluralString(Res.plurals.search_count_characters, 40, 40))
+      onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Keeper ", substring = true)))
+        .performScrollToNode(hasText("Keeper 20"))
+      onNodeWithText("Keeper 20").assertIsDisplayed()
+
+      tapDestination(Res.string.destination_chats)
+      waitUntilGone("Keeper 20")
+      tapDestination(Res.string.destination_library)
+      waitUntilShown("Keeper")
+
+      onNodeWithText("Keeper 20").assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun retryAfterASearchThatDidNotRunShowsItsResultsAndCount() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      runBlocking { library.saveCharacter("Keeper") }
+      showWorkbench(library)
+      waitUntilShown("Keeper")
+      library.makeUnreadable("characters_fts")
+      RecordedFallbacks().use { fallbacks ->
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Keep")
+        waitUntilShown(getString(Res.string.search_failed_headline))
+        waitUntil("the results and the count each leave a cause") {
+          fallbacks.entries.count { "SQLiteException" in it } == 2
+        }
+      }
+      library.makeReadableAgain("characters_fts")
+
+      tap(hasText(getString(Res.string.retry)))
+
+      waitUntilShown("Keeper")
+      waitUntilShown(getPluralString(Res.plurals.search_count_characters, 1, 1))
+      onNodeWithText(getString(Res.string.search_failed_headline), substring = true).assertDoesNotExist()
     }
   }
 }

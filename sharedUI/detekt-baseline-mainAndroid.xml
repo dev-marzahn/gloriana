@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>FreshRememberKey:ChatScreen.kt:panel</ID>
+    <ID>RunBlockingOutsideMain:AndroidWebViewPool.kt:PoolWebViewClient$runBlocking { WebAssetResponder.respond( url = request.url.toString(), method = request.method.orEmpty(), page = activePage, fetchImage = fetchImage, ) }</ID>
+    <ID>StateWrittenDuringLayout:Folding.kt:overflows = fullHeight &gt; limit</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.images
 
+import dev.marzahn.gloriana.logic.files.readAtMost
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
@@ -9,7 +10,6 @@ import io.ktor.http.contentLength
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.parseUrl
-import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.io.IOException
@@ -71,7 +71,7 @@ class RemoteImages internal constructor(private val client: HttpClient, private 
   }
 
   private suspend fun readBoundedBody(response: HttpResponse): RawFetch {
-    val bytes = response.bodyAsChannel().readBuffer(MAX_IMAGE_BYTES + 1).readByteArray()
+    val bytes = response.bodyAsChannel().readAtMost(MAX_IMAGE_BYTES + 1).readByteArray()
     return if (bytes.size > MAX_IMAGE_BYTES) {
       RawFetch.Refused(ImageRefusalReason.TooLarge)
     } else {

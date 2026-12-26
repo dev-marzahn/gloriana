@@ -34,21 +34,19 @@ internal object DesktopJanitorSignInLaunch {
   fun buildHelperCommand(
     loginUrl: String,
     apiBaseUrl: String,
-    javaHome: String = System.getProperty("java.home").orEmpty(),
-    classPath: String = System.getProperty("java.class.path").orEmpty(),
-    osName: String = System.getProperty("os.name").orEmpty(),
-    jcefJvmArgs: List<String> = extractJcefJvmArgs(),
-  ): List<String> {
+    jvm: HelperJvm = HelperJvm(),
+  ): List<String> = jvm.commandRunning(HELPER_MAIN_CLASS) + loginUrl + apiBaseUrl
+}
+
+internal class HelperJvm(
+  private val home: String = System.getProperty("java.home").orEmpty(),
+  private val classPath: String = System.getProperty("java.class.path").orEmpty(),
+  private val osName: String = System.getProperty("os.name").orEmpty(),
+  private val jcefArgs: List<String> = DesktopJanitorSignInLaunch.extractJcefJvmArgs(),
+) {
+  fun commandRunning(mainClass: String): List<String> {
     val isWindows = osName.lowercase().contains("win")
-    val javaBin = File(File(javaHome, "bin"), if (isWindows) "java.exe" else "java").path
-    return buildList {
-      add(javaBin)
-      addAll(jcefJvmArgs)
-      add("-cp")
-      add(classPath)
-      add(HELPER_MAIN_CLASS)
-      add(loginUrl)
-      add(apiBaseUrl)
-    }
+    val javaBin = File(File(home, "bin"), if (isWindows) "java.exe" else "java").path
+    return listOf(javaBin) + jcefArgs + listOf("-cp", classPath, mainClass)
   }
 }

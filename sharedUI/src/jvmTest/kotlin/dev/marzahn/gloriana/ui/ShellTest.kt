@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -13,10 +12,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -25,11 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.chats.testChatsActions
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
@@ -41,9 +44,11 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
+import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.WhileRootShown
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -96,6 +101,8 @@ class ShellTest {
     fun pressEscape() = escapeKey.goBack(back::back)
   }
 
+  private fun inDetailPane(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(WORKBENCH_DETAIL_PANE_TAG))
+
   private fun ComposeUiTest.showApp(
     width: Dp,
     hasSystemBack: Boolean = false,
@@ -120,7 +127,7 @@ class ShellTest {
             entry<ChatsRoute> {
               ChatsContent(
                 ChatsState.Loaded(emptyList()),
-                ChatsActions({}, {}, {}, {}, {}, {}, {}),
+                testChatsActions(),
                 null,
                 rememberChatTimes(),
               )
@@ -141,10 +148,11 @@ class ShellTest {
   @Test
   fun compactOpensToTheEmptyLibraryWithTheBottomBar() = runComposeUiTest {
     showApp(400.dp)
-    onNodeWithText(getString(Res.string.library_empty)).assertIsDisplayed()
+    val empty = onNodeWithText(getString(Res.string.library_empty)).assertIsDisplayed().getBoundsInRoot()
     assertEquals(2, onAllNodesWithText(getString(Res.string.destination_library)).fetchSemanticsNodes().size)
     val settings = onNodeWithText(getString(Res.string.destination_settings)).getBoundsInRoot()
-    assertTrue(settings.top > WindowHeight - 100.dp, "the bar sits at the bottom")
+    assertTrue(settings.top >= empty.bottom, "the bar's $settings sits under the page's $empty")
+    assertTrue(settings.bottom <= WindowHeight, "the bar's $settings is cut off at the window's bottom")
   }
 
   @Test
@@ -159,7 +167,8 @@ class ShellTest {
   fun mediumShowsTheLabelledRailInsteadOfTheBar() = runComposeUiTest {
     showApp(700.dp)
     val settings = onNodeWithText(getString(Res.string.destination_settings)).getBoundsInRoot()
-    assertTrue(settings.right < 100.dp, "the labels sit in the rail at the start")
+    val empty = onNodeWithText(getString(Res.string.library_empty)).getBoundsInRoot()
+    assertTrue(settings.right <= empty.left, "the rail's $settings sits before the page's $empty")
   }
 
   @Test
@@ -175,8 +184,7 @@ class ShellTest {
   fun expandedOpensAPushedScreenInTheDetailPaneBesideTheList() = runComposeUiTest {
     val harness = showApp(1000.dp)
     runOnIdle { harness.navigator.push(Pushed) }
-    onNodeWithText(PUSHED).assertIsDisplayed()
-    assertTrue(onNodeWithText(PUSHED).getBoundsInRoot().left > 330.dp)
+    onNode(inDetailPane(PUSHED)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.destination_library)).assertIsDisplayed()
   }
 
@@ -308,16 +316,17 @@ class ShellTest {
   }
 
   @Test
-  fun workbenchRailSpacingFollowsTheLayout() = runComposeUiTest {
+  fun workbenchRailKeepsItsItemsApartAndSettingsAtTheFoot() = runComposeUiTest {
     showApp(1000.dp)
     val mark = onNodeWithContentDescription(getString(Res.string.app_name)).getBoundsInRoot()
     val chats = onNodeWithContentDescription(getString(Res.string.destination_chats)).getBoundsInRoot()
     val library = onNodeWithContentDescription(getString(Res.string.destination_library)).getBoundsInRoot()
     val settings = onNodeWithContentDescription(getString(Res.string.destination_settings)).getBoundsInRoot()
-    assertEquals(12.dp, mark.top, "top edge")
-    assertEquals(14.dp, chats.top - mark.bottom, "mark to first item")
-    assertEquals(6.dp, library.top - chats.bottom, "between items")
-    assertEquals(12.dp, WindowHeight - settings.bottom, "bottom edge")
+    assertTrue(mark.bottom <= chats.top, "the mark $mark runs into the first item $chats")
+    assertTrue(chats.bottom <= library.top, "the items $chats and $library overlap")
+    assertTrue(library.bottom <= settings.top, "the items $library and $settings overlap")
+    assertTrue(mark.top > 0.dp, "the mark $mark touches the window's top")
+    assertEquals(mark.top, WindowHeight - settings.bottom, "the rail's top and bottom edges match")
   }
 
   private val creatingLibrary: @Composable () -> Unit = {
@@ -329,7 +338,7 @@ class ShellTest {
     )
     val content = TopLevelContent.Items(
       nothingPicked,
-      create = create,
+      TitleControls(create),
       scroll = rememberScrollState(),
     ) {}
     TopLevelScreen(Destination.Library, content)
@@ -338,20 +347,23 @@ class ShellTest {
   @Test
   fun expandedShowsNothingPickedInTheDetailPaneWhileNothingIsPushed() = runComposeUiTest {
     val harness = showApp(1000.dp, library = creatingLibrary)
-    onNodeWithText(NOTHING_PICKED).assertIsDisplayed()
-    assertTrue(onNodeWithText(NOTHING_PICKED).getBoundsInRoot().left > 330.dp)
+    onNode(inDetailPane(NOTHING_PICKED)).assertIsDisplayed()
     runOnIdle { harness.navigator.push(Pushed) }
     waitForIdle()
     onNodeWithText(NOTHING_PICKED).assertDoesNotExist()
   }
 
   @Test
-  fun aListsGroupLabelSitsOnTheGutter() = runComposeUiTest {
+  fun aListsGroupLabelLinesUpWithThePagesTitle() = runComposeUiTest {
     showApp(400.dp)
     onNodeWithText(getString(Res.string.destination_settings)).performClick()
     waitForIdle()
 
-    assertEquals(16.dp, onNodeWithText(getString(Res.string.settings_group_every_connection)).getBoundsInRoot().left)
+    val settings = onAllNodesWithText(getString(Res.string.destination_settings))
+    val title = listOf(settings[0].getBoundsInRoot(), settings[1].getBoundsInRoot()).minBy { it.top }
+    val label = onNodeWithText(getString(Res.string.settings_group_every_connection)).getBoundsInRoot()
+    assertTrue(title.left > 0.dp, "the title $title touches the window's edge")
+    assertEquals(title.left, label.left)
   }
 
   @Test
@@ -367,7 +379,10 @@ class ShellTest {
   fun createSitsInTheTopBarOnExpanded() = runComposeUiTest {
     showApp(1000.dp, library = creatingLibrary)
     val create = onNodeWithContentDescription(getString(Res.string.create_title)).getBoundsInRoot()
-    assertTrue(create.right > 950.dp && create.bottom < 48.dp, "Create ends the top bar: $create")
+    val title = onNodeWithText(getString(Res.string.destination_library)).getBoundsInRoot()
+    val detailPane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getBoundsInRoot()
+    assertTrue(create.left >= title.right, "Create $create starts before the title $title ends")
+    assertTrue(create.bottom <= detailPane.top, "Create $create reaches into the detail pane $detailPane")
   }
 
   private class OpeningLibrary {

@@ -2,13 +2,12 @@ package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,13 +20,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
@@ -35,7 +32,6 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.DefaultMark
-import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
@@ -43,22 +39,25 @@ import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.GatedImportButton
-import dev.marzahn.gloriana.ui.folders.FolderBar
+import dev.marzahn.gloriana.ui.folders.EmptyFolderText
+import dev.marzahn.gloriana.ui.folders.FolderBarParts
+import dev.marzahn.gloriana.ui.folders.FolderBarState
 import dev.marzahn.gloriana.ui.folders.FolderDialog
-import dev.marzahn.gloriana.ui.folders.FolderDialogCallbacks
-import dev.marzahn.gloriana.ui.folders.FolderListRow
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.FolderNavigationActions
 import dev.marzahn.gloriana.ui.folders.FolderOverlays
+import dev.marzahn.gloriana.ui.folders.emptyLibraryContent
+import dev.marzahn.gloriana.ui.folders.folderNavigationActions
+import dev.marzahn.gloriana.ui.folders.folderRows
+import dev.marzahn.gloriana.ui.folders.listHeader
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.KeyHints
@@ -70,14 +69,15 @@ import dev.marzahn.gloriana.ui.lists.ReorderableListScope
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.RowState
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
+import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.loaded
+import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
@@ -86,8 +86,10 @@ import dev.marzahn.gloriana.ui.lists.rowsAtWork
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -96,11 +98,8 @@ import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.choose_another_file
 import dev.marzahn.gloriana.ui.resources.create_preset
 import dev.marzahn.gloriana.ui.resources.folder_all_presets
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_headline
 import dev.marzahn.gloriana.ui.resources.folder_empty_presets
 import dev.marzahn.gloriana.ui.resources.folder_move_to
-import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_file_open
@@ -139,23 +138,21 @@ private val PresetFiles = FileChoice.byExtension(listOf("json"), several = false
 
 class PresetsActions(
   val onCreate: () -> Unit = {},
-  val onNewFolder: () -> Unit = {},
+  val folders: FolderNavigationActions = FolderNavigationActions(),
   val onImport: () -> Unit = {},
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onDismissFailure: (ImportFailureNote) -> Unit = {},
   val onRow: (RowAction) -> Unit = {},
   val onMovePreset: (PresetSummary) -> Unit = {},
-  val onOpenFolder: (Uuid?) -> Unit = {},
-  val onRenameFolder: (Folder) -> Unit = {},
-  val onMoveFolder: (Folder) -> Unit = {},
-  val onDeleteFolder: (Folder) -> Unit = {},
-  val onRetryDeleteFolder: (Folder) -> Unit = {},
-  val onGoUpFolder: () -> Unit = {},
 )
 
 @Composable
-fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun PresetsLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: PresetsViewModel = koinViewModel()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
@@ -167,26 +164,28 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
   val openFolder = state.openFolder
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Library) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Library, viewModel::resetOnReselect)
   val backEnabled = openFolder != null && navigator.atRoot && !creating &&
     folderDialog == null && deletePreview == null
   NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = backEnabled) {
     viewModel.folders.goUp()
   }
   OpenPagesWhileShown(Destination.Library, viewModel::openPagesWhileShown, navigator::pickPreset)
-  val actions = presetsActions(
-    viewModel, openFolder, picker::pick,
+  val actions = PresetsActions(
     onCreate = { creating = true },
+    folders = folderNavigationActions(viewModel.folders, openFolder) { folderDialog = it },
+    onImport = picker::pick,
     onOpen = navigator::pickPreset,
-    onDialog = { folderDialog = it },
+    onRetry = viewModel::retry,
+    onDismissFailure = viewModel::dismissFailure,
+    onRow = viewModel.onStored::on,
+    onMovePreset = { folderDialog = FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id) },
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownPreset(), navigator.presetPageInDetail()).onlyOnWorkbench(onWorkbench)
-  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus)
+  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus, listState)
   if (creating) {
     CreatePresetSheet(
       onImport = { creating = false; picker.pick() },
@@ -195,53 +194,12 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
       importDisabled = state.otherImportRunning,
     )
   }
-  FolderOverlays(
-    folders = viewModel.folders,
-    dialog = folderDialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = { viewModel.folders.clearError(); folderDialog = FolderDialog.New(null, it) },
-      onOpenNewFromMoveItem = {
-        viewModel.folders.clearError()
-        folderDialog = FolderDialog.New(null, thenMoveItem = it)
-      },
-      onDismiss = { folderDialog = null },
-    ),
-  )
+  FolderOverlays(viewModel.folders, folderDialog) { folderDialog = it }
   RowDeleteQuestions(state.listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
   state.imports.offer?.let { offer ->
     SamplerOfferSheet(offer, onPick = viewModel::pick, onCopy = viewModel::copy, onDecline = viewModel::decline)
   }
 }
-
-private fun presetsActions(
-  viewModel: PresetsViewModel,
-  openFolder: Folder?,
-  onImport: () -> Unit,
-  onCreate: () -> Unit,
-  onOpen: (Uuid) -> Unit,
-  onDialog: (FolderDialog) -> Unit,
-) = PresetsActions(
-  onCreate = onCreate,
-  onNewFolder = {
-    viewModel.folders.clearError()
-    onDialog(FolderDialog.New(parent = openFolder))
-  },
-  onImport = onImport,
-  onOpen = onOpen,
-  onRetry = viewModel::retry,
-  onDismissFailure = viewModel::dismissFailure,
-  onRow = viewModel.onStored::on,
-  onMovePreset = { onDialog(FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id)) },
-  onOpenFolder = viewModel.folders::open,
-  onRenameFolder = { folder ->
-    viewModel.folders.clearError()
-    onDialog(FolderDialog.Rename(folder))
-  },
-  onMoveFolder = { folder -> onDialog(FolderDialog.MoveFolder(folder)) },
-  onDeleteFolder = viewModel.folders::requestDelete,
-  onRetryDeleteFolder = viewModel.folders::requestDelete,
-  onGoUpFolder = { viewModel.folders.goUp() },
-)
 
 @Composable
 internal fun PresetsContent(
@@ -252,21 +210,15 @@ internal fun PresetsContent(
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
+  listState: LazyListState = rememberLazyListState(),
 ) {
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, listState, Uuid::toString)
   val content = if (state.isEmpty) {
-    TopLevelContent.Empty(
-      EmptyBlock(
-        icon = Res.drawable.ic_view_list,
-        heading = stringResource(Res.string.presets_empty),
-        text = stringResource(Res.string.presets_empty_text),
-        action = EmptyAction(
-          stringResource(Res.string.add),
-          Res.drawable.ic_add_20,
-          actions.onCreate,
-          enabled = true,
-        ),
-      ),
+    emptyLibraryContent(
+      icon = Res.drawable.ic_view_list,
+      heading = Res.string.presets_empty,
+      text = Res.string.presets_empty_text,
+      onCreate = actions.onCreate,
     )
   } else {
     val nothingPicked = EmptyBlock(
@@ -283,9 +235,11 @@ internal fun PresetsContent(
     }
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_preset),
-      onNewFolder = actions.onNewFolder.takeIf { !list.active },
-      reorder = reorder,
+      TitleControls(
+        create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_preset),
+        onNewFolder = actions.folders.onNewFolder.takeIf { !list.active },
+        reorder = reorder,
+      ),
       keyHints = keyHints,
       scroll = list.listState,
     ) {
@@ -300,7 +254,6 @@ private val StoredPresets = StoredRows(
   PresetDeletion,
 ) { preset, work, onConfirm, onDismiss -> PresetDeleteQuestion(work, preset.name, onConfirm, onDismiss) }
 
-
 private fun LazyListScope.importRows(
   imports: PresetImportState,
   otherImportRunning: Boolean,
@@ -308,7 +261,7 @@ private fun LazyListScope.importRows(
   density: ListDensity,
 ) {
   items(imports.failures, key = { "failure-${it.importId}" }) { failure ->
-    FailureNote(failure, otherImportRunning, actions, listMotion())
+    FailureNote(failure, otherImportRunning, actions, Modifier.listMotion(this))
   }
   items(listOfNotNull(imports.running) + imports.waiting, key = { "import-${it.id}" }) { queued ->
     val line = if (queued == imports.running) {
@@ -320,7 +273,7 @@ private fun LazyListScope.importRows(
       queued.fileName,
       line,
       onClick = null,
-      modifier = listMotion(),
+      modifier = Modifier.listMotion(this),
       density = density,
       avatar = { RowTile(Res.drawable.ic_draft, density) },
     )
@@ -342,95 +295,66 @@ private fun PresetRows(
   val listModifier = Modifier.fillMaxSize().onKeyEvent { event ->
     val goUp = event.type == KeyEventType.KeyDown && event.key == Key.Backspace &&
       state.openFolder != null && !list.active
-    goUp.also { if (it) actions.onGoUpFolder() }
+    goUp.also { if (it) actions.folders.onGoUpFolder() }
   }
-  ReorderableColumn(list, presets, StoredPresets.identity, topLevelListPadding(inPane), listModifier) {
-    item(key = "folder-bar") {
-      FolderBar(
-        rootLabel = stringResource(Res.string.folder_all_presets),
-        path = state.folderPath,
-        density = density,
-        onSelectFolder = actions.onOpenFolder,
-        onRenameFolder = actions.onRenameFolder,
-        onMoveFolder = actions.onMoveFolder,
-        onDeleteFolder = actions.onDeleteFolder,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-      )
-    }
-    state.deleteFailedFolder?.let { failed ->
-      item(key = "folder-delete-failed") {
-        RetryNote(
-          headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
-          detail = Res.string.folder_delete_failed_detail,
-          modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-          onRetry = { actions.onRetryDeleteFolder(failed) },
-        )
+  ReorderableColumn(list, presets, StoredPresets.identity, topLevelListPadding(), listModifier) {
+    if (state.listing is Listing.Loaded) {
+      listHeader(density) { gutter ->
+        val folderBar = FolderBarState(Res.string.folder_all_presets, state.folderPath, state.deleteFailedFolder)
+        FolderBarParts(folderBar, density, gutter, actions.folders)
       }
     }
     importRows(state.imports, state.otherImportRunning, actions, density)
     when (val listing = state.listing) {
-      Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      Listing.CouldNotLoad -> item(key = "error") {
-        RetryNote(
-          stringResource(Res.string.presets_error),
-          Res.string.presets_error_detail,
-          modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-          onRetry = actions.onRetry,
-        )
+      Listing.Loading -> loadingRows()
+      Listing.CouldNotLoad ->
+        couldNotLoadNote(Res.string.presets_error, Res.string.presets_error_detail, density, actions.onRetry)
+      is Listing.Loaded -> {
+        rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
+        if (!reordering) folderRows(state.folders, LibraryItemKind.Preset, density, actions.folders)
+        presetRows(listing, shown.selected, density, actions, focusModifier)
+        presetsFooter(state, density, actions.onCreate, focusModifier)
       }
-      is Listing.Loaded -> loadedPresetRows(state, listing, presets, shown, density, actions, focusModifier)
     }
   }
 }
 
-private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
-  state: PresetsState,
+private fun ReorderableListScope<PresetSummary>.presetRows(
   listing: Listing.Loaded<PresetSummary>,
-  presets: List<PresetSummary>,
-  shown: RowsShown,
+  selected: Uuid?,
   density: ListDensity,
   actions: PresetsActions,
   focusModifier: (String) -> Modifier,
 ) {
   val markedDefaultId = listing.items.markedDefaultId(listing.defaultId, PresetSummary::id, PresetSummary::name)
-  rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
-  if (!reordering) {
-    items(state.folders, key = { "folder-${it.folder.id}" }) { folderRow ->
-      FolderListRow(
-        item = folderRow,
-        kind = LibraryItemKind.Preset,
-        density = density,
-        onOpen = actions.onOpenFolder,
-        onRename = actions.onRenameFolder,
-        onMove = actions.onMoveFolder,
-        onDelete = actions.onDeleteFolder,
-        modifier = listMotion(),
-      )
-    }
-  }
   reorderableRows { preset, row ->
     PresetRow(
       preset,
-      RowState(preset.id == listing.defaultId, preset.id == markedDefaultId, preset.id == shown.selected),
+      RowState(preset.id == listing.defaultId, preset.id == markedDefaultId, preset.id == selected),
       density,
       row,
       actions,
       row.modifier.then(focusModifier(preset.id.toString())),
     )
   }
+}
+
+private fun ReorderableListScope<PresetSummary>.presetsFooter(
+  state: PresetsState,
+  density: ListDensity,
+  onCreate: () -> Unit,
+  focusModifier: (String) -> Modifier,
+) {
+  val presets = state.listing.loaded.orEmpty()
   val openFolder = state.openFolder
   val idleImports = state.imports.running == null && state.imports.waiting.isEmpty()
   val folderEmpty = openFolder != null && state.folders.isEmpty() && presets.isEmpty()
   if (folderEmpty && idleImports) {
     item(key = "folder-empty") {
-      Text(
-        text = stringResource(Res.string.folder_empty_presets, openFolder.name),
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = drawnBoxInset(density), vertical = GlorianaTheme.spacing.s24),
-        style = GlorianaTheme.type.material.bodyMedium,
-        color = GlorianaTheme.colors.textMuted,
-        textAlign = TextAlign.Center,
+      EmptyFolderText(
+        Res.string.folder_empty_presets,
+        openFolder.name,
+        Modifier.padding(horizontal = drawnBoxInset(density)),
       )
     }
   }
@@ -438,12 +362,12 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
   if (hasContent && !reordering) {
     item(key = ADD_ROW_KEY) {
       Column(
-        listMotion()
+        Modifier.listMotion(this)
           .padding(top = GlorianaTheme.spacing.s8)
           .padding(horizontal = drawnBoxInset(density)),
       ) {
         val size = AddRowSize.forDensity(density)
-        AddRow(stringResource(Res.string.create_preset), actions.onCreate, size, focusModifier(ADD_ROW_KEY))
+        AddRow(stringResource(Res.string.create_preset), onCreate, size, focusModifier(ADD_ROW_KEY))
       }
     }
   }

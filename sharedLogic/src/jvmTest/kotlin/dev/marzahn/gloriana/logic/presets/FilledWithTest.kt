@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.presets
 
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -7,7 +8,16 @@ import kotlin.uuid.Uuid
 
 class FilledWithTest {
   private fun entry(identifier: String, filledByApp: Boolean) =
-    PresetEntry(Uuid.random(), identifier, identifier, "", filledByApp, true, EntryRole.System, EntryPlacement.Relative)
+    PresetEntry(
+      Uuid.random(),
+      identifier,
+      identifier,
+      "",
+      filledByApp,
+      true,
+      PromptRole.System,
+      EntryPlacement.Relative,
+    )
 
   @Test
   fun anEntryTheAppFillsInNamesWhatItIsFilledWith() {

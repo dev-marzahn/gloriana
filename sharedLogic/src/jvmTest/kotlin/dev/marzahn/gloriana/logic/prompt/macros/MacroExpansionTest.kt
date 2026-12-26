@@ -33,7 +33,11 @@ private fun context(
   clock: ClockReading = fixedMoment.clock,
   summary: String = "",
 ) = MacroContext.inChat(
-  character, Pronouns.None, sam, MacroMoment(clock, seed), chatId, VariableSession(Variables.None), summary,
+  MacroSpeakers(character, Pronouns.None, sam),
+  MacroMoment(clock, seed),
+  chatId,
+  VariableSession(Variables.None),
+  summary,
 )
 
 private fun expanded(
@@ -180,14 +184,14 @@ class MacroExpansionTest {
   @Test
   fun newlineWritesOneOrTheCountGiven() {
     assertEquals("Start \n end.", expanded("Start {{newline}} end."))
-    assertEquals("a\n\n\nb", expanded("a{{newline::3}}b"))
+    assertEquals("a" + "\n".repeat(3) + "b", expanded("a{{newline::3}}b"))
     assertEquals("{{newline::many}}", expanded("{{newline::many}}"))
   }
 
   @Test
   fun trimRemovesItselfAndTheNewlinesAroundIt() {
-    assertEquals("foobar", expanded("foo\n\n{{trim}}\n\nbar"))
-    assertEquals("ABC", expanded("A\n\n{{trim}}\n\nB\n\n{{trim}}\n\nC"))
+    assertEquals("foobar", expanded(listOf("foo", "{{trim}}", "bar").joinToString("\n\n")))
+    assertEquals("ABC", expanded(listOf("A", "{{trim}}", "B", "{{trim}}", "C").joinToString("\n\n")))
   }
 
   @Test
@@ -249,7 +253,8 @@ class MacroExpansionTest {
     val text = "{{incvar::n}}" + "{{description}}".repeat(4)
     val variables = VariableSession(Variables(chat = mapOf("n" to "1"), global = emptyMap()))
 
-    text.macroExpansion(MacroContext.inChat(long, Pronouns.None, sam, fixedMoment, chatId, variables))
+    val speakers = MacroSpeakers(long, Pronouns.None, sam)
+    text.macroExpansion(MacroContext.inChat(speakers, fixedMoment, chatId, variables))
 
     assertEquals(Variables(chat = mapOf("n" to "1"), global = emptyMap()), variables.current())
   }

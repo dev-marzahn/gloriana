@@ -1,10 +1,8 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +32,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -289,8 +284,8 @@ private class ClearOfPinnedTop(private val topInset: () -> Float) : BringIntoVie
 }
 
 private object DetailPinnedTop {
-  private fun columnWidth(centerInPane: Boolean): Modifier =
-    if (centerInPane) Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth() else Modifier.fillMaxWidth()
+  private fun Modifier.columnWidth(centerInPane: Boolean): Modifier =
+    if (centerInPane) widthIn(max = DetailMaxWidth).fillMaxWidth() else fillMaxWidth()
 
   @Composable
   fun BackBar(
@@ -309,7 +304,7 @@ private object DetailPinnedTop {
       contentAlignment = Alignment.TopCenter,
     ) {
       Row(
-        columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter),
+        Modifier.columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Box(Modifier.weight(1f)) {
@@ -364,7 +359,7 @@ private object DetailPinnedTop {
     ) {
       if (header != null) {
         Column(
-          columnWidth(geometry.config.centerInPane).padding(horizontal = gutter),
+          Modifier.columnWidth(geometry.config.centerInPane).padding(horizontal = gutter),
           verticalArrangement = Arrangement.spacedBy(spacing.s16),
           content = header,
         )
@@ -373,7 +368,7 @@ private object DetailPinnedTop {
         ActionsRow(pinnedActions, actionsRowHeaderActions, viewport, geometry, onMeasure, onActionsFocus)
       }
       Column(
-        columnWidth(geometry.config.centerInPane)
+        Modifier.columnWidth(geometry.config.centerInPane)
           .padding(horizontal = gutter)
           .onPlaced { coordinates ->
             val top = coordinates.positionInParent().y.roundToInt()
@@ -421,7 +416,7 @@ private object DetailPinnedTop {
       contentAlignment = Alignment.TopCenter,
     ) {
       Row(
-        columnWidth(geometry.config.centerInPane)
+        Modifier.columnWidth(geometry.config.centerInPane)
           .padding(horizontal = GlorianaTheme.gutter)
           .testTag(DETAIL_PINNED_ACTIONS_TAG),
       ) {

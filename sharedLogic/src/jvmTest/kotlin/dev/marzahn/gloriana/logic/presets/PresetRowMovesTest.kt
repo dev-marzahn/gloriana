@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.presets
 
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,7 +14,7 @@ private fun entry(name: String) = PresetEntry(
   text = "",
   filledByApp = false,
   enabled = true,
-  role = EntryRole.System,
+  role = PromptRole.System,
   placement = EntryPlacement.Relative,
 )
 

@@ -25,10 +25,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -87,8 +85,8 @@ import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertEvenGutters
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
-import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -144,11 +142,6 @@ class PersonaScreensTest {
   private suspend fun ComposeUiTest.pageMenu(name: String) {
     waitFor(menuOf(name).inDetailHeader())
     onNode(menuOf(name).inDetailHeader()).performClick()
-  }
-
-  private suspend fun ComposeUiTest.rowMenu(name: String) {
-    waitFor(menuOf(name).outsideDetailHeader())
-    onNode(menuOf(name).outsideDetailHeader()).performClick()
   }
 
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())
@@ -286,14 +279,13 @@ class PersonaScreensTest {
   }
 
   @Test
-  fun theAddRowsDashedBoxSitsOnTheGutter() = runComposeUiTest {
+  fun theAddRowsDashedBoxKeepsTheSameGutterOnBothSides() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPersonas(library, COMPACT_WIDTH)
 
       val box = onNode(hasText(getString(Res.string.create_persona)) and hasClickAction()).getBoundsInRoot()
 
-      assertEquals(16.dp, box.left)
-      assertEquals(COMPACT_WIDTH - 16.dp, box.right)
+      assertEvenGutters(DpRect(0.dp, 0.dp, COMPACT_WIDTH, WINDOW_HEIGHT), box, "the dashed box")
     }
   }
 
@@ -697,15 +689,9 @@ class PersonaScreensTest {
   }
 
   private fun ComposeUiTest.showAlone(library: LiveLibrary, content: @Composable () -> Unit) {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     setContent {
       library.Show {
-        CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides freshPageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides rememberShellNavigator(Destination.Library)) {
           Box(Modifier.size(400.dp, 900.dp)) {
             GlorianaTheme(WidthClass.of(400.dp), content = content)
           }

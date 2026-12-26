@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,7 +14,7 @@ import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.ui.components.FoldRow
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaSlider
-import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -23,7 +22,6 @@ import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
 import dev.marzahn.gloriana.ui.components.TagVocabulary
 import dev.marzahn.gloriana.ui.components.TagsField
-import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_casino
 import dev.marzahn.gloriana.ui.resources.ic_cycle
@@ -205,7 +203,7 @@ private fun MatchingPanel(input: EntryInput) {
             optional = true,
           ),
           fields.secondaryKeys,
-          { keys -> input.edit { copy(secondaryKeys = keys) } },
+          { change -> input.edit { copy(secondaryKeys = change(secondaryKeys)) } },
         )
       },
       { KeyLogicField(input) },
@@ -225,7 +223,7 @@ private fun MatchingPanel(input: EntryInput) {
           stringResource(Res.string.lorebook_entry_also_search),
           alsoSearchOrder.map { CheckOption(it, stringResource(it.label)) },
           fields.alsoScans,
-          { sources -> input.edit { copy(alsoScans = sources) } },
+          { source, on -> input.edit { copy(alsoScans = alsoScans.with(source, on)) } },
         )
       },
     ),
@@ -353,7 +351,7 @@ private fun InclusionGroupPanel(input: EntryInput) {
             optional = true,
           ),
           fields.groups,
-          { groups -> input.edit { withGroups(groups) } },
+          { change -> input.edit { changingGroups(change) } },
         )
       },
       {
@@ -393,10 +391,9 @@ private fun FiltersPanel(
 ) {
   val fields = input.fields
   val filter = fields.characterFilter
-  val loadedTags = (knownTags as? KnownTags.Loaded)?.tags
   val unknownMessage = stringResource(Res.string.lorebook_entry_character_tags_unknown)
-  val vocabulary = remember(loadedTags, unknownMessage) {
-    TagVocabulary.LibraryOnly(loadedTags = loadedTags, unknownTagMessage = unknownMessage)
+  val vocabulary = remember(knownTags, unknownMessage) {
+    TagVocabulary.LibraryOnly(library = knownTags, unknownTagMessage = unknownMessage)
   }
   val liveCharacterIds = remember(characters) {
     (characters as? FilterCharacters.Read)?.characters?.mapTo(hashSetOf()) { it.id }
@@ -424,7 +421,7 @@ private fun FiltersPanel(
           label = stringResource(Res.string.lorebook_entry_character_tags),
           tags = filter.tags,
           vocabulary = vocabulary,
-          onChange = { tags -> input.edit { copy(characterFilter = characterFilter.withTags(tags)) } },
+          onChange = { change -> input.edit { changingFilterTags(change) } },
           hint = tagsHint,
         )
       },
@@ -433,7 +430,7 @@ private fun FiltersPanel(
           stringResource(Res.string.lorebook_entry_sent_on),
           EntryTrigger.entries.map { CheckOption(it, stringResource(it.label)) },
           fields.pickedTriggers,
-          { picked -> input.edit { withTriggers(picked) } },
+          { trigger, on -> input.edit { withTriggers(pickedTriggers.with(trigger, on)) } },
           hint = stringResource(Res.string.lorebook_entry_sent_on_hint),
           optional = true,
         )
@@ -455,11 +452,7 @@ private fun FromSillyTavernPanel(input: EntryInput) {
           hint = AnnotatedString(stringResource(Res.string.lorebook_entry_automation_id_hint)),
           optional = true,
         ) {
-          GlorianaTextField(
-            fields.automationId,
-            { id -> input.edit { copy(automationId = id) } },
-            Modifier.fillMaxWidth(),
-          )
+          EntryTextField(fields.automationId, input) { copy(automationId = it) }
         }
       },
       {

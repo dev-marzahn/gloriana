@@ -36,11 +36,11 @@ internal fun buildChatSearchQuery(query: ChatSearchQuery): RoomRawQuery {
   for (pattern in patterns) {
     conditions.add {
       builder.append(
-        "(c.title LIKE ? ESCAPE '\\' OR " +
+        """(c.title LIKE ? ESCAPE '\' OR """ +
           "EXISTS (SELECT 1 FROM $CHAT_CHARACTERS_TABLE cc JOIN $CHARACTERS_TABLE ch ON ch.id = cc.characterId " +
-          "WHERE cc.chatId = c.id AND ch.name LIKE ? ESCAPE '\\') OR " +
+          """WHERE cc.chatId = c.id AND ch.name LIKE ? ESCAPE '\') OR """ +
           "EXISTS (SELECT 1 FROM $SNIPPETS_TABLE sn " +
-          "WHERE sn.chatId = c.id AND sn.coveredBy IS NULL AND sn.text LIKE ? ESCAPE '\\'))",
+          """WHERE sn.chatId = c.id AND sn.coveredBy IS NULL AND sn.text LIKE ? ESCAPE '\'))""",
       )
       builder.bindText(pattern)
       builder.bindText(pattern)

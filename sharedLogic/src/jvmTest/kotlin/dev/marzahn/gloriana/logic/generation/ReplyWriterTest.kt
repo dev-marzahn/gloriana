@@ -9,18 +9,19 @@ import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
-import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
+import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
@@ -38,6 +39,7 @@ import kotlin.uuid.Uuid
 private const val GREETING = "Hello, User. I am Ada."
 private const val SENT = "Hello, Ada."
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReplyWriterTest {
   @TempDir
   lateinit var directory: Path
@@ -63,7 +65,7 @@ class ReplyWriterTest {
   @Test
   fun aReplyIsStoredAsACompleteSwipeWithStreamingOnAndOff() = runBlocking {
     listOf(true, false).forEach { streaming ->
-      val chat = harness.chat(streaming = streaming)
+      val chat = harness.chat { it.copy(streaming = streaming) }
 
       val messageId = harness.sent(chat.id)
 
@@ -233,7 +235,7 @@ class ReplyWriterTest {
 
   @Test
   fun aStoppedRetryOfAFailedReplyShowsTheFailureAgain() = runBlocking {
-    val chat = harness.chat("delay-3000", streaming = false)
+    val chat = harness.chatThatTimesOut()
     val replyId = harness.sent(chat.id)
     val failed = assertIs<LiveReply.Failed>(harness.settled(chat.id))
 
@@ -347,7 +349,7 @@ class ReplyWriterTest {
     harness.gate.close()
     harness.sent(chat.id)
 
-    val deletedTheMomentItEnded = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+    val deletedTheMomentItEnded = async(UnconfinedTestDispatcher(), CoroutineStart.UNDISPATCHED) {
       writer.replies
         .dropWhile { it[chat.id] !is LiveReply.Writing }
         .first { it[chat.id] !is LiveReply.Writing }

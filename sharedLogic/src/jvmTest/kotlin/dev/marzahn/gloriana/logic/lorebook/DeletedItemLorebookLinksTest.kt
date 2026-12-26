@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.lorebook
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
+import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentsEntityType
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStatesEntityType
 import dev.marzahn.gloriana.logic.personas.wren
@@ -126,6 +127,24 @@ class DeletedItemLorebookLinksTest {
       assertEquals(listOf(RowKey.JoinRow(harbor.id, chat.id)), library.tombstoneKeys(LorebookAttachmentsEntityType))
       assertEquals(1, library.tombstoneKeys(LorebookTimedStatesEntityType).size)
       assertEquals(1, library.tombstoneKeys(ChatVariablesEntityType).size)
+    }
+  }
+
+  @Test
+  fun aChatDeleteThatFailsAfterItsLinksWereRemovedKeepsThem() = runTest {
+    LorebookLibrary(directory).use { library ->
+      val chat = library.chats.started(library.chats.newChat(library.chats.character()))
+      val harbor = library.created()
+      library.repository.attach(harbor.id, AttachTarget.Chat(chat.id))
+      library.timedStates.replace(chat.id, listOf(sticky(harbor)))
+      library.variables.write(chat.id, VariableWrites(chat = mapOf("mood" to VariableWrite.Set("calm"))))
+      library.chats.faults.failing = ChatWritePoint.DeleteMessagesRemoved
+
+      assertEquals(ChatDeleteResult.Failed, library.chats.repository.delete(chat.id))
+
+      assertEquals(listOf(harbor.id), library.attachedIds(AttachTarget.Chat(chat.id)))
+      assertEquals(listOf(sticky(harbor)), library.timedStates.of(chat.id))
+      assertEquals(mapOf("mood" to "calm"), library.variables.chat(chat.id))
     }
   }
 

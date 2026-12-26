@@ -32,16 +32,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -54,7 +60,14 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.MotionSpring
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookShadow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private const val MODAL_WIDTH_SHARE = 0.88f
 private val ModalMaxWidth = 360.dp
@@ -77,7 +90,7 @@ fun ModalSidePanel(
   val outerMotionScheme = MaterialTheme.motionScheme
   val scrimFade = GlorianaTheme.motion.effects.default
   val drawerMotionScheme = remember(outerMotionScheme, scrimFade) { DrawerMotionScheme(outerMotionScheme, scrimFade) }
-  BoxWithConstraints(modifier) {
+  BoxWithConstraints(modifier.watchesTouch(drawer)) {
     val sheetWidth = min(maxWidth * MODAL_WIDTH_SHARE, ModalMaxWidth)
     CompositionLocalProvider(LocalLayoutDirection provides appDirection.mirrored()) {
       MaterialTheme(motionScheme = drawerMotionScheme) {
@@ -89,7 +102,7 @@ fun ModalSidePanel(
               }
             }
           },
-          drawerState = drawer,
+          drawerState = drawer.state,
           gesturesEnabled = modal.swipeable,
           scrimColor = colors.scrim.copy(alpha = colors.scrimAlpha),
         ) {
@@ -115,16 +128,15 @@ private class DrawerMotionScheme(
 }
 
 @Composable
-private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable () -> Unit) {
+private fun ModalPanelSheet(drawer: PanelDrawer, width: Dp, content: @Composable () -> Unit) {
   val colors = GlorianaTheme.colors
   val radius = GlorianaTheme.shapes.panelRadius
   val shape = RoundedCornerShape(topEnd = radius, bottomEnd = radius)
-  var laidOutWidthPx by remember { mutableStateOf<Int?>(null) }
-  val sheetVisible by remember(drawer) { derivedStateOf { drawer.showsPartOfSheet(laidOutWidthPx) } }
+  val sheetVisible by remember(drawer) { derivedStateOf { drawer.showsPartOfSheet } }
   val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.overlay, shape) else Modifier
   ModalDrawerSheet(
-    drawerState = drawer,
-    modifier = Modifier.onSizeChanged { laidOutWidthPx = it.width }.width(width).then(shadow),
+    drawerState = drawer.state,
+    modifier = Modifier.onSizeChanged { drawer.sheetLaidOut(it.width) }.width(width).then(shadow),
     drawerShape = shape,
     drawerContainerColor = colors.raised,
     drawerContentColor = LocalContentColor.current,
@@ -135,46 +147,128 @@ private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable
   }
 }
 
-private fun DrawerState.showsPartOfSheet(laidOutWidthPx: Int?): Boolean {
-  val offset = currentOffset
-  if (offset.isNaN() || laidOutWidthPx == null) return false
-  return offset > -laidOutWidthPx
+private class PanelDrawer(
+  open: Boolean,
+  private val inPlace: CoroutineDispatcher = Dispatchers.Unconfined,
+  private val onOpeningHeld: () -> Unit,
+) {
+  val state = DrawerState(if (open) DrawerValue.Open else DrawerValue.Closed)
+  var touched by mutableStateOf(false)
+  var closesOnRelease by mutableStateOf(false)
+    private set
+  private var closedOffset by mutableFloatStateOf(Float.NaN)
+
+  val shownWidth: Float
+    get() = state.currentOffset - closedOffset
+
+  val showsPartOfSheet: Boolean
+    get() = shownWidth > 0f
+
+  val restsOpen: Boolean?
+    get() = state.isOpen.takeUnless { state.isAnimationRunning || isOffItsEdge }
+
+  val isStoppedBetweenEdges: Boolean
+    get() = !state.isAnimationRunning && isOffItsEdge
+
+  val isStranded: Boolean
+    get() = !touched && !closesOnRelease && isStoppedBetweenEdges
+
+  private val isOffItsEdge: Boolean
+    get() = !state.currentOffset.isNaN() && state.currentOffset != if (state.isOpen) 0f else closedOffset
+
+  fun sheetLaidOut(widthPx: Int) {
+    closedOffset = -widthPx.toFloat()
+  }
+
+  suspend fun slideTo(open: Boolean) = if (open) state.open() else state.close()
+
+  suspend fun closeOnceReleased() {
+    closesOnRelease = true
+    try {
+      snapshotFlow { touched }.first { !it }
+      awaitSettlingAfterRelease()
+      slideTo(open = false)
+    } finally {
+      closesOnRelease = false
+    }
+  }
+
+  fun holdOpeningSlide(scope: CoroutineScope) {
+    if (!state.isAnimationRunning || state.targetValue != DrawerValue.Open) return
+    scope.interruptSlideInPlace()
+    onOpeningHeld()
+  }
+
+  private fun CoroutineScope.interruptSlideInPlace() = launch(inPlace) { state.open() }.cancel()
 }
 
 @Composable
-private fun Modifier.takesInputOnceOpen(drawer: DrawerState): Modifier {
+private fun Modifier.watchesTouch(drawer: PanelDrawer): Modifier {
+  val direction = LocalLayoutDirection.current
+  return pointerInput(drawer, direction) {
+    try {
+      coroutineScope {
+        awaitPointerEventScope {
+          while (true) {
+            val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+            drawer.touched = changes.any { it.pressed }
+            val pressesSheet = changes.any {
+              it.changedToDown() && it.position.distanceFromEnd(size.width, direction) < drawer.shownWidth
+            }
+            if (pressesSheet) drawer.holdOpeningSlide(this@coroutineScope)
+          }
+        }
+      }
+    } finally {
+      drawer.touched = false
+    }
+  }
+}
+
+private fun Offset.distanceFromEnd(width: Int, direction: LayoutDirection): Float =
+  if (direction == LayoutDirection.Ltr) width - x else x
+
+@Composable
+private fun Modifier.takesInputOnceOpen(drawer: PanelDrawer): Modifier {
   val entry = remember { FocusRequester() }
   val keyboard = LocalSoftwareKeyboardController.current
-  val settledOpen by remember(drawer) { derivedStateOf { drawer.settledValue() == DrawerValue.Open } }
-  LaunchedEffect(settledOpen) {
-    if (!settledOpen) return@LaunchedEffect
-    keyboard?.hide()
-    entry.requestFocus()
-  }
-  return focusRequester(entry).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+  val settledOpen by remember(drawer) { derivedStateOf { drawer.restsOpen == true } }
+  return onceLaidOut(settledOpen) {
+    if (settledOpen) {
+      keyboard?.hide()
+      entry.requestFocus()
+    }
+  }.focusRequester(entry).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
 }
 
 @Composable
-private fun rememberPanelDrawer(open: Boolean, onOpenChange: (opens: Boolean) -> Unit): DrawerState {
-  val drawer = remember { DrawerState(open.toDrawerValue()) }
+private fun rememberPanelDrawer(open: Boolean, onOpenChange: (opens: Boolean) -> Unit): PanelDrawer {
   val wanted by rememberUpdatedState(open)
   val report by rememberUpdatedState(onOpenChange)
+  val drawer = remember { PanelDrawer(open, onOpeningHeld = { if (!wanted) report(true) }) }
   LaunchedEffect(drawer) {
-    snapshotFlow { drawer.settledValue() }
+    snapshotFlow { drawer.restsOpen }
       .filterNotNull()
-      .collect { settled -> if (settled != wanted.toDrawerValue()) report(settled == DrawerValue.Open) }
+      .collect { restsOpen -> if (restsOpen != wanted && !drawer.closesOnRelease) report(restsOpen) }
   }
   LaunchedEffect(drawer, open) {
-    if (drawer.settledValue() == open.toDrawerValue()) return@LaunchedEffect
-    if (open) drawer.open() else drawer.close()
+    when {
+      !drawer.isStoppedBetweenEdges -> if (drawer.restsOpen != open) drawer.slideTo(open)
+      !open -> drawer.closeOnceReleased()
+    }
+  }
+  LaunchedEffect(drawer) {
+    snapshotFlow { drawer.isStranded }
+      .filter { it }
+      .collect {
+        awaitSettlingAfterRelease()
+        if (drawer.isStranded) launch { drawer.slideTo(wanted) }
+      }
   }
   return drawer
 }
 
-private fun DrawerState.settledValue(): DrawerValue? =
-  currentValue.takeIf { !isAnimationRunning && it == targetValue }
-
-private fun Boolean.toDrawerValue() = if (this) DrawerValue.Open else DrawerValue.Closed
+private suspend fun awaitSettlingAfterRelease() = withFrameNanos {}
 
 private fun LayoutDirection.mirrored() = if (this == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
 

@@ -45,7 +45,7 @@ internal fun ComposeTestRule.openThe(sheet: SheetInPlaceOfTheApp) {
 internal fun ComposeTestRule.panelShows(): Boolean = onAllNodesWithTag(PANEL).fetchSemanticsNodes().isNotEmpty()
 
 internal class ReplaceAppContent(
-  private val content: @Composable MainActivity.() -> Unit,
+  content: @Composable MainActivity.() -> Unit,
 ) : ExternalResource() {
   private val replaceOnceCreated = ActivityLifecycleCallback { activity, stage ->
     if (stage == Stage.CREATED) {

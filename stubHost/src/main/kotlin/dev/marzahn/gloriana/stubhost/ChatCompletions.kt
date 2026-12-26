@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.stubhost
 
 import io.ktor.http.Headers
+import kotlinx.serialization.serializer
 
 private const val ID = "chatcmpl-stub"
 
@@ -8,6 +9,7 @@ private fun finishReason(reply: Reply) = if (reply.hitLimit) ChatFinishReason.LE
 
 internal data object ChatCompletions : ApiFormat {
   override val path = "chat/completions"
+  override val keyHeader = BEARER_HEADER
 
   override fun key(headers: Headers): String? = bearerToken(headers)
 
@@ -19,7 +21,6 @@ internal data object ChatCompletions : ApiFormat {
       refusal = parts.mapNotNull(ChatDelta::refusal).joinedOrNull(),
     )
     return wireJson.encodeToString(
-      ChatCompletion.serializer(),
       ChatCompletion(
         id = ID,
         model = request.model,
@@ -33,11 +34,14 @@ internal data object ChatCompletions : ApiFormat {
     val chunks = contentChunks(reply, request) + chunk(request, ChatDelta(), finishReason = finishReason(reply))
     val usageChunk = ChatChunk(id = ID, model = request.model, choices = emptyList(), usage = usage(reply.tokens))
     val sent = if (request.includesUsage) chunks + usageChunk else chunks
-    return sent.map { SseEvent.unnamed(ChatChunk.serializer(), it) } + SseEvent(name = null, data = "[DONE]")
+    return events(sent) + SseEvent(name = null, data = "[DONE]")
   }
 
   override fun unfinishedStream(reply: Reply, request: ModelRequest): List<SseEvent> =
-    contentChunks(reply, request).map { SseEvent.unnamed(ChatChunk.serializer(), it) }
+    events(contentChunks(reply, request))
+
+  private fun events(chunks: List<ChatChunk>): List<SseEvent> =
+    chunks.map { SseEvent.unnamed(serializer<ChatChunk>(), it) }
 
   override fun streamError(failure: Failure, request: ModelRequest, sent: Int): SseEvent =
     SseEvent(name = null, data = error(failure))

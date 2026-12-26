@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,11 +18,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.marzahn.gloriana.ui.chats.commandKeyIsMeta
-import dev.marzahn.gloriana.ui.chats.isCommandPressed
-import dev.marzahn.gloriana.ui.chats.isPress
 import dev.marzahn.gloriana.ui.chats.keyboardAndPointerFirst
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -31,6 +28,10 @@ import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
+import dev.marzahn.gloriana.ui.components.isCommandPressed
+import dev.marzahn.gloriana.ui.components.isPress
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_ctrl
@@ -54,7 +55,6 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
   val spacing = GlorianaTheme.spacing
   val field = remember(edit.snippetId) { FocusRequester() }
   val outside = remember(edit.snippetId) { FocusRequester() }
-  LaunchedEffect(edit.snippetId) { field.requestFocus() }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = !edit.saving,
@@ -64,6 +64,7 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
     Column(
       Modifier
         .fillMaxWidth()
+        .onceLaidOut(edit.snippetId) { field.requestFocus() }
         .focusRequester(outside)
         .focusable()
         .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },
@@ -71,8 +72,10 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
       horizontalAlignment = Alignment.End,
     ) {
       val emptyError = stringResource(Res.string.summary_edit_empty).takeIf { edit.emptyError && edit.typed.isBlank() }
-      SnippetEditField(edit, emptyError, field, outside, onIntent)
-      if (emptyError != null) FieldNote(hint = null, error = emptyError, modifier = Modifier.fillMaxWidth())
+      Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
+        SnippetEditField(edit, emptyError, field, outside, onIntent)
+        if (emptyError != null) FieldNote(hint = null, error = emptyError, modifier = Modifier.fillMaxWidth())
+      }
       if (edit.gone) {
         NoteCard {
           NoteLine(

@@ -5,7 +5,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.writeAll
-import dev.marzahn.gloriana.logic.files.writeOnIo
+import dev.marzahn.gloriana.logic.files.writeInBackground
 import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookJson
 import dev.marzahn.gloriana.logic.lorebook.file.fileNames
@@ -18,7 +18,9 @@ class LorebookExport internal constructor(private val dao: LorebookDao, private 
       StoredForExport.Gone -> LorebookExportResult.Gone
       StoredForExport.Unreadable -> LorebookExportResult.Unreadable
       is StoredForExport.Found -> destination
-        .writeOnIo { sink -> sink.writeAll(LorebookJson.write(stored.lorebook, stored.names).encodeToByteArray()) }
+        .writeInBackground { sink ->
+          sink.writeAll(LorebookJson.write(stored.lorebook, stored.names).encodeToByteArray())
+        }
         .asLorebookExport()
     }
 

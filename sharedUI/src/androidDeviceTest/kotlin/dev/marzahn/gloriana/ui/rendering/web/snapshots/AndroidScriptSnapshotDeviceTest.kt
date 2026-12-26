@@ -43,13 +43,13 @@ class AndroidScriptSnapshotDeviceTest {
       widthPx = TEST_WIDTH_PX,
       loadImages = false,
     )
-    val stylesheet = SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB)
+    val headStyle = SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB)
     val redPage = buildWebPageFromMarkdown(
       """<div style="height:200px;background:#D93025;color:#FFFFFF;">Before live</div>""" +
         """<script>document.body.dataset.ran='1';</script>""",
-      stylesheet,
+      headStyle,
     )
-    val jsPage = buildWebPageFromMarkdown(fixtureGreeting("javascript"), stylesheet)
+    val jsPage = buildWebPageFromMarkdown(fixtureGreeting("javascript"), headStyle)
 
     withLiveWebViewEnvironment { env ->
       val snapshotRenderer = AndroidSnapshotRenderer(env.pool)

@@ -39,7 +39,7 @@ class MessageRemovals internal constructor(
 
   private suspend fun forgetSettledReplyOfRemoved(chatId: Uuid, removed: suspend (messageId: Uuid) -> Boolean) {
     val shown = live.replies.first()[chatId] ?: return
-    if (removed(shown.messageId)) live.changeSettled { if (it[chatId] == shown) it - chatId else it }
+    if (removed(shown.messageId)) live.settledReplies.change { if (it[chatId] == shown) it - chatId else it }
   }
 
   private suspend fun <T> discardingTaken(

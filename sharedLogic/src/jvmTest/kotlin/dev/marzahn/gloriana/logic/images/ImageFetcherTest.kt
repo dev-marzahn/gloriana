@@ -47,12 +47,10 @@ class ImageFetcherTest {
       hits.incrementAndGet()
       exchange.responseHeaders.add("Content-Type", "image/png")
       exchange.sendResponseHeaders(200, MAX_IMAGE_BYTES + 1)
-      runCatching {
-        exchange.responseBody.use { body ->
-          val chunk = ByteArray(64 * 1024)
-          repeat((MAX_IMAGE_BYTES / chunk.size).toInt()) { body.write(chunk) }
-          body.write(0)
-        }
+      exchange.responseBody.use { body ->
+        val chunk = ByteArray(64 * 1024)
+        repeat((MAX_IMAGE_BYTES / chunk.size).toInt()) { body.write(chunk) }
+        body.write(0)
       }
     }
     createContext("/missing.png") { exchange ->

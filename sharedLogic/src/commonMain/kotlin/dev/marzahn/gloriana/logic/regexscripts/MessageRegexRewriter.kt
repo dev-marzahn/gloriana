@@ -22,12 +22,7 @@ internal data class UserRewriteResult(
   val errors: List<FailedRegexScript> = emptyList(),
 )
 
-private data class RewriteInput(
-  val text: String,
-  val placement: RegexPlacement,
-  val rewriteFrom: Int,
-  val hasNewText: Boolean,
-)
+private class RewriteInput(val grown: GrownText, val pass: RegexPass)
 
 internal class MessageRegexRewriter(
   private val engine: ScriptEngine,
@@ -40,12 +35,12 @@ internal class MessageRegexRewriter(
     text: String,
     macros: MacroContext,
   ): UserRewriteResult {
-    val input = RewriteInput(text, RegexPlacement.UserInput, rewriteFrom = 0, hasNewText = text.isNotEmpty())
+    val input = RewriteInput(GrownText(text), RegexPass(RegexPlacement.UserInput, RegexRunMode.Receive, depth = 0))
     return failingAs({ cause ->
       val failed = logFailure("User message regex rewrite failed", cause)
       UserRewriteResult(text, errors = listOf(failed))
     }) {
-      val run = runTargets(scripts, listOf(input), RegexRunMode.Receive, depth = 0) { macros }.single()
+      val run = runTargets(scripts, listOf(input)) { macros }.single()
       UserRewriteResult(
         text = run.text,
         rewrittenBy = run.rewrittenBy.map { RewrittenByRegex(RewriteTarget.UserMessage, it) },
@@ -65,19 +60,15 @@ internal class MessageRegexRewriter(
     val chatScripts = scripts.forChat(chatId)
     val targeted = listOf(
       RewriteTarget.Reply to RewriteInput(
-        text = prefix.text + added.text,
-        placement = RegexPlacement.AiOutput,
-        rewriteFrom = prefix.text.length,
-        hasNewText = added.text.isNotEmpty(),
+        GrownText(prefix.text + added.text, newFrom = prefix.text.length),
+        RegexPass(RegexPlacement.AiOutput, RegexRunMode.Receive, depth = 0),
       ),
       RewriteTarget.Reasoning to RewriteInput(
-        text = prefix.reasoning + added.reasoning,
-        placement = RegexPlacement.Reasoning,
-        rewriteFrom = prefix.reasoning.length,
-        hasNewText = added.reasoning.isNotEmpty(),
+        GrownText(prefix.reasoning + added.reasoning, newFrom = prefix.reasoning.length),
+        RegexPass(RegexPlacement.Reasoning, RegexRunMode.Receive, depth = 0),
       ),
     )
-    val runs = runTargets(chatScripts, targeted.map { it.second }, RegexRunMode.Receive, depth = 0) {
+    val runs = runTargets(chatScripts, targeted.map { it.second }) {
       macroContexts.snapshot(chatId).context
     }
     val byTarget = targeted.map { it.first }.zip(runs)
@@ -98,8 +89,8 @@ internal class MessageRegexRewriter(
     EditTransformResult(text, errors = listOf(failed))
   }) {
     val chatScripts = if (text.isEmpty()) emptyList() else scripts.forChat(chatId)
-    val input = RewriteInput(text, role.regexPlacement(), rewriteFrom = 0, hasNewText = text.isNotEmpty())
-    val run = runTargets(chatScripts, listOf(input), RegexRunMode.Edit, depth) {
+    val input = RewriteInput(GrownText(text), RegexPass(role.regexPlacement(), RegexRunMode.Edit, depth))
+    val run = runTargets(chatScripts, listOf(input)) {
       macroContexts.snapshot(chatId).context
     }.single()
     EditTransformResult(run.text, run.errors.map { it.toFailed() })
@@ -108,36 +99,21 @@ internal class MessageRegexRewriter(
   private suspend fun runTargets(
     scripts: List<RegexScript>,
     inputs: List<RewriteInput>,
-    mode: RegexRunMode,
-    depth: Int?,
     macrosProvider: suspend () -> MacroContext,
   ): List<RegexRunResult> {
     val applicablePerInput = inputs.map { input ->
-      if (!input.hasNewText) {
-        emptyList()
-      } else {
-        scripts.filter { RegexScriptRunner.appliesTo(it, input.placement, mode, depth) }
-      }
+      if (input.grown.hasNewText) scripts.filter(input.pass::runs) else emptyList()
     }
     if (applicablePerInput.all(List<RegexScript>::isEmpty)) {
-      return inputs.map { RegexRunResult(it.text) }
+      return inputs.map { RegexRunResult(it.grown.text) }
     }
     val macros = macrosProvider()
     return engine.open(RegexScriptRunner.sessionLimits).use { session ->
       inputs.zip(applicablePerInput).map { (input, applicable) ->
         if (applicable.isEmpty()) {
-          RegexRunResult(input.text)
+          RegexRunResult(input.grown.text)
         } else {
-          RegexScriptRunner.runAllFrom(
-            scripts = applicable,
-            rawText = input.text,
-            rewriteFrom = input.rewriteFrom,
-            placement = input.placement,
-            mode = mode,
-            macros = macros,
-            matcher = session::regexMatches,
-            depth = depth,
-          )
+          RegexScriptRunner.runAllOnNewText(applicable, input.grown, input.pass, macros, session::regexMatches)
         }
       }
     }

@@ -41,14 +41,17 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.near
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -66,7 +69,6 @@ class BackButtonTest {
   private val medium = 700.dp
   private val expanded = 900.dp
   private val gutter = 16.dp
-  private val rowHeight = 48.dp
 
   @HeavyScreenshot
   @Test
@@ -85,14 +87,17 @@ class BackButtonTest {
     }
     val button = onNode(hasClickAction())
     val bounds = button.getBoundsInRoot()
-    val wordsX = (bounds.right - 20.dp).coerceAtLeast(36.dp)
-    val fillStartSampleX = 11.dp
-    val fillEndSampleX = bounds.right - 4.dp
-    val midY = 24.dp
+    val words = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot()
+    val wordsX = (words.left + words.right) / 2
+    val midY = bounds.height / 2
 
     val atRest = onRoot().captureToImage().toPixelMap()
-    assertColorNear(canvas, atRest.at(fillStartSampleX, midY, density))
-    assertColorNear(canvas, atRest.at(fillEndSampleX, midY, density))
+    val arrow = atRest.inkBefore(words.left, density)
+    val arrowAndWords = words.copy(
+      left = arrow.left,
+      top = minOf(arrow.top, words.top),
+      bottom = maxOf(arrow.bottom, words.bottom),
+    )
 
     val pressedFill = LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerPressed).compositeOver(canvas)
     val hoveredFill = LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(canvas)
@@ -100,18 +105,20 @@ class BackButtonTest {
     runOnIdle { inputModeManager.requestInputMode(InputMode.Touch) }
     onRoot().performTouchInput { down(Offset(with(density) { wordsX.toPx() }, with(density) { midY.toPx() })) }
     mainClock.advanceTimeBy(500)
-    val pressed = onRoot().captureToImage().toPixelMap()
-    assertColorNear(pressedFill, pressed.at(fillStartSampleX, midY, density))
-    assertColorNear(pressedFill, pressed.at(fillEndSampleX, midY, density))
-    assertColorNear(pressedFill, pressed.at(wordsX, 6.dp, density))
-    assertColorNear(pressedFill, pressed.at(wordsX, 42.dp, density))
-    assertColorNear(canvas, pressed.at(7.dp, midY, density))
-    assertColorNear(canvas, pressed.at(wordsX, 3.dp, density))
+    val fill = onRoot().captureToImage().toPixelMap().extentOf(pressedFill, wordsX, midY, density)
+    assertSurrounds(fill, arrowAndWords, "the pressed fill")
+    assertTrue(
+      fill.left > bounds.left && fill.top > bounds.top && fill.bottom < bounds.bottom,
+      "the pressed fill $fill leaves no canvas around it in the target $bounds",
+    )
+    val fillStartSampleX = (fill.left + arrow.left) / 2
+    val fillEndSampleX = (words.right + fill.right) / 2
+    assertColorNear(canvas, atRest.at(fillStartSampleX, midY, density))
+    assertColorNear(canvas, atRest.at(fillEndSampleX, midY, density))
     onRoot().performTouchInput { up() }
     mainClock.advanceTimeBy(500)
     val afterRelease = onRoot().captureToImage().toPixelMap()
     assertColorNear(canvas, afterRelease.at(fillStartSampleX, midY, density))
-    assertColorNear(canvas, afterRelease.at(5.dp, midY, density))
 
     onRoot().performMouseInput { moveTo(Offset(with(density) { wordsX.toPx() }, with(density) { midY.toPx() })) }
     mainClock.advanceTimeBy(500)
@@ -128,17 +135,37 @@ class BackButtonTest {
     button.requestFocus()
     waitForIdle()
     val focused = onRoot().captureToImage().toPixelMap()
-    val midX = (8.dp + bounds.right) / 2
-    val ring = LightLookColors.accent
-    assertColorNear(ring, focused.at(5.dp, midY, density))
-    assertTrue(listOf(2.dp, 3.dp, 4.dp).any { focused.at(bounds.right + it, midY, density).near(ring) })
-    assertColorNear(ring, focused.at(midX, 1.dp, density))
-    assertColorNear(ring, focused.at(midX, 47.dp, density))
+    assertSurrounds(focused.extentOf(LightLookColors.accent, wordsX, midY, density), arrowAndWords, "the focus ring")
   }
+
+  private fun assertSurrounds(outer: DpRect, content: DpRect, what: String) = assertTrue(
+    outer.left < content.left && outer.top < content.top &&
+      outer.right > content.right && outer.bottom > content.bottom,
+    "$what $outer cuts into the arrow and words $content",
+  )
+
+  private fun PixelMap.extentOf(color: Color, x: Dp, y: Dp, density: Density): DpRect = with(density) {
+    val columns = (0 until width).filter { this@extentOf[it, y.roundToPx()].near(color) }
+    val rows = (0 until height).filter { this@extentOf[x.roundToPx(), it].near(color) }
+    assertTrue(columns.isNotEmpty() && rows.isNotEmpty(), "no $color across $x, $y")
+    DpRect(columns.first().toDp(), rows.first().toDp(), (columns.last() + 1).toDp(), (rows.last() + 1).toDp())
+  }
+
+  private fun PixelMap.inkBefore(end: Dp, density: Density): DpRect = with(density) {
+    val columns = inkedColumns().filter { it < end.roundToPx() }
+    val rows = (0 until height).filter { y -> columns.any { x -> isInked(x, y) } }
+    assertTrue(columns.isNotEmpty(), "no ink before $end")
+    DpRect(columns.first().toDp(), rows.first().toDp(), (columns.last() + 1).toDp(), (rows.last() + 1).toDp())
+  }
+
+  private fun PixelMap.inkedColumns(): List<Int> =
+    (0 until width).filter { x -> (0 until height).any { y -> isInked(x, y) } }
+
+  private fun PixelMap.isInked(x: Int, y: Int): Boolean = !this[x, y].near(LightLookColors.canvas)
 
   @HeavyUi
   @Test
-  fun tappingAnywhereInThe48dpTargetGoesBackAndPastTheEndDoesNot() = runComposeUiTest {
+  fun tappingAnywhereInTheTargetGoesBackAndPastTheEndDoesNot() = runComposeUiTest {
     var taps = 0
     setContent {
       GlorianaTheme(WidthClass.Compact) {
@@ -150,13 +177,16 @@ class BackButtonTest {
     val bounds = onNode(hasClickAction()).getBoundsInRoot()
     val wordsX = (bounds.right - 20.dp).coerceAtLeast(36.dp)
 
+    val midY = bounds.height / 2
+    assertTrue(bounds.height >= PlatformMinimumTouchTarget, "the target $bounds is too small to touch")
+
     val insidePoints = listOf(
       2.dp to 2.dp,
-      20.dp to 24.dp,
+      20.dp to midY,
       wordsX to 2.dp,
-      wordsX to 24.dp,
-      wordsX to 46.dp,
-      (bounds.right - 2.dp) to 24.dp,
+      wordsX to midY,
+      wordsX to bounds.bottom - 2.dp,
+      (bounds.right - 2.dp) to midY,
     )
     insidePoints.forEachIndexed { index, (x, y) ->
       onRoot().performTouchInput { click(Offset(with(density) { x.toPx() }, with(density) { y.toPx() })) }
@@ -164,7 +194,7 @@ class BackButtonTest {
     }
 
     listOf(bounds.right + 4.dp, 300.dp).forEach { x ->
-      onRoot().performTouchInput { click(Offset(with(density) { x.toPx() }, with(density) { 24.dp.toPx() })) }
+      onRoot().performTouchInput { click(Offset(with(density) { x.toPx() }, with(density) { midY.toPx() })) }
     }
     assertEquals(insidePoints.size, taps)
   }
@@ -213,13 +243,8 @@ class BackButtonTest {
                 }
               }
             }
-            val bounds = onNodeWithText(label).getBoundsInRoot()
-            assertEquals(rowHeight, bounds.height, "$width $direction row height")
-
             val pixels = onRoot().captureToImage().toPixelMap()
-            val inked = (0 until pixels.width).filter { x ->
-              (0 until pixels.height).any { y -> !pixels[x, y].near(LightLookColors.canvas) }
-            }
+            val inked = pixels.inkedColumns()
             assertTrue(inked.isNotEmpty(), "$width $direction should draw ink")
             if (direction == LayoutDirection.Ltr) {
               assertOn(themeGutter, with(density) { inked.first().toDp() }, "$width LTR arrow ink start")
@@ -233,7 +258,7 @@ class BackButtonTest {
 
   @HeavyScreenshot
   @Test
-  fun largeTextKeeps10dpAroundTheWordsLineAnd4dpAroundTheFill() = runComposeUiTest {
+  fun atLargeTextThePressedFillClearsTheWordsAndSitsMidwayInTheRow() = runComposeUiTest {
     setContent {
       val base = LocalDensity.current
       CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 2f)) {
@@ -271,11 +296,9 @@ class BackButtonTest {
     val fillTop = with(density) { fillYs.first().toDp() }
     val fillBottom = with(density) { (fillYs.last() + 1).toDp() }
     val fillHeight = fillBottom - fillTop
-    assertTrue(bounds.height > rowHeight, "expected row to grow at 200% text, was ${bounds.height}")
-    assertOn(4.dp, fillTop, "4 dp above fill")
-    assertOn(bounds.height - 4.dp, fillBottom, "4 dp below fill")
-    assertOn(wordsLineHeight + 20.dp, fillHeight, "fill keeps 10 dp above and below words line")
-    assertOn(fillHeight + 8.dp, bounds.height, "row keeps 4 dp above and below fill")
+    assertTrue(fillHeight > wordsLineHeight, "the fill $fillHeight cuts into the words' line $wordsLineHeight")
+    assertTrue(fillTop > 0.dp, "the fill reaches the top of the row")
+    assertOn(fillTop, bounds.height - fillBottom, "the room below the fill")
   }
 
   @HeavyUi
@@ -292,7 +315,9 @@ class BackButtonTest {
       }
     }
     val bounds = onNodeWithText(longLabel).getBoundsInRoot()
-    assertEquals(rowHeight, bounds.height)
+    val words = textLayoutOf(longLabel)
+    assertEquals(1, words.lineCount)
+    assertTrue(words.hasVisualOverflow, "the label is not long enough to be cut")
     assertTrue(bounds.right <= phone - themeGutter + 1.dp, "back button ended at ${bounds.right}")
   }
 

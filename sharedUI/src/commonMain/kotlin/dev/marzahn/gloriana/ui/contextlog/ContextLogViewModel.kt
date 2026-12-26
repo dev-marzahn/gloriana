@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
 internal class LoggedPage(val log: ContextLog, val failureWords: LogFailureWords) {
@@ -77,8 +78,8 @@ internal class ContextLogViewModel(
   fun on(intent: ContextLogIntent) {
     when (intent) {
       ContextLogIntent.Retry -> reads.retry()
-      is ContextLogIntent.Folding -> (state.value as? ContextLogPageState.Shown)?.let {
-        folded.value = it.foldedAfter(intent)
+      is ContextLogIntent.Folding -> (state.value as? ContextLogPageState.Shown)?.let { shown ->
+        folded.update { shown.copy(folded = it).foldedAfter(intent) }
       }
     }
   }

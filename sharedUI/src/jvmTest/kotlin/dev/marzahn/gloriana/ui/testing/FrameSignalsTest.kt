@@ -3,10 +3,8 @@ package dev.marzahn.gloriana.ui.testing
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -35,7 +33,7 @@ class FrameSignalsTest {
   @Test
   fun storedValueWaitsForQueuedWorkerBeforeSpendingFrames() = runComposeUiTest {
     runBlocking {
-      val query = async { withContext(Dispatchers.Default) { "stored" } }
+      val query = async { onWorkerThread { "stored" } }
       val start = mainClock.currentTime
       val result = awaitSignal("stored value", { query.await() }) { it == "stored" }
       assertEquals("stored", result)

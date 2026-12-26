@@ -89,12 +89,16 @@ class OwnerDeleteAndForkRenderingTest {
 
       assertEquals(MessageActionResult.Done, library.messageActions.undoRecall(recalled.undo))
       assertEquals(RenderingTier.Web, tiers.messageOverride(second))
+      assertEquals(1, library.messageOverrideTombstones())
 
       assertIs<RecallResult.Recalled>(library.messageActions.recall(story.chatId, second))
       assertNull(tiers.messageOverride(second))
-      assertEquals(2, library.database.tombstoneDao().all().count { it.entityType == MESSAGE_TIER_OVERRIDES_TABLE })
+      assertEquals(2, library.messageOverrideTombstones())
     }
   }
+
+  private suspend fun ChatLibrary.messageOverrideTombstones(): Int =
+    database.tombstoneDao().all().count { it.entityType == MESSAGE_TIER_OVERRIDES_TABLE }
 
   @Test
   fun deletingAChatRemovesAndTombstonesItsAttachedRegexSets() = runTest {

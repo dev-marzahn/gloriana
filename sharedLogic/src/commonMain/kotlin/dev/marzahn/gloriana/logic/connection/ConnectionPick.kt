@@ -1,10 +1,14 @@
 package dev.marzahn.gloriana.logic.connection
 
+import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
+@Serializable
 sealed interface ConnectionPick {
+  @Serializable
   data object CurrentChat : ConnectionPick
 
+  @Serializable
   data class Chosen(val id: Uuid) : ConnectionPick
 
   val chosenId: Uuid?

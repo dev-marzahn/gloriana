@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -24,6 +25,7 @@ fun String.rangeOf(needle: String): IntRange? {
 }
 
 @Composable
+@ReadOnlyComposable
 fun highlighted(text: String, match: IntRange?): AnnotatedString {
   val accent = GlorianaTheme.colors.accentText
   return buildAnnotatedString {

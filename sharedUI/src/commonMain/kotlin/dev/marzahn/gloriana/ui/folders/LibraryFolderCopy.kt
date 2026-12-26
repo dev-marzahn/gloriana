@@ -1,9 +1,7 @@
 package dev.marzahn.gloriana.ui.folders
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -22,14 +19,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextAlign
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.RetryNote
-import dev.marzahn.gloriana.ui.components.SearchField
-import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
-import dev.marzahn.gloriana.ui.resources.folder_delete_failed_headline
-import dev.marzahn.gloriana.ui.resources.search_folder_placeholder
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
@@ -37,7 +27,6 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private const val SLOW_SEARCH_MS = 300L
 
@@ -86,88 +75,6 @@ data class LibraryFolderCopy(
   val noMatch: NoMatchStrings,
 )
 
-class LibraryHeaderActions<Sort>(
-  val onSearchChange: (String) -> Unit = {},
-  val onSort: (Sort) -> Unit = {},
-  val onToggleFavourites: () -> Unit = {},
-  val onOpenTags: () -> Unit = {},
-  val onToggleHasLorebook: (() -> Unit)? = null,
-  val onClearFilters: () -> Unit = {},
-  val onOpenFolder: (Uuid?) -> Unit = {},
-  val onRenameFolder: (Folder) -> Unit = {},
-  val onMoveFolder: (Folder) -> Unit = {},
-  val onDeleteFolder: (Folder) -> Unit = {},
-  val onRetryDeleteFolder: (Folder) -> Unit = {},
-)
-
-fun <Sort> LazyListScope.librarySearchAndFolderHeader(
-  browse: LibraryBrowseState<Sort>,
-  copy: LibraryFolderCopy,
-  sortOptions: List<Pair<Sort, StringResource>>,
-  density: ListDensity,
-  actions: LibraryHeaderActions<Sort>,
-  searchFocus: FocusRequester,
-) {
-  item(key = "search-field") {
-    val placeholder = browse.openFolder?.let { stringResource(Res.string.search_folder_placeholder, it.name) }
-      ?: pluralStringResource(copy.searchPlaceholder, browse.totalItems, browse.totalItems)
-    SearchField(
-      query = browse.filters.searchText,
-      onQueryChange = actions.onSearchChange,
-      placeholder = placeholder,
-      modifier = Modifier.fillMaxWidth()
-        .padding(horizontal = drawnBoxInset(density))
-        .padding(bottom = GlorianaTheme.spacing.s8)
-        .focusRequester(searchFocus),
-      density = density,
-      onEscapeWhenEmpty = { browse.filters.hasFilters.also { if (it) actions.onClearFilters() } },
-    )
-  }
-  item(key = "filter-row") {
-    LibraryFilterRow(
-      state = FilterRowState(
-        sortHeader = stringResource(copy.sortHeader),
-        currentSort = browse.filters.sort,
-        sortOptions = sortOptions.map { (value, label) -> SortOption(value, stringResource(label)) },
-        favouritesOnly = browse.filters.favouritesOnly,
-        tagFilterCount = browse.filters.tagFilterCount,
-        hasLorebook = browse.filters.hasLorebook,
-      ),
-      actions = FilterRowActions(
-        onSort = actions.onSort,
-        onToggleFavourites = actions.onToggleFavourites,
-        onOpenTags = actions.onOpenTags,
-        onToggleHasLorebook = actions.onToggleHasLorebook,
-        onClearFilters = actions.onClearFilters,
-      ),
-      contentPadding = PaddingValues(horizontal = drawnBoxInset(density)),
-      modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s8),
-    )
-  }
-  item(key = "folder-bar") {
-    FolderBar(
-      rootLabel = stringResource(copy.allLabel),
-      path = browse.folderPath,
-      density = density,
-      onSelectFolder = actions.onOpenFolder,
-      onRenameFolder = actions.onRenameFolder,
-      onMoveFolder = actions.onMoveFolder,
-      onDeleteFolder = actions.onDeleteFolder,
-      modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-    )
-  }
-  browse.deleteFailedFolder?.let { failed ->
-    item(key = "folder-delete-failed") {
-      RetryNote(
-        headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
-        detail = Res.string.folder_delete_failed_detail,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-        onRetry = { actions.onRetryDeleteFolder(failed) },
-      )
-    }
-  }
-}
-
 @Composable
 fun LibrarySearchCountBanner(
   strings: SearchCountStrings,
@@ -215,8 +122,12 @@ fun libraryNoMatchMessage(
 ): String {
   val query = searchText.trim()
   val resource = strings.resourceFor(folder, query, hasFilters)
-  val args = listOfNotNull(folder?.name, query.takeIf { it.isNotEmpty() }).toTypedArray()
-  return stringResource(resource, *args)
+  return when {
+    folder != null && query.isNotEmpty() -> stringResource(resource, folder.name, query)
+    folder != null -> stringResource(resource, folder.name)
+    query.isNotEmpty() -> stringResource(resource, query)
+    else -> stringResource(resource)
+  }
 }
 
 @Composable
@@ -249,38 +160,21 @@ fun <Sort> LibraryListOverlays(
   filters: LibraryFilterController<Sort>,
   copy: LibraryFolderCopy,
   tags: List<TagWithCount>,
-  browse: LibraryBrowseState<Sort>,
+  applied: LibraryFilterState<Sort>?,
   tagsResultCount: Int,
-  dialog: FolderDialog?,
-  tagsPickerOpen: Boolean,
-  onDialogChange: (FolderDialog?) -> Unit,
-  onDismissTags: () -> Unit,
+  overlays: LibraryOverlays,
 ) {
-  FolderOverlays(
-    folders = folders,
-    dialog = dialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = { folder ->
-        folders.clearError()
-        onDialogChange(FolderDialog.New(parent = null, thenMoveFolder = folder))
-      },
-      onOpenNewFromMoveItem = { item ->
-        folders.clearError()
-        onDialogChange(FolderDialog.New(parent = null, thenMoveItem = item))
-      },
-      onDismiss = { onDialogChange(null) },
-    ),
-  )
-  if (tagsPickerOpen) {
+  FolderOverlays(folders, overlays.folderDialog) { overlays.folderDialog = it }
+  if (overlays.tagsPickerOpen) {
     FilterByTagsPicker(
       tags = tags,
-      includeIds = browse.filters.includeTagIds,
-      excludeIds = browse.filters.excludeTagIds,
+      includeIds = applied?.includeTagIds.orEmpty(),
+      excludeIds = applied?.excludeTagIds.orEmpty(),
       helpText = stringResource(copy.tagsHelp),
       showResultLabel = pluralStringResource(copy.tagsShowResult, tagsResultCount, tagsResultCount),
       onCycleTag = filters::cycleTag,
       onClear = filters::clearTagFilters,
-      onDismiss = onDismissTags,
+      onDismiss = { overlays.tagsPickerOpen = false },
     )
   }
 }

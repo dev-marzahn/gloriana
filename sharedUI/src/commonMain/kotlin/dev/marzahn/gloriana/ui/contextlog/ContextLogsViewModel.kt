@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
-internal class ContextLogsViewModel(private val logs: ContextLogs) : ViewModel() {
+internal class ContextLogsViewModel(logs: ContextLogs) : ViewModel() {
   private val chatId = MutableStateFlow<Uuid?>(null)
   private val reads = StoredReads.values<List<ContextLogSummary>>()
 

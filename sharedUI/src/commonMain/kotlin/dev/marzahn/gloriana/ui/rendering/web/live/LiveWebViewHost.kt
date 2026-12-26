@@ -2,13 +2,16 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.WebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class LiveWebRequest(
@@ -57,17 +60,33 @@ internal enum class LiveReleasePolicy {
   Discard,
 }
 
+private suspend fun Job.runUntilItEnds(block: suspend () -> Unit) = coroutineScope {
+  val running = launch { block() }
+  join()
+  running.cancel()
+}
+
+internal interface LivePageSteps<in T : WebRenderer> {
+  suspend fun prepare(renderer: T) = Unit
+
+  suspend fun loadAndAwait(renderer: T): Boolean
+
+  fun onReady(renderer: T?) = Unit
+
+  suspend fun awaitShown(renderer: T) = Unit
+
+  suspend fun cleanUp(renderer: T) = Unit
+
+  fun processOf(renderer: T): Job = Job()
+}
+
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun <T : WebRenderer> runPooledLiveSession(
   pool: WebRendererPool<T>,
   dark: Boolean,
-  prepare: suspend (T) -> Unit,
-  loadAndAwait: suspend (T) -> Boolean,
-  onReady: (T?) -> Unit,
-  onCleanup: suspend (T) -> Unit,
-  onStateChange: (LiveWebState) -> Unit,
+  steps: LivePageSteps<T>,
   releasePolicy: LiveReleasePolicy = LiveReleasePolicy.Reuse,
-  awaitShown: suspend (T) -> Unit = {},
+  onStateChange: (LiveWebState) -> Unit,
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
@@ -79,28 +98,33 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
     return
   }
   try {
-    prepare(acquired)
-    val loaded = loadAndAwait(acquired)
-    if (!loaded) {
-      onStateChange(LiveWebState.Failed)
-      return
+    steps.prepare(acquired)
+    if (steps.loadAndAwait(acquired)) {
+      steps.onReady(acquired)
+      val process = steps.processOf(acquired)
+      process.runUntilItEnds {
+        steps.awaitShown(acquired)
+        if (process.isActive) {
+          onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
+        }
+      }
     }
-    onReady(acquired)
-    awaitShown(acquired)
-    onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
-    awaitCancellation()
+    onStateChange(LiveWebState.Failed)
   } catch (cancelled: CancellationException) {
     throw cancelled
   } catch (_: Throwable) {
     onStateChange(LiveWebState.Failed)
   } finally {
-    onReady(null)
+    steps.onReady(null)
     withContext(NonCancellable) {
-      runCatching { onCleanup(acquired) }
-      runCatching {
-        when (releasePolicy) {
-          LiveReleasePolicy.Reuse -> pool.release(acquired)
-          LiveReleasePolicy.Discard -> pool.discard(acquired)
+      try {
+        failingAs(Unit) { steps.cleanUp(acquired) }
+      } finally {
+        failingAs(Unit) {
+          when (releasePolicy) {
+            LiveReleasePolicy.Reuse -> pool.release(acquired)
+            LiveReleasePolicy.Discard -> pool.discard(acquired)
+          }
         }
       }
     }

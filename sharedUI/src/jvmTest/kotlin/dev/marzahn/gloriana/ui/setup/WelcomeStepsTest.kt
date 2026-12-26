@@ -3,12 +3,10 @@ package dev.marzahn.gloriana.ui.setup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -20,6 +18,7 @@ import dev.marzahn.gloriana.ui.resources.setup_choose_name
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.math.abs
@@ -51,10 +50,7 @@ class WelcomeStepsTest {
 
     val row2Title = text(Res.string.setup_bring_character)
     val row2Line = text(Res.string.setup_bring_character_line)
-    val lineLayouts = mutableListOf<TextLayoutResult>()
-    onNodeWithText(row2Line, useUnmergedTree = true).fetchSemanticsNode()
-      .config[SemanticsActions.GetTextLayoutResult].action?.invoke(lineLayouts)
-    assertEquals(expectedRow2Lines, lineLayouts.single().lineCount, "width=$width row 2 body lines")
+    assertEquals(expectedRow2Lines, textLayoutOf(row2Line).lineCount, "width=$width row 2 body lines")
 
     val rows = listOf(
       "1" to text(Res.string.setup_connect_model),
@@ -66,7 +62,7 @@ class WelcomeStepsTest {
       val badgeText = onNodeWithText(number, useUnmergedTree = true).getUnclippedBoundsInRoot()
       val titleBounds = onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot()
       val badgeCentre = (badgeText.top + badgeText.bottom) / 2
-      val titleFirstLineCentre = titleBounds.top + 12.dp
+      val titleFirstLineCentre = titleBounds.top + with(density) { textLayoutOf(title).getLineBottom(0).toDp() } / 2
       assertTrue(
         abs((badgeCentre - titleFirstLineCentre).value) <= 1f,
         "width=$width row $number: badge centre $badgeCentre vs title first-line centre $titleFirstLineCentre",

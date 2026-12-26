@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +54,7 @@ internal fun FadingSidewaysRow(
   val startFade by animateFloatAsState(if (scroll.canScrollBackward) 1f else 0f, fadeSpec, label = "startFade")
   val endFade by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, fadeSpec, label = "endFade")
   val fadeWidthPx = with(LocalDensity.current) { EdgeFadeWidth.toPx() }
-  val clearOfFades = remember(fadeWidthPx) { ClearOfEdgeFades(fadeWidthPx) }
+  val clearOfFades = remember(fadeWidthPx) { ClearOfEdges(fadeWidthPx) }
   CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfFades) {
     Row(
       modifier
@@ -67,20 +66,6 @@ internal fun FadingSidewaysRow(
       verticalAlignment = Alignment.CenterVertically,
       content = content,
     )
-  }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-private class ClearOfEdgeFades(private val fadeWidth: Float) : BringIntoViewSpec {
-  override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-    val leading = offset - fadeWidth
-    val trailingPastEnd = offset + size + fadeWidth - containerSize
-    val widerThanClearArea = size + 2 * fadeWidth > containerSize
-    return when {
-      leading >= 0f && trailingPastEnd <= 0f -> 0f
-      leading < 0f || widerThanClearArea -> leading
-      else -> trailingPastEnd
-    }
   }
 }
 

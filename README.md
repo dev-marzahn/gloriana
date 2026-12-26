@@ -67,6 +67,15 @@ Save `SHA256SUMS` from the same release alongside your download. In that folder,
 On Linux and macOS, look for `OK` next to your filename. On Windows, compare the hash with the line for
 that filename in `SHA256SUMS`, ignoring letter case.
 
+For a stable release after 100.2.0, you can also check that this project's release workflow published the file. Install
+the [GitHub CLI](https://cli.github.com), log in with `gh auth login`, and run this with your filename for `<file>`:
+
+```sh
+gh attestation verify <file> --repo dev-marzahn/gloriana --signer-repo dev-marzahn/conventions
+```
+
+The command fails for 100.2.0, earlier releases and the canary and nightly prereleases: their files have no attestation.
+
 ## Privacy
 
 - **Chats.** Gloriana stores your library and chats on your device. Requests go to the Connections you set up

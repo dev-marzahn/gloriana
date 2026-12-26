@@ -23,6 +23,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasContentDescription
@@ -40,6 +41,7 @@ import dev.marzahn.gloriana.ui.chats.BubbleActions
 import dev.marzahn.gloriana.ui.chats.BubbleContext
 import dev.marzahn.gloriana.ui.chats.ChatComposer
 import dev.marzahn.gloriana.ui.chats.ChatPage
+import dev.marzahn.gloriana.ui.chats.ChatPageActions
 import dev.marzahn.gloriana.ui.chats.ChatSpeaker
 import dev.marzahn.gloriana.ui.chats.ChatSummaryUi
 import dev.marzahn.gloriana.ui.chats.ChoiceLists
@@ -51,11 +53,14 @@ import dev.marzahn.gloriana.ui.chats.ImpersonateState
 import dev.marzahn.gloriana.ui.chats.ImproveWritingState
 import dev.marzahn.gloriana.ui.chats.KeptLogs
 import dev.marzahn.gloriana.ui.chats.MessageLook
+import dev.marzahn.gloriana.ui.chats.MessageRendering
 import dev.marzahn.gloriana.ui.chats.MessageRow
 import dev.marzahn.gloriana.ui.chats.MessageWorkUi
+import dev.marzahn.gloriana.ui.chats.ShownBlockStates
 import dev.marzahn.gloriana.ui.chats.ShownMessage
 import dev.marzahn.gloriana.ui.chats.ShownSwipe
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -74,17 +79,16 @@ class FocusParkDeviceTest {
   private val compose = createAndroidComposeRule<ComponentActivity>()
 
   @get:Rule
-  val rules: RuleChain = RuleChain.outerRule(ShowSoftKeyboard()).around(compose)
+  val rules: RuleChain = edgeToEdgeKeyboardRules(compose)
 
   @Test
   fun searchFieldEscapeInNonTouchModeLeavesNoFieldFocused() {
     var query by mutableStateOf("")
-    var hostView: View? = null
+    var imeVisible by mutableStateOf(false)
     val focusRequester = FocusRequester()
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
-        WindowFocusHost { hostModifier ->
+        WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
           Column(hostModifier.fillMaxSize()) {
             SearchField(
               query = query,
@@ -97,17 +101,17 @@ class FocusParkDeviceTest {
       }
     }
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { compose.activity.hasWindowFocus() }
-    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-    compose.waitForIdle()
     compose.runOnUiThread {
-      assertFalse("Must be in non-touch mode", requireNotNull(hostView).isInTouchMode)
       focusRequester.requestFocus()
     }
-    compose.waitForIdle()
+    compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     val search = compose.onNodeWithTag(SEARCH_FIELD_TEST_TAG)
     search.assertIsFocused()
 
+    enterNonTouchModeKeepingFocus(search)
+
     sendKey(KeyEvent.KEYCODE_ESCAPE)
+    compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
     compose.waitForIdle()
 
     search.assertIsNotFocused()
@@ -119,12 +123,10 @@ class FocusParkDeviceTest {
 
   @Test
   fun chatComposerEscapeInNonTouchModeLeavesNoFieldFocused() {
-    var hostView: View? = null
     var imeVisible by mutableStateOf(false)
     var park: FocusPark? = null
     val draft = TextFieldState()
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
         WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
           park = LocalFocusPresses.current?.park
@@ -154,11 +156,7 @@ class FocusParkDeviceTest {
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     composer.assertIsFocused()
 
-    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-    compose.waitForIdle()
-    compose.runOnUiThread {
-      assertFalse("Must be in non-touch mode", requireNotNull(hostView).isInTouchMode)
-    }
+    enterNonTouchModeKeepingFocus(composer)
 
     sendKey(KeyEvent.KEYCODE_ESCAPE)
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
@@ -175,13 +173,11 @@ class FocusParkDeviceTest {
 
   @Test
   fun openingMessageRowMenuInNonTouchModeParksFocusAndClosesKeyboard() {
-    var hostView: View? = null
     var imeVisible by mutableStateOf(false)
     var park: FocusPark? = null
     val message = testShownMessage()
     val context = testBubbleContext(message)
     compose.setContent {
-      hostView = LocalView.current
       GlorianaTheme(WidthClass.of(400.dp)) {
         WindowFocusHost(onImeVisibleChange = { imeVisible = it }) { hostModifier ->
           park = LocalFocusPresses.current?.park
@@ -203,11 +199,7 @@ class FocusParkDeviceTest {
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     field.assertIsFocused()
 
-    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-    compose.waitForIdle()
-    compose.runOnUiThread {
-      assertFalse("Must be in non-touch mode", requireNotNull(hostView).isInTouchMode)
-    }
+    enterNonTouchModeKeepingFocus(field)
 
     compose
       .onNode(hasContentDescription(message.text, substring = true))
@@ -257,10 +249,8 @@ class FocusParkDeviceTest {
       priorHighlight = parent.defaultFocusHighlightEnabled
     }
 
-    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-    compose.waitForIdle()
+    enterNonTouchModeKeepingFocus(field)
     compose.runOnUiThread {
-      assertFalse("Must be in non-touch mode", requireNotNull(hostView).isInTouchMode)
       requireNotNull(clearFocus).invoke()
     }
     compose.waitForIdle()
@@ -314,8 +304,7 @@ class FocusParkDeviceTest {
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { imeVisible }
     field.assertIsFocused()
 
-    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-    compose.waitForIdle()
+    enterNonTouchModeKeepingFocus(field)
     sendKey(KeyEvent.KEYCODE_BACK)
     compose.waitUntil(DEVICE_TIMEOUT_MILLIS) { !imeVisible }
     compose.waitForIdle()
@@ -330,6 +319,11 @@ class FocusParkDeviceTest {
     sendKey(KeyEvent.KEYCODE_ESCAPE)
     compose.waitForIdle()
     assertTrue("DialogFocusHost dismissOnEscape must fire while focus is parked", dismissed)
+  }
+
+  private fun enterNonTouchModeKeepingFocus(field: SemanticsNodeInteraction) {
+    compose.enterNonTouchMode()
+    field.assertIsFocused()
   }
 
   private fun sendKey(keyCode: Int) = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(keyCode)
@@ -369,22 +363,14 @@ class FocusParkDeviceTest {
       lorebooks = ChatLorebooks.None,
       summary = ChatSummaryUi.Empty,
     )
+    val blockStates = BlockStates(emptyMap()) { _, _ -> }
     return BubbleContext(
-      speakerName = "Ada",
       page = page,
       work = MessageWorkUi.Idle,
       maxWidth = 320.dp,
-      latestCharacterMessageId = message.id,
-      actions = BubbleActions(
-        onRetry = {},
-        onOpenConnection = {},
-        on = {},
-        onOpenLog = {},
-        onOpenSummary = {},
-        onRunChatScripts = {},
-        onSetBlockOpen = {},
-      ),
-      copy = {},
+      actions = BubbleActions(ChatPageActions(on = {}, open = {}), copy = {}, onTextLaidOut = {}),
+      rendering = MessageRendering(),
+      blocks = ShownBlockStates(visible = blockStates, staged = blockStates, generation = null),
     )
   }
 }

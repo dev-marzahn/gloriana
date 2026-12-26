@@ -10,8 +10,7 @@ import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
-import dev.marzahn.gloriana.logic.lorebook.activation.FailedKey
-import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
+import dev.marzahn.gloriana.logic.lorebook.activation.Activation
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreBudget
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreScan
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreTurn
@@ -22,6 +21,7 @@ import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.prompt.macros.MacroSpeakers
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.regexscripts.RegexScriptError
 import dev.marzahn.gloriana.logic.regexscripts.runPromptRegex
@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
+import dev.marzahn.gloriana.logic.variables.VariableChange
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.uuid.Uuid
@@ -66,7 +67,13 @@ data class PromptSource(
   val regexScripts: List<RegexScript> = emptyList(),
 ) {
   fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
-    MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables, summary.text)
+    MacroContext.inChat(
+      MacroSpeakers(character, characterPronouns, persona),
+      moment,
+      chatId,
+      variables,
+      summary.text,
+    )
 }
 
 sealed interface SectionOrigin {
@@ -146,43 +153,41 @@ sealed interface CountedSection {
 val CountedSection.message: SectionOrigin.Message?
   get() = (this as? CountedSection.Single)?.origin as? SectionOrigin.Message
 
-internal class SentSections(
+class SentSections(
   val sections: List<CountedSection>,
   val dropped: List<CountedSection>,
   val total: TokenCount,
 )
 
 class AssembledPrompt(
-  val sections: List<CountedSection>,
-  val dropped: List<CountedSection>,
-  val total: TokenCount,
-  val writes: AssemblyWrites,
-  val lorebooks: List<String>,
-  val fired: List<FiredEntry>,
+  val sent: SentSections,
+  val activation: Activation,
+  private val variableChanges: List<VariableChange>,
   val seed: Long,
-  val failedKeys: List<FailedKey>,
   val summaryLeftOut: Boolean = false,
   val regexErrors: List<RegexScriptError> = emptyList(),
 ) {
-  val promptSections: List<PromptSection> get() = sections.map { it.section }
+  val promptSections: List<PromptSection> get() = sent.sections.map { it.section }
+
+  val writes: AssemblyWrites get() = AssemblyWrites(variableChanges, activation.timedWrites)
 }
+
+class ChatInPrompt(val id: Uuid, val messages: List<ChatMessage>, val variables: Variables)
 
 class PromptTarget(val connection: ConnectionFields, val factor: TokenFactor)
 
 class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRenderer) {
   suspend fun assemble(
     source: PromptSource,
-    messages: List<ChatMessage>,
+    chat: ChatInPrompt,
     ask: PromptAsk,
     moment: MacroMoment,
-    chatId: Uuid,
     target: PromptTarget,
-    variables: Variables,
   ): AssembledPrompt {
-    val verbatim = VerbatimWindow.of(messages, source.summary.lastCoveredPosition).messages
-    val session = VariableSession(variables)
-    val macros = source.macroContext(moment, chatId, session)
-    val context = EjsContext(source.character, source.persona, chatId, verbatim, source.lorebooks, moment)
+    val verbatim = VerbatimWindow.of(chat.messages, source.summary.lastCoveredPosition).messages
+    val session = VariableSession(chat.variables)
+    val macros = source.macroContext(moment, chat.id, session)
+    val context = EjsContext(source.character, source.persona, chat.id, verbatim, source.lorebooks, moment)
     val budget = LoreBudget.shareOf(target.connection.promptBudget) { text ->
       counter.count(text, target.connection.model, target.factor).tokens
     }
@@ -190,7 +195,7 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       val rendering = FieldRendering(source, generation, session, macros)
       val scan = LoreScan.of(verbatim, source.character, source.persona) { rendering.scanned(it).text }
       val turn = LoreTurn.of(
-        messages,
+        chat.messages,
         ask.generationType,
         moment.seed,
         source.timedStates,
@@ -203,16 +208,11 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       Triple(activation, gather(source, regexed.messages, ask, rendering, regexed.fired), regexed.errors)
     }
     val placed = place(gathering)
-    val sent = withinBudget(placed, target, counter)
     return AssembledPrompt(
-      sections = sent.sections,
-      dropped = sent.dropped,
-      total = sent.total,
-      writes = AssemblyWrites(session.changes(), activation.timedWrites),
-      lorebooks = activation.scanned.map { it.lorebook.name },
-      fired = activation.fired,
+      sent = withinBudget(placed, target, counter),
+      activation = activation,
+      variableChanges = session.changes(),
       seed = moment.seed,
-      failedKeys = activation.failedKeys,
       summaryLeftOut = source.summary.hasSummary && placed.none { it.placesSummary },
       regexErrors = regexErrors,
     )

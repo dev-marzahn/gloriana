@@ -46,7 +46,7 @@ class SnapshotCache(
     key: SnapshotKey,
     environment: SnapshotEnvironment,
     bitmap: SnapshotBitmap,
-  ): Boolean = bitmap.heightMeasured && mutex.withLock {
+  ): Boolean = bitmap.content.measured && mutex.withLock {
     val current = activeEnvironment
     if (current != null && current != environment) {
       return@withLock false
@@ -86,7 +86,7 @@ class SnapshotCache(
   }
 
   private fun putForActiveEnvironmentLocked(key: SnapshotKey, bitmap: SnapshotBitmap): Boolean {
-    recordHeightLocked(key.htmlHash, bitmap.contentHeightPx)
+    recordHeightLocked(key.htmlHash, bitmap.content.px)
     if (bitmap.byteSize > maxBytes) {
       removeLocked(key)
       return false

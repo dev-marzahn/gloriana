@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.lorebook
 import dev.marzahn.gloriana.logic.characters.storage.CharacterNameRow
 import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
 import dev.marzahn.gloriana.logic.lorebook.file.FileExtras
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -43,7 +44,7 @@ fun everyEntryFieldSet() = LorebookEntryFields(
   probability = 40,
   useProbability = false,
   depth = 7,
-  role = DepthRole.Assistant,
+  role = PromptRole.Assistant,
   outletName = "harbor-outlet",
   group = "places",
   groupOverride = true,

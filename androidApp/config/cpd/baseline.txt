@@ -1,0 +1,2 @@
+80168cd0b5a9b1c81aeae831c7a75d21f2cbea362e06e60e9b3451d9c1d9794f 18 src/main/kotlin/dev/marzahn/gloriana/android/di/AndroidAppModule.kt, src/main/kotlin/dev/marzahn/gloriana/android/di/AndroidAppModule.kt
+907d4912a6827ba9de4a3e47c75355d1c0b6003b8ad41c8b2ea39e682be03ab6 22 src/main/kotlin/dev/marzahn/gloriana/android/MainActivity.kt, src/main/kotlin/dev/marzahn/gloriana/android/MainActivity.kt

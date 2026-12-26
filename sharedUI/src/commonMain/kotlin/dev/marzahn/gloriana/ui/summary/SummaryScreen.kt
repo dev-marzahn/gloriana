@@ -10,10 +10,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.ui.chats.FailedSnippetActions
+import dev.marzahn.gloriana.ui.chats.FailedSnippetCard
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.Confirmation
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
@@ -25,10 +27,11 @@ import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.contextlog.ContextLogRoute
 import dev.marzahn.gloriana.ui.contextlog.LogOpenedFrom
 import dev.marzahn.gloriana.ui.contextlog.openContextLog
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.navigation.discardConfirmation
 import dev.marzahn.gloriana.ui.presets.openPreset
 import dev.marzahn.gloriana.ui.resources.Res
@@ -46,7 +49,7 @@ import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_body_no_rang
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_body_single
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_title
 import dev.marzahn.gloriana.ui.resources.summary_title
-import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
+import dev.marzahn.gloriana.ui.settings.summary.openSummarySettingsFromSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -55,22 +58,29 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
   val viewModel: SummaryViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(viewModel, route) { viewModel.show(route.chatId) }
+  SideEffect(viewModel, route) { viewModel.show(route.chatId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
-  LaunchedEffect(state) {
+  SideEffect(state) {
     if (state is SummaryUiState.Gone) navigator.closeWithoutAsking(Destination.Chats, route)
   }
 
-  val unsaved = unsavedSnippetPage(state) { viewModel.on(SummaryIntent.DiscardForLeave) }
-  GuardUnsavedChanges(route, unsaved)
+  val leaveCopy = fixedLeaveCopy(
+    message = Res.string.summary_discard_message,
+    quittingName = Res.string.summary_quitting_name,
+    title = Res.string.summary_discard_title,
+  )
+  GuardLeaving(
+    route,
+    PageLeaving(leaveCopy, viewModel::losesEditsOnLeave) { viewModel.on(SummaryIntent.DiscardForLeave) },
+  )
 
   val leaving: (() -> Unit) -> Unit = { move ->
     navigator.leaving(Destination.Chats, dropping = listOf(route), leave = move)
   }
   val actions = SummaryActions(
     onBack = { navigator.pop(Destination.Chats) },
-    onOpenSettings = { leaving { navigator.openSummarySettings() } },
+    onOpenSettings = { leaving { navigator.openSummarySettingsFromSummary() } },
     onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
     onOpenLog = { logId ->
       leaving { navigator.openContextLog(ContextLogRoute(route.chatId, logId, LogOpenedFrom.Summary)) }
@@ -78,19 +88,6 @@ fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
     onIntent = viewModel::on,
   )
   SummaryContent(state, actions, modifier)
-}
-
-@Composable
-private fun unsavedSnippetPage(state: SummaryUiState, onDiscard: () -> Unit): UnsavedPage? {
-  val edit = (state as? SummaryUiState.Shown)?.page?.edit?.takeIf { it.changed }
-  return edit?.let {
-    UnsavedPage(
-      leavingTitle = stringResource(Res.string.summary_discard_title),
-      leavingMessage = stringResource(Res.string.summary_discard_message),
-      quittingName = stringResource(Res.string.summary_quitting_name),
-      discard = onDiscard,
-    )
-  }
 }
 
 @Composable
@@ -129,13 +126,15 @@ private fun LazyListScope.shownSummaryItems(page: SummaryPage, actions: SummaryA
   item(key = "status") { SummaryStatusPanel(page, actions.onOpenSettings) }
   page.chatFailure?.let { failure ->
     item(key = "warning-failure") {
-      FailedSnippetWarning(
+      FailedSnippetCard(
         failure = failure,
         running = page.running,
-        keptLogs = page.keptLogs,
-        onTryNow = { actions.onIntent(SummaryIntent.TryNow) },
-        onOpenSettings = actions.onOpenSettings,
-        onOpenLog = actions.onOpenLog,
+        keepsLog = page.keptLogs::contains,
+        actions = FailedSnippetActions(
+          onTryNow = { actions.onIntent(SummaryIntent.TryNow) },
+          onOpenSettings = actions.onOpenSettings,
+          onOpenLog = actions.onOpenLog,
+        ),
       )
     }
   }
@@ -154,12 +153,12 @@ private fun LazyListScope.shownSummaryItems(page: SummaryPage, actions: SummaryA
     }
   }
   if (!page.hasSnippets) {
-    item(key = "empty") { SummaryEmptyState(page.countdown, page.snippetMessages) }
+    item(key = "empty") { SummaryEmptyState(page) }
   } else {
     page.layers.forEach { layer ->
-      item(key = "layer-${layer.layer}") { LayerHeading(layer.layer, layer.snippets.size, listMotion()) }
+      item(key = "layer-${layer.layer}") { LayerHeading(layer.layer, layer.snippets.size, Modifier.listMotion(this)) }
       items(layer.snippets, key = { it.id.toString() }) { snippet ->
-        SnippetCard(snippet, page, actions, listMotion())
+        SnippetCard(snippet, page, actions, Modifier.listMotion(this))
       }
     }
   }

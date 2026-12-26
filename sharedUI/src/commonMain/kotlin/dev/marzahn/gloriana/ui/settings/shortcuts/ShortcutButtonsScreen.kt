@@ -40,7 +40,6 @@ import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
-import dev.marzahn.gloriana.ui.lists.ReorderableList
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
@@ -61,6 +60,7 @@ import dev.marzahn.gloriana.ui.navigation.PinnedReorderHeader
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
 import dev.marzahn.gloriana.ui.navigation.ReorderHint
 import dev.marzahn.gloriana.ui.navigation.TitleActions
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_settings
@@ -123,7 +123,7 @@ internal fun ShortcutButtonsContent(
   focus: DeleteFocus = DeleteFocus(null) {},
 ) {
   val buttons = listing.loaded.orEmpty()
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, keyOf = Uuid::toString)
   val reorder = list.control(stringResource(Res.string.shortcut_buttons), buttons.size)
   val focusModifier = rememberFocusAfterDelete(listing, StoredShortcuts.identity, focus, list)
   val spacing = GlorianaTheme.spacing
@@ -198,13 +198,15 @@ private fun ListHeader(
         color = colors.text,
       )
       TitleActions(
-        TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_shortcut_button),
-        reorder,
+        TitleControls(
+          TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_shortcut_button),
+          reorder = reorder,
+        ),
         ButtonSize.S,
       )
     }
     Text(stringResource(Res.string.shortcut_buttons_intro), style = type.bodyMedium, color = colors.textMuted)
-    if (reorder?.active == true) ReorderHint(withKeys = onWorkbench, inset = 0.dp)
+    if (reorder?.active == true) ReorderHint(withKeys = onWorkbench, inset = 0.dp, gapBelow = spacing.s8)
   }
 }
 
@@ -227,7 +229,7 @@ private fun LazyItemScope.AddOrEmpty(empty: Boolean, onCreate: () -> Unit, modif
       stringResource(Res.string.create_shortcut_button),
       onCreate,
       AddRowSize.M,
-      listMotion()
+      Modifier.listMotion(this)
         .padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(ListDensity.Screen))
         .then(modifier),

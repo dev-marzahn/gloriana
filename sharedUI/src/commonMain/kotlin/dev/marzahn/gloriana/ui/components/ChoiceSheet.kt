@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,17 +49,12 @@ fun GlorianaRadioRow(
 }
 
 @Composable
-fun <T> SingleChoiceSheet(
+fun TitledSheet(
   title: String,
   subtitle: String,
-  options: List<T>,
-  current: T,
-  labelOf: @Composable (T) -> String,
-  lineOf: @Composable (T) -> String,
-  onPick: (T) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
-  notice: (@Composable () -> Unit)? = null,
+  content: @Composable ColumnScope.() -> Unit,
 ) {
   val type = GlorianaTheme.type.material
   val colors = GlorianaTheme.colors
@@ -71,6 +67,34 @@ fun <T> SingleChoiceSheet(
       style = type.bodyMedium,
       color = colors.textMuted,
     )
+    content()
+    DialogOnlyCancel(onDismiss)
+  }
+}
+
+@Composable
+internal fun DialogOnlyCancel(onCancel: () -> Unit) {
+  if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
+    SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s16)) { buttonModifier ->
+      GlorianaButton(stringResource(Res.string.cancel), onCancel, buttonModifier, kind = ButtonKind.Ghost)
+    }
+  }
+}
+
+@Composable
+fun <T> SingleChoiceSheet(
+  title: String,
+  subtitle: String,
+  options: List<T>,
+  current: T,
+  labelOf: @Composable (T) -> String,
+  lineOf: @Composable (T) -> String,
+  onPick: (T) -> Unit,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+  notice: (@Composable () -> Unit)? = null,
+) {
+  TitledSheet(title, subtitle, onDismiss, modifier) {
     notice?.invoke()
     Column(Modifier.selectableGroup().semantics { contentDescription = title }) {
       options.forEach { option ->
@@ -80,11 +104,6 @@ fun <T> SingleChoiceSheet(
           selected = option == current,
           onSelect = { onPick(option) },
         )
-      }
-    }
-    if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
-      SheetButtons(Modifier.padding(top = spacing.s16)) { buttonModifier ->
-        GlorianaButton(stringResource(Res.string.cancel), onDismiss, buttonModifier, kind = ButtonKind.Ghost)
       }
     }
   }

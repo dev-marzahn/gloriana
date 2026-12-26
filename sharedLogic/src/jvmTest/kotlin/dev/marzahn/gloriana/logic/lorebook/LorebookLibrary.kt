@@ -4,8 +4,8 @@ import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
-import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -13,7 +13,6 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.characterLookup
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlinx.coroutines.flow.first
@@ -33,8 +32,7 @@ class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
   private val attachments = database.lorebookAttachmentDao()
   private val timedStateDao = database.lorebookTimedStateDao()
   private val chatLookup = ChatLookup(database.chatDao())
-  private val writes =
-    LorebookWrites(database, dao, attachments, timedStateDao, updatedAt, chats.faults, database.tagLinkStore(updatedAt))
+  private val writes = database.lorebookWrites(updatedAt, chats.faults)
   private val targets = AttachTargets(database.characterLookup(updatedAt), chats.personas.lookup, chatLookup)
   private val rows = database.attachmentRows(updatedAt)
   private val attachmentWrites = AttachmentWrites(database, rows, targets)
@@ -81,7 +79,7 @@ fun lorebook(name: String = "Harbor town", global: Boolean = false) = Lorebook(
         content = "Fog rolls over the docks.",
         keyLogic = KeyLogic.NotAny,
         position = EntryPosition.AtDepth,
-        role = DepthRole.Assistant,
+        role = PromptRole.Assistant,
         alsoScans = setOf(ScanSource.PersonaDescription),
         sticky = 2,
         caseSensitive = true,

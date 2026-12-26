@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.ui.rendering.web.LiveWebViewEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -84,20 +85,20 @@ class AndroidLiveChatListDeviceTest {
     message.tapLiveSummary()
     message.awaitView { it?.focused == true }
     message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
-    runBlocking(Dispatchers.Main) { list.scrollToItem(index = 1, scrollOffset = OLDER_MESSAGES_SCROLL_PX) }
+    list.scrollTo(index = 1, scrollOffset = OLDER_MESSAGES_SCROLL_PX)
     compose.waitForIdle()
     assertTrue(coordinator.activeToken.value == null)
 
-    runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0) }
+    list.scrollTo(index = 0)
     message.awaitExpandedSnapshot(baseline)
     val summaryOffset = compose.runOnIdle {
       val item = list.layoutInfo.visibleItemsInfo.first { it.index == 0 }
       item.size - list.layoutInfo.viewportSize.height
     }
-    runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0, scrollOffset = summaryOffset) }
+    list.scrollTo(index = 0, scrollOffset = summaryOffset)
     compose.runOnIdle { assertTrue(list.firstVisibleItemScrollOffset == summaryOffset) }
     message.tapSnapshotSection("Status")
-    runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0) }
+    list.scrollTo(index = 0)
     message.awaitHeight { it == baseline }
     message.assertReturnedSnapshot(baseline)
   }
@@ -119,6 +120,10 @@ class AndroidLiveChatListDeviceTest {
 }
 
 private fun LazyListState.onlyItemHeight(): Int = layoutInfo.visibleItemsInfo.single().size
+
+private fun LazyListState.scrollTo(index: Int, scrollOffset: Int = 0) {
+  runBlocking(Dispatchers.Main) { withTimeout(WAIT_MS) { scrollToItem(index, scrollOffset) } }
+}
 
 @Composable
 private fun LookaheadChatList(

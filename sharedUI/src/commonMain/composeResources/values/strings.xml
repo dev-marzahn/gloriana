@@ -10,6 +10,7 @@
     <string name="reply_to_message">Reply</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
+    <string name="in_progress">In progress</string>
     <string name="open">Open</string>
     <string name="search_clear">Clear search</string>
     <string name="default_mark">Default</string>
@@ -125,9 +126,9 @@
     <string name="remove_group_greeting">Remove group greeting %1$d</string>
     <string name="greeting_removed">%1$s removed.</string>
     <string name="field_examples">Example messages</string>
-    <string name="field_main_prompt">Main prompt · overrides the Preset's</string>
-    <string name="field_post_history">Post-history instructions · overrides the Preset's</string>
-    <string name="overrides_hint">%1$s stands for the Preset's own.</string>
+    <string name="field_main_prompt">Main prompt</string>
+    <string name="field_post_history">Post-history instructions</string>
+    <string name="overrides_hint">Overrides the Preset's. %1$s stands for the Preset's own.</string>
     <string name="field_note">Character's note</string>
     <string name="field_depth">Depth</string>
     <string name="character_depth_hint">0 goes after the last message; 4 goes four messages up.</string>
@@ -283,7 +284,9 @@
     <string name="list_keys_move">↑↓ move</string>
     <string name="list_keys_space_drop">space drop</string>
     <string name="list_keys_esc_put_back">esc put back</string>
+    <string name="slider_name_and_range">%1$s, %2$s</string>
     <string name="slider_not_sent">Not sent</string>
+    <string name="slider_unset_value">—</string>
     <string name="slider_out_of_range">%1$s, out of range</string>
     <string name="slider_unset">Unset %1$s</string>
     <string name="slider_unset_action">Unset</string>
@@ -586,6 +589,7 @@
     <string name="tags_field_remove">Remove %1$s</string>
     <string name="tags_field_add_new">Add "%1$s" as a new Tag</string>
     <string name="favourite">Favourite</string>
+    <string name="favourite_character_tile">%1$s, Favourite</string>
     <string name="favourite_added">Added to favourites</string>
     <string name="favourite_removed">Removed from favourites</string>
     <string name="favourite_failed">%1$s wasn't changed.</string>

@@ -4,6 +4,8 @@ import dev.marzahn.gloriana.logic.characters.DesktopExportDestination
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
+import dev.marzahn.gloriana.logic.files.OpenedFile
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.regexscripts.export.JvmRegexZipWriter
 import dev.marzahn.gloriana.logic.regexscripts.export.RegexSetExport
 import dev.marzahn.gloriana.logic.regexscripts.export.RegexSetExportResult
@@ -21,13 +23,14 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
-import kotlinx.coroutines.Dispatchers
+import dev.marzahn.gloriana.logic.template.engine.generousEngine
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -39,7 +42,7 @@ class RegexSetExportAndValidationTest {
 
   @Test
   fun validatorAcceptsValidRegexAndFlagsInvalidOnes() = runTest {
-    val validator = FindRegexValidator(QuickJsScriptEngine(Dispatchers.Default))
+    val validator = FindRegexValidator(generousEngine)
     assertEquals(FindRegexValidation.Valid, validator.validate("/status:(\\d+)/gi"))
     assertEquals(FindRegexValidation.Valid, validator.validate("plain text"))
 
@@ -101,6 +104,19 @@ class RegexSetExportAndValidationTest {
   }
 
   @Test
+  fun aScriptFileThatFailsToOpenIsNoRegexScriptAndLeavesItsCause() = runTest {
+    val refused = object : PickedFile {
+      override val name = "refused.json"
+
+      override fun open(): OpenedFile = throw SecurityException("no access")
+    }
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(RegexScriptFileRead.NotRegexScripts, RegexScriptFileReader(UuidV7IdFactory).read(refused))
+      assertContains(fallbacks.entries.single(), "java.lang.SecurityException")
+    }
+  }
+
+  @Test
   fun observeNewestFirstReportsOrderAndLiveChatCounts() = runTest {
     val older = RegexSet(id = UuidV7IdFactory.newId(), name = "Older")
     val newer = RegexSet(id = UuidV7IdFactory.newId(), name = "Newer")
@@ -114,7 +130,7 @@ class RegexSetExportAndValidationTest {
       val listed = reads.observeNewestFirst().first()
       assertEquals(listOf("Newer", "Older"), listed.map { it.set.name })
       assertEquals(listOf(0, 2), listed.map { it.chatCount })
-      assertEquals(2, reads.observeChatCount(older.id).first())
+      assertEquals(2, reads.observeListed(older.id).first()?.chatCount)
       assertEquals(0, reads.chatCount(newer.id))
     }
   }

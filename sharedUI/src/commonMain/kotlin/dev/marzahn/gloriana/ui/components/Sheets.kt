@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,8 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -209,7 +208,14 @@ private fun Modifier.fitVisibleSheetHeight(
     bottomInset = windowInsets.getBottom(density),
     dragHandleHeight = if (dismissible) with(density) { DragHandleHeight.roundToPx() } else 0,
   )
-  return this.layout { measurable, constraints ->
+  return onceLaidOut(partial, sheetState, viewportHeight, sheetState.currentValue, sheetState.isAnimationRunning) {
+    val atRestPartial = sheetState.hasPartiallyExpandedState &&
+      sheetState.currentValue == SheetValue.PartiallyExpanded &&
+      !sheetState.isAnimationRunning
+    if (atRestPartial) {
+      partial.partialOffset = sheetState.requireOffset()
+    }
+  }.layout { measurable, constraints ->
     val plan = partial.layoutFor(
       hasPartial = sheetState.hasPartiallyExpandedState,
       sheetOffset = sheetState::requireOffset,
@@ -241,7 +247,7 @@ private fun rememberPartialSheetState(
   rest: SheetRest.PartiallyExpanded,
 ): PartialSheetState {
   val state = remember(sheetState, rest) { PartialSheetState(viewportHeight / 2f, rest) }
-  LaunchedEffect(state, viewportHeight, sheetState.hasPartiallyExpandedState) {
+  SideEffect(state, viewportHeight, sheetState.hasPartiallyExpandedState) {
     state.partialOffset = viewportHeight / 2f
   }
   LaunchedEffect(state, sheetState) {
@@ -253,14 +259,6 @@ private fun rememberPartialSheetState(
         animating = sheetState.isAnimationRunning,
       )
     }.collect { snap -> state.onSnapshot(snap) { sheetState.partialExpand() } }
-  }
-  LaunchedEffect(state, sheetState, viewportHeight, sheetState.currentValue, sheetState.isAnimationRunning) {
-    val atRestPartial = sheetState.hasPartiallyExpandedState &&
-      sheetState.currentValue == SheetValue.PartiallyExpanded &&
-      !sheetState.isAnimationRunning
-    if (atRestPartial) {
-      state.partialOffset = sheetState.requireOffset()
-    }
   }
   return state
 }
@@ -436,7 +434,6 @@ fun GlorianaConfirmation(
   modifier: Modifier = Modifier,
   busy: Boolean = false,
 ) {
-  val cancelFocus = remember { FocusRequester() }
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
   val dismiss = { if (!busy) onDismiss() }
@@ -456,7 +453,7 @@ fun GlorianaConfirmation(
       GlorianaButton(
         cancelLabel,
         dismiss,
-        buttonModifier.focusRequester(cancelFocus),
+        buttonModifier.focusOnceLaidOut(),
         kind = ButtonKind.Ghost,
         enabled = !busy,
       )
@@ -473,6 +470,5 @@ fun GlorianaConfirmation(
         confirm(buttonModifier)
       }
     }
-    LaunchedEffect(Unit) { cancelFocus.requestFocus() }
   }
 }

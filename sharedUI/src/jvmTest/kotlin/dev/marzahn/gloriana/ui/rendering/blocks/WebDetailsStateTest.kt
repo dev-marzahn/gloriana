@@ -3,13 +3,12 @@ package dev.marzahn.gloriana.ui.rendering.blocks
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,13 +35,13 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.live.SectionInput
 import dev.marzahn.gloriana.ui.rendering.web.live.SectionToggles
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -241,7 +240,7 @@ private class RecordingSnapshotRenderer : SnapshotRenderer {
   override suspend fun render(request: SnapshotRequest): SnapshotResult {
     capturedHtml += request.page.html
     val width = request.environment.widthPx
-    return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+    return SnapshotResult.Ready(testSnapshot(width, 120))
   }
 }
 
@@ -258,7 +257,7 @@ private class RecordingLiveWebViewHost : LiveWebViewHost {
     modifier: Modifier,
   ) {
     val notify by rememberUpdatedState(onStateChange)
-    LaunchedEffect(request.page.html) {
+    SideEffect(request.page.html) {
       capturedHtml += request.page.html
       notify(LiveWebState.Loading)
       notify(LiveWebState.Active(javaScriptRunning = false))

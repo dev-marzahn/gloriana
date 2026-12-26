@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +27,7 @@ import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.FieldMetrics
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
@@ -75,12 +75,12 @@ internal class BoxActions(
   val onPick: (GreetingList) -> Unit,
 )
 
+internal class GreetingButtonWords(val earlier: StringResource, val later: StringResource, val remove: StringResource)
+
 internal class GreetingWords(
   val name: StringResource,
   val position: StringResource,
-  val earlier: StringResource,
-  val later: StringResource,
-  val remove: StringResource,
+  val buttons: GreetingButtonWords,
   val addSpoken: StringResource,
   val none: StringResource,
 ) {
@@ -89,18 +89,22 @@ internal class GreetingWords(
       GreetingList.Alternate -> GreetingWords(
         Res.string.field_alternate_greeting,
         Res.string.greetings_alternate_position,
-        Res.string.greetings_move_alternate_earlier,
-        Res.string.greetings_move_alternate_later,
-        Res.string.remove_alternate_greeting,
+        GreetingButtonWords(
+          Res.string.greetings_move_alternate_earlier,
+          Res.string.greetings_move_alternate_later,
+          Res.string.remove_alternate_greeting,
+        ),
         Res.string.add_alternate_greeting,
         Res.string.greetings_alternate_none,
       )
       GreetingList.Group -> GreetingWords(
         Res.string.field_group_greeting,
         Res.string.greetings_group_position,
-        Res.string.greetings_move_group_earlier,
-        Res.string.greetings_move_group_later,
-        Res.string.remove_group_greeting,
+        GreetingButtonWords(
+          Res.string.greetings_move_group_earlier,
+          Res.string.greetings_move_group_later,
+          Res.string.remove_group_greeting,
+        ),
         Res.string.add_group_greeting,
         Res.string.greetings_group_none,
       )
@@ -125,19 +129,19 @@ internal class ShownList(
   fun aim(aim: Aim, key: Int? = null) {
     shown.aimed = Aimed(list, aim, key)
   }
+}
 
-  @Composable
-  fun requesterFor(aim: Aim, key: Int? = null): FocusRequester {
-    val target = Aimed(list, aim, key)
-    val requester = remember { FocusRequester() }
-    val wanted = shown.aimed == target
-    LaunchedEffect(target, wanted) {
-      if (wanted) {
-        requester.requestFocus()
-        shown.aimed = null
-      }
+@Composable
+private fun Modifier.focusWhenAimedAt(shownList: ShownList, aim: Aim, key: Int? = null): Modifier {
+  val shown = shownList.shown
+  val target = Aimed(shownList.list, aim, key)
+  val requester = remember { FocusRequester() }
+  val wanted = shown.aimed == target
+  return focusRequester(requester).onceLaidOut(target, wanted) {
+    if (wanted) {
+      requester.requestFocus()
+      shown.aimed = null
     }
-    return requester
   }
 }
 
@@ -170,7 +174,7 @@ private fun NoGreetings(shownList: ShownList, actions: BoxActions) {
       stringResource(shownList.words.addSpoken),
       onClick = { actions.added(shownList) },
       size = AddRowSize.S,
-      modifier = Modifier.focusRequester(shownList.requesterFor(Aim.AddFirst)),
+      modifier = Modifier.focusWhenAimedAt(shownList, Aim.AddFirst),
       enabled = actions.enabled,
     )
   }
@@ -184,7 +188,7 @@ private fun NavigationRow(shownList: ShownList, actions: BoxActions) {
     GreetingDropdown(
       stringResource(shownList.words.position, shownList.number, shownList.keys.size),
       { actions.onPick(shownList.list) },
-      Modifier.weight(1f).focusRequester(shownList.requesterFor(Aim.Picker)),
+      Modifier.weight(1f).focusWhenAimedAt(shownList, Aim.Picker),
     )
     GlorianaIconButton(
       Res.drawable.ic_chevron_left,
@@ -193,7 +197,7 @@ private fun NavigationRow(shownList: ShownList, actions: BoxActions) {
         shownList.show(index - 1)
         if (index - 1 == 0) shownList.aim(Aim.Next)
       },
-      modifier = Modifier.focusRequester(shownList.requesterFor(Aim.Previous)),
+      modifier = Modifier.focusWhenAimedAt(shownList, Aim.Previous),
       enabled = index > 0,
     )
     GlorianaIconButton(
@@ -203,7 +207,7 @@ private fun NavigationRow(shownList: ShownList, actions: BoxActions) {
         shownList.show(index + 1)
         if (index + 1 == last) shownList.aim(Aim.Previous)
       },
-      modifier = Modifier.focusRequester(shownList.requesterFor(Aim.Next)),
+      modifier = Modifier.focusWhenAimedAt(shownList, Aim.Next),
       enabled = index < last,
     )
   }
@@ -242,8 +246,8 @@ private fun ShownField(shownList: ShownList, key: Int, actions: BoxActions) {
       name,
       shownList.text,
       { actions.onEdit(CharacterEdit.SetGreeting(shownList.list, key, it)) },
+      Modifier.focusWhenAimedAt(shownList, Aim.Field, key),
       enabled = actions.enabled,
-      focus = shownList.requesterFor(Aim.Field, key),
     )
   }
   when (shownList.list) {
@@ -269,25 +273,25 @@ private fun EditRow(shownList: ShownList, key: Int, actions: BoxActions) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     GlorianaIconButton(
       Res.drawable.ic_arrow_upward,
-      stringResource(words.earlier, number),
+      stringResource(words.buttons.earlier, number),
       onClick = {
         actions.moved(shownList, key, index - 1, movedEarlier, Aim.Later.takeIf { index - 1 == 0 })
       },
-      modifier = Modifier.focusRequester(shownList.requesterFor(Aim.Earlier)),
+      modifier = Modifier.focusWhenAimedAt(shownList, Aim.Earlier),
       enabled = actions.enabled && index > 0,
     )
     GlorianaIconButton(
       Res.drawable.ic_arrow_downward,
-      stringResource(words.later, number),
+      stringResource(words.buttons.later, number),
       onClick = {
         actions.moved(shownList, key, index + 1, movedLater, Aim.Earlier.takeIf { index + 1 == last })
       },
-      modifier = Modifier.focusRequester(shownList.requesterFor(Aim.Later)),
+      modifier = Modifier.focusWhenAimedAt(shownList, Aim.Later),
       enabled = actions.enabled && index < last,
     )
     GlorianaIconButton(
       Res.drawable.ic_close,
-      stringResource(words.remove, number),
+      stringResource(words.buttons.remove, number),
       onClick = { actions.removed(shownList, key, removedNews) },
       enabled = actions.enabled,
     )

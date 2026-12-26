@@ -14,7 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetReads
@@ -56,6 +57,7 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
+import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.lists.ReorderHandle
 import dev.marzahn.gloriana.ui.lists.ReorderNews
 import dev.marzahn.gloriana.ui.lists.RowLift
@@ -97,11 +99,11 @@ import dev.marzahn.gloriana.ui.resources.regex_attach_replacements_attached
 import dev.marzahn.gloriana.ui.resources.regex_moved_chat_set
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements_on
+import dev.marzahn.gloriana.ui.text.movedToPlace
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -201,7 +203,7 @@ class ChatRegexSetsSlot(
     val allSets by remember {
       reads.observeNewestFirst()
         .map<List<ListedRegexSet>, List<RegexSet>?> { list -> list.map(ListedRegexSet::set) }
-        .catch { emit(null) }
+        .fallingBackTo(null)
     }.collectAsState(emptyList())
     AttachRegexSetPickerContent(
       allSets = allSets,
@@ -234,12 +236,12 @@ private fun rememberChatSetReorderState(
   val settleSpec = GlorianaTheme.motion.spatial.default.spec<Float>()
   val byId = remember(attached) { attached.associateBy(RegexSet::id) }
   var pendingOrder by remember { mutableStateOf<List<Uuid>?>(null) }
-  LaunchedEffect(attached) { pendingOrder = null }
+  SideEffect(attached) { pendingOrder = null }
   val arranged = pendingOrder ?: remember(attached) { attached.map(RegexSet::id) }
   var news by remember { mutableStateOf<ReorderNews?>(null) }
   var newsSerial by remember { mutableIntStateOf(0) }
   val movedFormat = stringResource(Res.string.regex_moved_chat_set)
-  LaunchedEffect(arranged) {
+  SideEffect(arranged) {
     places.keep(arranged)
     lift.arrangedChanged()
   }
@@ -255,7 +257,7 @@ private fun rememberChatSetReorderState(
         val next = arranged.stepped(key, step) ?: return
         pendingOrder = next
         onReorder(next)
-        news = ReorderNews(movedFormat.format(name(key), next.indexOf(key) + 1, next.size), ++newsSerial)
+        news = ReorderNews(movedToPlace(movedFormat, name(key), next.indexOf(key) + 1, next.size), ++newsSerial)
       }
 
       override fun drop() {
@@ -263,7 +265,7 @@ private fun rememberChatSetReorderState(
           pendingOrder = dropped.order
           onReorder(dropped.order)
           val place = dropped.order.indexOf(dropped.key) + 1
-          news = ReorderNews(movedFormat.format(name(dropped.key), place, dropped.order.size), ++newsSerial)
+          news = ReorderNews(movedToPlace(movedFormat, name(dropped.key), place, dropped.order.size), ++newsSerial)
         }
       }
     }
@@ -308,7 +310,7 @@ internal fun ColumnScope.ChatRegexSetsListContent(
             rows = reorder.rows,
             onEdit = { onEdit(set.id) },
             onDetach = { onDetach(set) },
-            modifier = reorder.places.row(set.id)
+            modifier = Modifier.trackRow(reorder.places, set.id)
               .zIndex(if (lifted) 1f else 0f)
               .graphicsLayer { translationY = lift.translation(set.id) },
           )

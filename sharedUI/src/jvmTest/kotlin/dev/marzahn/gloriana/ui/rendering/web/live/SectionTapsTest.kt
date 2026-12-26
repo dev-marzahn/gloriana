@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,24 +51,23 @@ class SectionTapsTest {
     var displayed = "0|0|status"
     val saved = CompletableDeferred<Pair<String, Boolean>>()
     var first = true
-    val taps = SectionTaps(
-      this, 1f, 8f, 500L,
-      evaluate = {
-        if (first) {
-          first = false
-          update.await()
-        } else {
-          displayed
-        }
-      },
+    val evaluate: suspend (String) -> String? = {
+      if (first) {
+        first = false
+        update.await()
+      } else {
+        displayed
+      }
+    }
+    val commits = sectionCommits(
       repeatChoice = { id, open ->
         saved.complete(id to !open)
         false
       },
-      toggles = SectionToggles.of(motion = null),
-      targeting = TapTargeting.UnderThePointer,
+      evaluate = evaluate,
     )
-    launch(start = CoroutineStart.UNDISPATCHED) { taps.applyChoices(mapOf("notebook" to false)) }
+    val taps = SectionTaps(this, density = 1f, DefaultTouch, evaluate, commits)
+    launch(start = CoroutineStart.UNDISPATCHED) { commits.applyChoices(mapOf("notebook" to false)) }
     taps.start(Offset.Zero, 0L)
     taps.finish(Offset.Zero, 30L)?.commitNative()
     displayed = "1|0|status"
@@ -78,7 +78,7 @@ class SectionTapsTest {
   @Test
   fun `releasing an open section after its sample returned hands back the closed page's height in device pixels`() =
     runTest {
-      val taps = tapsSampling(this) { "1|120.5|notebook" }
+      val taps = sectionTaps { "1|120.5|notebook" }
 
       taps.start(Offset.Zero, 0L)
 
@@ -87,7 +87,7 @@ class SectionTapsTest {
 
   @Test
   fun `releasing a closed section is a tap that closes nothing`() = runTest {
-    val opening = tapsSampling(this) { "0|0|notebook" }
+    val opening = sectionTaps { "0|0|notebook" }
 
     opening.start(Offset.Zero, 0L)
 
@@ -97,7 +97,7 @@ class SectionTapsTest {
   @Test
   fun `a tap released before its sample returns learns its section once the sample answers`() = runTest {
     val unanswered = CompletableDeferred<String?>()
-    val pending = tapsSampling(this) { unanswered.await() }
+    val pending = sectionTaps { unanswered.await() }
     pending.start(Offset.Zero, 0L)
     val tap = assertNotNull(pending.finish(Offset.Zero, 100L))
     var heard = false
@@ -114,19 +114,15 @@ class SectionTapsTest {
 
   @Test
   fun `a scroll, a long press or a press beside every summary is no tap`() = runTest {
-    val scrolled = tapsSampling(this) { "1|120|notebook" }
-    val held = tapsSampling(this) { "1|120|notebook" }
+    val scrolled = sectionTaps { "1|120|notebook" }
+    val held = sectionTaps { "1|120|notebook" }
     var besideToggled = false
-    val beside = SectionTaps(
-      this, 2f, 8f, 500L,
-      evaluate = { "" },
+    val beside = sectionTaps(
       repeatChoice = { _, _ ->
         besideToggled = true
         false
       },
-      toggles = SectionToggles.of(motion = null),
-      targeting = TapTargeting.UnderThePointer,
-    )
+    ) { "" }
 
     scrolled.start(Offset.Zero, 0L)
     scrolled.move(Offset(0f, 40f))
@@ -148,16 +144,13 @@ class SectionTapsTest {
       val drawn = CompletableDeferred<Unit>()
       val answers = ArrayDeque(listOf("", "0|0|status"))
       val remembered = mutableListOf<Pair<String, Boolean>>()
-      val taps = SectionTaps(
-        this, 2f, 8f, 500L,
-        evaluate = { answers.removeFirstOrNull() },
+      val taps = sectionTaps(
+        targeting = TapTargeting.RetargetedByThePage { drawn.await() },
         repeatChoice = { id, open ->
           remembered += id to !open
           false
         },
-        toggles = SectionToggles.of(motion = null),
-        targeting = TapTargeting.RetargetedByThePage { drawn.await() },
-      )
+      ) { answers.removeFirstOrNull() }
 
       taps.start(Offset.Zero, 0L)
       taps.finish(Offset.Zero, 100L)?.commitNative()
@@ -174,16 +167,12 @@ class SectionTapsTest {
   fun `a key that activates the focused summary is let through only once its section has been read`() = runTest {
     val answer = CompletableDeferred<String?>()
     val remembered = mutableListOf<Pair<String, Boolean>>()
-    val taps = SectionTaps(
-      this, 2f, 8f, 500L,
-      evaluate = { answer.await() },
+    val taps = sectionTaps(
       repeatChoice = { id, open ->
         remembered += id to !open
         false
       },
-      toggles = SectionToggles.of(motion = null),
-      targeting = TapTargeting.UnderThePointer,
-    )
+    ) { answer.await() }
     var keyDelivered = false
 
     taps.activateFocused { keyDelivered = true }
@@ -201,13 +190,7 @@ class SectionTapsTest {
   fun `keys after an activating key wait with it until its section is read, then reach the page in order`() =
     runTest {
       val answer = CompletableDeferred<String?>()
-      val taps = SectionTaps(
-        this, 2f, 8f, 500L,
-        evaluate = { answer.await() },
-        repeatChoice = { _, _ -> false },
-        toggles = SectionToggles.of(motion = null),
-        targeting = TapTargeting.UnderThePointer,
-      )
+      val taps = sectionTaps { answer.await() }
       val delivered = mutableListOf<String>()
       val keys = HeldKeys<String> { delivered += it }
       val enter = SectionRead(taps::activateFocused)
@@ -247,24 +230,20 @@ class SectionTapsTest {
       val sample = CompletableDeferred<String?>()
       val dom = FakeDuplicateDetailsDom(firstOpen = true, secondOpen = true)
       val applyGate = CompletableDeferred<Unit>()
-      val taps = SectionTaps(
-        this, 1f, 8f, 500L,
-        evaluate = { script ->
-          if (script.contains(".open =")) {
-            dom.applyScript(script)
-            null
-          } else {
-            sample.await()
-          }
-        },
+      val taps = sectionTaps(
         repeatChoice = { _, _ -> true },
-        toggles = SectionToggles.of(motion = null),
-        targeting = TapTargeting.UnderThePointer,
         onApply = { apply ->
           applyGate.await()
           apply()
         },
-      )
+      ) { script ->
+        if (script.contains(".open =")) {
+          dom.applyScript(script)
+          null
+        } else {
+          sample.await()
+        }
+      }
 
       taps.start(Offset.Zero, 0L)
       val tap = assertNotNull(taps.finish(Offset.Zero, 30L))
@@ -290,27 +269,24 @@ class SectionTapsTest {
       val drawn = CompletableDeferred<Unit>()
       val applyGate = CompletableDeferred<Unit>()
       var frozen = false
-      val taps = SectionTaps(
-        this, 1f, 8f, 500L,
-        evaluate = { script ->
-          when {
-            script.contains(".open =") -> {
-              dom.applyScript(script)
-              null
-            }
-            script.contains("activeElement") -> "1|120|status"
-            else -> ""
-          }
-        },
-        repeatChoice = { _, _ -> true },
-        toggles = SectionToggles.of(motion = null),
+      val taps = sectionTaps(
         targeting = TapTargeting.RetargetedByThePage { drawn.await() },
+        repeatChoice = { _, _ -> true },
         onApply = { apply ->
           applyGate.await()
           apply()
           frozen = false
         },
-      )
+      ) { script ->
+        when {
+          script.contains(".open =") -> {
+            dom.applyScript(script)
+            null
+          }
+          script.contains("activeElement") -> "1|120|status"
+          else -> ""
+        }
+      }
 
       taps.start(Offset.Zero, 0L)
       val tap = assertNotNull(taps.finish(Offset.Zero, 30L))
@@ -333,13 +309,7 @@ class SectionTapsTest {
   @Test
   fun `a geometric miss that toggles nothing unfreezes immediately`() = runTest {
     var frozen = true
-    val taps = SectionTaps(
-      this, 1f, 8f, 500L,
-      evaluate = { "" },
-      repeatChoice = { _, _ -> false },
-      toggles = SectionToggles.of(motion = null),
-      targeting = TapTargeting.RetargetedByThePage {},
-    )
+    val taps = sectionTaps(targeting = TapTargeting.RetargetedByThePage {}) { "" }
 
     taps.start(Offset.Zero, 0L)
     val tap = assertNotNull(taps.finish(Offset.Zero, 30L))
@@ -412,8 +382,8 @@ class SectionTapsTest {
 
   private class CoordinatedDomFixture {
     private val html = "<style>.s{display:grid;}</style>" +
-      "<details class=\"s\"><summary>Status</summary>A</details>" +
-      "<details class=\"s\"><summary>Notebook</summary>B</details>"
+      """<details class="s"><summary>Status</summary>A</details>""" +
+      """<details class="s"><summary>Notebook</summary>B</details>"""
     private val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(html))
     val details = indexWebDetails(rendered.tree, "Details")
     val statusId = details.kinds.entries.single { it.value.summary == "Status" }.key
@@ -484,10 +454,10 @@ class SectionTapsTest {
         if (ticket == null) return@LaunchedEffect
         if (ticketIndex == 2) {
           releaseSecondSnapshot.await()
-          ticket.awaitReveal()
+          ticket.awaitReveal {}
         }
       }
-      LaunchedEffect(generation) {
+      SideEffect(generation) {
         if (generation != null) reveal.seal(generation)
       }
       fixture.WireTaps(currentShown.staged, liveReveal)
@@ -499,7 +469,7 @@ class SectionTapsTest {
     val notebookId get() = fixture.notebookId
     val dom get() = fixture.dom
     val reveal get() = fixture.reveal
-    var blockStates by mutableStateOf(mapOf<BlockKind, Boolean>())
+    var blockStates by mutableStateOf(emptyMap<BlockKind, Boolean>())
     var liveReveal by mutableStateOf<LiveReveal?>(null)
 
     @Composable
@@ -525,21 +495,17 @@ class SectionTapsTest {
       val applyGate = CompletableDeferred<String?>()
       val pressGate = CompletableDeferred<String?>()
       var calls = 0
-      val taps = SectionTaps(
-        this, 1f, 8f, 500L,
-        evaluate = {
-          when (++calls) {
-            1 -> applyGate.await()
-            2 -> pressGate.await()
-            else -> null
-          }
-        },
-        repeatChoice = { _, _ -> false },
-        toggles = SectionToggles.of(motion = null),
-        targeting = TapTargeting.UnderThePointer,
-      )
+      val evaluate: suspend (String) -> String? = {
+        when (++calls) {
+          1 -> applyGate.await()
+          2 -> pressGate.await()
+          else -> null
+        }
+      }
+      val commits = sectionCommits(evaluate = evaluate)
+      val taps = SectionTaps(this, density = 1f, DefaultTouch, evaluate, commits)
       val applyJob = launch(start = CoroutineStart.UNDISPATCHED) {
-        taps.applyChoices(mapOf("status" to true))
+        commits.applyChoices(mapOf("status" to true))
       }
       val sample = taps.start(Offset.Zero, 0L)
       applyGate.complete("")
@@ -553,11 +519,23 @@ class SectionTapsTest {
       assertNull(failedSample.await())
     }
 
-  private fun tapsSampling(scope: CoroutineScope, sample: suspend () -> String?) = SectionTaps(
-    scope, 2f, 8f, 500L,
-    evaluate = { sample() },
-    repeatChoice = { _, _ -> false },
-    toggles = SectionToggles.of(motion = null),
-    targeting = TapTargeting.UnderThePointer,
+  private fun CoroutineScope.sectionTaps(
+    targeting: TapTargeting = TapTargeting.UnderThePointer,
+    repeatChoice: (String, Boolean) -> Boolean = { _, _ -> false },
+    onApply: suspend (apply: suspend () -> Unit) -> Unit = { it() },
+    evaluate: suspend (String) -> String?,
+  ) = SectionTaps(
+    scope = this,
+    density = 2f,
+    viewConfiguration = DefaultTouch,
+    evaluate = evaluate,
+    commits = sectionCommits(targeting, repeatChoice, onApply, evaluate),
   )
+
+  private fun CoroutineScope.sectionCommits(
+    targeting: TapTargeting = TapTargeting.UnderThePointer,
+    repeatChoice: (String, Boolean) -> Boolean = { _, _ -> false },
+    onApply: suspend (apply: suspend () -> Unit) -> Unit = { it() },
+    evaluate: suspend (String) -> String?,
+  ) = SectionCommits(this, evaluate, repeatChoice, SectionToggles.of(motion = null), targeting, onApply)
 }

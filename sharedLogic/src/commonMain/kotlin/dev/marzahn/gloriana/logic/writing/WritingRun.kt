@@ -1,28 +1,21 @@
 package dev.marzahn.gloriana.logic.writing
 
-import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.RequestConnection
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
-import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.SentWritingRequest
 import dev.marzahn.gloriana.logic.generation.ChatRequestRun
 import dev.marzahn.gloriana.logic.generation.Interruption
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
-import dev.marzahn.gloriana.logic.generation.ReplyStream
 import dev.marzahn.gloriana.logic.generation.RunFailure
 import dev.marzahn.gloriana.logic.generation.RunOutcomes
 import dev.marzahn.gloriana.logic.generation.StreamEnd
+import dev.marzahn.gloriana.logic.generation.TextRequest
+import dev.marzahn.gloriana.logic.generation.TextRequests
 import dev.marzahn.gloriana.logic.generation.TrackedGeneration
-import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.tokens.TokenCounter
-import dev.marzahn.gloriana.logic.tokens.TokenFactor
-import dev.marzahn.gloriana.logic.tokens.summed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 internal sealed interface WritingEnd {
@@ -35,7 +28,7 @@ internal sealed interface WritingEnd {
   class Failed(val failure: ReplyFailure, val logId: Uuid?) : WritingEnd
 }
 
-internal class ReadyImprovement(val connection: Connection, val factor: TokenFactor, val prompt: String)
+internal class ReadyImprovement(val chosen: RequestConnection, val prompt: String)
 
 internal class RunningWritingImprovement(
   chatId: Uuid,
@@ -58,13 +51,11 @@ private object WritingOutcomes : RunOutcomes<WritingEnd> {
 
 internal class WritingRun(
   private val runner: ChatRequestRun,
-  private val stream: ReplyStream,
-  private val tokens: TokenCounter,
-  private val clock: UpdatedAtClock,
+  private val requests: TextRequests,
 ) {
   suspend fun firstEnd(run: RunningWritingImprovement, ready: ReadyImprovement): WritingEnd = runner.firstEnd(
     generation = run,
-    connection = ready.connection,
+    connection = ready.chosen.connection,
     requestName = RequestKind.ImproveWriting.name,
     outcomes = WritingOutcomes,
   ) { capture -> written(run, ready, capture) }
@@ -74,30 +65,12 @@ internal class WritingRun(
     ready: ReadyImprovement,
     capture: ContextLogs.RequestCapture,
   ): WritingEnd {
-    val model = ready.connection.fields.model
-    val promptTokens = tokens.count(ready.prompt, model, ready.factor)
-    val draftTokens = tokens.count(run.originalDraft, model, ready.factor)
-    capture.sent(
-      SentWritingRequest(
-        chatId = run.chatId,
-        sentAt = Instant.fromEpochMilliseconds(clock.now()),
-        connection = ready.connection.fields,
-        promptText = ready.prompt,
-        promptTokens = promptTokens,
-        draftText = run.originalDraft,
-        draftTokens = draftTokens,
-      ),
-    )
-    run.sentAs(capture.id)
-    val sections = listOf(
-      TextSection(SectionRole.System, ready.prompt),
-      TextSection(SectionRole.User, run.originalDraft),
-    )
-    val streamed = stream.read(sections, ready.connection, run.arrived)
-    streamed.reportedPromptTokens?.let {
-      runner.calibrate(ready.connection.id, ready.factor, listOf(promptTokens, draftTokens).summed(), it)
+    val request = TextRequest(run.chatId, ready.chosen, ready.prompt, run.originalDraft)
+    val end = requests.send(request, run.arrived) { header, text ->
+      capture.sent(SentWritingRequest(header, text))
+      run.sentAs(capture.id)
     }
-    return outcome(streamed.end, run.arrived.value.text, capture.id)
+    return outcome(end, run.arrived.value.text, capture.id)
   }
 }
 
@@ -105,8 +78,9 @@ private fun outcome(end: StreamEnd, text: String, logId: Uuid): WritingEnd = whe
   is StreamEnd.Failed -> WritingEnd.Failed(ReplyFailure.Host(end.error), logId)
   is StreamEnd.Finished -> when (end.reason) {
     FinishReason.Refused -> WritingEnd.Failed(ReplyFailure.Refused, logId)
-    FinishReason.Unfinished -> WritingEnd.Failed(ReplyFailure.Host(ModelApiError.Unexpected), logId)
-    FinishReason.Completed, FinishReason.MaxTokens ->
+    FinishReason.Unfinished -> WritingEnd.Failed(ReplyFailure.EndedEarly, logId)
+    FinishReason.MaxTokens -> WritingEnd.Failed(ReplyFailure.WritingTooLong, logId)
+    FinishReason.Completed ->
       if (text.isBlank()) WritingEnd.Failed(ReplyFailure.GlorianaProblem, logId) else WritingEnd.Improved(text)
   }
 }

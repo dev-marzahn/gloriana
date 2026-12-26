@@ -113,8 +113,8 @@ private class ImportQueues(private val launch: (ImportQueue) -> Job) {
 
 class CharacterImports(
   private val importer: CardImporter,
-  private val runner: TaskRunner,
-  private val scope: ApplicationScope,
+  runner: TaskRunner,
+  scope: ApplicationScope,
   messages: AppMessages,
   private val log: ProblemLog,
   private val activeImports: ActiveImports,

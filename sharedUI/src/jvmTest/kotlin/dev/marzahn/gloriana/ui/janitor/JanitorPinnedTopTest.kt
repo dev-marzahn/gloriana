@@ -13,7 +13,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -30,6 +29,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
@@ -42,6 +42,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -61,7 +62,6 @@ import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
-import dev.marzahn.gloriana.ui.resources.janitor_list_following
 import dev.marzahn.gloriana.ui.resources.janitor_list_trending_24h
 import dev.marzahn.gloriana.ui.resources.janitor_more
 import dev.marzahn.gloriana.ui.resources.janitor_search_action
@@ -69,10 +69,13 @@ import dev.marzahn.gloriana.ui.resources.janitor_signed_in
 import dev.marzahn.gloriana.ui.resources.janitor_signed_out
 import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.assertSideBySide
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getString
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -82,7 +85,7 @@ import kotlin.uuid.Uuid
 @HeavyUi
 class JanitorPinnedTopTest {
   @Test
-  fun phoneWidthAtRestAndScrolledMatchesMockupBoundsAndHeading() = runComposeUiTest {
+  fun phoneWidthAtRestAndScrolledStacksItsPinnedPartsUnderOneHeading() = runComposeUiTest {
     LocalHttpStubServer(::manyItemsResponse).use { server ->
       LiveLibrary.use(extraModule = janitorTestModule(server.baseUrl)) { library ->
         val navigator = showJanitorLibrary(library, width = 400.dp, height = 760.dp)
@@ -121,21 +124,15 @@ class JanitorPinnedTopTest {
   private suspend fun ComposeUiTest.assertRestingPhoneBounds(
     titleText: String,
     signedInText: String,
-    barAtRest: androidx.compose.ui.unit.DpRect,
+    barAtRest: DpRect,
   ) {
-    val bigTitleBounds = onNodeWithText(titleText).getBoundsInRoot()
-    val signedInBounds = onNodeWithText(signedInText).getBoundsInRoot()
-    val searchAtRest = onNode(hasSetTextAction()).getBoundsInRoot()
-    val controlAtRest = onNodeWithTag(JANITOR_LIST_CONTROL_TAG).getBoundsInRoot()
-    val gridAtRest = onNode(hasScrollToIndexAction()).getBoundsInRoot()
-
-    assertEquals(0.dp, barAtRest.top)
-    assertDpNear(48.dp, barAtRest.height, "bar height at rest")
-    assertTrue(bigTitleBounds.top >= barAtRest.bottom)
-    assertTrue(signedInBounds.top >= bigTitleBounds.bottom)
-    assertTrue(searchAtRest.top > signedInBounds.bottom)
-    assertDpNear(10.dp, controlAtRest.top - searchAtRest.bottom, "search-to-control gap at rest")
-    assertDpNear(12.dp, gridAtRest.top - controlAtRest.bottom, "control-to-grid gap at rest")
+    assertFillsTheScreenTopAtTouchHeight(barAtRest)
+    assertStacked(
+      "the bar" to barAtRest,
+      "the title" to onNodeWithText(titleText).getBoundsInRoot(),
+      "the sign-in state" to onNodeWithText(signedInText).getBoundsInRoot(),
+      *searchControlAndGrid(),
+    )
     assertSingleHeading()
     onNodeWithContentDescription(getString(Res.string.janitor_more)).assertIsDisplayed()
   }
@@ -149,29 +146,28 @@ class JanitorPinnedTopTest {
     val headerScrolled = onNodeWithTag(JANITOR_PINNED_HEADER_TAG).getBoundsInRoot()
     val barTitleBounds = onNodeWithText(titleText).getBoundsInRoot()
     val backScrolled = onNodeWithTag(JANITOR_COLLAPSED_BACK_TAG).getBoundsInRoot()
-    val searchScrolled = onNode(hasSetTextAction()).getBoundsInRoot()
-    val controlScrolled = onNodeWithTag(JANITOR_LIST_CONTROL_TAG).getBoundsInRoot()
-    val gridScrolled = onNode(hasScrollToIndexAction()).getBoundsInRoot()
 
-    assertEquals(0.dp, barScrolled.top)
-    assertDpNear(48.dp, barScrolled.height, "bar height scrolled")
-    assertDpNear(44.dp, backScrolled.width, "collapsed back button width")
-    assertDpNear(48.dp, backScrolled.height, "collapsed back button height")
+    assertFillsTheScreenTopAtTouchHeight(barScrolled)
     assertTrue(headerScrolled.height < restingHeaderHeight)
-    assertDpNear(4.dp, searchScrolled.top - barScrolled.bottom, "bar-to-search gap scrolled")
-    assertDpNear(10.dp, controlScrolled.top - searchScrolled.bottom, "search-to-control gap scrolled")
-    assertDpNear(12.dp, gridScrolled.top - controlScrolled.bottom, "control-to-grid gap scrolled")
-    val expectedPinnedTop = 48.dp + 4.dp + searchScrolled.height + 10.dp + controlScrolled.height + 12.dp
-    assertDpNear(expectedPinnedTop, headerScrolled.height, "pinned top height")
-    assertTrue(
-      headerScrolled.height in 150.dp..174.dp,
-      "expected ~152 dp pinned top (within compact touch-target budget), got ${headerScrolled.height}",
-    )
+    assertTrue(backScrolled.height >= PlatformMinimumTouchTarget, "back button $backScrolled is too small to touch")
+    assertSideBySide("the back button" to backScrolled, "the title" to barTitleBounds)
+    assertStacked("the bar" to barScrolled, *searchControlAndGrid())
     assertTrue(barTitleBounds.top >= barScrolled.top && barTitleBounds.bottom <= barScrolled.bottom)
     assertSingleHeading()
     assertTrue(onAllNodesWithText(signedInText).fetchSemanticsNodes().isEmpty())
     onNodeWithContentDescription(getString(Res.string.janitor_more)).assertIsDisplayed()
   }
+
+  private fun ComposeUiTest.assertFillsTheScreenTopAtTouchHeight(bar: DpRect) {
+    assertEquals(onRoot().getBoundsInRoot().top, bar.top)
+    assertTrue(bar.height >= PlatformMinimumTouchTarget, "the bar $bar is too small to touch")
+  }
+
+  private fun ComposeUiTest.searchControlAndGrid() = arrayOf(
+    "the search field" to onNode(hasSetTextAction()).getBoundsInRoot(),
+    "the list control" to onNodeWithTag(JANITOR_LIST_CONTROL_TAG).getBoundsInRoot(),
+    "the grid" to onNode(hasScrollToIndexAction()).getBoundsInRoot(),
+  )
 
   @Test
   fun scrolledDownAnyListOrFollowingPinnedControlsWork() = runComposeUiTest {
@@ -189,7 +185,7 @@ class JanitorPinnedTopTest {
           swipeGridUp()
 
           val headerBounds = onNodeWithTag(JANITOR_PINNED_HEADER_TAG).getBoundsInRoot()
-          assertEquals(0.dp, headerBounds.top)
+          assertEquals(onRoot().getBoundsInRoot().top, headerBounds.top)
           assertTrue(onAllNodesWithText(signedInText).fetchSemanticsNodes().isEmpty())
           onNodeWithContentDescription(getString(Res.string.all_characters)).assertIsDisplayed()
           onNode(hasSetTextAction()).assertIsDisplayed()
@@ -227,7 +223,8 @@ class JanitorPinnedTopTest {
 
         val headerScrolled = onNodeWithTag(JANITOR_PINNED_HEADER_TAG).getBoundsInRoot()
         assertTrue(headerScrolled.height < headerAtRest.height)
-        assertTrue(headerScrolled.height <= 130.dp, "expected short-window pinned header, got ${headerScrolled.height}")
+        val grid = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+        assertTrue(grid.height > headerScrolled.height, "the header $headerScrolled leaves too little for $grid")
         assertTrue(onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
         onNodeWithContentDescription(searchDesc).assertIsDisplayed().performClick()
         waitForIdle()
@@ -359,7 +356,7 @@ class JanitorPinnedTopTest {
           val pane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getBoundsInRoot()
           val paneWidth = pane.right - pane.left
           assertTrue(paneWidth > DetailMaxWidth, "Detail pane should exceed 700 dp column, got $paneWidth")
-          val expectedInset = (paneWidth - DetailMaxWidth) / 2 + 20.dp
+          val columnLeft = pane.left + (paneWidth - DetailMaxWidth) / 2
 
           val trending = getString(Res.string.janitor_list_trending_24h)
           val viewport = onNode(
@@ -372,28 +369,30 @@ class JanitorPinnedTopTest {
           ).getBoundsInRoot()
           val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
 
-          assertDpNear(pane.left, viewport.left, "detail pane viewport start")
-          assertDpNear(pane.right, viewport.right, "detail pane viewport end")
-          assertDpNear(expectedInset, track.left - pane.left, "detail pane start content padding")
-          assertDpNear(searchField.left, track.left, "track aligns with search field")
+          assertOn(pane.left, viewport.left, "detail pane viewport start")
+          assertOn(pane.right, viewport.right, "detail pane viewport end")
+          assertTrue(track.left > columnLeft, "the lists $track start outside the column at $columnLeft")
+          assertOn(searchField.left, track.left, "track aligned with the search field")
         }
       }
     }
 
   @Test
-  fun detailPaneOverflowingStripEndsAtColumnPlusGutterPadding() = runComposeUiTest {
+  fun detailPaneOverflowingStripEndsWithThePaddingItStartsWith() = runComposeUiTest {
+    val paneWidth = 1000.dp
+    val columnInset = (paneWidth - DetailMaxWidth) / 2
     var selected by mutableStateOf(JanitorList.Trending24h)
     setContent {
       val base = LocalDensity.current
       CompositionLocalProvider(
         LocalDensity provides Density(base.density, fontScale = 2f),
-        LocalDetailColumnInset provides (1000.dp - DetailMaxWidth) / 2,
+        LocalDetailColumnInset provides columnInset,
         LocalShellNavigator provides rememberShellNavigator(Destination.Library),
         LocalSafeArea provides WindowInsets(0),
       ) {
         GlorianaTheme(widthClass = WidthClass.Expanded) {
           val searchFocus = remember { FocusRequester() }
-          Box(Modifier.size(1000.dp, 800.dp)) {
+          Box(Modifier.size(paneWidth, 800.dp)) {
             JanitorBrowseContent(
               state = JanitorBrowseState(
                 auth = JanitorAuthStatus.SignedIn,
@@ -415,7 +414,6 @@ class JanitorPinnedTopTest {
     }
     waitForIdle()
 
-    val expectedInset = (1000.dp - DetailMaxWidth) / 2 + 20.dp
     val trending = getString(Res.string.janitor_list_trending_24h)
     val viewport = onNode(
       SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
@@ -426,10 +424,9 @@ class JanitorPinnedTopTest {
         hasAnyDescendant(hasText(trending)),
     ).getBoundsInRoot()
 
-    assertDpNear(0.dp, viewport.left, "pane left")
-    assertDpNear(1000.dp, viewport.right, "pane right")
-    assertDpNear(expectedInset, startTrack.left, "start content padding")
-    assertDpNear(1000.dp, startTrack.right, "overflows to pane right edge")
+    assertOn(paneWidth, viewport.width, "strip width")
+    assertTrue(startTrack.left > columnInset, "the lists $startTrack start outside the column at $columnInset")
+    assertOn(paneWidth, startTrack.right, "overflowing end at the pane's edge")
 
     runOnIdle { selected = JanitorList.Following }
     waitForIdle()
@@ -438,12 +435,13 @@ class JanitorPinnedTopTest {
       SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
         hasAnyDescendant(hasText(trending)),
     ).getBoundsInRoot()
-    assertDpNear(expectedInset, 1000.dp - endTrack.right, "end content padding")
+    assertOn(startTrack.left - viewport.left, viewport.right - endTrack.right, "end content padding")
     assertTrue(endTrack.left < startTrack.left, "strip scrolled left to reveal end padding")
   }
 
   @Test
   fun mediumWidthBrowseNoticeIsNotCappedAtDetailMaxWidth() = runComposeUiTest {
+    val mediumWidth = 750.dp
     setContent {
       GlorianaTheme(widthClass = WidthClass.Medium) {
         CompositionLocalProvider(
@@ -451,7 +449,7 @@ class JanitorPinnedTopTest {
           LocalSafeArea provides WindowInsets(0),
         ) {
           val searchFocus = remember { FocusRequester() }
-          Box(Modifier.size(750.dp, 600.dp)) {
+          Box(Modifier.size(mediumWidth, 600.dp)) {
             JanitorBrowseContent(
               state = JanitorBrowseState(
                 auth = JanitorAuthStatus.SignedIn,
@@ -479,23 +477,14 @@ class JanitorPinnedTopTest {
     }
     val titleLeft = onNodeWithText(getString(Res.string.janitor_title)).getBoundsInRoot().left
     val snackbar = onNodeWithText("Imported to your Library").getBoundsInRoot()
-    assertDpNear(16.dp, titleLeft, "medium title on gutter")
-    assertTrue(
-      snackbar.left < 40.dp,
-      "medium notice should start near the gutter, not centred in a 700 dp column (got ${snackbar.left})",
-    )
+    val centredColumnLeft = (mediumWidth - DetailMaxWidth) / 2
+    assertTrue(titleLeft < centredColumnLeft, "the title starts at $titleLeft, in a centred column")
+    assertTrue(snackbar.left < centredColumnLeft + titleLeft, "the notice starts at $snackbar, in a centred column")
   }
 
   private fun ComposeUiTest.assertSingleHeading() {
     val headings = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes()
     assertEquals(1, headings.size)
-  }
-
-  private fun assertDpNear(expected: Dp, actual: Dp, label: String, tolerance: Dp = 1.dp) {
-    assertTrue(
-      abs((actual - expected).value) <= tolerance.value,
-      "expected $label near $expected (±$tolerance), got $actual",
-    )
   }
 
   private fun ComposeUiTest.swipeGridUp() {

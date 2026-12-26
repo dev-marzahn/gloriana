@@ -30,6 +30,8 @@ sealed interface ShortcutIntent {
 
   data class Edit(val edit: ShortcutEdit) : OnPage
 
+  data class TypeText(val text: String, val caretOffset: Int?) : OnPage
+
   data object Save : OnPage
 
   data object AskToDelete : OnStored
@@ -55,11 +57,9 @@ sealed interface ShortcutPageState {
     val stored: ShortcutButton?,
     val session: ShortcutSession,
   ) : ShortcutPageState {
-    val fields: ShortcutFields = session.unsaved?.draft ?: stored?.fields ?: ShortcutFields.Blank
+    val fields: ShortcutFields = session.currentFields(stored?.fields)
 
     val savedLabel: String get() = stored?.fields?.label.orEmpty()
-
-    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
     val canSave: Boolean get() = session.canSave
   }
@@ -85,8 +85,6 @@ class ShortcutButtonViewModel(
     this.route.value = route
   }
 
-  fun losesEditsOnLeave(): Boolean = (state.value as? ShortcutPageState.Shown)?.losesEditsOnLeave == true
-
   fun on(intent: ShortcutIntent) {
     when (intent) {
       ShortcutIntent.Retry -> reads.retry()
@@ -98,6 +96,9 @@ class ShortcutButtonViewModel(
     val route = page.route
     when (intent) {
       is ShortcutIntent.Edit -> sessions.edit(route, page.stored?.fields, intent.edit)
+      is ShortcutIntent.TypeText -> sessions.current(route).currentFields(page.stored?.fields)
+        .editTo(intent.text, intent.caretOffset)
+        ?.let { sessions.edit(route, page.stored?.fields, it) }
       ShortcutIntent.Save -> commands.save(route).firstField()?.let(refusedField::trySend)
       is ShortcutIntent.OnStored -> page.stored?.let { onStored(it, intent) }
     }

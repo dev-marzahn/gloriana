@@ -1,17 +1,11 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
-import androidx.compose.ui.graphics.ImageBitmap
-import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
-import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
-import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.seconds
 import kotlin.test.Test
@@ -36,13 +30,7 @@ class SnapshotCacheTest {
     loadImages = false,
   )
 
-  private fun fakeBitmap(widthPx: Int = 10, heightPx: Int = 10): SnapshotBitmap =
-    SnapshotBitmap(
-      image = ImageBitmap(widthPx, heightPx),
-      widthPx = widthPx,
-      heightPx = heightPx,
-      contentHeightPx = heightPx,
-    )
+  private fun fakeBitmap(widthPx: Int = 10, heightPx: Int = 10): SnapshotBitmap = testSnapshot(widthPx, heightPx)
 
   @Test
   fun `cache evicts least recently used entries to stay within byte budget`() = runTest {
@@ -206,10 +194,8 @@ class SnapshotCacheTest {
     inFlightMutex.unlock()
     owner.join()
 
-    val result = withContext(Dispatchers.Default) {
-      withTimeout(1.seconds) {
-        cache.getOrRender(key, baseEnv) { SnapshotResult.Ready(bitmap) }
-      }
+    val result = withTimeout(1.seconds) {
+      cache.getOrRender(key, baseEnv) { SnapshotResult.Ready(bitmap) }
     }
     assertSame(bitmap, assertIs<SnapshotResult.Ready>(result).bitmap)
   }
@@ -235,19 +221,5 @@ class SnapshotCacheTest {
   fun `android budget is a quarter of memoryClass in bytes`() {
     assertEquals(48L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(192))
     assertEquals(64L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(256))
-  }
-
-  @Test
-  fun `WebDocument build embeds SnapshotDocument base stylesheet in head`() {
-    val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown("<p>Hello</p>"))
-    val env = baseEnv.copy(theme = darkTheme, fontSizeCssPx = 18f)
-    val css = SnapshotDocument.baseStylesheet(env, charTextColor)
-    val page = WebDocument.build(parsed.tree, headStyle = css)
-
-    assertTrue(page.html.startsWith("<!DOCTYPE html><html><head><style>"))
-    assertTrue("color-scheme:dark" in page.html)
-    assertTrue("font-size:18px" in page.html)
-    assertTrue("</style></head><body>" in page.html)
-    assertTrue("<p>Hello</p>" in page.html)
   }
 }

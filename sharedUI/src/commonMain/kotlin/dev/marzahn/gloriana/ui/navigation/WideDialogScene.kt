@@ -40,7 +40,7 @@ internal object WideDialogSceneStrategy : SceneStrategy<NavKey> {
       ?.let { WideDialogOverlayScene(it, overlaidEntries = entries.dropLast(1)) }
 }
 
-private class WideDialogOverlayScene(
+private data class WideDialogOverlayScene(
   private val entry: NavEntry<NavKey>,
   override val overlaidEntries: List<NavEntry<NavKey>>,
 ) : OverlayScene<NavKey> {

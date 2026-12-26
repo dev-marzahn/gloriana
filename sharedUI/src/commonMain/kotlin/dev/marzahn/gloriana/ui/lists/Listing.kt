@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.ui.lists
 
+import dev.marzahn.gloriana.ui.state.StoredReads
+import dev.marzahn.gloriana.ui.state.StoredValue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onStart
 import kotlin.uuid.Uuid
 
 sealed interface Listing<out T> {
@@ -29,7 +29,7 @@ class DefaultedListing<T>(
   ready: suspend () -> Unit = {},
 ) {
   val listing: Flow<Listing<T>> = moves.readEachTime(ready) {
-    combine(moves.arranged, default, work) { items, defaultId, rowWork -> Listing.Loaded(items, defaultId, rowWork) }
+    combine(moves.arranged, default, work) { rows, defaultId, rowWork -> rows.listed(defaultId, rowWork) }
   }
 
   fun retry() = moves.retry()
@@ -37,20 +37,35 @@ class DefaultedListing<T>(
 
 fun <T> UserOrderMoves<T>.listing(work: Flow<Map<Uuid, ItemWork>>): Flow<Listing<T>> =
   readEachTime(ready = {}) {
-    combine(arranged, work) { items, rowWork -> Listing.Loaded(items, defaultId = null, rowWork) }
+    combine(arranged, work) { rows, rowWork -> rows.listed(defaultId = null, rowWork) }
   }
+
+private fun <T> StoredValue<List<T>>.listed(defaultId: Uuid?, work: Map<Uuid, ItemWork>): Listing<T> =
+  whenFound { items -> Listing.Loaded(items, defaultId, work) }
+
+fun <V : Any, T> StoredValue<V>.whenFound(listing: (V) -> Listing<T>): Listing<T> = when (this) {
+  StoredValue.Loading -> Listing.Loading
+  StoredValue.CouldNotLoad -> Listing.CouldNotLoad
+  is StoredValue.Found -> listing(value)
+}
+
+fun <T> listingReads(): StoredReads<Listing<T>, Listing<T>> =
+  StoredReads.states(Listing.Loading, Listing.CouldNotLoad)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun <T> UserOrderMoves<T>.readEachTime(
   ready: suspend () -> Unit,
-  loaded: () -> Flow<Listing.Loaded<T>>,
-): Flow<Listing<T>> = reads.flatMapLatest {
-  flow {
-    ready()
-    emitAll(loaded())
+  listed: () -> Flow<Listing<T>>,
+): Flow<Listing<T>> {
+  val listings = listingReads<T>()
+  return reads.flatMapLatest { attempt ->
+    listings.follow(key = attempt) {
+      flow {
+        ready()
+        emitAll(listed())
+      }
+    }
   }
-    .onStart<Listing<T>> { emit(Listing.Loading) }
-    .catch { emit(Listing.CouldNotLoad) }
 }
 
 val <T> Listing<T>.loaded: List<T>? get() = (this as? Listing.Loaded)?.items

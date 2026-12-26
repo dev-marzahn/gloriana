@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 
 typealias FormChange = (ConnectionForm) -> ConnectionForm
 
+internal class LoadedPage(val saved: Connection?, val form: ConnectionForm)
+
 internal data class PageSession(
   val stored: StoredRow<ShownConnection> = StoredValue.Loading,
   val unsaved: UnsavedCopy<ConnectionForm>? = null,
@@ -38,7 +40,13 @@ internal data class PageSession(
   val test: TestOutcome? = null,
   val note: PageNote? = null,
   val modelListNote: ModelListNote? = null,
+  val refusedEdits: Int = 0,
 ) : OutlivesItsPage<PageSession> {
+  val loaded: LoadedPage?
+    get() = (stored as? StoredValue.Found)?.let { found ->
+      unsaved?.let { LoadedPage(found.value.connection, it.draft) }
+    }
+
   override val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = activity == PageActivity.Idle && !isSaving
@@ -65,12 +73,13 @@ internal class PageContext(
   val session: StateCell<PageSession> =
     whole.part(ConnectionSession::page) { current, page -> current.copy(page = page) }
 
-  fun page(): ConnectionPageState.Shown? = state.value as? ConnectionPageState.Shown
+  val secrets: SecretsState? get() = (state.value as? ConnectionPageState.Shown)?.secrets
 
-  fun idlePage(): ConnectionPageState.Shown? = pageWhen { it.isIdle }
+  fun page(): LoadedPage? = session.value.loaded
 
-  fun pageWhen(startable: (ConnectionSession) -> Boolean): ConnectionPageState.Shown? =
-    page()?.takeIf { startable(whole.value) }
+  fun idlePage(): LoadedPage? = pageWhen { it.isIdle }
+
+  fun pageWhen(startable: (ConnectionSession) -> Boolean): LoadedPage? = page()?.takeIf { startable(whole.value) }
 
   fun launchWhenIdle(start: (PageSession) -> PageSession, work: suspend () -> Unit) =
     launchWhen({ it.isIdle }, start, work)
@@ -141,6 +150,19 @@ private suspend fun ChatRepository.afterCreating(
   }
 }
 
+private class PageSubject(private val context: PageContext, private val commands: ConnectionCommands) {
+  fun on(intent: PageIntent.SubjectIntent) {
+    val saved = context.page()?.saved ?: return
+    val onStored = commands.onStored
+    when (intent) {
+      PageIntent.MakeDefault -> onStored.makeDefault(saved.id, saved.fields.name)
+      PageIntent.AskToDelete -> onStored.deletes.askToDelete(saved.id)
+      PageIntent.CancelDelete -> onStored.deletes.cancelDelete(saved.id)
+      PageIntent.ConfirmDelete -> onStored.deletes.confirmDelete(saved.id, saved.fields.name)
+    }
+  }
+}
+
 internal class PageWork(
   private val context: PageContext,
   private val repository: ConnectionRepository,
@@ -199,7 +221,8 @@ internal class PageWork(
 
   private fun edit(edit: PageIntent.Edit) {
     val page = context.page() ?: return
-    if (page.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
+    if (context.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
+      session.update { it.copy(refusedEdits = it.refusedEdits + 1) }
       askToUnlock(AfterUnlock.Edit(edit))
     } else {
       applyEdit(edit)

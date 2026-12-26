@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.janitor
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import io.ktor.http.parseUrl
 
 internal const val JANITOR_API_ORIGIN = "https://janitorai.com"
 internal const val JANITOR_AVATAR_ORIGIN = "https://ella.janitorai.com"
@@ -100,7 +101,7 @@ private fun parseHttpUrl(raw: String): Url? {
   val hasHttpScheme = trimmed.startsWith("http://", ignoreCase = true) ||
     trimmed.startsWith("https://", ignoreCase = true)
   if (!hasHttpScheme || trimmed.any(Char::isWhitespace)) return null
-  return runCatching { Url(trimmed) }.getOrNull()?.takeIf { it.host.isNotBlank() }
+  return parseUrl(trimmed)?.takeIf { it.host.isNotBlank() }
 }
 
 private fun isLoginPath(encodedPath: String): Boolean {

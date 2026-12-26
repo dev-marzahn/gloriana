@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.ui.lorebooks
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,10 +31,12 @@ import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.files.RowExportActions
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryKindRows
 import dev.marzahn.gloriana.ui.folders.LibraryListContext
 import dev.marzahn.gloriana.ui.folders.LibraryListHost
 import dev.marzahn.gloriana.ui.folders.LibraryListRowCallbacks
@@ -59,6 +63,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -91,7 +96,11 @@ private val StoredLorebookRows = StoredRows(
 }
 
 @Composable
-fun LorebooksLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun LorebooksLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: LorebooksViewModel = koinViewModel()
   val exports by viewModel.exportStates.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
@@ -104,21 +113,26 @@ fun LorebooksLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier
     val openFolder = host.browse.openFolder
     val actions = LorebooksActions(
       onCreate = { navigator.createLorebook(ids, openFolder?.id, openFolder?.name) },
-      onOpen = { id -> navigator.pickLorebook(id, folderName = openFolder?.name) },
       onRetry = viewModel::retry,
-      onRow = viewModel::on,
-      onExport = { listed -> exporting = listed.item.id; saver.chooseFor(listed.item.name) },
-      onDismissExport = viewModel::dismissExport,
-      onMoveLorebook = { listed ->
-        host.onOpenDialog(FolderDialog.MoveItem(FolderMoveItem(listed.item.id, listed.item.name), openFolder?.id))
-      },
+      rows = LorebookRowActions(
+        onOpen = { id -> navigator.pickLorebook(id, folderName = openFolder?.name) },
+        onRow = viewModel::on,
+        export = RowExportActions(
+          onExport = { listed -> exporting = listed.item.id; saver.chooseFor(listed.item.name) },
+          onDismiss = viewModel::dismissExport,
+        ),
+        onMove = { listed ->
+          host.onOpenDialog(FolderDialog.MoveItem(FolderMoveItem(listed.item.id, listed.item.name), openFolder?.id))
+        },
+      ),
       browse = host.browseActions,
     )
     LorebooksContent(
       host.listing, host.browse, host.searchResults, actions, shown, kindPicker, modifier, host.focus, exports,
+      listState,
     )
     RowDeleteQuestions(
-      host.listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail), StoredLorebookRows, actions.onRow,
+      host.listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail), StoredLorebookRows, actions.rows.onRow,
     )
   }
 }
@@ -134,6 +148,7 @@ internal fun LorebooksContent(
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
   exports: Map<Uuid, ExportState> = emptyMap(),
+  listState: LazyListState = rememberLazyListState(),
 ) {
   val searchFocus = remember { FocusRequester() }
   val emptyLibrary = listing is Listing.Loaded && browse.isLibraryEmpty
@@ -157,7 +172,7 @@ internal fun LorebooksContent(
       heading = stringResource(Res.string.lorebooks_nothing_picked),
       text = stringResource(Res.string.lorebooks_nothing_picked_text),
     )
-    val list = rememberKeyedList()
+    val list = rememberKeyedList(listState)
     val searching = browse.filters.isSearchingOrFiltering
     val hints = when {
       listing !is Listing.Loaded -> null
@@ -166,8 +181,10 @@ internal fun LorebooksContent(
     }
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_lorebook),
-      onNewFolder = actions.browse.onNewFolder.takeIf { listing is Listing.Loaded && !searching },
+      TitleControls(
+        create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_lorebook),
+        onNewFolder = actions.browse.onNewFolder.takeIf { listing is Listing.Loaded && !searching },
+      ),
       keyHints = hints,
       scroll = list.listState,
     ) {
@@ -199,55 +216,53 @@ private fun LorebookRows(
     .libraryListKeys(browse.openFolder != null, searchFocus, actions.browse.onGoUpFolder)
   val context = LibraryListContext(browse, LorebooksListSpec, density, actions.browse, searchFocus, searchResults)
   val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier)
-  KeyedColumn(list, topLevelListPadding(inPane), listModifier) {
-    libraryListBody(
-      listing = listing,
-      context = context,
-      callbacks = callbacks,
+  KeyedColumn(list, topLevelListPadding(), listModifier) {
+    val rows = LibraryKindRows<LazyListScope, ListedLorebook>(
       notes = {
-        rowDeleteNotes(atWork, StoredLorebookRows, actions.onRow)
-        lorebookExportNotes(exported, density, actions)
+        rowDeleteNotes(atWork, StoredLorebookRows, actions.rows.onRow)
+        lorebookExportNotes(exported, density, actions.rows.export)
       },
-      browseItems = { loaded ->
+      browsed = { loaded ->
         items(loaded.items, key = { it.item.id.toString() }) { listed ->
           LorebookRow(
             listed = listed,
             selected = listed.item.id == shown.selected,
             favourite = listed.item.id in browse.favouriteIds,
             density = density,
-            actions = actions,
+            actions = actions.rows,
             export = exports[listed.item.id],
-            modifier = listMotion().then(focusModifier(listed.item.id.toString())),
+            modifier = Modifier.listMotion(this).then(focusModifier(listed.item.id.toString())),
           )
         }
       },
-      searchRow = { listed ->
+      found = { listed ->
         LorebookRow(
           listed = listed,
           selected = listed.item.id == shown.selected,
           favourite = listed.item.id in browse.favouriteIds,
           density = density,
-          actions = actions,
+          actions = actions.rows,
           export = exports[listed.item.id],
           searchQuery = browse.filters.searchText,
-          modifier = listMotion(),
+          modifier = Modifier.listMotion(this),
         )
       },
     )
+    libraryListBody(listing, context, callbacks, rows)
   }
 }
 
 private fun LazyListScope.lorebookExportNotes(
   exported: List<Pair<ListedLorebook, ExportState>>,
   density: ListDensity,
-  actions: LorebooksActions,
+  actions: RowExportActions<ListedLorebook>,
 ) {
   items(exported, key = { (listed) -> "export-${listed.item.id}" }) { (listed, export) ->
     LorebookExportNote(
       export,
       onExportAgain = { actions.onExport(listed) },
-      onDismiss = { actions.onDismissExport(listed.item.id) },
-      modifier = listMotion()
+      onDismiss = { actions.onDismiss(listed.item.id) },
+      modifier = Modifier.listMotion(this)
         .padding(horizontal = drawnBoxInset(density))
         .padding(bottom = GlorianaTheme.spacing.s8),
     )
@@ -260,7 +275,7 @@ private fun LorebookRow(
   selected: Boolean,
   favourite: Boolean,
   density: ListDensity,
-  actions: LorebooksActions,
+  actions: LorebookRowActions,
   export: ExportState?,
   modifier: Modifier = Modifier,
   searchQuery: String = "",
@@ -284,9 +299,9 @@ private fun LorebookRow(
           MenuItem(
             stringResource(Res.string.folder_move_to),
             Res.drawable.ic_drive_file_move,
-            onClick = { actions.onMoveLorebook(listed) },
+            onClick = { actions.onMove(listed) },
           ),
-          exportMenuItem(export, hasChanges = false) { actions.onExport(listed) },
+          exportMenuItem(export, hasChanges = false) { actions.export.onExport(listed) },
           deleteMenuItem(DefaultDeletion.Allowed, isDefault = false) {
             actions.onRow(StoredLorebookRows.askToDelete(listed))
           },

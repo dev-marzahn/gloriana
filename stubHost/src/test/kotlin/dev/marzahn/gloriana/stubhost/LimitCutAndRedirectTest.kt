@@ -35,10 +35,11 @@ class LimitCutAndRedirectTest {
 
   @Test
   fun cutOffStreamsTheTextAndStopsWithoutTheClosingEvents() = stubHostTest(folder) {
-    assertFalse(streamed("/cut-off/v1/messages").any { it.name == "message_stop" || it.name == "error" })
-    assertFalse(streamed("/cut-off/v1/chat/completions").any { it.data == "[DONE]" || "error" in it.data })
+    assertFalse(streamed("/cut-off/v1/messages").any { event -> event.name in setOf("message_stop", "error") })
+    val chunks = streamed("/cut-off/v1/chat/completions")
+    assertFalse(chunks.any { chunk -> chunk.data == "[DONE]" || "error" in chunk.data })
     val closing = setOf("response.completed", "response.failed")
-    assertFalse(namedEvents(streamed("/cut-off/v1/responses")).any { it.text("type") in closing })
+    assertFalse(namedEvents(streamed("/cut-off/v1/responses")).any { event -> event.text("type") in closing })
   }
 
   @Test

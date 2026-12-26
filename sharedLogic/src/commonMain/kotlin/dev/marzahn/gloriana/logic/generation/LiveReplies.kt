@@ -12,6 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -19,12 +20,13 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
 internal enum class Interruption { Stopped, Discarded }
 
-internal abstract class TrackedGeneration<E>(val chatId: Uuid) {
+internal open class TrackedGeneration<E> protected constructor(val chatId: Uuid) {
   val arrived = MutableStateFlow(ReplyText.Empty)
   val interrupted = CompletableDeferred<Interruption>()
   private val ended = MutableStateFlow<E?>(null)
@@ -162,7 +164,7 @@ internal class HeldFailures {
 internal class SettledByChat<T> {
   private val state = MutableStateFlow<Map<Uuid, T>>(emptyMap())
 
-  val flow: Flow<Map<Uuid, T>> = state
+  val flow: StateFlow<Map<Uuid, T>> = state
 
   fun change(update: (Map<Uuid, T>) -> Map<Uuid, T>) = state.update(update)
 
@@ -185,19 +187,14 @@ internal class LiveReplies(
 ) : SummaryLeftOutEvents by leftOut {
   val heldFailures = HeldFailures()
   val settledByChat = SettledRegistry()
+  val settledReplies = settledByChat.register<LiveReply>()
+  val settledImpersonations = settledByChat.register<LiveImpersonation>()
   private val inUse = MutableStateFlow(ChatsInUse())
-  private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
-  private val settledImpersonations = MutableStateFlow<Map<Uuid, LiveImpersonation>>(emptyMap())
 
-  val running: Flow<Collection<TrackedGeneration<*>>> = inUse.map { it.running.values }
-
-  val replies: Flow<Map<Uuid, LiveReply>> =
-    settled.withWriting(running) { active -> active.filterIsInstance<RunningReply>().map { it.writing } }
+  val replies: Flow<Map<Uuid, LiveReply>> = withWriting(settledReplies.flow) { (it as? RunningReply)?.writing }
 
   val impersonations: Flow<Map<Uuid, LiveImpersonation>> =
-    settledImpersonations.withWriting(running) { active ->
-      active.filterIsInstance<RunningImpersonation>().map { it.writing }
-    }
+    withWriting(settledImpersonations.flow) { (it as? RunningImpersonation)?.writing }
 
   val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = leftOut.all
 
@@ -241,31 +238,34 @@ internal class LiveReplies(
     inUse.value.running[chatId]?.interrupted?.complete(Interruption.Stopped)
   }
 
-  fun changeSettled(change: (Map<Uuid, LiveReply>) -> Map<Uuid, LiveReply>) = settled.update(change)
-
-  fun changeImpersonations(change: (Map<Uuid, LiveImpersonation>) -> Map<Uuid, LiveImpersonation>) =
-    settledImpersonations.update(change)
-
   fun forgetChats(chatIds: Set<Uuid>) {
     if (chatIds.isEmpty()) return
-    settled.update { it - chatIds }
-    settledImpersonations.update { it - chatIds }
     settledByChat.forget(chatIds)
     heldFailures.forgetChats(chatIds)
     chatIds.forEach { leftOut.report(it, presetId = null) }
   }
 
   fun forget(generation: TrackedGeneration<*>) = inUse.update { it.forgetting(generation) }
-}
 
-@OptIn(ExperimentalCoroutinesApi::class)
-internal fun <L> Flow<Map<Uuid, L>>.withWriting(
-  running: Flow<Collection<TrackedGeneration<*>>>,
-  writing: (Collection<TrackedGeneration<*>>) -> List<Flow<Pair<Uuid, L>>>,
-): Flow<Map<Uuid, L>> = combine(
-  running.map(writing).distinctUntilChanged().flatMapLatest(::joined),
-  this,
-) { writingNow, settledNow -> settledNow + writingNow }
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun <L> withWriting(
+    settled: StateFlow<Map<Uuid, L>>,
+    writing: (TrackedGeneration<*>) -> Flow<Pair<Uuid, L>>?,
+  ): Flow<Map<Uuid, L>> = merge(settled, inUse)
+    .map { settledWithRunning(settled).let { (settledNow, running) -> settledNow to running.mapNotNull(writing) } }
+    .distinctUntilChanged()
+    .flatMapLatest { (settledNow, writingNow) -> joined(writingNow).map { settledNow + it } }
+
+  private fun <L> settledWithRunning(
+    settled: StateFlow<Map<Uuid, L>>,
+  ): Pair<Map<Uuid, L>, Collection<TrackedGeneration<*>>> {
+    while (true) {
+      val settledBeforeRunningIsRead = settled.value
+      val running = inUse.value.running.values
+      if (settled.value == settledBeforeRunningIsRead) return settledBeforeRunningIsRead to running
+    }
+  }
+}
 
 private fun <L> joined(flows: List<Flow<Pair<Uuid, L>>>): Flow<Map<Uuid, L>> =
   if (flows.isEmpty()) flowOf(emptyMap()) else combine(flows) { pairs -> pairs.toMap() }

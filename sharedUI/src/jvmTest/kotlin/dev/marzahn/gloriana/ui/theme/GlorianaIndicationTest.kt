@@ -25,6 +25,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
@@ -312,7 +313,6 @@ class GlorianaIndicationTest {
   @HeavyScreenshot
   @Test
   fun `a dark-mode tappable without LocalContentColor draws the state layer in dark text`() = runComposeUiTest {
-    val source = MutableInteractionSource()
     setContent {
       GlorianaTheme(WidthClass.Compact, dark = true, reducedMotion = true) {
         val colors = GlorianaTheme.colors
@@ -321,7 +321,7 @@ class GlorianaIndicationTest {
             Modifier
               .size(48.dp)
               .testTag(BOX_TAG)
-              .tappable(RectangleShape, interactionSource = source) {}
+              .tappable(RectangleShape) {}
               .background(colors.raised),
           )
         }
@@ -331,7 +331,7 @@ class GlorianaIndicationTest {
     val cx = ((bounds.left + bounds.right) / 2).toInt()
     val cy = ((bounds.top + bounds.bottom) / 2).toInt()
 
-    source.tryEmit(HoverInteraction.Enter())
+    onNodeWithTag(BOX_TAG).performMouseInput { enter(center) }
     waitForIdle()
     val expected = DarkLookColors.text
       .copy(alpha = ElizabethTokens.stateLayerHover)

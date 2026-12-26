@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.logic.tavo
 
-import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
@@ -42,7 +40,7 @@ class TavoRegexImportTest {
   @Test
   fun importsActiveRegexSetsInOrderWithAllFieldsAndChatAttachmentsLeavingRecycledOut() = runTest {
     val db = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addRegex(11L, "Prompt Rules", PROMPT_RULES_ENTRIES, recycledAt = 0L)
       addRegex(12L, "Recycled Set", FORMATTING_ENTRIES, recycledAt = 999L)
@@ -60,7 +58,7 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
 
     assertEquals(emptyList(), report.failed)
@@ -90,7 +88,7 @@ class TavoRegexImportTest {
   private fun assertFormattingScripts(scripts: List<RegexScript>) {
     assertEquals(listOf("Display rule", "Send and display", "Edit and receive"), scripts.map { it.scriptName })
     assertEquals("fmt-1", scripts[0].sourceId)
-    assertEquals("/<status>([\\s\\S]*?)<\\/status>/g", scripts[0].findRegex)
+    assertEquals("""/<status>([\s\S]*?)<\/status>/g""", scripts[0].findRegex)
     assertEquals("<div class=\"status\">$1</div>", scripts[0].replaceString)
     assertEquals(listOf(RegexPlacement.AiOutput.code, RegexPlacement.Reasoning.code), scripts[0].placement)
     assertFalse(scripts[0].disabled)
@@ -142,7 +140,7 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
 
     assertEquals(listOf("Valid Set"), report.imported.map { it.name })
@@ -173,7 +171,7 @@ class TavoRegexImportTest {
   @Test
   fun failedRegexSetAttachmentRollsBackChatAndContinuesRemainingChats() = runTest {
     val db = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addConversation(
         TavoConversationRow(100L, "Broken Attachment Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()),
@@ -188,7 +186,7 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
     )
     val failingOpener = object : TavoDatabaseOpener {
-      override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult =
+      override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult =
         when (val opened = harness.databaseOpener.open(archive)) {
           is TavoDatabaseOpenResult.Opened -> TavoDatabaseOpenResult.Opened(
             object : TavoDatabase by opened.database {
@@ -208,7 +206,7 @@ class TavoRegexImportTest {
         }
     }
 
-    val outcome = harness.importer(dbOpener = failingOpener).import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer(dbOpener = failingOpener).import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
 
     assertEquals(
@@ -222,7 +220,7 @@ class TavoRegexImportTest {
   @Test
   fun reimportingBackupWithNewChatAndExistingRegexSetAttachesExistingSetToNewChat() = runTest {
     val firstDb = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addConversation(TavoConversationRow(100L, "First Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(1001L, 100L, 1L, "Hello", "", hidden = false))
@@ -233,12 +231,12 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to firstDb),
     )
     val firstReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
-      harness.importer().import(firstTbk, { error("unexpected duplicate") }),
+      harness.importer().import(firstTbk, neverAsked),
     ).report
     val existingSetId = firstReport.imported.first { it.kind == TavoItemKind.RegexSet }.id
 
     val secondDb = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addConversation(TavoConversationRow(101L, "Brand New Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(1002L, 101L, 1L, "Fresh story", "", hidden = false))
@@ -249,15 +247,7 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to secondDb),
     )
     val secondReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
-      harness.importer().import(
-        secondTbk,
-        {
-          AlreadyInLibraryAnswer(
-            AlreadyInLibraryChoice.Cancel,
-            forTheRestOfThePick = true,
-          )
-        },
-      ),
+      harness.importer().import(secondTbk, duplicatesLeftOut),
     ).report
 
     assertEquals(emptyList(), secondReport.failed)
@@ -345,28 +335,3 @@ private fun backupInfo(): ByteArray = """
   database_format: 2
   minimum_restore_version: 1.15.0
 """.trimIndent().encodeToByteArray()
-
-private fun simpleCharacter(id: Long, name: String) = TavoCharacterRow(
-  id = id,
-  name = name,
-  personality = "",
-  scenario = "",
-  firstMessage = "",
-  exampleMessages = "",
-  avatar = "",
-  description = "",
-  creatorNotes = "",
-  systemPrompt = "",
-  postHistoryInstructions = "",
-  alternateGreetings = emptyList(),
-  tags = emptyList(),
-  creator = "",
-  characterVersion = "",
-  extensionsJson = "",
-  nickname = "",
-  source = emptyList(),
-  groupOnlyGreetings = emptyList(),
-  creationDate = null,
-  modificationDate = null,
-  creatorNotesMultilingualJson = "",
-)

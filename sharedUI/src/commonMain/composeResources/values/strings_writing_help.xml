@@ -8,6 +8,9 @@
     <string name="improve_writing_undo_detail">Undo puts your draft back.</string>
     <string name="improve_writing_failed">Improve writing failed.</string>
     <string name="improve_writing_failed_because">Improve writing failed: %1$s.</string>
+    <string name="improve_writing_reason_too_long">the reply was cut off at its token limit</string>
+    <string name="improve_writing_step_too_long">Shorten your draft, or set a higher token limit in %1$s's custom body, then retry.</string>
+    <string name="improve_writing_step_after_restart">Retry, or check the Connection in Improve writing settings if it keeps happening.</string>
     <string name="improve_writing_no_connection">Improve writing failed: no Connection is set.</string>
     <string name="improve_writing_no_connection_detail">Pick one for this chat in Chat settings, or one for Improve writing in its settings.</string>
     <string name="improve_writing_open_settings">Open Improve writing settings</string>

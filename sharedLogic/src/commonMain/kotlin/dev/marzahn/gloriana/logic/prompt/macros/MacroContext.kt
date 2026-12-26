@@ -1,8 +1,5 @@
 package dev.marzahn.gloriana.logic.prompt.macros
 
-import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.Pronouns
-import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlin.random.Random
 import kotlin.uuid.Uuid
@@ -15,53 +12,35 @@ fun interface MacroMoments {
   fun now(): MacroMoment
 }
 
+class MacroOccasion internal constructor(moment: MacroMoment, chatId: Uuid) {
+  val clock: ClockReading = moment.clock
+  val random: Random = Random(moment.seed)
+  private val pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant }
+
+  internal fun pickRandom(text: String, site: String): Random =
+    Random("$pickSeed-${text.hashCode()}-$site".hashCode())
+}
+
 class MacroContext private constructor(
-  val character: CharacterFields,
-  val characterPronouns: Pronouns,
-  val persona: PersonaInPrompt,
-  val clock: ClockReading,
-  val random: Random,
-  val pickSeed: Long,
+  val speakers: MacroSpeakers,
+  val occasion: MacroOccasion,
   val variables: VariableSession,
-  val summary: String = "",
+  val summary: String,
   private val filled: Map<CoreMacro, String> = emptyMap(),
 ) {
-  fun filling(macro: CoreMacro, value: String): MacroContext = MacroContext(
-    character,
-    characterPronouns,
-    persona,
-    clock,
-    random,
-    pickSeed,
-    variables,
-    summary,
-    filled + (macro to value),
-  )
+  fun filling(macro: CoreMacro, value: String): MacroContext =
+    MacroContext(speakers, occasion, variables, summary, filled + (macro to value))
 
   internal fun filledOr(macro: CoreMacro, unfilled: String): Expansion =
     filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
 
   companion object {
-    val DefaultCharacter = CharacterFields("Character")
-    val DefaultPersona = PersonaInPrompt("User", description = "", Pronouns.None)
-
     fun inChat(
-      character: CharacterFields?,
-      characterPronouns: Pronouns?,
-      persona: PersonaInPrompt?,
+      speakers: MacroSpeakers,
       moment: MacroMoment,
       chatId: Uuid,
       variables: VariableSession,
       summary: String = "",
-    ): MacroContext = MacroContext(
-      character ?: DefaultCharacter,
-      characterPronouns ?: Pronouns.None,
-      persona ?: DefaultPersona,
-      moment.clock,
-      Random(moment.seed),
-      pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },
-      variables,
-      summary,
-    )
+    ): MacroContext = MacroContext(speakers, MacroOccasion(moment, chatId), variables, summary)
   }
 }

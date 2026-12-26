@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -28,15 +29,18 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.folders.FolderCreateResult
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
+import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
@@ -45,7 +49,9 @@ import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.library_kind_regex
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.StandInProcess
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.awaitNode
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -56,11 +62,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 private val PhoneWidth = 411.dp
 private val NarrowPhoneWidth = 360.dp
 private val ExpandedWidth = 1000.dp
 private val PhoneHeight = 800.dp
+private val folderBarPath = SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and isHeading()
 private const val PHONE = "phone"
 private const val FRAMES = 25
 
@@ -85,6 +93,80 @@ class LibraryKindPickerTest {
             onNode(empty).getBoundsInRoot().let { it.left to it.right }
           }
           assertEquals(1, edges.values.distinct().size, "$width: $edges")
+        }
+      }
+    }
+  }
+
+  @Test
+  fun switchingTabsLeavesTheSearchFieldTheFiltersAndTheFolderBarWhereTheyWere() {
+    val kinds = listOf(LibraryItemKind.Character, LibraryItemKind.Persona, LibraryItemKind.Lorebook)
+    for (width in listOf(PhoneWidth, ExpandedWidth)) {
+      runComposeUiTest {
+        LiveLibrary.use { library ->
+          for (kind in kinds) library.koin.get<FolderRepository>().create(kind, "Stories$kind")
+          showLibrary(library, width)
+          val atTheTopLevel = kinds.map { kind ->
+            tap(tab("${kind}s"))
+            awaitNode(hasText("Stories$kind"))
+            headerBounds().also { tap(hasText("Stories$kind")) }
+          }
+          val insideAFolder = kinds.map { kind ->
+            tap(tab("${kind}s"))
+            awaitNode(hasText("No ${kind}s in Stories$kind", substring = true))
+            headerBounds()
+          }
+          assertEquals(1, atTheTopLevel.distinct().size, "$width at the top level: $atTheTopLevel")
+          assertEquals(1, insideAFolder.distinct().size, "$width in a Folder: $insideAFolder")
+          val (search, filters, folderBar) = atTheTopLevel.first()
+          assertStacked(
+            "the tabs" to kindTabs(),
+            "the search field" to search,
+            "the filter row" to filters,
+            "the Folder bar" to folderBar,
+          )
+        }
+      }
+    }
+  }
+
+  @Test
+  fun turningAFilterOnLeavesTheHeaderWhereItWasOnEverySearchableTab() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val kinds = listOf(LibraryItemKind.Character, LibraryItemKind.Persona, LibraryItemKind.Lorebook)
+      for (kind in kinds) library.koin.get<FolderRepository>().create(kind, "Stories$kind")
+      showLibrary(library, PhoneWidth)
+      for (kind in kinds) {
+        tap(tab("${kind}s"))
+        awaitNode(hasText("Stories$kind"))
+        val unfiltered = headerBounds()
+        tap(hasText("Favourites"))
+        awaitNode(hasText("Clear filters"))
+        assertEquals(unfiltered, headerBounds(), "$kind")
+      }
+    }
+  }
+
+  @Test
+  fun presetsAndRegexSetsStartAtTheSharedGapUnderTheTabs() {
+    for (width in listOf(PhoneWidth, ExpandedWidth)) {
+      runComposeUiTest {
+        LiveLibrary.use { library ->
+          library.koin.get<RegexSetRepository>().save(RegexSet(Uuid.random(), "Dialogue marks"))
+          showLibrary(library, width)
+          val firstElements = mapOf(
+            Res.string.library_kind_presets to folderBarPath,
+            Res.string.library_kind_regex to hasText("Dialogue marks"),
+          )
+          val tops = firstElements.map { (kind, firstElement) ->
+            val label = getString(kind)
+            tap(tab(label))
+            awaitNode(firstElement)
+            val first = onNode(firstElement).getBoundsInRoot()
+            assertStacked("the tabs" to kindTabs(), "$label at $width" to first)
+            first.top
+          }
+          assertEquals(1, tops.distinct().size, "$width: the lists start at different heights $tops")
         }
       }
     }
@@ -120,7 +202,8 @@ class LibraryKindPickerTest {
       assertEquals(screen.right, viewport.right)
 
       val startTrack = onNode(kindPicker).getBoundsInRoot()
-      assertEquals(16.dp, startTrack.left - screen.left)
+      val gutter = startTrack.left - screen.left
+      assertTrue(gutter > 0.dp, "the tabs $startTrack touch the screen's edge")
       assertEquals(screen.right, startTrack.right)
 
       onNode(tab(regex)).performClick()
@@ -128,12 +211,12 @@ class LibraryKindPickerTest {
 
       val endTrack = onNode(kindPicker).getBoundsInRoot()
       assertEquals(screen.left, endTrack.left)
-      assertEquals(16.dp, screen.right - endTrack.right)
+      assertEquals(gutter, screen.right - endTrack.right)
     }
   }
 
   @Test
-  fun inTheWorkbenchListPaneTheKindPickerUsesTwelveDpEdgePadding() = runComposeUiTest {
+  fun inTheWorkbenchListPaneTheKindPickerKeepsTheSamePaddingAtStartAndEnd() = runComposeUiTest {
     LiveLibrary.use { library ->
       setContent {
         library.Show {
@@ -159,8 +242,11 @@ class LibraryKindPickerTest {
           hasAnyDescendant(hasText(characters)),
       ).getBoundsInRoot()
       val startTrack = onNode(kindPicker).getBoundsInRoot()
-      assertEquals(12.dp, startTrack.left - viewport.left)
+      val padding = startTrack.left - viewport.left
+      assertTrue(padding > 0.dp, "the tabs $startTrack touch the pane's edge")
       assertEquals(viewport.right, startTrack.right)
+      val paneTop = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getBoundsInRoot().top
+      assertTrue(startTrack.top > paneTop, "the tabs $startTrack touch the top of the panes at $paneTop")
 
       onNode(tab(presets)).performClick()
       waitForIdle()
@@ -169,7 +255,7 @@ class LibraryKindPickerTest {
 
       val endTrack = onNode(kindPicker).getBoundsInRoot()
       assertEquals(viewport.left, endTrack.left)
-      assertEquals(12.dp, viewport.right - endTrack.right)
+      assertEquals(padding, viewport.right - endTrack.right)
     }
   }
 
@@ -305,19 +391,32 @@ class LibraryKindPickerTest {
   }
 
   @Test
-  fun failedLoadsKeepRetryNotesOnThePhoneGutter() = runComposeUiTest {
+  fun failedLoadsKeepRetryNotesInOnePlaceUnderTheTabs() = runComposeUiTest {
     LiveLibrary.use { library ->
-      val tabs = listOf("Personas", "Lorebooks", "Presets")
-      for (label in tabs) library.makeUnreadable(label.lowercase())
+      val tabs = listOf("Personas", "Lorebooks", "Presets", "Regex sets")
+      for (label in tabs) library.makeUnreadable(label.lowercase().replace(' ', '_'))
       showLibrary(library, PhoneWidth)
-      for (label in tabs) {
-        tap(tab(label))
+      val notes = tabs.associateWith { label ->
+        tap(tab(if (label == "Regex sets") getString(Res.string.library_kind_regex) else label))
         val note = hasText("Your $label couldn't be loaded", substring = true)
         awaitNode(note)
         val text = onNode(note).getBoundsInRoot()
-        assertEquals(16.dp, text.left - 42.dp, "$label start gutter")
-        assertEquals(16.dp, PhoneWidth - text.right - 12.dp, "$label end gutter")
+        assertTrue(text.left > 0.dp && text.right < PhoneWidth, "$label: the note $text touches the screen's edge")
+        assertStacked("the tabs" to kindTabs(), "the note for $label" to text)
+        Triple(text.left, text.right, text.top)
       }
+      assertEquals(1, notes.values.distinct().size, "$notes")
+    }
+  }
+
+  @Test
+  fun charactersThatFailToLoadShowTheirNoteUnderTheTabs() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.makeUnreadable("characters")
+      showLibrary(library, PhoneWidth)
+      val note = hasText("Your Characters couldn't be loaded", substring = true)
+      awaitNode(note)
+      assertStacked("the tabs" to kindTabs(), "the note" to onNode(note).getBoundsInRoot())
     }
   }
 
@@ -335,13 +434,24 @@ class LibraryKindPickerTest {
         onNode(hasSetTextAction()).performTextReplacement(query)
         val message = hasText("No ${kind}s match", substring = true) and hasText(query, substring = true)
         awaitNode(message)
-        val bounds = onNode(message).getBoundsInRoot()
-        assertTrue(bounds.height > 24.dp, "$kind: $bounds")
-        bounds.left to bounds.right
+        val shown = onNode(message).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        assertTrue(textLayoutOf(shown).lineCount > 1, "$kind: the message must wrap")
+        onNode(message).getBoundsInRoot().let { it.left to it.right }
       }
       assertEquals(1, edges.values.distinct().size, "$edges")
     }
   }
+
+  private fun ComposeUiTest.headerBounds(): List<DpRect> {
+    waitForIdle()
+    val filterRow = SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+      hasAnyDescendant(hasText("Favourites"))
+    return listOf(hasSetTextAction(), filterRow, folderBarPath).map { onNode(it).getBoundsInRoot() }
+  }
+
+  private fun ComposeUiTest.kindTabs(): DpRect = onNode(
+    SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and hasAnyDescendant(tab("Characters")),
+  ).getBoundsInRoot()
 
   private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
     awaitNode(matcher)

@@ -1,79 +1,48 @@
-plugins {
-  id("com.android.application")
-  id("org.jetbrains.kotlin.plugin.compose")
-}
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 
-private val sdk = androidSdk
-
-android {
-  compileSdk = sdk.compile
-
-  defaultConfig {
-    minSdk = sdk.min
-    targetSdk = sdk.target
-    testInstrumentationRunner = ANDROID_TEST_RUNNER
-    testInstrumentationRunnerArguments["clearPackageData"] = "true"
-  }
-  dependenciesInfo {
-    includeInApk = false
-    includeInBundle = false
-  }
-  testOptions {
-    execution = "ANDROIDX_TEST_ORCHESTRATOR"
-  }
-  val releaseSigningConfig = ReleaseSigning.from(providers, isolated.rootProject.projectDirectory.asFile)?.let {
-    signingConfigs.create("release") {
-      storeFile = it.storeFile
-      storePassword = it.storePassword
-      keyAlias = it.keyAlias
-      keyPassword = it.keyPassword
+pluginManager.withPlugin("com.android.application") {
+  extensions.configure<ApplicationExtension> {
+    defaultConfig {
+      testInstrumentationRunner = ANDROID_TEST_RUNNER
+      testInstrumentationRunnerArguments["clearPackageData"] = "true"
+      testInstrumentationRunnerArguments["timeout_msec"] = ANDROID_DEVICE_TEST_TIMEOUT_MSEC
+    }
+    dependenciesInfo {
+      includeInApk = false
+      includeInBundle = false
+    }
+    testOptions {
+      execution = "ANDROIDX_TEST_ORCHESTRATOR"
+    }
+    buildTypes {
+      release {
+        vcsInfo.include = false
+      }
     }
   }
-  buildTypes {
-    release {
-      isMinifyEnabled = true
-      isShrinkResources = true
-      vcsInfo.include = false
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-      signingConfig = releaseSigningConfig
+
+  val androidComponents = extensions.getByType<ApplicationAndroidComponentsExtension>()
+  val debugTargetPackages = objects.listProperty<String>().convention(emptyList())
+  androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+    val appId = variant.applicationId
+    val testAppId = variant.androidTest?.applicationId
+    if (testAppId != null) {
+      debugTargetPackages.set(
+        appId.zip(testAppId) { app, test -> listOf(app, test).filter(String::isNotBlank).distinct() },
+      )
+    } else {
+      debugTargetPackages.set(appId.map { listOf(it).filter(String::isNotBlank) })
     }
   }
-  compileOptions {
-    sourceCompatibility = JvmLevel.java
-    targetCompatibility = JvmLevel.java
-  }
-  lint {
-    failOnWarningsInShippedCode()
-  }
-}
+  configureDeviceTestWatchdog(
+    taskName = "connectedDebugAndroidTest",
+    targetPackages = debugTargetPackages,
+    adbExecutable = androidComponents.sdkComponents.adb.map { it.asFile.absolutePath },
+  )
 
-kotlin {
-  compilerOptions {
-    targetJvmLevel()
-    failOnWarnings()
+  dependencies {
+    "androidTestUtil"(catalog.library("androidx-test-orchestrator"))
+    "androidTestUtil"(catalog.library("androidx-test-services"))
   }
 }
-
-dependencies {
-  "androidTestUtil"(catalog.library("androidx-test-orchestrator"))
-  "androidTestUtil"(catalog.library("androidx-test-services"))
-}
-
-runTestsOnJUnitPlatform(configurations.testImplementation, configurations.testRuntimeOnly)
-
-tasks.named { it == "testDebugUnitTest" }.configureEach {
-  (this as Test).useJUnitPlatform {
-    excludeTags(TestTiers.HEAVY_TAG, TestTiers.JCEF_LIVE_TAG)
-  }
-}
-
-private val androidFastTest = tasks.register(TestTiers.FAST_TEST_TASK) {
-  group = "verification"
-  description = "Runs the fast-tier Android unit tests."
-  dependsOn("testDebugUnitTest")
-}
-
-registerFastCheckTask(
-  fastTest = androidFastTest,
-  extraDeps = listOf("compileDebugKotlin"),
-)

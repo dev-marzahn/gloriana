@@ -23,13 +23,16 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -52,11 +55,15 @@ import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
+import dev.marzahn.gloriana.ui.resources.in_progress
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,14 +76,22 @@ class GlorianaButtonTest {
 
   @HeavyUi
   @Test
-  fun phoneButtonsDrawAt40dpInsideA48dpTouchTarget() = runComposeUiTest {
+  fun phoneButtonsKeepRoomForAFingerAroundWhatTheyDraw() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         GlorianaButton(label, {}, Modifier.testTag(TARGET), kind = ButtonKind.Primary)
       }
     }
-    onNodeWithTag(TARGET).assertHeightIsEqualTo(ElizabethTokens.targetTouch)
-    onNode(hasClickAction()).assertHeightIsEqualTo(ButtonSize.S.minHeight)
+    assertRoomForAFingerAroundTheControl()
+  }
+
+  private fun ComposeUiTest.assertRoomForAFingerAroundTheControl() {
+    val room = onNodeWithTag(TARGET)
+      .assertHeightIsAtLeast(PlatformMinimumTouchTarget)
+      .assertWidthIsAtLeast(PlatformMinimumTouchTarget)
+      .getUnclippedBoundsInRoot()
+    val drawn = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+    assertTrue(drawn.height < room.height, "the control $drawn draws over all of its target $room")
   }
 
   @HeavyUi
@@ -105,36 +120,32 @@ class GlorianaButtonTest {
         GlorianaButton(label, {}, Modifier.testTag(TARGET), size = ButtonSize.XS)
       }
     }
-    onNodeWithTag(TARGET).assertHeightIsEqualTo(ButtonSize.XS.minHeight)
-    onNode(hasClickAction()).assertHeightIsEqualTo(ButtonSize.XS.minHeight)
+    val drawn = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+    onNodeWithTag(TARGET).assertHeightIsEqualTo(drawn.height)
   }
 
   @HeavyUi
   @Test
-  fun phoneIconButtonsDrawAt40dpInsideA48dpTouchTarget() = runComposeUiTest {
+  fun phoneIconButtonsKeepRoomForAFingerAroundWhatTheyDraw() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         GlorianaIconButton(Res.drawable.ic_close, label, {}, Modifier.testTag(TARGET))
       }
     }
-    onNodeWithTag(TARGET)
-      .assertHeightIsEqualTo(ElizabethTokens.targetTouch)
-      .assertWidthIsEqualTo(ElizabethTokens.targetTouch)
-    onNode(hasClickAction()).assertHeightIsEqualTo(ButtonSize.S.minHeight)
+    assertRoomForAFingerAroundTheControl()
   }
 
   @HeavyUi
   @Test
-  fun outlinedIconButtonsDrawAt40dpInsideA48dpTouchTargetOnPhone() = runComposeUiTest {
+  fun outlinedIconButtonsDrawRoundWithRoomForAFingerOnPhone() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         GlorianaIconButton(Res.drawable.ic_close, label, {}, Modifier.testTag(TARGET), kind = IconButtonKind.Outlined)
       }
     }
-    onNodeWithTag(TARGET)
-      .assertHeightIsEqualTo(ElizabethTokens.targetTouch)
-      .assertWidthIsEqualTo(ElizabethTokens.targetTouch)
-    onNode(hasClickAction()).assertHeightIsEqualTo(ButtonSize.S.minHeight).assertWidthIsEqualTo(ButtonSize.S.minHeight)
+    assertRoomForAFingerAroundTheControl()
+    val drawn = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+    assertEquals(drawn.height, drawn.width, "the outline is not round")
   }
 
   @HeavyScreenshot
@@ -401,6 +412,60 @@ class GlorianaButtonTest {
     val fillX = (bounds.left + with(density) { 12.dp.toPx() }).toInt()
     val fillY = (bounds.top + with(density) { 4.dp.toPx() }).toInt()
     assertColorNear(disabledFill, disabledPixels[fillX, fillY])
+  }
+
+  @HeavyScreenshot
+  @Test
+  fun aBusyButtonShowsTheDotInItsIconsPlaceAndKeepsItsLabelAndWidth() = runComposeUiTest {
+    val canvas = LightLookColors.canvas
+    var kind by mutableStateOf(ButtonKind.Primary)
+    var running by mutableStateOf(false)
+    var clicks = 0
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
+        Box(Modifier.background(canvas).padding(24.dp)) {
+          GlorianaButton(label, { clicks += 1 }, kind = kind, icon = Res.drawable.ic_add, running = running)
+        }
+      }
+    }
+    fun labelBounds() = onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    fun buttonBounds() = onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
+    fun drawnAfterLabel(fill: Color): Pair<PixelMap, IntRange> {
+      val pixels = onRoot().captureToImage().toPixelMap()
+      val row = buttonBounds().center.y.toInt()
+      val inside = labelBounds().right.toInt() + 1 until (buttonBounds().right - with(density) { 2.dp.toPx() }).toInt()
+      val drawn = inside.filterNot { x -> pixels[x, row].near(fill) }
+      return pixels to drawn.first()..drawn.last()
+    }
+
+    listOf(
+      Triple(ButtonKind.Primary, LightLookColors.accent, LightLookColors.accentFg),
+      Triple(ButtonKind.Secondary, canvas, LightLookColors.text),
+    ).forEach { (candidate, fill, content) ->
+      kind = candidate
+      running = false
+      waitForIdle()
+      val restLabel = labelBounds()
+      val restButton = buttonBounds()
+      val (_, icon) = drawnAfterLabel(fill)
+
+      running = true
+      waitForIdle()
+      assertEquals(restLabel, labelBounds(), "$candidate: the label moved")
+      assertEquals(restButton, buttonBounds(), "$candidate: the button changed size")
+      val (pixels, dot) = drawnAfterLabel(fill)
+      val dotCentre = (dot.first + dot.last) / 2
+      assertTrue(abs(dotCentre - (icon.first + icon.last) / 2) <= 1, "$candidate: dot at $dot, icon at $icon")
+      assertColorNear(content, pixels[dotCentre, restButton.center.y.toInt()])
+      val spoken = onNode(hasClickAction()).fetchSemanticsNode().config
+      assertEquals(
+        runBlocking { getString(Res.string.in_progress) },
+        spoken.getOrNull(SemanticsProperties.StateDescription),
+      )
+      assertEquals(LiveRegionMode.Polite, spoken.getOrNull(SemanticsProperties.LiveRegion))
+      onNode(hasClickAction()).performClick()
+      assertEquals(0, clicks, "$candidate: a busy button took a tap")
+    }
   }
 
   @HeavyScreenshot

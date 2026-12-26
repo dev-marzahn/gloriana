@@ -118,14 +118,12 @@ class StartChatViewModel(
   }
 
   fun start() {
-    val ready = when (val shown = state.value) {
-      is StartChatState.Ready -> shown
-      StartChatState.Loading -> return
-    }
+    val shown = state.value as? StartChatState.Ready
+    val ready = picks.value?.let { shown?.copy(picks = it) } ?: return
     val ids = ready.picks.ids
     val personaId = ids.personaId
     val presetId = ids.presetId
-    if (ready.starting || personaId == null || presetId == null) return
+    if (progress.value.phase != StartPhase.Idle || personaId == null || presetId == null) return
     progress.value = Progress(StartPhase.Starting)
     viewModelScope.launch {
       val chat = NewChat(ready.character.id, personaId, presetId, ids.connectionId, ready.picks.greeting)

@@ -2,27 +2,59 @@ package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.chat.ChatImport
 import dev.marzahn.gloriana.logic.chat.ChatImportFingerprint
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaImport
-import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.characterLookup
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import java.nio.file.Files
 import java.nio.file.Path
+
+internal val neverAsked = AlreadyInLibraryQuestion { error("asked about ${it.fileName}") }
+
+internal val duplicatesLeftOut = AlreadyInLibraryQuestion {
+  AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true)
+}
+
+internal fun characterRow(id: Long, name: String) = TavoCharacterRow(
+  id = id,
+  name = name,
+  personality = "",
+  scenario = "",
+  firstMessage = "",
+  exampleMessages = "",
+  avatar = "",
+  description = "",
+  creatorNotes = "",
+  systemPrompt = "",
+  postHistoryInstructions = "",
+  alternateGreetings = emptyList(),
+  tags = emptyList(),
+  creator = "",
+  characterVersion = "",
+  extensionsJson = "",
+  nickname = "",
+  source = emptyList(),
+  groupOnlyGreetings = emptyList(),
+  creationDate = null,
+  modificationDate = null,
+  creatorNotesMultilingualJson = "",
+)
 
 internal class TavoTestHarness(
   val directory: Path,
@@ -35,20 +67,10 @@ internal class TavoTestHarness(
   val databaseOpener = JvmTavoDatabaseOpener(extracts)
 
   private val updatedAt = UpdatedAtClock(chats.clock)
-  private val tombstones = Tombstones(chats.database, updatedAt)
   private val linkSaves = LorebookLinkSaves(chats.database.attachmentRows(updatedAt))
   private val personaImport = PersonaImport(
     dao = chats.database.personaDao(),
-    writes = PersonaWrites(
-      database = chats.database,
-      dao = chats.database.personaDao(),
-      ids = UuidV7IdFactory,
-      clock = updatedAt,
-      tombstones = tombstones,
-      faults = chats.faults,
-      lorebooks = chats.database.lorebookLinkRemoval(updatedAt),
-      tags = chats.database.tagLinkStore(updatedAt),
-    ),
+    writes = chats.database.personaWrites(updatedAt, chats.faults),
     lorebookLinks = linkSaves,
     ids = UuidV7IdFactory,
     avatars = AvatarPicker(JvmAvatarFiles(chats.characters.assets), chats.characters.lock),
@@ -71,17 +93,19 @@ internal class TavoTestHarness(
     characters: CharacterRepository = chats.characters.repository,
     dbOpener: TavoDatabaseOpener = databaseOpener,
   ): TavoBackupImporter {
-    val stores = TavoLibraryStores(
-      characters = characters,
-      characterLookup = chats.database.characterLookup(updatedAt),
-      personaImport = personaImport,
-      lorebooks = lorebooks.repository,
-      presets = chats.presets.repository,
-      presetImport = chats.presets.import,
-      regexSets = chats.characters.regexSets,
+    val dbImporter = TavoDatabaseImporter(
+      reader = TavoSnapshotReader(),
+      characters = TavoCharacters(characters, chats.database.characterLookup(updatedAt)),
+      personas = personaImport,
+      library = KeyedLibrary(
+        lorebooks = lorebooks.repository,
+        presets = chats.presets.repository,
+        presetImport = chats.presets.import,
+        regexSets = chats.characters.regexSets,
+      ),
+      chatImporter = TavoChatImporter(chats.repository, chatImport),
+      ids = UuidV7IdFactory,
     )
-    val chatImporter = TavoChatImporter(chats.repository, chatImport)
-    val dbImporter = TavoDatabaseImporter(stores, chatImporter, UuidV7IdFactory)
     return TavoBackupImporter(opener, dbOpener, characters, dbImporter)
   }
 

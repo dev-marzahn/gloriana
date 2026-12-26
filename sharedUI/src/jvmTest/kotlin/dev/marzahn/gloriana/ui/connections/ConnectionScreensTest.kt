@@ -34,7 +34,7 @@ import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.keep_editing
 import dev.marzahn.gloriana.ui.resources.make_default
-import dev.marzahn.gloriana.ui.resources.model_placeholder
+import dev.marzahn.gloriana.ui.resources.field_model
 import dev.marzahn.gloriana.ui.resources.model_settings
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.save
@@ -74,7 +74,7 @@ class ConnectionScreensTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
   }
 
-  private suspend fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
+  private fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
     val matcher = hasSetTextAction() and (hasText(showing) or hasAnyDescendant(hasText(showing)))
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     return onAllNodes(matcher).onFirst()
@@ -107,7 +107,7 @@ class ConnectionScreensTest {
       openSettings(library)
       tap(Res.string.create_connection)
       tap(hasText("Anthropic") and hasClickAction())
-      field(getString(Res.string.model_placeholder)).performTextReplacement("claude-test")
+      field(getString(Res.string.field_model)).performTextReplacement("claude-test")
       tap(Res.string.save)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }

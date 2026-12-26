@@ -3,8 +3,6 @@ package dev.marzahn.gloriana.logic.tavo
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
-import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
@@ -14,22 +12,22 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.roles.PromptRole
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -42,6 +40,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.listDirectoryEntries
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -50,6 +49,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TavoObjectBoxImportTest {
   @TempDir
   lateinit var directory: Path
@@ -78,7 +78,7 @@ class TavoObjectBoxImportTest {
       ),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
     assertEquals(emptyList(), report.skipped)
@@ -100,7 +100,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(listOf("Traveler"), report.imported.map { it.name })
   }
@@ -125,7 +125,7 @@ class TavoObjectBoxImportTest {
       ),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
     assertEquals(setOf("Wren", "Bram", "Cora", "Dax"), report.imported.map { it.name }.toSet())
@@ -174,7 +174,7 @@ class TavoObjectBoxImportTest {
     )
 
     val first = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
-      harness.importer().import(tbk, { error("unexpected duplicate") }),
+      harness.importer().import(tbk, neverAsked),
     ).report
     assertEquals(emptyList(), first.failed)
     assertEquals(
@@ -193,7 +193,7 @@ class TavoObjectBoxImportTest {
     assertEquals(existingAvatar, harness.chats.personas.stored(hasPic.id).fields.avatar)
 
     val second = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
-      harness.importer().import(tbk, { error("unexpected duplicate") }),
+      harness.importer().import(tbk, neverAsked),
     ).report
     assertEquals(emptyList(), second.failed)
     assertEquals(emptyList(), second.imported)
@@ -211,7 +211,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to buildFullKindsDb()),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
 
@@ -241,7 +241,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(setOf("GoodBook", "GoodPreset"), report.imported.map { it.name }.toSet())
     assertEquals(
@@ -283,10 +283,10 @@ class TavoObjectBoxImportTest {
         "mid-kill.tbk",
         CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to dbBytes),
       )
-      val job = async(Dispatchers.Default) {
-        harness.importer(characters = holdChars.repository).import(tbk, { error("unexpected duplicate") })
+      val job = async {
+        harness.importer(characters = holdChars.repository).import(tbk, neverAsked)
       }
-      withContext(Dispatchers.Default) { secondReached.await() }
+      secondReached.await()
       job.cancelAndJoin()
       assertEquals(listOf("Alpha"), holdChars.list().map { it.name })
     }
@@ -295,7 +295,7 @@ class TavoObjectBoxImportTest {
     val stale = Files.createTempFile(harness.extracts.directory, "data-stale", ".mdb")
     assertTrue(Files.exists(stale))
 
-    val scope = ApplicationScope(Dispatchers.Unconfined) { throw AssertionError(it) }
+    val scope = ApplicationScope(UnconfinedTestDispatcher(testScheduler)) { throw AssertionError(it) }
     TavoExtractsSweptAtStart(harness.extracts, scope)
     assertFalse(Files.exists(stale))
   }
@@ -311,7 +311,7 @@ class TavoObjectBoxImportTest {
     )
     assertEquals(
       ImportOutcome.Failed(TavoBackupProblem.UnsupportedPageSize(2048)),
-      harness.importer().import(tbk2048, { error("unexpected duplicate") }),
+      harness.importer().import(tbk2048, neverAsked),
     )
 
     val badPageSize12288 = SyntheticObjectBoxBuilder(pageSize = 12288).build()
@@ -321,7 +321,7 @@ class TavoObjectBoxImportTest {
     )
     assertEquals(
       ImportOutcome.Failed(TavoBackupProblem.UnsupportedPageSize(12288)),
-      harness.importer().import(tbk12288, { error("unexpected duplicate") }),
+      harness.importer().import(tbk12288, neverAsked),
     )
 
     val validDb = SyntheticObjectBoxBuilder().apply {
@@ -332,10 +332,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to validDb),
     )
     val lowSpaceOpener = JvmTavoDatabaseOpener(harness.extracts) { UsableSpace.Known(1024L) }
-    val lowSpaceOutcome = harness.importer(dbOpener = lowSpaceOpener).import(
-      validTbk,
-      { error("unexpected duplicate") },
-    )
+    val lowSpaceOutcome = harness.importer(dbOpener = lowSpaceOpener).import(validTbk, neverAsked)
     val notEnough = assertIs<TavoBackupProblem.NotEnoughStorage>(
       assertIs<ImportOutcome.Failed<TavoBackupImportReport, TavoBackupProblem>>(lowSpaceOutcome).problem,
     )
@@ -345,10 +342,13 @@ class TavoObjectBoxImportTest {
       "corrupt.tbk",
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to ByteArray(8192)),
     )
-    assertEquals(
-      ImportOutcome.Failed(TavoBackupProblem.Damaged),
-      harness.importer().import(corruptTbk, { error("unexpected duplicate") }),
-    )
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(
+        ImportOutcome.Failed(TavoBackupProblem.Damaged),
+        harness.importer().import(corruptTbk, neverAsked),
+      )
+      assertEquals(emptyList(), fallbacks.entries)
+    }
 
     assertEquals(emptyList(), harness.chats.characters.list())
     assertEquals(emptyList(), harness.chats.repository.chats().first())
@@ -364,8 +364,22 @@ class TavoObjectBoxImportTest {
   }
 
   @Test
-  fun zeroFreeSpaceReadingDoesNotReportNotEnoughStorage() = runTest {
-    assertUnknownSpaceStillImports("ZeroSpacePersona", "space-check-zero.tbk") { 0L }
+  fun zeroFreeSpaceReadingReportsNotEnoughStorage() = runTest {
+    val db = SyntheticObjectBoxBuilder().apply {
+      addPersona(TavoPersonaRow(1L, "ZeroSpacePersona", "desc", avatar = ""))
+    }.build()
+    val tbk = writeBackup(
+      "space-check-zero.tbk",
+      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
+    )
+    val opener = JvmTavoDatabaseOpener(harness.extracts, usableSpaceFrom { 0L })
+    val outcome = harness.importer(dbOpener = opener).import(tbk, neverAsked)
+    val notEnough = assertIs<TavoBackupProblem.NotEnoughStorage>(
+      assertIs<ImportOutcome.Failed<TavoBackupImportReport, TavoBackupProblem>>(outcome).problem,
+    )
+    assertTrue(notEnough.neededBytes > db.size)
+    assertTrue(harness.chats.personas.repository.personas().first().none { it.fields.name == "ZeroSpacePersona" })
+    assertNoExtractLeftovers()
   }
 
   @Test
@@ -374,11 +388,16 @@ class TavoObjectBoxImportTest {
   }
 
   @Test
-  fun usableSpaceFromMapsPositiveToKnownAndZeroNegativeOrThrowToUnknown() {
-    assertEquals(UsableSpace.Known(4096L), usableSpaceFrom { 4096L }(directory))
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { 0L }(directory))
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }(directory))
-    assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }(directory))
+  fun usableSpaceFromMapsNonNegativeToKnownAndNegativeOrThrowToUnknown() {
+    assertEquals(UsableSpace.Known(4096L), usableSpaceFrom { 4096L }())
+    assertEquals(UsableSpace.Known(0L), usableSpaceFrom { 0L }())
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }())
+      assertEquals(emptyList(), fallbacks.entries)
+
+      assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }())
+      assertContains(fallbacks.entries.single(), "java.lang.SecurityException")
+    }
   }
 
   @Test
@@ -393,17 +412,17 @@ class TavoObjectBoxImportTest {
     val blockingFile = Files.writeString(directory.resolve("blocked-cache"), "not a directory")
     val blockedExtracts = TavoExtractStore(CacheDirectory { blockingFile })
     val blockedOpener = JvmTavoDatabaseOpener(blockedExtracts)
-    val outcome = harness.importer(dbOpener = blockedOpener).import(
-      tbk,
-      { error("unexpected duplicate") },
-    )
-    assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+    RecordedFallbacks().use { fallbacks ->
+      val outcome = harness.importer(dbOpener = blockedOpener).import(tbk, neverAsked)
+      assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+      assertContains(fallbacks.entries.single(), "java.nio.file.FileSystemException")
+    }
   }
 
   private suspend fun assertUnknownSpaceStillImports(
     personaName: String,
     backupName: String,
-    readBytes: (Path) -> Long,
+    readBytes: () -> Long,
   ) {
     val db = SyntheticObjectBoxBuilder().apply {
       addPersona(TavoPersonaRow(1L, personaName, "desc", avatar = ""))
@@ -413,10 +432,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
     )
     val opener = JvmTavoDatabaseOpener(harness.extracts, usableSpaceFrom(readBytes))
-    val outcome = harness.importer(dbOpener = opener).import(
-      tbk,
-      { error("unexpected duplicate") },
-    )
+    val outcome = harness.importer(dbOpener = opener).import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(1, report.imported.size)
     assertEquals(personaName, report.imported.single().name)
@@ -514,7 +530,7 @@ class TavoObjectBoxImportTest {
     assertEquals(KeyLogic.AndAll, entry.keyLogic)
     assertFalse(entry.constant)
     assertEquals(EntryPosition.AtDepth, entry.position)
-    assertEquals(DepthRole.Assistant, entry.role)
+    assertEquals(PromptRole.Assistant, entry.role)
     assertEquals(2, entry.depth)
     assertEquals(3, entry.sticky)
     assertEquals(2, entry.cooldown)
@@ -534,19 +550,16 @@ class TavoObjectBoxImportTest {
     assertEquals("SCENE:{{scenario}}", preset.content.wrappers[WrapperPrompt.ScenarioFormat])
     val pEntries = preset.content.rows.filterIsInstance<PresetEntry>()
     assertEquals(3, pEntries.size)
-    assertEquals(EntryRole.System, pEntries[0].role)
+    assertEquals(PromptRole.System, pEntries[0].role)
     assertFalse(pEntries[0].filledByApp)
     assertTrue(pEntries[1].filledByApp)
-    assertEquals(EntryRole.User, pEntries[2].role)
+    assertEquals(PromptRole.User, pEntries[2].role)
     assertFalse(pEntries[2].enabled)
     assertEquals(EntryPlacement.InChat(3), pEntries[2].placement)
   }
 
   private suspend fun assertReimportSkipsDuplicates(tbk: DesktopPickedFile) {
-    val secondOutcome = harness.importer().import(
-      tbk,
-      { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true) },
-    )
+    val secondOutcome = harness.importer().import(tbk, duplicatesLeftOut)
     val secondReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(secondOutcome).report
     assertEquals(emptyList(), secondReport.imported)
     assertEquals(emptyList(), secondReport.failed)
@@ -577,9 +590,14 @@ class TavoObjectBoxImportTest {
 
 private fun buildRoundTripDb(longOverflowText: String): ByteArray =
   SyntheticObjectBoxBuilder(pageSize = 4096, meta0TxnId = 5L, meta1TxnId = 9L).apply {
-    addCharacter(characterRow(1L, "Aria", "Edited in Tavo", "charaCard/aria.png", "Author"))
-    addCharacter(characterRow(2L, "Bram", "Plain PNG avatar", "charaCard/imported/u1/bram.png"))
-    addCharacter(characterRow(3L, "Cora", "No avatar", ""))
+    addCharacter(
+      characterRow(1L, "Aria")
+        .copy(description = "Edited in Tavo", avatar = "charaCard/aria.png", creator = "Author"),
+    )
+    addCharacter(
+      characterRow(2L, "Bram").copy(description = "Plain PNG avatar", avatar = "charaCard/imported/u1/bram.png"),
+    )
+    addCharacter(characterRow(3L, "Cora").copy(description = "No avatar"))
     addCharacter(characterRow(4L, "DeletedChar"), recycledAt = 12345L)
     addConversation(TavoConversationRow(10L, "Aria Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
     addConversation(
@@ -688,7 +706,7 @@ private val FULL_REGEX_ENTRIES = """
 """.trimIndent()
 
 private fun buildFullKindsDb(): ByteArray = SyntheticObjectBoxBuilder().apply {
-  addCharacter(characterRow(1L, "Aria", extensionsJson = """{"world":"Realm Book"}"""))
+  addCharacter(characterRow(1L, "Aria").copy(extensionsJson = """{"world":"Realm Book"}"""))
   addPersona(TavoPersonaRow(10L, "Hero", "Brave soul", avatar = ""), active = true)
   addLorebook(TavoLorebookRow(20L, "Realm Book", FULL_LOREBOOK_ENTRIES))
   addPreset(TavoPresetRow(30L, "Story Preset", FULL_BASIC_PROMPTS, FULL_PRESET_ENTRIES), active = true)
@@ -700,38 +718,6 @@ private fun buildFullKindsDb(): ByteArray = SyntheticObjectBoxBuilder().apply {
   addConversation(TavoConversationRow(60L, "Quest", 10L, 30L, listOf(1L), listOf(20L), emptyList()))
   addMessage(TavoMessageRow(601L, 60L, 1L, "Welcome!", "", hidden = false))
 }.build()
-
-private fun characterRow(
-  id: Long,
-  name: String,
-  description: String = "",
-  avatar: String = "",
-  creator: String = "",
-  extensionsJson: String = "",
-) = TavoCharacterRow(
-  id = id,
-  name = name,
-  personality = "",
-  scenario = "",
-  firstMessage = "",
-  exampleMessages = "",
-  avatar = avatar,
-  description = description,
-  creatorNotes = "",
-  systemPrompt = "",
-  postHistoryInstructions = "",
-  alternateGreetings = emptyList(),
-  tags = emptyList(),
-  creator = creator,
-  characterVersion = "",
-  extensionsJson = extensionsJson,
-  nickname = "",
-  source = emptyList(),
-  groupOnlyGreetings = emptyList(),
-  creationDate = null,
-  modificationDate = null,
-  creatorNotesMultilingualJson = "",
-)
 
 private fun backupInfo(): ByteArray = """
   app_version: 1.15.0

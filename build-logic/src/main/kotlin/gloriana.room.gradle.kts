@@ -1,5 +1,5 @@
 plugins {
-  id("gloriana.kmp-library")
+  id("org.jetbrains.kotlin.multiplatform")
   id("com.google.devtools.ksp")
   id("androidx.room")
 }

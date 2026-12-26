@@ -64,9 +64,7 @@ data class SummaryCountdown(
   val cutDue: Boolean,
   val snippetCount: Int,
   val lastCoveredPosition: Long?,
-) {
-  val cutDueByCount: Boolean get() = countedMessages >= threshold
-}
+)
 
 sealed interface SnippetSaveResult {
   data class Saved(val snippet: Snippet) : SnippetSaveResult

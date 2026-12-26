@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.folders
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -66,7 +66,7 @@ class TagsFilterSheetCountTest {
     setContent {
       library.Show {
         val navigator = rememberShellNavigator(Destination.Library)
-        LaunchedEffect(navigator) {
+        SideEffect(navigator) {
           if (kind != LibraryKind.Characters) navigator.showLibraryKind(kind)
         }
         Box(Modifier.size(412.dp, 900.dp)) {

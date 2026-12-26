@@ -1,11 +1,11 @@
 package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.MoveDirection
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetRow
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,7 +14,7 @@ import kotlin.uuid.Uuid
 private const val ROW = 60
 
 private fun entry(name: String) =
-  PresetEntry(Uuid.random(), name, name, "", false, true, EntryRole.System, EntryPlacement.Relative)
+  PresetEntry(Uuid.random(), name, name, "", false, true, PromptRole.System, EntryPlacement.Relative)
 
 class PanelLayoutTest {
   private val a = entry("a")
@@ -25,6 +25,13 @@ class PanelLayoutTest {
 
   private fun layout(rows: List<PresetRow>, hidden: Set<Uuid> = emptySet()) =
     PanelLayout(rows, hidden, rows.associate { it.id to ROW })
+
+  @Test
+  fun eachRowBelongsToTheNearestGroupAboveItAndAGroupToItself() {
+    val rows = listOf(a, first, b, second, c)
+
+    assertEquals(listOf(a to null, first to first, b to first, second to second, c to second), rows.withOwners())
+  }
 
   @Test
   fun topsFollowTheOrderAndSkipHiddenRows() {

@@ -136,7 +136,7 @@ class AndroidLoadImagesSnapshotDeviceTest {
         """<p>Image test</p><img src="https://example.com/solid.png" alt="solid" width="64" height="64">""",
       ),
     ).tree,
-    SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB),
+    SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB),
   )
 
   private fun solidPngBytes(width: Int, height: Int, argb: Int): ByteArray {

@@ -1,58 +1,70 @@
-name: canary
-
+name: Canary
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
-      - ".github/workflows/canary.yml"
-      - ".github/workflows/package-apps.yml"
-      - ".github/actions/setup/**"
-      - ".github/scripts/**"
-      - "androidApp/build.gradle.kts"
-      - "desktopApp/build.gradle.kts"
-
-permissions:
-  contents: read
-
 concurrency:
-  group: canary-${{ github.ref }}
-  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: canary
+  cancel-in-progress: false
 jobs:
   version:
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@100.0.0
-
-  package-pr:
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@108.1.0
+  apk:
     needs: version
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/package-apps.yml
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@108.1.0
     with:
+      app-name: gloriana
+      version: ${{ needs.version.outputs.version }}
       channel: canary
-      version_label: ${{ needs.version.outputs.version }}
-
-  package:
-    needs: version
-    if: github.event_name == 'push'
-    uses: ./.github/workflows/package-apps.yml
-    with:
-      channel: canary
-      version_label: ${{ needs.version.outputs.version }}
-      release_build: true
+      abis: arm64-v8a armeabi-v7a x86_64
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
-  publish:
-    needs: [version, package]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
+  installers:
+    needs: version
     permissions:
-      contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@100.0.0
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@108.1.0
+    with:
+      app-name: gloriana
+      version: ${{ needs.version.outputs.version }}
+      channel: canary
+      macos-app-task: ':desktopApp:createReleaseDistributable'
+      msi-task: ':desktopApp:packageReleaseLzxMsi'
+      deb-task: ':desktopApp:packageReleaseDeb'
+      linux-app-task: ':desktopApp:createReleaseDistributable'
+      appimage-desktop-entry: desktopApp/packaging/gloriana.desktop
+      appimage-icon: desktopApp/packaging/icon.png
+      max-installer-mb: '300'
+  smoke:
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@108.1.0
     with:
       channel: canary
-      assets-artifact: release-assets
+      application-id: dev.marzahn.gloriana
+      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
+  publish:
+    needs: [version, apk, installers, smoke]
+    if: needs.apk.outputs.built == 'true'
+    permissions:
+      contents: write
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@108.1.0
+    with:
+      channel: canary
       built-version: ${{ needs.version.outputs.version }}
+      assets-artifact: '{android-apk,desktop-installers-*}'
+      required-assets: |
+        gloriana-canary-arm64-v8a.apk
+        gloriana-canary-armeabi-v7a.apk
+        gloriana-canary-x86_64.apk
+        gloriana-canary-macos-arm64.dmg
+        gloriana-canary-macos-x64.dmg
+        gloriana-canary-windows-x64.msi
+        gloriana-canary-linux-x64.deb
+        gloriana-canary-linux-x64.AppImage

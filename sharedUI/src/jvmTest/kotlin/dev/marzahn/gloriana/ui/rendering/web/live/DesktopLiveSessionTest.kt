@@ -1,18 +1,25 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import dev.marzahn.gloriana.ui.rendering.web.DesktopViewport
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
+import dev.marzahn.gloriana.ui.rendering.web.fakeDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.awt.event.MouseEvent
+import java.util.concurrent.CompletableFuture
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -26,8 +33,10 @@ import kotlin.time.TestTimeSource
 class DesktopLiveSessionTest {
   private fun tapOn(sample: String?) = SectionTap(CompletableDeferred(sample), density = 1f)
 
-  private suspend fun DesktopLiveSession.drawStill(pageShowsTheToggle: Boolean) =
-    drawn(shown = null, resized = false, lastTapShown = showsLastTap { pageShowsTheToggle.toString() })
+  private suspend fun DesktopLiveSession.drawStill(pageShowsTheToggle: Boolean) {
+    val showing = lastTapShowing { pageShowsTheToggle.toString() }
+    drawn(shown = null, page = PageFollow.Still, lastTapShown = showing != TapShowing.NotYet)
+  }
 
   @Test
   fun `a still frame drawn before the page shows a tapped section toggled leaves the move unsettled`() = runTest {
@@ -72,18 +81,18 @@ class DesktopLiveSessionTest {
 
     val stage = session.beginCoordinatedPaint()
     val beforeApplied = session.appliedStage()
-    session.drawn(shown = ImageBitmap(100, 300), resized = false, lastTapShown = true, forStage = beforeApplied)
+    session.drawn(shown = ImageBitmap(100, 300), page = PageFollow.Still, lastTapShown = true, forStage = beforeApplied)
     assertFalse(stage.ready.isCompleted)
     assertSame(oldFrame, session.frame)
 
     stage.markApplied()
-    session.drawn(shown = ImageBitmap(100, 300), resized = false, lastTapShown = true, forStage = beforeApplied)
+    session.drawn(shown = ImageBitmap(100, 300), page = PageFollow.Still, lastTapShown = true, forStage = beforeApplied)
     assertFalse(stage.ready.isCompleted)
-    session.drawn(shown = null, resized = true, lastTapShown = true, forStage = session.appliedStage())
+    session.drawn(shown = null, page = PageFollow.Resized, lastTapShown = true, forStage = session.appliedStage())
     assertFalse(stage.ready.isCompleted)
     assertSame(oldFrame, session.frame)
 
-    session.drawn(shown = resizedFrame, resized = false, lastTapShown = true, forStage = session.appliedStage())
+    session.drawn(shown = resizedFrame, page = PageFollow.Still, lastTapShown = true, forStage = session.appliedStage())
     assertTrue(stage.ready.isCompleted)
     assertSame(oldFrame, session.frame)
 
@@ -99,13 +108,39 @@ class DesktopLiveSessionTest {
     val newFrame = ImageBitmap(100, 120)
     session.loaded(oldFrame)
     session.onCoordinatedRepaint = {
-      session.drawn(shown = newFrame, resized = false, lastTapShown = true, forStage = session.appliedStage())
+      session.drawn(shown = newFrame, page = PageFollow.Still, lastTapShown = true, forStage = session.appliedStage())
     }
 
     applyCoordinatedDesktop(live = null, session = session, apply = {}, paintTimeout = 50.milliseconds)
 
     assertSame(newFrame, session.frame)
     assertTrue(session.settled)
+  }
+
+  @Test
+  fun `a waiting snapshot changes only with the live page's resized frame`() = runTest {
+    val session = DesktopLiveSession()
+    val openFrame = ImageBitmap(100, 300)
+    val closedFrame = ImageBitmap(100, 120)
+    session.loaded(openFrame)
+    val reveal = SectionReveal(scope = backgroundScope)
+    val generation = assertNotNull(reveal.begin())
+    val live = generation.claimLive()
+    val snapshot = generation.joinSnapshot()
+    val liveFramesAtSnapshotChange = mutableListOf<ImageBitmap?>()
+    launch { snapshot.awaitReveal { liveFramesAtSnapshotChange += session.frame } }
+    reveal.seal(generation)
+
+    launch { applyCoordinatedDesktop(live, session, apply = {}) }
+    testScheduler.runCurrent()
+    session.drawn(shown = null, page = PageFollow.Resized, lastTapShown = true, forStage = session.appliedStage())
+    testScheduler.runCurrent()
+    assertEquals(emptyList(), liveFramesAtSnapshotChange)
+    assertSame(openFrame, session.frame)
+
+    session.drawn(shown = closedFrame, page = PageFollow.Still, lastTapShown = true, forStage = session.appliedStage())
+    testScheduler.runCurrent()
+    assertSame(closedFrame, liveFramesAtSnapshotChange.single())
   }
 
   @Test
@@ -141,7 +176,7 @@ class DesktopLiveSessionTest {
         scope = this,
       )
 
-      coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.handle(tap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
       coordinator.flush()
 
       assertTrue(events.isEmpty())
@@ -179,7 +214,7 @@ class DesktopLiveSessionTest {
         scope = this,
       )
 
-      coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.handle(tap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
       coordinator.flush()
 
       assertTrue(events.isEmpty())
@@ -218,9 +253,9 @@ class DesktopLiveSessionTest {
         scope = this,
       )
 
-      coordinator.handle(firstTap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.handle(firstTap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
       coordinator.flush()
-      coordinator.handle(secondTap, wasDown = true, x = 80, y = 24, uptime = 200L)
+      coordinator.handle(secondTap, wasDown = true, at = IntOffset(80, 24), uptime = 200L)
 
       firstSample.complete("1|120|status")
       testScheduler.advanceUntilIdle()
@@ -255,7 +290,7 @@ class DesktopLiveSessionTest {
       scope = this,
     )
 
-    coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+    coordinator.handle(tap, wasDown = true, at = IntOffset(40, 12), uptime = 100L)
     moving.show(120)
 
     assertEquals(listOf(-180), reported)
@@ -279,7 +314,7 @@ class DesktopLiveSessionTest {
       var maxConcurrentMeasures = 0
       val configuredHeights = mutableListOf<Int>()
       val surface = object : LiveViewportSurface {
-        override suspend fun evaluate(script: String): String {
+        override suspend fun read(script: String): String {
           activeMeasures++
           maxConcurrentMeasures = maxOf(maxConcurrentMeasures, activeMeasures)
           return try {
@@ -289,8 +324,8 @@ class DesktopLiveSessionTest {
           }
         }
 
-        override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
-          configuredHeights += logicalHeight
+        override fun configureViewport(viewport: DesktopViewport) {
+          configuredHeights += viewport.logicalHeight
         }
 
         override fun invalidate() = Unit
@@ -325,4 +360,58 @@ class DesktopLiveSessionTest {
         repaintRequests.close()
       }
     }
+
+  @Test
+  fun `frame follower settles after a read of the page gives up`() = runTest {
+    val env = SnapshotEnvironment(
+      theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF000000.toInt()),
+      fontSizeCssPx = 16f,
+      density = 1f,
+      widthPx = 100,
+      loadImages = false,
+    )
+    val viewport = LiveViewportSize(env, initialHeightPx = 120, toggles = null)
+    val session = DesktopLiveSession()
+    val frames = Channel<ReceivedFrame>(Channel.CONFLATED)
+    val repaintRequests = Channel<Unit>(Channel.CONFLATED)
+    var showTapProbes = 0
+    val renderer = fakeDesktopWebRenderer(devToolsTimeout = 20.milliseconds) { method, params ->
+      assertEquals("Runtime.evaluate", method)
+      val script = Json.parseToJsonElement(requireNotNull(params)).jsonObject["expression"]?.jsonPrimitive?.content
+      when (script) {
+        SectionTapScripts.showsTapped(open = true) -> {
+          showTapProbes++
+          if (showTapProbes == 1) {
+            CompletableFuture()
+          } else {
+            CompletableFuture.completedFuture("""{"result":{"value":"true"}}""")
+          }
+        }
+        PageExtent.READ -> CompletableFuture.completedFuture("""{"result":{"value":"120"}}""")
+        else -> CompletableFuture.completedFuture("""{"result":{"value":""}}""")
+      }
+    }
+
+    val follower = LiveFrameFollower(viewport, session, renderer)
+    val job = launch { follower.follow(frames, repaintRequests) }
+    try {
+      session.tapped(tapOn("0|0|notes"))
+      frames.trySend(ReceivedFrame(RawPaintFrame(ByteArray(100 * 120 * 4), 100, 120), null))
+      testScheduler.advanceTimeBy(30.milliseconds)
+      testScheduler.runCurrent()
+
+      assertTrue(job.isActive)
+      assertFalse(session.settled)
+
+      frames.trySend(ReceivedFrame(RawPaintFrame(ByteArray(100 * 120 * 4), 100, 120), null))
+      testScheduler.runCurrent()
+      assertTrue(session.settled)
+      assertEquals(2, showTapProbes)
+    } finally {
+      job.cancel()
+      frames.close()
+      repaintRequests.close()
+      renderer.destroy()
+    }
+  }
 }

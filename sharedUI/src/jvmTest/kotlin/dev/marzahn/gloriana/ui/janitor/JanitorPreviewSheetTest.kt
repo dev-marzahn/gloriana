@@ -357,7 +357,7 @@ class JanitorPreviewSheetTest {
   )
 
   private fun markupHeavyOneLineDescription(): String = buildString {
-    append("<div class=\"card-banner\" style=\"padding:16px;margin:12px;border:1px solid #444\">")
+    append("""<div class="card-banner" style="padding:16px;margin:12px;border:1px solid #444">""")
     repeat(8) { append("<span data-meta=\"ignored-attribute-padding-for-placeholder\"></span>") }
     append("One short visible line.</div>")
   }

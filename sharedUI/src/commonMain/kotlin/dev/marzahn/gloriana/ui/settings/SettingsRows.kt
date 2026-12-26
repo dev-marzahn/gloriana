@@ -117,8 +117,46 @@ private fun shortcutCount(count: Int): String = if (count == 0) {
   pluralStringResource(Res.plurals.shortcut_buttons_count, count, count)
 }
 
+private class ImportRowCopy(
+  val title: StringResource,
+  val icon: DrawableResource,
+  val idleFull: StringResource,
+  val idleShort: StringResource,
+  val reading: StringResource,
+  val finishedFailed: StringResource,
+  val finished: @Composable (ImportRowState.Finished) -> String,
+)
+
+private val TavoImportCopy = ImportRowCopy(
+  title = Res.string.tavo_import_title,
+  icon = Res.drawable.ic_move_to_inbox_20,
+  idleFull = Res.string.tavo_import_row,
+  idleShort = Res.string.tavo_import_row_short,
+  reading = Res.string.tavo_import_row_reading,
+  finishedFailed = Res.string.tavo_import_row_last_failed,
+  finished = { stringResource(Res.string.tavo_import_row_last, it.imported, it.skipped, it.failed) },
+)
+
+private val SillyTavernImportCopy = ImportRowCopy(
+  title = Res.string.sillytavern_import_title,
+  icon = Res.drawable.ic_drive_folder_upload,
+  idleFull = Res.string.sillytavern_import_row,
+  idleShort = Res.string.sillytavern_import_row_short,
+  reading = Res.string.sillytavern_import_row_reading,
+  finishedFailed = Res.string.sillytavern_import_row_last_failed,
+  finished = {
+    stringResource(
+      Res.string.sillytavern_import_row_last,
+      pluralStringResource(Res.plurals.import_count_imported, it.imported, it.imported),
+      pluralStringResource(Res.plurals.import_count_skipped, it.skipped, it.skipped),
+      pluralStringResource(Res.plurals.bulk_count_files_failed, it.failed, it.failed),
+    )
+  },
+)
+
 @Composable
-internal fun TavoImportRow(
+private fun ImportSettingsRow(
+  copy: ImportRowCopy,
   status: ImportRowState,
   selected: Boolean,
   density: ListDensity,
@@ -129,15 +167,12 @@ internal fun TavoImportRow(
   val line = when (status) {
     ImportRowState.Idle,
     ImportRowState.Disabled,
-    -> explanationFor(density, Res.string.tavo_import_row, Res.string.tavo_import_row_short)
-    ImportRowState.Reading -> RowLine.Running(stringResource(Res.string.tavo_import_row_reading))
+    -> explanationFor(density, copy.idleFull, copy.idleShort)
+    ImportRowState.Reading -> RowLine.Running(stringResource(copy.reading))
     is ImportRowState.Running ->
       RowLine.Running(stringResource(Res.string.import_row_running, status.done, status.of))
-    is ImportRowState.Finished -> RowLine.Plain(
-      stringResource(Res.string.tavo_import_row_last, status.imported, status.skipped, status.failed),
-    )
-    ImportRowState.FinishedFailed ->
-      RowLine.Plain(stringResource(Res.string.tavo_import_row_last_failed))
+    is ImportRowState.Finished -> RowLine.Plain(copy.finished(status))
+    ImportRowState.FinishedFailed -> RowLine.Plain(stringResource(copy.finishedFailed))
   }
   val onClick = when (status) {
     ImportRowState.Idle -> onPick
@@ -154,17 +189,26 @@ internal fun TavoImportRow(
     null
   }
   ListRow(
-    name = stringResource(Res.string.tavo_import_title),
+    name = stringResource(copy.title),
     line = line,
     onClick = onClick,
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,
     thirdLine = thirdLine,
     trailing = { SettingsTrailingIcon(SettingsRowEnd.Page, enabled = enabled) },
-    avatar = { RowTile(Res.drawable.ic_move_to_inbox_20, density, enabled = enabled) },
+    avatar = { RowTile(copy.icon, density, enabled = enabled) },
     enabled = enabled,
   )
 }
+
+@Composable
+internal fun TavoImportRow(
+  status: ImportRowState,
+  selected: Boolean,
+  density: ListDensity,
+  onPick: () -> Unit,
+  onOpen: () -> Unit,
+) = ImportSettingsRow(TavoImportCopy, status, selected, density, onPick, onOpen)
 
 @Composable
 internal fun SillyTavernImportRow(
@@ -173,49 +217,4 @@ internal fun SillyTavernImportRow(
   density: ListDensity,
   onPick: () -> Unit,
   onOpen: () -> Unit,
-) {
-  val enabled = status !is ImportRowState.Disabled
-  val line = when (status) {
-    ImportRowState.Idle,
-    ImportRowState.Disabled,
-    -> explanationFor(density, Res.string.sillytavern_import_row, Res.string.sillytavern_import_row_short)
-    ImportRowState.Reading -> RowLine.Running(stringResource(Res.string.sillytavern_import_row_reading))
-    is ImportRowState.Running ->
-      RowLine.Running(stringResource(Res.string.import_row_running, status.done, status.of))
-    is ImportRowState.Finished -> RowLine.Plain(
-      stringResource(
-        Res.string.sillytavern_import_row_last,
-        pluralStringResource(Res.plurals.import_count_imported, status.imported, status.imported),
-        pluralStringResource(Res.plurals.import_count_skipped, status.skipped, status.skipped),
-        pluralStringResource(Res.plurals.bulk_count_files_failed, status.failed, status.failed),
-      ),
-    )
-    ImportRowState.FinishedFailed ->
-      RowLine.Plain(stringResource(Res.string.sillytavern_import_row_last_failed))
-  }
-  val onClick = when (status) {
-    ImportRowState.Idle -> onPick
-    ImportRowState.Disabled -> null
-    ImportRowState.Reading,
-    is ImportRowState.Running,
-    is ImportRowState.Finished,
-    ImportRowState.FinishedFailed,
-    -> onOpen
-  }
-  val thirdLine = if (!enabled) {
-    RowLine.Plain(stringResource(Res.string.import_not_while_another_runs), LineTone.Subtle)
-  } else {
-    null
-  }
-  ListRow(
-    name = stringResource(Res.string.sillytavern_import_title),
-    line = line,
-    onClick = onClick,
-    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
-    density = density,
-    thirdLine = thirdLine,
-    trailing = { SettingsTrailingIcon(SettingsRowEnd.Page, enabled = enabled) },
-    avatar = { RowTile(Res.drawable.ic_drive_folder_upload, density, enabled = enabled) },
-    enabled = enabled,
-  )
-}
+) = ImportSettingsRow(SillyTavernImportCopy, status, selected, density, onPick, onOpen)

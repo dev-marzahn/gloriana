@@ -3,25 +3,25 @@ package dev.marzahn.gloriana.logic.tags
 import androidx.room.useReaderConnection
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.ImporterCorpus
-import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
 import dev.marzahn.gloriana.logic.folders.FolderCreateResult
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookDeleteResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
+import dev.marzahn.gloriana.logic.lorebook.lorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
+import dev.marzahn.gloriana.logic.presets.presetWrites
 import dev.marzahn.gloriana.logic.presets.storage.DecodedPreset
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.libraryItemTables
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.tags.storage.ITEM_TAGS_TABLE
 import dev.marzahn.gloriana.logic.tags.storage.TAGS_TABLE
 import dev.marzahn.gloriana.logic.tags.storage.TagWrites
@@ -43,7 +43,6 @@ class TagRepositoryTest {
   lateinit var directory: Path
 
   private lateinit var library: CharacterLibrary
-  private lateinit var tagWrites: TagWrites
   private lateinit var personaWrites: PersonaWrites
   private lateinit var lorebookWrites: LorebookWrites
   private lateinit var presetWrites: PresetWrites
@@ -52,37 +51,9 @@ class TagRepositoryTest {
   fun open() {
     library = CharacterLibrary(directory)
     val db = library.database
-    val tables = db.libraryItemTables()
-    val tombstones = Tombstones(db, library.updatedAt)
-    tagWrites = TagWrites(db, db.tagDao(), tables, UuidV7IdFactory, library.updatedAt, tombstones)
-    personaWrites = PersonaWrites(
-      db,
-      db.personaDao(),
-      UuidV7IdFactory,
-      library.updatedAt,
-      tombstones,
-      db.lorebookLinkRemoval(library.updatedAt),
-      Faults.None,
-      tagWrites,
-    )
-    lorebookWrites = LorebookWrites(
-      db,
-      db.lorebookDao(),
-      db.lorebookAttachmentDao(),
-      db.lorebookTimedStateDao(),
-      library.updatedAt,
-      Faults.None,
-      tagWrites,
-    )
-    presetWrites = PresetWrites(
-      db,
-      db.presetDao(),
-      UuidV7IdFactory,
-      library.updatedAt,
-      tombstones,
-      Faults.None,
-      tagWrites,
-    )
+    personaWrites = db.personaWrites(library.updatedAt)
+    lorebookWrites = db.lorebookWrites(library.updatedAt)
+    presetWrites = db.presetWrites(library.updatedAt)
   }
 
   @AfterEach

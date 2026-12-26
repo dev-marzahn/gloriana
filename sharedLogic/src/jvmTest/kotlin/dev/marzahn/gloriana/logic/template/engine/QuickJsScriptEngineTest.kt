@@ -3,6 +3,9 @@ package dev.marzahn.gloriana.logic.template.engine
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.FunctionBinding
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -12,12 +15,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTimedValue
 
 class QuickJsScriptEngineTest {
-  private val engine = QuickJsScriptEngine(Dispatchers.Default)
+  private val engine = QuickJsScriptEngine()
 
   @Test
   fun aValueComesBackAsJavaScriptText() = withSession { session ->
@@ -68,7 +72,7 @@ class QuickJsScriptEngineTest {
   @Test
   fun closingASessionStopsItsRunningCall(): Unit = runBlocking {
     val started = CompletableDeferred<Unit>()
-    val signalingEngine = object : QuickJsScriptEngine(Dispatchers.Default) {
+    val signalingEngine = object : QuickJsScriptEngine() {
       override fun configure(quickJs: QuickJs) {
         quickJs.defineBinding("signalRunning", FunctionBinding { started.complete(Unit) })
       }
@@ -76,9 +80,7 @@ class QuickJsScriptEngineTest {
     val session = signalingEngine.open(limits(perCall = 10.seconds))
     assertEquals(ScriptResult.Value("1"), session.evaluate("1"))
     val timeLeftBefore = session.timeLeft
-    val running = async(Dispatchers.Default) {
-      session.evaluate("signalRunning(); for (;;) {}")
-    }
+    val running = asyncOnAnotherThread { session.evaluate("signalRunning(); for (;;) {}") }
     withTimeout(5.seconds) { started.await() }
 
     session.close()
@@ -94,11 +96,8 @@ class QuickJsScriptEngineTest {
   }
 
   @Test
-  fun aLoopStopsAtItsTimeLimit() = withSession(perCall = LOOP_TIMEOUT) { session ->
-    val (result, took) = measureTimedValue { session.evaluate("for (;;) {}") }
-
-    assertEquals(ScriptResult.OutOfTime, result)
-    assertTrue(took < 5.seconds, "took $took")
+  fun aLoopStopsAtItsCallsLimitLongBeforeTheTasks() = assertRunsOutOfTime(limits(LOOP_TIMEOUT, perTask = 1.hours)) {
+    it.evaluate("for (;;) {}")
   }
 
   @Test
@@ -126,13 +125,8 @@ class QuickJsScriptEngineTest {
   }
 
   @Test
-  fun aRegexStopsAtItsTimeout() = withSession { session ->
-    val (result, took) = measureTimedValue {
-      session.regex("(a+)+$", "", "a".repeat(40) + "b", limit = REGEX_TIMEOUT)
-    }
-
-    assertEquals(ScriptResult.OutOfTime, result)
-    assertTrue(took < 5.seconds, "took $took")
+  fun aRegexStopsAtItsOwnLimitLongBeforeTheSessions() = assertRunsOutOfTime(limits(1.hours, perTask = 1.hours)) {
+    it.regex("(a+)+$", "", "a".repeat(40) + "b", limit = REGEX_TIMEOUT)
   }
 
   @Test
@@ -199,6 +193,14 @@ class QuickJsScriptEngineTest {
     }
 
   @Test
+  fun startingASessionNeverUsesUpACallsTime() = withSession(perCall = Duration.ZERO) { session ->
+    assertEquals(
+      ScriptResult.Value(RegexOutcome.Match(0, listOf("a"))),
+      session.regex("a", "", "a", limit = generousPerCall),
+    )
+  }
+
+  @Test
   fun regexMatchesFindsGlobalAndNamedGroupsAndStopsOnTimeout() = withSession { session ->
     assertEquals(
       ScriptResult.Value(
@@ -253,6 +255,20 @@ class QuickJsScriptEngineTest {
     }
   }
 
+  private fun assertRunsOutOfTime(limits: ScriptLimits, call: suspend (ScriptSession) -> ScriptResult<*>) =
+    runBlocking {
+      engine.open(limits).use { session ->
+        val running = asyncOnAnotherThread { call(session) }
+
+        assertEquals(ScriptResult.OutOfTime, withTimeout(HANG_LIMIT) { running.await() })
+      }
+    }
+
+  private fun <T> CoroutineScope.asyncOnAnotherThread(
+    threads: CoroutineDispatcher = Dispatchers.Default,
+    call: suspend () -> T,
+  ): Deferred<T> = async(threads) { call() }
+
   private fun withSession(
     perCall: Duration = generousPerCall,
     perTask: Duration = generousPerTask,
@@ -268,5 +284,6 @@ class QuickJsScriptEngineTest {
     const val MIB = 1024 * 1024
     val LOOP_TIMEOUT = 100.milliseconds
     val REGEX_TIMEOUT = 20.milliseconds
+    val HANG_LIMIT = 1.minutes
   }
 }

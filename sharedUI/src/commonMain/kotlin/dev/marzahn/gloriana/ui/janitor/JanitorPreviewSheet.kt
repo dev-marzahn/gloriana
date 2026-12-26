@@ -27,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
@@ -36,10 +34,10 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.ui.characters.CharacterMetaRow
-import dev.marzahn.gloriana.ui.characters.FocusFirstForKeyboard
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
+import dev.marzahn.gloriana.ui.characters.focusFirstForKeyboard
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -358,7 +356,6 @@ internal fun JanitorAlreadyInLibrarySheet(
   val answer = { choice: AlreadyInLibraryChoice ->
     onAnswer(AlreadyInLibraryAnswer(choice, forTheRestOfThePick = false))
   }
-  val cancelFocus = remember { FocusRequester() }
   val name = question.existing.name
   GlorianaSheet({ answer(AlreadyInLibraryChoice.Cancel) }, modifier) {
     SheetTitle(stringResource(Res.string.already_title, name))
@@ -388,12 +385,11 @@ internal fun JanitorAlreadyInLibrarySheet(
       GlorianaButton(
         stringResource(Res.string.cancel),
         { answer(AlreadyInLibraryChoice.Cancel) },
-        buttonModifier.focusRequester(cancelFocus),
+        buttonModifier.focusFirstForKeyboard(),
         kind = ButtonKind.Ghost,
       )
     }
     SheetButtons(listOf(copy, update, cancel), listOf(cancel, copy, update))
-    FocusFirstForKeyboard(cancelFocus)
   }
 }
 

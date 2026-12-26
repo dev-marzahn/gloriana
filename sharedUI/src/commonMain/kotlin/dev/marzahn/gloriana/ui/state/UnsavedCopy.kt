@@ -10,6 +10,16 @@ fun interface SameValue<T> {
   fun same(one: T, other: T): Boolean
 }
 
+interface HoldsUnsavedCopy {
+  val unsaved: UnsavedCopy<*>?
+
+  val isSaving: Boolean get() = unsaved?.isSaving == true
+
+  val hasChanges: Boolean get() = unsaved?.hasChanges == true
+
+  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
+}
+
 private class RunningSave<T>(val edits: Int, val storedAtStart: T)
 
 class UnsavedCopy<T : Any> private constructor(

@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
@@ -49,6 +50,7 @@ import dev.marzahn.gloriana.ui.resources.reply_step_no_key
 import dev.marzahn.gloriana.ui.resources.reply_step_replace_key
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_because
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hostSayingNothing
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -82,7 +84,7 @@ class FailureWordsAtFailureTimeTest {
       ModelApi { _, _ ->
         flow {
           if (failWith401.get()) {
-            emit(ModelEvent.Failed(ModelApiError.KeyRejected(401, "")))
+            emit(ModelEvent.Failed(ModelApiError.KeyRejected(401, hostSayingNothing)))
           } else {
             emit(ModelEvent.TextDelta("Mira nods."))
             emit(ModelEvent.Finish(FinishReason.Completed))
@@ -263,8 +265,7 @@ class FailureWordsAtFailureTimeTest {
         checkNotNull(library.koin.get<ConnectionRepository>().connection(atFailure.id).first())
       }
 
-      val page = testChatPage(
-        connectionId = updated.id,
+      val page = testChatPage(chat = testChat(connectionId = updated.id)).copy(
         connection = updated,
         summary = ChatSummaryUi(
           snippetCount = 0,
@@ -272,7 +273,11 @@ class FailureWordsAtFailureTimeTest {
           countdown = SummaryCountdownState.Overdue,
           shownFailure = SummaryFailureOccurrence(
             id = 1L,
-            failure = SummaryFailure.Host(ModelApiError.KeyRejected(401, ""), atFailure, logId = null),
+            failure = SummaryFailure.RequestFailed(
+              ReplyFailure.Host(ModelApiError.KeyRejected(401, hostSayingNothing)),
+              atFailure,
+              Uuid.random(),
+            ),
           ),
           presetLeftOut = null,
         ),
@@ -285,23 +290,7 @@ class FailureWordsAtFailureTimeTest {
             note = null,
             recalled = null,
             improved = false,
-            actions = NoteActions(
-              onDismiss = {},
-              onOpenConnection = {},
-              onOpenLog = {},
-              onExportAgain = {},
-              onRetryDelete = {},
-              onMessage = {},
-              summary = SummaryNoteActions(
-                onDismissFailure = {},
-                onTryNow = {},
-                onOpenLog = {},
-                onOpenSummarySettings = {},
-                onDismissPresetWarning = {},
-                onOpenPreset = {},
-              ),
-              onOpenWritingSettings = {},
-            ),
+            actions = testChatPageActions,
           )
         }
       }

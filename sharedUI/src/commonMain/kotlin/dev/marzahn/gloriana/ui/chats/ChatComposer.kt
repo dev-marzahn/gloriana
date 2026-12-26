@@ -75,7 +75,7 @@ private val SendIconSize = 20.dp
 private val KeyHintGap = 4.dp
 internal const val COMPOSER_FIELD_TAG = "composerField"
 
-class ComposerActions(
+data class ComposerActions(
   val onSend: () -> Unit,
   val onStop: () -> Unit,
   val onAddShortcuts: () -> Unit,
@@ -83,16 +83,11 @@ class ComposerActions(
   val beforeInsert: (() -> Unit) -> Unit,
   val onImproveWriting: () -> Unit,
 ) {
-  fun beforeSend(first: () -> Unit) = ComposerActions(
+  fun beforeSend(first: () -> Unit) = copy(
     onSend = {
       first()
       onSend()
     },
-    onStop = onStop,
-    onAddShortcuts = onAddShortcuts,
-    onImpersonate = onImpersonate,
-    beforeInsert = beforeInsert,
-    onImproveWriting = onImproveWriting,
   )
 }
 

@@ -7,10 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
 import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
+import dev.marzahn.gloriana.logic.regexscripts.import.RegexZipSkipReason
+import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
@@ -46,15 +50,38 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_regex_set
+import dev.marzahn.gloriana.ui.resources.regex_max_depth
+import dev.marzahn.gloriana.ui.resources.regex_min_depth
+import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
+import dev.marzahn.gloriana.ui.testing.heldTyping
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val PHONE = 400.dp
+private const val NAME_ERROR = "Give the replacement a name."
+private const val FIND_ERROR = "Give it something to find."
+
+private val skippedForEveryReason = listOf(
+  SkippedRegexZipEntry("torn.json", RegexZipSkipReason.Damaged),
+  SkippedRegexZipEntry("../escape.json", RegexZipSkipReason.Unsafe),
+  SkippedRegexZipEntry("notes.txt", RegexZipSkipReason.NotARegexScript),
+  SkippedRegexZipEntry("huge.json", RegexZipSkipReason.TooLarge),
+  SkippedRegexZipEntry("maps/harbour.png", RegexZipSkipReason.NotARegexScript),
+)
+
+private val everyReasonsLine = listOf(
+  "notes.txt, maps/harbour.png aren't SillyTavern regex scripts.",
+  "huge.json is too large: a regex script can be at most 16 MB.",
+  "../escape.json is unsafe: it would write files outside the import, or unpack to far more than its size.",
+  "torn.json is damaged and can't be unpacked.",
+)
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -147,7 +174,7 @@ class RegexSetScreensTest {
       route = RegexSetRoute(set.id),
       stored = set,
       chatCount = 3,
-      session = RegexSetSession(skippedImportFiles = listOf("readme.txt")),
+      session = RegexSetSession(skippedImportFiles = skippedForEveryReason),
       invalidScriptIds = setOf(bad.id),
     )
 
@@ -161,7 +188,33 @@ class RegexSetScreensTest {
     onNodeWithText("3 chats").performScrollTo().assertIsDisplayed()
     onNodeWithText("Summaries only").performScrollTo().assertIsDisplayed()
     onNodeWithText("Its Find can't run").performScrollTo().assertIsDisplayed()
-    onNode(hasText("readme.txt", substring = true)).performScrollTo().assertIsDisplayed()
+    assertShownInOrder(listOf("5 files weren't imported:") + everyReasonsLine + "The rest were imported.")
+  }
+
+  @Test
+  fun aZipWithNothingToImportNamesEachFileWithItsReason() = runComposeUiTest {
+    val failure = RegexImportFailureNote(
+      id = 1,
+      fileName = "Harbour.zip",
+      kind = RegexImportFailureKind.NoneImported(skippedForEveryReason),
+    )
+    setContent {
+      TestShell(PHONE) {
+        val noSets = Listing.Loaded(emptyList<ListedRegexSet>(), defaultId = null)
+        RegexSetsContent(noSets, RegexSetImportState(failure = failure), RegexSetsActions(), RowsShown.None, {})
+      }
+    }
+
+    assertShownInOrder(
+      listOf("Harbour.zip wasn't imported: none of its files could be imported.") + everyReasonsLine +
+        "Pick another file.",
+    )
+  }
+
+  private fun ComposeUiTest.assertShownInOrder(lines: List<String>) {
+    val tops = lines.map { onNodeWithText(it).assertExists().getUnclippedBoundsInRoot().top }
+    assertEquals(tops.sorted().distinct(), tops)
+    lines.forEach { onNodeWithText(it).performScrollTo().assertIsDisplayed() }
   }
 
   @Test
@@ -199,38 +252,76 @@ class RegexSetScreensTest {
     assertEquals(RegexTiming.ReceiveAndEdit, chosen)
   }
 
-  @Test
-  fun replacementPageValidatesFieldsBeforeSave() = runComposeUiTest {
-    val scriptId = UuidV7IdFactory.newId()
+  private fun ComposeUiTest.showReplacement(
+    shown: RegexScript,
+    scriptNow: RegexScript = shown,
+    onIntent: (RegexSetIntent) -> Unit,
+  ) {
     val opening = Opening.fresh(UuidV7IdFactory)
-    val set = RegexSet(
-      id = opening.id,
-      name = "Formatting",
-      scripts = listOf(blankRegexScript(scriptId)),
-    )
-    val session = RegexSetSession(unsaved = dev.marzahn.gloriana.ui.state.UnsavedCopy.of(set))
-    val page = ReplacementPage(
-      setPage = RegexSetPageState.Shown(NewRegexSetRoute(opening), null, 0, session),
-      script = set.scripts.single(),
-    )
-    var saved = false
-
+    val set = RegexSet(id = opening.id, name = "Formatting", scripts = listOf(shown))
+    val session = RegexSetSession(unsaved = UnsavedCopy.of(set))
+    val setPage = RegexSetPageState.Shown(NewRegexSetRoute(opening), null, 0, session)
     setContent {
       TestShell(PHONE) {
         RegexReplacementContent(
-          page = page,
+          page = ReplacementPage(setPage, shown),
           onLeave = {},
-          onIntent = { if (it == RegexSetIntent.Save) saved = true },
+          onIntent = onIntent,
+          scriptNow = { scriptNow },
           validateFind = { FindRegexValidation.Valid },
           onExport = {},
         )
       }
     }
+  }
+
+  @Test
+  fun replacementPageValidatesFieldsBeforeSave() = runComposeUiTest {
+    val sent = mutableListOf<RegexSetIntent>()
+    showReplacement(blankRegexScript(UuidV7IdFactory.newId())) { sent += it }
 
     onNodeWithText("Save").performClick()
-    onNodeWithText("Give the replacement a name.").performScrollTo().assertIsDisplayed()
-    onNodeWithText("Give it something to find.").performScrollTo().assertIsDisplayed()
-    assertEquals(false, saved)
+    onNodeWithText(NAME_ERROR).performScrollTo().assertIsDisplayed()
+    onNodeWithText(FIND_ERROR).performScrollTo().assertIsDisplayed()
+    assertEquals(emptyList(), sent)
+  }
+
+  @Test
+  fun theDepthLabelsAreNotCutOnAPhone() = runComposeUiTest {
+    showReplacement(blankRegexScript(UuidV7IdFactory.newId())) {}
+    listOf(Res.string.regex_min_depth, Res.string.regex_max_depth).map { text(it) }.forEach { label ->
+      assertFalse(textLayoutOf(label).isLineEllipsized(0), "\"$label\" is cut")
+    }
+  }
+
+  @Test
+  fun saveChecksTheReplacementAsLastEnteredAndNotAsShown() = runComposeUiTest {
+    val shown = blankRegexScript(UuidV7IdFactory.newId()).copy(scriptName = "Stars", findRegex = "/a/g")
+    val sent = mutableListOf<RegexSetIntent>()
+    showReplacement(shown, scriptNow = shown.copy(scriptName = "")) { sent += it }
+
+    onNodeWithText("Save").performClick()
+
+    onNodeWithText(NAME_ERROR).performScrollTo().assertIsDisplayed()
+    assertEquals(emptyList(), sent)
+  }
+
+  @Test
+  fun typingInTwoFieldsInOneTurnClearsBothTheirErrors() = runComposeUiTest {
+    showReplacement(blankRegexScript(UuidV7IdFactory.newId())) {}
+    onNodeWithText("Save").performClick()
+    waitForIdle()
+    val typeName = heldTyping(SemanticsMatcher.expectValue(SemanticsProperties.Error, NAME_ERROR))
+    val typeFind = heldTyping(SemanticsMatcher.expectValue(SemanticsProperties.Error, FIND_ERROR))
+
+    runOnIdle {
+      typeName("Stars")
+      typeFind("/a/g")
+    }
+
+    waitForIdle()
+    onAllNodesWithText(NAME_ERROR).assertCountEquals(0)
+    onAllNodesWithText(FIND_ERROR).assertCountEquals(0)
   }
 
   @Test

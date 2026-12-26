@@ -9,10 +9,13 @@ import dev.marzahn.gloriana.logic.chat.file.ChatExport
 import dev.marzahn.gloriana.logic.chat.file.ChatFileReads
 import dev.marzahn.gloriana.logic.chat.fork.ChatFork
 import dev.marzahn.gloriana.logic.chat.fork.ChatForkWrites
+import dev.marzahn.gloriana.logic.chat.fork.ChatRowsCopy
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
+import dev.marzahn.gloriana.logic.chat.storage.DraftRows
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
+import dev.marzahn.gloriana.logic.chat.storage.MessageRowChanges
 import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
@@ -24,19 +27,15 @@ import dev.marzahn.gloriana.logic.presets.PresetLibrary
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import dev.marzahn.gloriana.logic.storage.TestClock
+import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
-import dev.marzahn.gloriana.logic.storage.chatLorebookFork
-import dev.marzahn.gloriana.logic.storage.chatRegexSetFork
-import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
-import dev.marzahn.gloriana.logic.storage.chatRenderingFork
-import dev.marzahn.gloriana.logic.storage.chatSnippetFork
-import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
-import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.chatLinkedForks
+import dev.marzahn.gloriana.logic.storage.chatRowRemovals
 import dev.marzahn.gloriana.logic.storage.messageSnippetChanges
 import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
@@ -66,7 +65,7 @@ class ChatLibrary(
   private val scopeFailures: MutableList<Throwable> = CopyOnWriteArrayList()
   val problems = mutableListOf<String>()
   val contextLogDatabase = guardedContextLogDatabase(directory)
-  val contextLogs = ContextLogs(contextLogDatabase, { message, _ -> problems += message }, UuidV7IdFactory)
+  val contextLogs = ContextLogs(contextLogDatabase, ProblemLog { message, _ -> problems += message }, UuidV7IdFactory)
   val characters = CharacterLibrary(directory, faults = faults, database = database, logs = contextLogs)
   val personas = PersonaLibrary(directory, database, faults)
   val presets = PresetLibrary(directory, database, faults)
@@ -92,17 +91,13 @@ class ChatLibrary(
     MessageReceiveTransform { chatId, prefix, added -> receiveTransform.transformReply(chatId, prefix, added) },
     regexErrors,
   )
-  internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
-    problems += message
-  }
+  internal val leftoverDrafts =
+    LeftoverDrafts(database, database.swipeDraftDao(), settling, ProblemLog { message, _ -> problems += message })
   internal val assemblyWrites = database.assemblyWritesCommit(updatedAt)
   internal val replyRows = ReplyRows(
     database,
-    database.chatDao(),
-    database.swipeDraftDao(),
     settling,
-    UuidV7IdFactory,
-    updatedAt,
+    DraftRows(database.chatDao(), database.swipeDraftDao(), UuidV7IdFactory, updatedAt),
     assemblyWrites,
     regexErrors,
   )
@@ -110,22 +105,20 @@ class ChatLibrary(
   val messageActions = MessageActions(
     MessageWrites(
       database,
-      database.chatDao(),
-      database.messageSnippetChanges(updatedAt),
-      database.renderingStateRemoval(updatedAt),
-      updatedAt,
-      faults,
+      MessageRowChanges(
+        database.chatDao(),
+        database.messageSnippetChanges(updatedAt),
+        database.renderingStateRemoval(updatedAt),
+        Tombstones(database, updatedAt),
+        updatedAt,
+        faults,
+      ),
       MessageEditTransform { chatId, role, depth, text -> editTransform.transform(chatId, role, depth, text) },
       regexErrors,
     ),
   )
-  val greetingEjsChecker = GreetingEjsChecker(
-    characters.lookup,
-    personas.prompts,
-    variables,
-    fixedMoments,
-    ejsInTests,
-  )
+  private val greetings = GreetingRendering(variables, fixedMoments, ejsInTests)
+  val greetingEjsChecker = GreetingEjsChecker(characters.lookup, personas.prompts, greetings)
   internal val chatWrites = ChatWrites(
     database,
     database.chatDao(),
@@ -139,30 +132,15 @@ class ChatLibrary(
     personas.prompts,
     presets.lookup,
     connections.lookup,
-    variables,
-    fixedMoments,
-    ejsInTests,
+    greetings,
   )
   val repository = ChatRepository(
     database.chatDao(),
     chatWrites,
-    ChatRemovals(
-      database,
-      database.chatDao(),
-      database.chatRemovalDao(),
-      database.lorebookLinkRemoval(updatedAt),
-      database.chatRegexSetRemoval(updatedAt),
-      database.chatVariableRemoval(updatedAt),
-      database.chatSnippetRemoval(updatedAt),
-      database.renderingStateRemoval(updatedAt),
-      updatedAt,
-      faults,
-      contextLogs,
-      regexErrors,
-    ),
+    ChatRemovals(database, database.chatRowRemovals(updatedAt, faults), faults, contextLogs, regexErrors),
     chatOpenings,
-    ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
-    shippedDefaults,
+    ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup, shippedDefaults),
+    SummaryLeftOutEvents.None,
   )
   val export = ChatExport(
     ChatFileReads(database, database.chatDao(), characters.lookup, personas.prompts, faults),
@@ -170,15 +148,8 @@ class ChatLibrary(
   val fork = ChatFork(
     ChatForkWrites(
       database,
-      database.chatDao(),
-      database.swipeDraftDao(),
-      database.chatSnippetFork(),
-      database.chatLorebookFork(),
-      database.chatRegexSetFork(),
-      database.chatRenderingFork(),
-      UuidV7IdFactory,
+      ChatRowsCopy(database.chatDao(), UuidV7IdFactory, database.chatLinkedForks(), faults),
       updatedAt,
-      faults,
     ),
   )
 

@@ -16,12 +16,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -31,10 +28,12 @@ import dev.marzahn.gloriana.ui.components.Edge
 import dev.marzahn.gloriana.ui.components.EdgeAlignment
 import dev.marzahn.gloriana.ui.components.EdgeToEdgeDialogBars
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.Scrim
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.dialogProperties
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.close
@@ -136,14 +135,17 @@ fun PickerSearchField(
   placeholder: String,
   modifier: Modifier = Modifier,
 ) {
-  val focus = remember { FocusRequester() }
   val spacing = GlorianaTheme.spacing
+  val widthClass = GlorianaTheme.widthClass
+  val openedExpanded = remember { widthClass == WidthClass.Expanded }
   SearchField(
     query,
     onQueryChange,
     placeholder,
-    modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s12).focusRequester(focus),
+    modifier
+      .fillMaxWidth()
+      .padding(horizontal = spacing.s16, vertical = spacing.s12)
+      .focusOnceLaidOut(wanted = openedExpanded),
+    answer = PageAnswer.AtOnce,
   )
-  val focusOnOpen = GlorianaTheme.widthClass == WidthClass.Expanded
-  LaunchedEffect(Unit) { if (focusOnOpen) focus.requestFocus() }
 }

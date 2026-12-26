@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.logic.personas.storage
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
@@ -27,14 +27,15 @@ internal enum class AvatarAttachResult { Attached, AlreadyHasAvatar, Gone }
 
 internal class PersonaWrites(
   private val database: GlorianaDatabase,
-  private val dao: PersonaDao,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
-  private val tombstones: Tombstones,
   private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
   private val tags: TagLinkStore,
 ) : ShippedRows {
+  private val dao = database.personaDao()
+  private val tombstones = Tombstones(database, clock)
+
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PersonaWritePoint.MoveRowsWritten))
 
@@ -64,7 +65,7 @@ internal class PersonaWrites(
     tagNames: List<String> = emptyList(),
   ): Uuid =
     database.writeTransaction {
-      val resolvedFolder = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Persona, it) }
+      val resolvedFolder = database.folderHolding(LibraryItemKind.Persona, folderId)
       dao.insert(fields.toEntity(id, dao.nextPosition(), clock.updatedAt(previous = null), folderId = resolvedFolder))
       faults.reached(PersonaWritePoint.InsertRowWritten)
       links.inSaveOf(id)
@@ -81,17 +82,7 @@ internal class PersonaWrites(
     refusedOr(fields) { named ->
       database.writeTransaction {
         val previous = dao.find(id) ?: return@writeTransaction PersonaSaveResult.Gone
-        dao.update(
-          named.toEntity(
-            id = id,
-            position = previous.position,
-            updatedAt = clock.updatedAt(previous.updatedAt),
-            folderId = previous.folderId,
-            favourite = previous.favourite,
-            tagsText = previous.tagsText,
-          ),
-        )
-        faults.reached(PersonaWritePoint.UpdateRowWritten)
+        updateRow(previous.withFields(named, clock.updatedAt(previous.updatedAt)))
         links.inSaveOf(id)
         if (tagChange is TagChange.Replace) tags.replaceForItem(LibraryItemKind.Persona, id, tagChange.names)
         PersonaSaveResult.Saved(id)
@@ -105,12 +96,16 @@ internal class PersonaWrites(
         previous == null -> AvatarAttachResult.Gone
         previous.avatarHash != null -> AvatarAttachResult.AlreadyHasAvatar
         else -> {
-          dao.update(previous.copy(avatarHash = avatar.hex, updatedAt = clock.updatedAt(previous.updatedAt)))
-          faults.reached(PersonaWritePoint.UpdateRowWritten)
+          updateRow(previous.copy(avatarHash = avatar.hex, updatedAt = clock.updatedAt(previous.updatedAt)))
           AvatarAttachResult.Attached
         }
       }
     }
+
+  private suspend fun updateRow(persona: PersonaEntity) {
+    dao.update(persona)
+    faults.reached(PersonaWritePoint.UpdateRowWritten)
+  }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
     lorebooks.inDeleteOfPersona(id)

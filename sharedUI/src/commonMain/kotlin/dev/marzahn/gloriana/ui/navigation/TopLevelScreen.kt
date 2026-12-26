@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,20 +56,15 @@ const val PINNED_HEADER_SEPARATOR_TAG = "pinned-header-separator"
 
 sealed interface TopLevelContent {
   val idle: EmptyBlock
-  val create: TitleCreate?
-  val onNewFolder: (() -> Unit)? get() = null
-  val reorder: ReorderControl?
+  val controls: TitleControls
 
   data class Empty(override val idle: EmptyBlock) : TopLevelContent {
-    override val create: TitleCreate? get() = null
-    override val reorder: ReorderControl? get() = null
+    override val controls: TitleControls = TitleControls()
   }
 
   class Items(
     override val idle: EmptyBlock,
-    override val create: TitleCreate? = null,
-    override val onNewFolder: (() -> Unit)? = null,
-    override val reorder: ReorderControl? = null,
+    override val controls: TitleControls = TitleControls(),
     val keyHints: KeyHints? = null,
     val scroll: ScrollableState,
     val list: @Composable () -> Unit,
@@ -82,18 +78,19 @@ fun TopLevelScreen(
   modifier: Modifier = Modifier,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
 ) {
-  val activeReorder = content.reorder?.takeIf { it.active }
   val panes = LocalWorkbenchPanes.current
   if (panes != null) {
-    Workbench(destination, content, activeReorder, panes, modifier, kindPicker)
+    Workbench(destination, content, panes, modifier, kindPicker)
   } else {
     Column(modifier.fillMaxSize()) {
       val gutter = GlorianaTheme.gutter
-      PinnedTopHeader(content, activeReorder, Modifier.background(GlorianaTheme.colors.canvas)) {
+      PinnedTopHeader(content, Modifier.background(GlorianaTheme.colors.canvas)) {
         TitleRow(destination, content, gutter)
         Spacer(Modifier.height(GlorianaTheme.spacing.s8))
         kindPicker?.let { KindPickerRow(gutter, it) }
-        if (activeReorder != null) ReorderHint(withKeys = false, gutter)
+        if (content.controls.activeReorder != null) {
+          ReorderHint(withKeys = false, gutter, destination.gapBelowReorderHint)
+        }
       }
       when (content) {
         is TopLevelContent.Empty -> EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
@@ -106,11 +103,11 @@ fun TopLevelScreen(
 @Composable
 private fun PinnedTopHeader(
   content: TopLevelContent,
-  activeReorder: ReorderControl?,
   modifier: Modifier = Modifier,
   body: @Composable ColumnScope.() -> Unit,
 ) {
   Box(modifier.fillMaxWidth()) {
+    val activeReorder = content.controls.activeReorder
     if (activeReorder != null) {
       PinnedReorderHeader(activeReorder.scroll, content = body)
     } else {
@@ -129,15 +126,21 @@ private fun KindPickerRow(edgePadding: Dp, kindPicker: @Composable (edgePadding:
   }
 }
 
+private val Destination.gapBelowReorderHint: Dp
+  @Composable @ReadOnlyComposable get() = when (this) {
+    Destination.Library -> GlorianaTheme.spacing.s12
+    Destination.Chats, Destination.Settings -> GlorianaTheme.spacing.s8
+  }
+
 @Composable
 private fun Workbench(
   destination: Destination,
   content: TopLevelContent,
-  activeReorder: ReorderControl?,
   panes: WorkbenchPanes,
   modifier: Modifier = Modifier,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
 ) {
+  val reordering = content.controls.activeReorder != null
   val colors = GlorianaTheme.colors
   val listPaneEdgePadding = GlorianaTheme.spacing.s12
   Column(modifier.fillMaxSize()) {
@@ -145,13 +148,15 @@ private fun Workbench(
     Row(Modifier.weight(1f).fillMaxWidth()) {
       val listPane = Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)
       Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
-        if (activeReorder != null || kindPicker != null) {
-          PinnedTopHeader(content, activeReorder) {
+        if (reordering || kindPicker != null) {
+          PinnedTopHeader(content) {
             kindPicker?.let {
-              Spacer(Modifier.height(GlorianaTheme.spacing.s8))
+              Spacer(Modifier.height(listPaneEdgePadding))
               KindPickerRow(listPaneEdgePadding, it)
             }
-            if (activeReorder != null) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
+            if (reordering) {
+              ReorderHint(withKeys = true, GlorianaTheme.spacing.s16, destination.gapBelowReorderHint)
+            }
           }
         }
         if (content is TopLevelContent.Items) {
@@ -229,7 +234,7 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
         style = GlorianaTheme.type.material.titleLarge,
         color = colors.text,
       )
-      TitleActions(content.create, content.reorder, ButtonSize.XS, content.onNewFolder)
+      TitleActions(content.controls, ButtonSize.XS)
     }
     HorizontalDivider(color = colors.border)
   }
@@ -253,9 +258,7 @@ internal fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier =
 
 @Composable
 private fun TitleRow(destination: Destination, content: TopLevelContent, inset: Dp) {
-  val endsWithIcon = content.create == null && content.reorder?.active != true &&
-    (content.onNewFolder != null || content.reorder != null)
-  val endInset = if (endsWithIcon) GlorianaTheme.spacing.s12 else inset
+  val endInset = if (content.controls.endsWithIcon) GlorianaTheme.spacing.s12 else inset
   Row(
     Modifier.fillMaxWidth().heightIn(min = TopRowHeight).padding(start = inset, end = endInset),
     verticalAlignment = Alignment.CenterVertically,
@@ -266,6 +269,6 @@ private fun TitleRow(destination: Destination, content: TopLevelContent, inset: 
       style = GlorianaTheme.type.material.headlineLarge,
       color = GlorianaTheme.colors.text,
     )
-    TitleActions(content.create, content.reorder, ButtonSize.S, content.onNewFolder)
+    TitleActions(content.controls, ButtonSize.S)
   }
 }

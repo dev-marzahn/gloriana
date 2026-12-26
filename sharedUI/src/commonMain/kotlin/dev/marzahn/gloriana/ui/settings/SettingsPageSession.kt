@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.ui.chats.PickerItem
+import dev.marzahn.gloriana.ui.chats.connectionPickerItems
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.OutlivesItsPage
@@ -101,7 +102,7 @@ interface ConnectionSettingsAdapter<
   suspend fun persist(draft: Draft): SettingsSaveOutcome<Draft, Errors>
 }
 
-abstract class ConnectionSettingsViewModel<
+open class ConnectionSettingsViewModel<
   Stored : Any,
   Draft : Any,
   State : Any,
@@ -109,8 +110,8 @@ abstract class ConnectionSettingsViewModel<
   Errors : Any,
   Focus : Any,
   >(
-  private val connections: ConnectionRepository,
-  private val connectionLookup: ConnectionLookup,
+  connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
   private val messages: AppMessages,
   private val outlivingPage: ApplicationScope,
   sessions: SettingsPageSessions<Draft, Shown>,
@@ -125,7 +126,7 @@ abstract class ConnectionSettingsViewModel<
   private val following = reads.follow(key = Unit) {
     combine(
       adapter.observe(),
-      observeConnectionPickerItems(connections, connectionLookup),
+      connectionPickerItems(connections, connectionLookup),
       ::ConnectionSettingsRead,
     )
   }.onEach { read ->
@@ -150,6 +151,8 @@ abstract class ConnectionSettingsViewModel<
   val focusRequests: Flow<Focus> = focusChannel.receiveAsFlow()
 
   override fun onCleared() = page.close()
+
+  fun losesEditsOnLeave(): Boolean = session.value.kept?.unsaved?.losesEditsOnLeave == true
 
   fun retry() = reads.retry()
 

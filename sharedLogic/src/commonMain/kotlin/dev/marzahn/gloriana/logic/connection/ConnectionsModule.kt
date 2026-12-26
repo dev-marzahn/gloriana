@@ -13,9 +13,9 @@ import kotlin.uuid.Uuid
 val connectionsModule = module {
   single { get<GlorianaDatabase>().connectionDao() }
   single { ConnectionsNeedingDataKeys(get()) } bind StoredConnections::class
-  single { DefaultConnection(get(), get(), get()) }
-  single { ConnectionWrites(get(), get(), get(), get(), get(), getAll(), get(), get()) }
-  single { ConnectionRepository(get(), get(), get(), get(), get(), get(), get()) }
+  single { DefaultConnection(get(), get(), get(), get()) }
+  single { ConnectionWrites(get(), get(), get(), getAll(), get(), get()) }
+  single { ConnectionRepository(get(), get(), get(), get(), get(), get()) }
   single { ConnectionTokenFactors(get(), get()) }
   single { ConnectionLookup(get(), get()) }
   single { GlobalModelSettings(get()) }

@@ -8,16 +8,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -27,6 +23,7 @@ import dev.marzahn.gloriana.logic.chat.CHAT_TITLE_MAX_LENGTH
 import dev.marzahn.gloriana.logic.chat.ChatTitle
 import dev.marzahn.gloriana.logic.chat.ChatTitleCheck
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -34,8 +31,10 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.ic_check_20
@@ -70,8 +69,6 @@ internal fun RenameChatPrompt(
   var refused by rememberSaveable { mutableStateOf(false) }
   val check = ChatTitle.check(typed)
   val error = if (refused) check.refusal() else null
-  val focus = remember { FocusRequester() }
-  LaunchedEffect(focus) { focus.requestFocus() }
   val submit = {
     refused = check !is ChatTitleCheck.Valid
     if (!refused) onRename(typed)
@@ -90,21 +87,22 @@ internal fun RenameChatPrompt(
       )
       prompt.failure?.let { RenameFailureCard(it) }
       LabelledField(stringResource(Res.string.rename_chat_field)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
           GlorianaTextField(
             typed,
             {
               typed = ChatTitle.oneLine(it)
               refused = false
             },
-            Modifier.fillMaxWidth().focusRequester(focus),
+            Modifier.fillMaxWidth().focusOnceLaidOut(),
             enabled = !prompt.saving,
             error = error,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             selectAll = true,
+            answer = PageAnswer.AtOnce,
           )
-          FieldNote(lengthHint(check), error, Modifier.align(Alignment.End))
+          FieldNote(lengthHint(check), error, Modifier.align(Alignment.End), enabled = !prompt.saving)
         }
       }
       RenameButtons(prompt.saving, submit, onDismiss)

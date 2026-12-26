@@ -116,12 +116,12 @@ class ConnectionViewModel(
   private val repository: ConnectionRepository,
   private val lookup: ConnectionLookup,
   probe: ConnectionProbe,
-  private val vault: KeyVault,
+  vault: KeyVault,
   keys: KeysUnlock,
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
   chats: ChatRepository,
-  private val outlivingPage: ApplicationScope,
+  outlivingPage: ApplicationScope,
 ) : ViewModel() {
   private val opened = MutableStateFlow<OpenPage?>(null)
   private val noPage = MutableStateFlow(ConnectionSession(isShown = false)).asCell()
@@ -174,6 +174,7 @@ class ConnectionViewModel(
         modelListNote = current.modelListNote,
         isIdle = whole.isIdle,
         canEdit = !whole.locksForm,
+        refusedEdits = current.refusedEdits,
       )
     }.alongside(merge(following, countingDamagedKeys))
       .stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)
@@ -196,6 +197,8 @@ class ConnectionViewModel(
     if (route is ConnectionRoute.New) sessions.page(route, page.key).update { it.startedFrom(route) }
     opened.value = page
   }
+
+  fun losesEditsOnLeave(): Boolean = routedCell.value.page.unsaved?.losesEditsOnLeave == true
 
   override fun onCleared() = closePage()
 

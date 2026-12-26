@@ -79,12 +79,6 @@ sealed interface FolderDialog {
   data class MoveItem(val item: FolderMoveItem, val currentFolderId: Uuid?) : FolderDialog
 }
 
-class FolderDialogCallbacks(
-  val onOpenNewFromMoveFolder: (Folder) -> Unit,
-  val onOpenNewFromMoveItem: (FolderMoveItem) -> Unit = {},
-  val onDismiss: () -> Unit,
-)
-
 @Composable
 fun folderErrorText(error: FolderNameError?): String? = when (error) {
   null -> null
@@ -127,29 +121,32 @@ private fun LibraryItemKind.newFolderSubtitle(parent: Folder?): String {
 fun FolderOverlays(
   folders: LibraryFolderController,
   dialog: FolderDialog?,
-  callbacks: FolderDialogCallbacks,
+  onDialogChange: (FolderDialog?) -> Unit,
 ) {
   val dialogError by folders.dialogError.collectAsStateWithLifecycle()
   val dialogBusy by folders.dialogBusy.collectAsStateWithLifecycle()
   val deletePreview by folders.deletePreview.collectAsStateWithLifecycle()
+  val onDismiss = { onDialogChange(null) }
+  val onOpenNew = { newFolder: FolderDialog.New ->
+    folders.clearError()
+    onDialogChange(newFolder)
+  }
 
   when (dialog) {
-    is FolderDialog.New -> NewFolderOverlay(folders, dialog, dialogError, dialogBusy, callbacks.onDismiss)
+    is FolderDialog.New -> NewFolderOverlay(folders, dialog, dialogError, dialogBusy, onDismiss)
     is FolderDialog.Rename -> RenameFolderSheet(
       currentName = dialog.folder.name,
       error = folderErrorText(dialogError),
       busy = dialogBusy,
       onNameChange = folders::clearError,
-      onRename = { name -> folders.rename(dialog.folder, name) { callbacks.onDismiss() } },
+      onRename = { name -> folders.rename(dialog.folder, name, onDismiss) },
       onDismiss = {
         folders.clearError()
-        callbacks.onDismiss()
+        onDismiss()
       },
     )
-    is FolderDialog.MoveFolder ->
-      MoveFolderOverlay(folders, dialog.folder, callbacks.onOpenNewFromMoveFolder, callbacks.onDismiss)
-    is FolderDialog.MoveItem ->
-      MoveItemOverlay(folders, dialog, callbacks.onOpenNewFromMoveItem, callbacks.onDismiss)
+    is FolderDialog.MoveFolder -> MoveFolderOverlay(folders, dialog.folder, onOpenNew, onDismiss)
+    is FolderDialog.MoveItem -> MoveItemOverlay(folders, dialog, onOpenNew, onDismiss)
     null -> Unit
   }
 
@@ -178,15 +175,10 @@ private fun NewFolderOverlay(
     busy = dialogBusy,
     onNameChange = folders::clearError,
     onCreate = { name ->
-      when {
-        dialog.thenMoveItem != null ->
-          folders.createAndMoveItem(dialog.thenMoveItem.id, dialog.thenMoveItem.name, name, onDismiss)
-        dialog.thenMoveFolder != null ->
-          folders.create(name, parentId = null) { created ->
-            onDismiss()
-            folders.move(dialog.thenMoveFolder, created)
-          }
-        else -> folders.create(name, parentId = dialog.parent?.id) { onDismiss() }
+      folders.create(name, parentId = dialog.parent?.id) { created ->
+        onDismiss()
+        dialog.thenMoveItem?.let { item -> folders.moveItem(item.id, item.name, created) }
+        dialog.thenMoveFolder?.let { folder -> folders.move(folder, created) }
       }
     },
     onDismiss = {
@@ -200,7 +192,7 @@ private fun NewFolderOverlay(
 private fun MoveFolderOverlay(
   folders: LibraryFolderController,
   folder: Folder,
-  onOpenNew: (Folder) -> Unit,
+  onOpenNew: (FolderDialog.New) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val targets by remember(folder.id, folder.parentId) {
@@ -214,7 +206,7 @@ private fun MoveFolderOverlay(
       onDismiss()
       folders.move(folder, target.folder)
     },
-    onNewFolder = { onOpenNew(folder) },
+    onNewFolder = { onOpenNew(FolderDialog.New(parent = null, thenMoveFolder = folder)) },
     onDismiss = onDismiss,
   )
 }
@@ -223,7 +215,7 @@ private fun MoveFolderOverlay(
 private fun MoveItemOverlay(
   folders: LibraryFolderController,
   dialog: FolderDialog.MoveItem,
-  onOpenNew: (FolderMoveItem) -> Unit,
+  onOpenNew: (FolderDialog.New) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val targets by remember(dialog.item.id, dialog.currentFolderId) {
@@ -237,7 +229,7 @@ private fun MoveItemOverlay(
       onDismiss()
       folders.moveItem(dialog.item.id, dialog.item.name, target.folder)
     },
-    onNewFolder = { onOpenNew(dialog.item) },
+    onNewFolder = { onOpenNew(FolderDialog.New(parent = null, thenMoveItem = dialog.item)) },
     onDismiss = onDismiss,
   )
 }

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.json.parsedElement
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -73,6 +74,11 @@ private fun toUnixSeconds(value: Long): Long = if (value > MILLIS_THRESHOLD) val
 
 internal fun JsonObject.stringOrNull(key: String): String? =
   (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+internal fun JsonObject.promptRole(key: String): PromptRole {
+  val raw = stringOrNull(key).orEmpty().ifEmpty { return PromptRole.System }
+  return PromptRole.of(raw) ?: throw TavoMappingException(TavoItemFailure.UnknownEnumValue(key, raw))
+}
 
 internal fun JsonObject.boolOrNull(key: String): Boolean? =
   (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull

@@ -5,13 +5,13 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
+import dev.marzahn.gloriana.logic.prompt.macros.MacroSpeakers
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import dev.marzahn.gloriana.logic.variables.Variables
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -42,15 +42,17 @@ private data class CapturedRegexCase(
 )
 
 class RegexScriptRunnerTest {
-  private val engine = QuickJsScriptEngine(Dispatchers.Default)
+  private val engine = QuickJsScriptEngine()
 
   private fun macros(
     charName: String = "Scout",
     userName: String = "Traveler",
   ): MacroContext = MacroContext.inChat(
-    character = CharacterFields(name = charName),
-    characterPronouns = Pronouns.None,
-    persona = PersonaInPrompt(name = userName, description = "", pronouns = Pronouns.None),
+    speakers = MacroSpeakers(
+      character = CharacterFields(name = charName),
+      characterPronouns = Pronouns.None,
+      persona = PersonaInPrompt(name = userName, description = "", pronouns = Pronouns.None),
+    ),
     moment = fixedMoment,
     chatId = UuidV7IdFactory.newId(),
     variables = VariableSession(Variables.None),
@@ -70,32 +72,19 @@ class RegexScriptRunnerTest {
     name: String = "Test",
     findRegex: String,
     replaceString: String,
-    trimStrings: List<String> = emptyList(),
-    placement: List<Int> = listOf(RegexPlacement.AiOutput.code),
-    disabled: Boolean = false,
-    markdownOnly: Boolean = false,
-    promptOnly: Boolean = false,
-    runOnEdit: Boolean = false,
-    substituteRegex: Int = 0,
-    minDepth: Int? = null,
-    maxDepth: Int? = null,
-    summarisationOnly: Boolean = false,
+    timing: RegexTiming = RegexTiming.Receive,
   ) = RegexScript(
     id = Uuid.random(),
     scriptName = name,
     findRegex = findRegex,
     replaceString = replaceString,
-    trimStrings = trimStrings,
-    placement = placement,
-    disabled = disabled,
-    markdownOnly = markdownOnly,
-    promptOnly = promptOnly,
-    runOnEdit = runOnEdit,
-    substituteRegex = substituteRegex,
-    minDepth = minDepth,
-    maxDepth = maxDepth,
-    summarisationOnly = summarisationOnly,
+    placement = listOf(RegexPlacement.AiOutput.code),
+    markdownOnly = timing.markdownOnly,
+    promptOnly = timing.promptOnly,
+    runOnEdit = timing.runOnEdit,
   )
+
+  private fun onReplies(mode: RegexRunMode, depth: Int? = null) = RegexPass(RegexPlacement.AiOutput, mode, depth)
 
   @Test
   fun capturedSillyTavernGoldensMatchForEveryPlacementAndFlag() = withMatcher { matcher ->
@@ -120,11 +109,9 @@ class RegexScriptRunnerTest {
       val result = RegexScriptRunner.runAll(
         scripts = listOf(parsed),
         rawText = case.input,
-        placement = placement,
-        mode = mode,
+        pass = RegexPass(placement, mode, case.depth),
         macros = ctx,
         matcher = matcher,
-        depth = case.depth,
       )
       assertEquals(case.output, result.text, case.name)
       assertEquals(emptyList(), result.errors, case.name)
@@ -179,10 +166,9 @@ class RegexScriptRunnerTest {
   @Test
   fun replacementSupportsNumberedNamedMatchMacroTrimStringsAndMacros() = withMatcher { matcher ->
     val numberedAndTrim = script(
-      findRegex = "/\\[(\\w+):([^\\]]+)\\]/g",
+      findRegex = """/\[(\w+):([^\]]+)\]/g""",
       replaceString = "{{user}} sees $1={{MATCH}} ($2)",
-      trimStrings = listOf("extra ", "{{char}}"),
-    )
+    ).copy(trimStrings = listOf("extra ", "{{char}}"))
     val result = RegexScriptRunner.runOne(
       numberedAndTrim,
       "[HP:extra 50 Scout]",
@@ -202,13 +188,13 @@ class RegexScriptRunnerTest {
   fun substituteRegexSubstitutesMacrosRawOrEscapedInFindRegex() = withMatcher { matcher ->
     val ctx = macros(charName = "Dr. A+B")
 
-    val none = script(findRegex = "/{{char}}/g", replaceString = "X", substituteRegex = 0)
+    val none = script(findRegex = "/{{char}}/g", replaceString = "X").copy(substituteRegex = 0)
     assertEquals("Dr. A+B", RegexScriptRunner.runOne(none, "Dr. A+B", ctx, matcher).text)
 
-    val raw = script(findRegex = "/{{char}}/g", replaceString = "X", substituteRegex = 1)
+    val raw = script(findRegex = "/{{char}}/g", replaceString = "X").copy(substituteRegex = 1)
     assertEquals("X", RegexScriptRunner.runOne(raw, "Dr! AAAB", ctx, matcher).text)
 
-    val escaped = script(findRegex = "/{{char}} (\\w+)/g", replaceString = "[$1]", substituteRegex = 2)
+    val escaped = script(findRegex = "/{{char}} (\\w+)/g", replaceString = "[$1]").copy(substituteRegex = 2)
     assertEquals("[here]", RegexScriptRunner.runOne(escaped, "Dr. A+B here", ctx, matcher).text)
     assertEquals("Dr! AAAB here", RegexScriptRunner.runOne(escaped, "Dr! AAAB here", ctx, matcher).text)
   }
@@ -220,55 +206,39 @@ class RegexScriptRunnerTest {
         name = placement.name,
         findRegex = "/tag/g",
         replaceString = placement.name,
-        placement = listOf(placement.code),
-        markdownOnly = true,
-      )
+        timing = RegexTiming.Display,
+      ).copy(placement = listOf(placement.code))
     }
     for (placement in RegexPlacement.entries) {
-      val run = RegexScriptRunner.runAll(byPlacement, "tag", placement, RegexRunMode.Display, macros(), matcher)
+      val pass = RegexPass(placement, RegexRunMode.Display)
+      val run = RegexScriptRunner.runAll(byPlacement, "tag", pass, macros(), matcher)
       assertEquals(placement.name, run.text)
     }
   }
 
   @Test
   fun modesAndDisabledFilterCorrectly() = withMatcher { matcher ->
-    val displayOnly = script(name = "Display", findRegex = "/a/g", replaceString = "D", markdownOnly = true)
-    val promptOnly = script(name = "Send", findRegex = "/a/g", replaceString = "P", promptOnly = true)
-    val bothFlags = script(
-      name = "Both",
-      findRegex = "/b/g",
-      replaceString = "B",
-      markdownOnly = true,
-      promptOnly = true,
-    )
-    val receiveOnly = script(name = "Receive", findRegex = "/c/g", replaceString = "R")
-    val receiveAndEdit = script(name = "ReceiveEdit", findRegex = "/d/g", replaceString = "E", runOnEdit = true)
-    val disabled = script(
-      name = "Disabled",
-      findRegex = "/a/g",
-      replaceString = "X",
-      disabled = true,
-      markdownOnly = true,
-    )
+    val displayOnly = script("Display", "/a/g", "D", RegexTiming.Display)
+    val promptOnly = script("Send", "/a/g", "P", RegexTiming.Send)
+    val bothFlags = script("Both", "/b/g", "B", RegexTiming.SendAndDisplay)
+    val receiveOnly = script("Receive", "/c/g", "R", RegexTiming.Receive)
+    val receiveAndEdit = script("ReceiveEdit", "/d/g", "E", RegexTiming.ReceiveAndEdit)
+    val disabled = script("Disabled", "/a/g", "X", RegexTiming.Display).copy(disabled = true)
     val scripts = listOf(displayOnly, promptOnly, bothFlags, receiveOnly, receiveAndEdit, disabled)
 
-    val displayRun =
-      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Display, macros(), matcher)
+    val displayRun = RegexScriptRunner.runAll(scripts, "abcd", onReplies(RegexRunMode.Display), macros(), matcher)
     assertEquals("DBcd", displayRun.text)
     assertEquals(listOf("Display", "Both"), displayRun.rewrittenBy)
 
-    val promptRun =
-      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Prompt, macros(), matcher)
+    val promptRun = RegexScriptRunner.runAll(scripts, "abcd", onReplies(RegexRunMode.Prompt), macros(), matcher)
     assertEquals("PBcd", promptRun.text)
     assertEquals(listOf("Send", "Both"), promptRun.rewrittenBy)
 
-    val receiveRun =
-      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Receive, macros(), matcher)
+    val receiveRun = RegexScriptRunner.runAll(scripts, "abcd", onReplies(RegexRunMode.Receive), macros(), matcher)
     assertEquals("abRE", receiveRun.text)
     assertEquals(listOf("Receive", "ReceiveEdit"), receiveRun.rewrittenBy)
 
-    val editRun =
-      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Edit, macros(), matcher)
+    val editRun = RegexScriptRunner.runAll(scripts, "abcd", onReplies(RegexRunMode.Edit), macros(), matcher)
     assertEquals("abcE", editRun.text)
     assertEquals(listOf("ReceiveEdit"), editRun.rewrittenBy)
   }
@@ -298,45 +268,16 @@ class RegexScriptRunnerTest {
   @Test
   fun depthLimitsFilterCorrectly() = withMatcher { matcher ->
     val depthLimited = listOf(
-      script(findRegex = "/a/g", replaceString = "L", markdownOnly = true, minDepth = 1, maxDepth = 3),
+      script(findRegex = "/a/g", replaceString = "L", timing = RegexTiming.Display).copy(minDepth = 1, maxDepth = 3),
     )
+    suspend fun displayedAt(depth: Int): String {
+      val pass = onReplies(RegexRunMode.Display, depth)
+      return RegexScriptRunner.runAll(depthLimited, "a", pass, macros(), matcher).text
+    }
 
-    assertEquals(
-      "a",
-      RegexScriptRunner.runAll(
-        depthLimited,
-        "a",
-        RegexPlacement.AiOutput,
-        RegexRunMode.Display,
-        macros(),
-        matcher,
-        depth = 0,
-      ).text,
-    )
-    assertEquals(
-      "L",
-      RegexScriptRunner.runAll(
-        depthLimited,
-        "a",
-        RegexPlacement.AiOutput,
-        RegexRunMode.Display,
-        macros(),
-        matcher,
-        depth = 2,
-      ).text,
-    )
-    assertEquals(
-      "a",
-      RegexScriptRunner.runAll(
-        depthLimited,
-        "a",
-        RegexPlacement.AiOutput,
-        RegexRunMode.Display,
-        macros(),
-        matcher,
-        depth = 4,
-      ).text,
-    )
+    assertEquals("a", displayedAt(depth = 0))
+    assertEquals("L", displayedAt(depth = 2))
+    assertEquals("a", displayedAt(depth = 4))
   }
 
   @Test

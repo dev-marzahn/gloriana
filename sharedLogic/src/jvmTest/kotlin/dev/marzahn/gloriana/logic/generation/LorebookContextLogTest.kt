@@ -172,7 +172,7 @@ class LorebookContextLogTest {
     val slow = LorebookEntryFields(keys = listOf("/(a+)+\$/"), comment = "Slow", content = "Slow lore.")
     harness.lorebooks.created(lorebook("World", slow, lantern("Lantern", "Lantern lore."), global = true))
 
-    harness.sent(chat.id, "Is the lantern lit? ${"a".repeat(22)}!")
+    harness.sent(chat.id, "Is the lantern lit? ${"a".repeat(40)}!")
     harness.settled(chat.id)
 
     val log = newestLog(chat)

@@ -2,34 +2,21 @@ package dev.marzahn.gloriana.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
-import androidx.paging.cachedIn
-import androidx.paging.map
-import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportState
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.characters.Character
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
-import dev.marzahn.gloriana.logic.characters.CharacterSummary
-import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.favourites.FavouriteKind
-import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.folders.Folder
-import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.importing.reportOrNull
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.search.CharacterSearchQuery
 import dev.marzahn.gloriana.logic.search.CharacterSort
-import dev.marzahn.gloriana.logic.search.LibrarySearch
 import dev.marzahn.gloriana.logic.settings.LibrarySorts
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.bulkimport.BulkVisibilitySurface
@@ -38,22 +25,15 @@ import dev.marzahn.gloriana.ui.characters.ImportState
 import dev.marzahn.gloriana.ui.folders.HasLorebookFilter
 import dev.marzahn.gloriana.ui.folders.LibraryFilterController
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
-import dev.marzahn.gloriana.ui.folders.LibraryFolderController
+import dev.marzahn.gloriana.ui.folders.LibraryOrganiser
 import dev.marzahn.gloriana.ui.folders.folderPathOf
 import dev.marzahn.gloriana.ui.folders.tagsFilterResultCount
-import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
@@ -138,41 +118,65 @@ sealed interface PreviewRead {
   data object Unreadable : PreviewRead
 }
 
-private sealed interface BrowseListing {
+internal sealed interface BrowseListing {
   data object Loading : BrowseListing
 
   data object Failed : BrowseListing
 
   data class Loaded(
-    val characters: List<CharacterSummary>,
+    val tiles: List<CharacterTile>,
     val totalCharacters: Int,
     val allFolders: List<Folder>,
     val directItemCounts: Map<Uuid, Int>,
-    val favouriteIds: Set<Uuid>,
-  ) : BrowseListing
+  ) : BrowseListing {
+    fun shown(
+      folderId: Uuid?,
+      filters: LibraryFilterState<CharacterSort>,
+      matchCount: Int,
+      status: ImportAndFolderStatus,
+    ): LibraryState {
+      val libraryIsEmpty = totalCharacters == 0 && allFolders.isEmpty()
+      if (libraryIsEmpty && !status.hasNews && !filters.isSearchingOrFiltering) return LibraryState.Empty
+      val path = folderPathOf(folderId, allFolders)
+      val openFolderId = path.lastOrNull()?.id
+      val folderCounts = allFolders.groupingBy { it.parentId }.eachCount()
+      return LibraryState.Shown(
+        tiles = tiles,
+        imports = status.imports,
+        importRefused = status.refused,
+        otherImportRunning = status.otherRunning,
+        folders = allFolders.filter { it.parentId == openFolderId }.map { folder ->
+          FolderTileItem(
+            folder = folder,
+            directItemCount = directItemCounts[folder.id] ?: 0,
+            directFolderCount = folderCounts[folder.id] ?: 0,
+          )
+        },
+        folderPath = path,
+        totalCharacters = totalCharacters,
+        filters = filters,
+        searchCount = matchCount,
+        tagsResultCount = tagsFilterResultCount(filters.isSearchingOrFiltering, matchCount, tiles.size),
+        openFolderHasSubFolders = openFolderId != null && openFolderId in folderCounts,
+        deleteFailedFolder = status.deleteFailed,
+        bulk = status.bulk,
+      )
+    }
+  }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
-  private val repository: CharacterRepository,
-  private val search: LibrarySearch,
-  private val folderRepository: FolderRepository,
-  tags: TagRepository,
-  favourites: FavouriteRepository,
+  private val reads: CharacterLibraryReads,
+  organiser: LibraryOrganiser,
   sorts: LibrarySorts,
   private val imports: CharacterImports,
   private val bulkImports: BulkImportCoordinator,
-  private val assets: AssetFiles,
-  messages: AppMessages,
 ) : ViewModel() {
-  private val attempt = MutableStateFlow(0)
-
-  val folders = LibraryFolderController(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
-  val lorebookFilter = HasLorebookFilter()
+  val folders = organiser.folderController(LibraryItemKind.Character, viewModelScope)
   val filters = LibraryFilterController(
     sort = sorts.sorts.map { it.characters }.distinctUntilChanged(),
     onSetSort = sorts::setCharacterSort,
-    lorebookFilter = lorebookFilter,
+    lorebookFilter = HasLorebookFilter(),
   )
 
   private val searchQuery = filters.searchQuery(folders.openFolderId) { filter, folderId ->
@@ -186,45 +190,12 @@ class LibraryViewModel(
       sort = filter.sort,
     )
   }
-  private val favouriteIds: Flow<Set<Uuid>> =
-    favourites.favouriteIds(FavouriteKind.Character).catch { emit(emptySet()) }
+  private val favouriteReads = organiser.favouriteReads(FavouriteKind.Character, viewModelScope)
 
-  val searchResults: Flow<PagingData<CharacterTile>> = searchQuery
-    .flatMapLatest { query ->
-      if (query == null) flowOf(PagingData.empty()) else search.characters(query).catch { emit(PagingData.empty()) }
-    }
-    .catch { emit(PagingData.empty()) }
-    .cachedIn(viewModelScope)
-    .combine(favouriteIds) { pagingData, favIds ->
-      pagingData.map { summary -> tileOf(summary, summary.id in favIds) }
-    }
+  val searches = reads.searches(searchQuery, favouriteReads.ids, viewModelScope)
 
-  val searchCount: StateFlow<Int> = searchQuery
-    .flatMapLatest { query -> if (query == null) flowOf(0) else search.characterCount(query) }
-    .catch { emit(0) }
-    .stateIn(viewModelScope, WhileCollected, 0)
-
-  val characterTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts(LibraryItemKind.Character)
-    .catch { emit(emptyList()) }
-    .stateIn(viewModelScope, WhileCollected, emptyList())
-
-  private val totalCharacters: Flow<Int> = repository.characterCount().catch { emit(0) }
-
-  private val browseListing: Flow<BrowseListing> = attempt.flatMapLatest {
-    combine(folders.openFolderId, filters.sort, ::Pair).flatMapLatest { (folderId, currentSort) ->
-      combine(
-        repository.charactersInFolder(folderId, currentSort),
-        totalCharacters,
-        folderRepository.folders(LibraryItemKind.Character),
-        folderRepository.directItemCounts(LibraryItemKind.Character),
-        favouriteIds,
-      ) { chars, total, folderList, counts, favIds ->
-        BrowseListing.Loaded(chars, total, folderList, counts, favIds) as BrowseListing
-      }
-    }
-      .onStart { emit(BrowseListing.Loading) }
-      .catch { emit(BrowseListing.Failed) }
-  }
+  val characterTags: StateFlow<List<TagWithCount>> =
+    organiser.tagsOnItems(LibraryItemKind.Character, viewModelScope)
 
   private val bulkState: Flow<BulkLibraryState> = combine(
     bulkImports.state,
@@ -244,13 +215,17 @@ class LibraryViewModel(
   )
 
   val state: StateFlow<LibraryState> = combine(
-    browseListing,
+    reads.browse(folders.openFolderId, filters.sort, favouriteReads.ids),
     folders.openFolderId,
     filters.state,
-    searchCount,
+    searches.count,
     importTuple,
   ) { listing, folderId, filterState, matchCount, status ->
-    buildLibraryState(listing, folderId, filterState, matchCount, status, ::tileOf)
+    when (listing) {
+      BrowseListing.Loading -> LibraryState.Loading
+      BrowseListing.Failed -> LibraryState.CouldNotLoad
+      is BrowseListing.Loaded -> listing.shown(folderId, filterState, matchCount, status)
+    }
   }.stateIn(viewModelScope, WhileCollected, LibraryState.Loading)
 
   val otherImportRunning: StateFlow<Boolean> = imports.otherImportRunning
@@ -261,16 +236,11 @@ class LibraryViewModel(
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = imports.openPagesWhileShown(open)
 
-  fun preview(id: Uuid): Flow<PreviewRead?> = repository.storedCharacter(id).map { stored ->
-    when (stored) {
-      null -> null
-      is StoredCharacter.Unreadable -> PreviewRead.Unreadable
-      is StoredCharacter.Readable -> PreviewRead.Shown(previewOf(stored.character, assets))
-    }
-  }
+  fun preview(id: Uuid): Flow<PreviewRead?> = reads.preview(id)
 
   fun retry() {
-    attempt.value++
+    favouriteReads.retry()
+    reads.retry()
   }
 
   fun import(files: List<PickedFile>) {
@@ -298,86 +268,17 @@ class LibraryViewModel(
       is BulkLibraryAction.Shown -> bulkImports.setVisible(BulkVisibilitySurface.Library, action.shown)
     }
   }
-
-  private fun tileOf(summary: CharacterSummary, favourite: Boolean) = CharacterTile(
-    id = summary.id,
-    name = summary.name,
-    avatarPath = summary.avatar?.let(assets::pathOf),
-    favourite = favourite,
-  )
 }
 
-private data class ImportAndFolderStatus(
+internal data class ImportAndFolderStatus(
   val imports: ImportState,
   val refused: Boolean,
   val otherRunning: Boolean,
   val deleteFailed: Folder?,
   val bulk: BulkLibraryState,
-)
-
-private fun buildLibraryState(
-  listing: BrowseListing,
-  folderId: Uuid?,
-  filterState: LibraryFilterState<CharacterSort>,
-  matchCount: Int,
-  status: ImportAndFolderStatus,
-  tileOf: (CharacterSummary, Boolean) -> CharacterTile,
-): LibraryState = when (listing) {
-  BrowseListing.Loading -> LibraryState.Loading
-  BrowseListing.Failed -> LibraryState.CouldNotLoad
-  is BrowseListing.Loaded -> {
-    val hasAnything = listing.totalCharacters > 0 ||
-      listing.allFolders.isNotEmpty() ||
-      status.imports.running.isNotEmpty() ||
-      status.imports.note != null ||
-      status.bulk.hasContent ||
-      filterState.isSearchingOrFiltering
-    if (!hasAnything) {
-      LibraryState.Empty
-    } else {
-      val path = folderPathOf(folderId, listing.allFolders)
-      val effectiveFolderId = path.lastOrNull()?.id
-      val childCountsByParent = listing.allFolders.groupingBy { it.parentId }.eachCount()
-      val childFolders = listing.allFolders
-        .filter { it.parentId == effectiveFolderId }
-        .map { folder ->
-          FolderTileItem(
-            folder = folder,
-            directItemCount = listing.directItemCounts[folder.id] ?: 0,
-            directFolderCount = childCountsByParent[folder.id] ?: 0,
-          )
-        }
-      LibraryState.Shown(
-        tiles = listing.characters.map { summary -> tileOf(summary, summary.id in listing.favouriteIds) },
-        imports = status.imports,
-        importRefused = status.refused,
-        otherImportRunning = status.otherRunning,
-        folders = childFolders,
-        folderPath = path,
-        totalCharacters = listing.totalCharacters,
-        filters = filterState,
-        searchCount = matchCount,
-        tagsResultCount = tagsFilterResultCount(
-          filterState.isSearchingOrFiltering,
-          matchCount,
-          listing.characters.size,
-        ),
-        openFolderHasSubFolders = effectiveFolderId != null && (childCountsByParent[effectiveFolderId] ?: 0) > 0,
-        deleteFailedFolder = status.deleteFailed,
-        bulk = status.bulk,
-      )
-    }
-  }
+) {
+  val hasNews: Boolean get() = imports.running.isNotEmpty() || imports.note != null || bulk.hasContent
 }
-
-private fun previewOf(character: Character, assets: AssetFiles) = CharacterPreview(
-  id = character.id,
-  name = character.fields.name,
-  avatarPath = character.avatar?.let(assets::pathOf),
-  creator = character.fields.creator,
-  version = character.fields.characterVersion,
-  description = character.fields.description,
-)
 
 private fun bulkLibraryState(
   state: BulkImportState,

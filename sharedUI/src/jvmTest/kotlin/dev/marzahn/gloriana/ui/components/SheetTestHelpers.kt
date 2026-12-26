@@ -98,8 +98,13 @@ internal fun ComposeUiTest.expandByDrag(handle: SemanticsNodeInteraction, viewpo
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.collapseByDrag(handle: SemanticsNodeInteraction, viewportHeight: Dp) {
+  val dragThatEndsAboveHalfWay = viewportHeight * 3 / 8
   handle.performTouchInput {
-    swipeDown(startY = centerY, endY = centerY + (viewportHeight / 2).value, durationMillis = COLLAPSE_DURATION_MS)
+    swipeDown(
+      startY = centerY,
+      endY = centerY + dragThatEndsAboveHalfWay.value,
+      durationMillis = COLLAPSE_DURATION_MS,
+    )
   }
   waitForIdle()
 }

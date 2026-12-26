@@ -1,20 +1,15 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.MessageActions
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
-internal class MessageEditing(
-  private val state: MutableStateFlow<MessageWorkUi>,
-  private val prompts: ChatPrompts,
-  private val actions: MessageActions,
-  private val scope: CoroutineScope,
-  private val onSave: () -> Unit,
-) {
+internal class MessageEditing(private val shown: ShownChat, private val actions: MessageActions) {
+  private val state = shown.work
   private var afterDiscard: (() -> Unit)? = null
+
+  val losesEditsOnLeave: Boolean get() = state.value.editing?.changed == true
 
   fun reset() {
     afterDiscard = null
@@ -25,15 +20,15 @@ internal class MessageEditing(
     state.update { it.copy(editing = MessageEdit(id, message.text, message.text, saving = false, empty = false)) }
   }
 
-  fun on(intent: MessageIntent.Editing) {
+  fun on(intent: MessageIntent.Editing, onSave: () -> Unit) {
     when (intent) {
       is MessageIntent.Typed -> state.update { it.copy(editing = it.editing?.copy(typed = intent.text)) }
-      MessageIntent.SaveEdit -> save()
+      MessageIntent.SaveEdit -> save(onSave)
       MessageIntent.CancelEdit -> leaveEditThen {}
       MessageIntent.DiscardEdit -> {
         val then = afterDiscard
         afterDiscard = null
-        prompts.ask.update { open -> open.takeUnless { it == ChatAsk.DiscardEdit } }
+        shown.ask.update { open -> open.takeUnless { it == ChatAsk.DiscardEdit } }
         close()
         then?.invoke()
       }
@@ -51,17 +46,17 @@ internal class MessageEditing(
       }
       else -> {
         afterDiscard = go
-        prompts.ask.value = ChatAsk.DiscardEdit
+        shown.ask.value = ChatAsk.DiscardEdit
       }
     }
   }
 
   fun keepEditing() {
     afterDiscard = null
-    prompts.ask.update { open -> open.takeUnless { it == ChatAsk.DiscardEdit } }
+    shown.ask.update { open -> open.takeUnless { it == ChatAsk.DiscardEdit } }
   }
 
-  private fun save() {
+  private fun save(onSave: () -> Unit) {
     val editing = state.value.editing?.takeUnless { it.saving } ?: return
     val text = editing.typed
     when {
@@ -70,11 +65,11 @@ internal class MessageEditing(
       else -> {
         onSave()
         state.update { it.copy(editing = editing.copy(saving = true, empty = false)) }
-        scope.launch {
+        shown.scope.launch {
           val result = actions.editMessage(editing.id, text)
           if (result.failed) {
             state.update { it.copy(editing = it.editing?.copy(saving = false)) }
-            prompts.note.value = ChatNote.NotDone(MessageWrite.Edit(editing.id), result.storageFull)
+            shown.noteNotDone(MessageWrite.Edit(editing.id), result.storageFull)
           } else {
             close()
           }

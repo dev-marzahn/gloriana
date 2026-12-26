@@ -26,7 +26,7 @@ class LeaveQuestionTest {
       process.Running {
         navigator = rememberShellNavigator(Destination.Settings)
         CompositionLocalProvider(LocalShellNavigator provides navigator) {
-          if (!navigator.atRoot) GuardUnsavedChanges(ModelSettingsRoute, draft.value)
+          if (!navigator.atRoot) GuardUnsavedChanges(ModelSettingsRoute) { draft.value }
         }
       }
     }
@@ -55,9 +55,8 @@ class LeaveQuestionTest {
         navigator = shell
         CompositionLocalProvider(LocalShellNavigator provides shell) {
           if (!shell.atRoot) {
-            GuardUnsavedChanges(ModelSettingsRoute, remember {
-              UnsavedPage("Discard?", "Not saved", "Model settings") { discardedBy = shell }
-            })
+            val page = remember { UnsavedPage("Discard?", "Not saved", "Model settings") { discardedBy = shell } }
+            GuardUnsavedChanges(ModelSettingsRoute) { page }
           }
         }
       }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,6 +33,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 internal expect fun isPlatformImeVisible(): Boolean
@@ -39,9 +41,41 @@ internal expect fun isPlatformImeVisible(): Boolean
 @Composable
 internal expect fun rememberClearFocus(): () -> Unit
 
+private const val IME_HANDOFF_SETTLE_BOUND_MILLIS = 250L
+
+internal class HandoffWindow {
+  private var inFlight by mutableIntStateOf(0)
+  var generation by mutableIntStateOf(0)
+    private set
+
+  val active: Boolean
+    get() = inFlight > 0
+
+  fun begin() {
+    inFlight++
+    generation++
+  }
+
+  fun waitAgainFromKeyboardHiding() {
+    generation++
+  }
+
+  fun settle() {
+    if (inFlight > 0) inFlight--
+  }
+
+  suspend fun awaitExpiry() {
+    val startedAt = generation
+    if (startedAt == 0) return
+    delay(IME_HANDOFF_SETTLE_BOUND_MILLIS)
+    if (generation == startedAt) inFlight = 0
+  }
+}
+
 internal class FocusPressScope {
   var claimedByField: Boolean = false
   val park = FocusPark()
+  val handoff = HandoffWindow()
 }
 
 internal class FocusPark {
@@ -109,17 +143,18 @@ internal class FormFields {
     refreshOrder()
   }
 
-  fun hasNextAfter(id: Int): Boolean {
-    val ids = orderedIds
-    val index = ids.indexOf(id)
-    return index >= 0 && index < ids.lastIndex
+  fun hasNextAfter(id: Int): Boolean = nextEntryAfter(id) != null
+
+  fun focusNextAfter(id: Int, beforeFocus: () -> Unit = {}) {
+    val next = nextEntryAfter(id) ?: return
+    beforeFocus()
+    next.focus()
   }
 
-  fun focusNextAfter(id: Int) {
+  private fun nextEntryAfter(id: Int): FieldEntry? {
     val ids = orderedIds
     val index = ids.indexOf(id)
-    val next = if (index >= 0 && index < ids.lastIndex) entries[ids[index + 1]] else null
-    next?.focus?.invoke()
+    return if (index >= 0 && index < ids.lastIndex) entries[ids[index + 1]] else null
   }
 
   private fun refreshOrder() {
@@ -145,6 +180,7 @@ internal fun WindowFocusHost(
 ) {
   val scope = remember { FocusPressScope() }
   val imeVisible = isPlatformImeVisible()
+  LaunchedEffect(scope.handoff.generation) { scope.handoff.awaitExpiry() }
   if (onImeVisibleChange != null) {
     SideEffect { onImeVisibleChange(imeVisible) }
   }
@@ -185,6 +221,7 @@ internal fun FormScope(content: @Composable () -> Unit) {
 @Composable
 internal fun rememberFormFieldRegistration(active: Boolean, onFocus: () -> Unit): FormFieldRegistration {
   val fields = LocalFormFields.current ?: return FormFieldRegistration.None
+  val presses = LocalFocusPresses.current
   val currentFocus by rememberUpdatedState(onFocus)
   val id = remember(fields) { fields.allocateId() }
   DisposableEffect(fields, id, active) {
@@ -200,7 +237,7 @@ internal fun rememberFormFieldRegistration(active: Boolean, onFocus: () -> Unit)
     }
     FormFieldRegistration(
       hasNext = fields.hasNextAfter(id),
-      focusNext = { fields.focusNextAfter(id) },
+      focusNext = { fields.focusNextAfter(id) { presses?.handoff?.begin() } },
       modifier = positionModifier,
     )
   }
@@ -220,7 +257,7 @@ internal class FormFieldRegistration(
 internal fun ClearFocusWhen(active: Boolean) {
   val clearFocus = rememberClearFocus()
   val keyboard = LocalSoftwareKeyboardController.current
-  LaunchedEffect(active) {
+  SideEffect(active) {
     if (active) {
       clearFocus()
       keyboard?.hide()
@@ -228,18 +265,38 @@ internal fun ClearFocusWhen(active: Boolean) {
   }
 }
 
+private sealed interface ImeFocusState {
+  data object Idle : ImeFocusState
+  data object Visible : ImeFocusState
+  data class HandoffDip(val wasVisible: Boolean) : ImeFocusState
+
+  val clearWhenHidden: Boolean
+    get() = this == Visible || (this as? HandoffDip)?.wasVisible == true
+}
+
 @Composable
 internal fun ClearFocusWhenImeCloses(focused: Boolean) {
   val imeVisible = LocalImeVisible.current
+  val handoff = LocalFocusPresses.current?.handoff
+  val handoffActive = handoff?.active == true
   val clearFocus = rememberClearFocus()
-  var wasVisibleWhileFocused by remember { mutableStateOf(false) }
-  LaunchedEffect(focused, imeVisible) {
+  var state by remember { mutableStateOf<ImeFocusState>(ImeFocusState.Idle) }
+  SideEffect(focused, imeVisible, handoffActive) {
     when {
-      !focused -> wasVisibleWhileFocused = false
-      imeVisible -> wasVisibleWhileFocused = true
-      wasVisibleWhileFocused -> {
-        wasVisibleWhileFocused = false
-        clearFocus()
+      !focused -> state = ImeFocusState.Idle
+      imeVisible -> {
+        if (state is ImeFocusState.HandoffDip) handoff?.settle()
+        state = ImeFocusState.Visible
+      }
+      handoffActive -> if (state !is ImeFocusState.HandoffDip) {
+        val keyboardHid = state == ImeFocusState.Visible
+        if (keyboardHid) handoff.waitAgainFromKeyboardHiding()
+        state = ImeFocusState.HandoffDip(wasVisible = keyboardHid)
+      }
+      else -> {
+        val shouldClear = state.clearWhenHidden
+        state = ImeFocusState.Idle
+        if (shouldClear) clearFocus()
       }
     }
   }

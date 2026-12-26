@@ -1,3 +1,6 @@
+-optimizations !field/specialization/type,!method/specialization/parametertype,!method/specialization/returntype
+-keep,allowshrinking,allowobfuscation class androidx.compose.material3.**Defaults { *; }
+
 -keepclasseswithmembers class androidx.sqlite.driver.bundled.** {
     native <methods>;
 }
@@ -44,4 +47,3 @@
 }
 -keep class dev.marzahn.gloriana.desktop.janitor.** extends org.cef.handler.** { *; }
 -keep class dev.marzahn.gloriana.desktop.janitor.** implements org.cef.handler.** { *; }
--keep class dev.marzahn.gloriana.desktop.janitor.** implements org.cef.callback.** { *; }

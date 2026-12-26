@@ -36,7 +36,7 @@ class ExampleMessagesContextLogTest {
   }
 
   private fun loggedAndSent(format: ApiFormat) = runBlocking {
-    val chat = harness.chat(format = format, exampleMessages = TWO_SPEAKERS)
+    val chat = harness.chat(exampleMessages = TWO_SPEAKERS) { it.copy(format = format) }
     harness.sent(chat.id)
     harness.settled(chat.id)
     val logged = newestLog(chat.id).sections

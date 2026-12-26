@@ -22,12 +22,9 @@ import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import org.koin.core.context.GlobalContext
 
 private const val PREFERENCES = "appearance"
 private const val KEY_CHOICE = "choice"
@@ -70,12 +67,6 @@ internal object OpeningAppearanceStore {
     return Appearance.entries.firstOrNull { it.name == stored }
   }
 
-  fun readOrSeed(context: Context, seed: () -> Appearance?): Appearance =
-    readOrSeed(preferences(context), seed)
-
-  fun readOrSeed(preferences: SharedPreferences, seed: () -> Appearance?): Appearance =
-    read(preferences) ?: seed()?.also { write(preferences, it) } ?: Appearance.Default
-
   fun write(context: Context, choice: Appearance) = write(preferences(context), choice)
 
   fun write(preferences: SharedPreferences, choice: Appearance) {
@@ -112,11 +103,6 @@ internal fun reconcilePersistedAppearance(
   }
 }
 
-private fun seedOpeningAppearance(): Appearance? {
-  val appearances = GlobalContext.getOrNull()?.getOrNull<Appearances>() ?: return null
-  return runBlocking(Dispatchers.IO) { appearances.current() }
-}
-
 internal sealed class ActivityAppearance {
   var choice: Appearance = Appearance.Default
     private set
@@ -130,10 +116,9 @@ internal sealed class ActivityAppearance {
   private var appliedDark: Boolean? = null
   private val detectDarkMode: (Resources) -> Boolean = { dark }
 
-  open fun attachBaseContext(base: Context): Configuration? {
-    choice = OpeningAppearanceStore.readOrSeed(base, ::seedOpeningAppearance)
+  fun attachBaseContext(base: Context) {
+    choice = OpeningAppearanceStore.read(base) ?: Appearance.Default
     systemDark = base.resources.configuration.isNightMode
-    return null
   }
 
   fun onCreate(activity: ComponentActivity) {
@@ -186,15 +171,11 @@ private class Api31ActivityAppearance : ActivityAppearance() {
 }
 
 private class PreApi31ActivityAppearance : ActivityAppearance() {
-  override fun attachBaseContext(base: Context): Configuration {
-    super.attachBaseContext(base)
-    return Configuration().apply { uiMode = base.resources.configuration.uiMode }.withNightMode(dark)
-  }
-
   override fun applyPlatformMode(activity: ComponentActivity) {
     if (activity.resources.configuration.isNightMode == dark) return
     val updated = Configuration(activity.resources.configuration).withNightMode(dark)
     @Suppress("DEPRECATION")
     activity.resources.updateConfiguration(updated, activity.resources.displayMetrics)
+    activity.setTheme(R.style.Theme_Gloriana)
   }
 }

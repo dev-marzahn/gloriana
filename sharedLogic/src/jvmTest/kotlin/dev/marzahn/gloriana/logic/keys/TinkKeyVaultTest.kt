@@ -126,7 +126,7 @@ class TinkKeyVaultTest {
   fun aSweepThatCannotReadTheStoredConnectionsFailsNothingAndRunsAtTheNextCall() = runTest {
     val key = vaults.start().sealed(apiKey(connection), "sk-orphan")
     var storageOpen = false
-    val vault = vaults.start(stored = { if (storageOpen) emptySet() else throw IllegalStateException("closed") })
+    val vault = vaults.start(stored = { if (storageOpen) emptySet() else error("closed") })
 
     vault.prepare(KeysOpening.IfPassphraseProtected)
     assertEquals(VaultState.Unlocked, vault.prepare())
@@ -158,7 +158,7 @@ class TinkKeyVaultTest {
   fun aSweepStillDueIsDroppedForTheRunOnceAKeyIsSealed() = runTest {
     vaults.start().sealed(apiKey(other), "sk-orphan")
     var storageOpen = false
-    val vault = vaults.start(stored = { if (storageOpen) emptySet() else throw IllegalStateException("closed") })
+    val vault = vaults.start(stored = { if (storageOpen) emptySet() else error("closed") })
 
     val key = vault.sealed(apiKey(connection), "sk-new")
     storageOpen = true
@@ -218,7 +218,7 @@ class TinkKeyVaultTest {
   fun oneDamagedEntryKeepsTheOtherDataKeys() = runTest {
     val vault = vaults.start()
     val key = vault.sealed(apiKey(connection), "sk-kept")
-    Files.writeString(dataKeyFile, Files.readString(dataKeyFile).replace("}", ",\"not-an-id\":\"!!\"}"))
+    Files.writeString(dataKeyFile, Files.readString(dataKeyFile).replace("}", ""","not-an-id":"!!"}"""))
 
     val restarted = vaults.start()
     restarted.sealed(apiKey(other), "sk-new")
@@ -248,7 +248,7 @@ class TinkKeyVaultTest {
     assertEquals(ErasingResult.Done, restarted.replaceDeviceKeyset())
     assertEquals(VaultState.Unlocked, restarted.state.value)
     assertEquals(OpenResult.Missing, restarted.open(apiKey(connection), key))
-    assertTrue(Files.readString(keysetFile).startsWith("{\"type\":\"device\""))
+    assertTrue(Files.readString(keysetFile).startsWith("""{"type":"device""""))
     assertEquals(1, vaults.keychain.secrets.size)
   }
 
@@ -311,6 +311,38 @@ class TinkKeyVaultTest {
     assertEquals(VaultState.DeviceDamaged, restarted.prepare())
     assertEquals(ErasingResult.Done, restarted.replaceDeviceKeyset())
     assertEquals(OpenResult.Missing, restarted.open(apiKey(connection), key))
+  }
+
+  @Test
+  fun aStartOverThatCantEraseTheJanitorKeySaysTheKeysWereErasedAndCanBeRunAgain() = runTest {
+    val key = vaults.start().sealed(apiKey(connection), "sk-erased")
+    vaults.keychain.replaceEverySecret(ByteArray(32) { 7 })
+    val oldKeys = vaults.keychain.secrets.keys.toSet()
+    val eraseBlocker = Files.createDirectories(keysetFile.resolveSibling(JANITOR_KEY_FILE).resolve("blocker"))
+    val vault = vaults.start()
+
+    assertEquals(ErasingResult.KeysErasedKeysetKept, vault.replaceDeviceKeyset())
+    assertEquals(oldKeys, vaults.keychain.secrets.keys.toSet())
+
+    Files.delete(eraseBlocker)
+    assertEquals(ErasingResult.Done, vault.replaceDeviceKeyset())
+    assertEquals(OpenResult.Missing, vault.open(apiKey(connection), key))
+  }
+
+  @Test
+  fun aStartOverThatFailsBeforeAnyKeyIsErasedLeavesTheDataKeysOnFile() = runTest {
+    vaults.start().sealed(apiKey(connection), "sk-kept")
+    vaults.keychain.replaceEverySecret(ByteArray(32) { 7 })
+    val dataKeys = Files.readString(dataKeyFile)
+    val directory = keysetFile.parent.toFile()
+    assertTrue(directory.setWritable(false))
+    try {
+      assertEquals(ErasingResult.NothingChanged, vaults.start().replaceDeviceKeyset())
+    } finally {
+      directory.setWritable(true)
+    }
+
+    assertEquals(dataKeys, Files.readString(dataKeyFile))
   }
 
   @Test

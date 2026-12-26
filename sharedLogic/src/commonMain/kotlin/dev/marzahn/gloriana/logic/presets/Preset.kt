@@ -1,12 +1,7 @@
 package dev.marzahn.gloriana.logic.presets
 
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlin.uuid.Uuid
-
-enum class EntryRole {
-  System,
-  User,
-  Assistant,
-}
 
 sealed interface EntryPlacement {
   val hasNegativeDepth: Boolean
@@ -51,7 +46,7 @@ data class PresetEntry(
   val text: String,
   val filledByApp: Boolean,
   val enabled: Boolean,
-  val role: EntryRole,
+  val role: PromptRole,
   val placement: EntryPlacement,
 ) : PresetRow {
   val isDeletable: Boolean
@@ -74,7 +69,7 @@ data class PresetEntry(
       text = "",
       filledByApp = false,
       enabled = true,
-      role = EntryRole.System,
+      role = PromptRole.System,
       placement = EntryPlacement.Relative,
     )
   }

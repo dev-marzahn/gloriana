@@ -11,29 +11,30 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -41,6 +42,8 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.depth
+import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.entry_how_sent
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.entry_in_order_title
@@ -51,6 +54,7 @@ import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.heldClick
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
@@ -69,6 +73,7 @@ import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val EDITED_DEPTH = 7
+private const val ATTEMPTS = 2
 
 private const val DEEP_PRESET =
   """{"prompts": [
@@ -98,21 +103,19 @@ class PresetEntryScreenTest {
     assertIs<StoredPreset.Readable>(koin.get<PresetRepository>().preset(id).first()).preset
   }
 
-  private fun ComposeUiTest.showEntry(library: LiveLibrary, route: PresetEntryRoute): ShellNavigator {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
+  private fun ComposeUiTest.showEntry(
+    library: LiveLibrary,
+    route: PresetEntryRoute,
+    width: Dp = 400.dp,
+  ): ShellNavigator {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         remember(navigator) { navigator.push(route, Destination.Library) }
-        CompositionLocalProvider(
-          LocalShellNavigator provides navigator,
-          LocalViewModelStoreOwner provides freshPageStore,
-        ) {
-          Box(Modifier.size(400.dp, 900.dp)) {
-            GlorianaTheme(WidthClass.of(400.dp)) {
+        CompositionLocalProvider(LocalShellNavigator provides navigator) {
+          Box(Modifier.size(width, 900.dp)) {
+            GlorianaTheme(WidthClass.of(width)) {
               WithoutSystemBars { PresetEntryScreen(route) }
             }
           }
@@ -147,6 +150,24 @@ class PresetEntryScreenTest {
 
   private fun text(key: StringResource) = runBlocking { getString(key) }
 
+  private fun ComposeUiTest.leftOf(key: StringResource): Float =
+    onNodeWithText(text(key), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+
+  @Test
+  fun depthStartsLevelWithTheTextOfTheChoicesAtEveryWidth() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val route = PresetEntryRoute(PresetRoute(stored.id), stored.content.entries.last().id)
+
+      listOf(400.dp, 700.dp, 1000.dp).forEach { width ->
+        showEntry(library, route, width)
+        waitFor(hasText(text(Res.string.depth)))
+        assertEquals(leftOf(Res.string.entry_in_order_title), leftOf(Res.string.depth), "$width")
+        assertEquals(leftOf(Res.string.entry_in_chat_title), leftOf(Res.string.depth), "$width")
+      }
+    }
+  }
+
   @Test
   fun everyFieldSavesAndReadsBack() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -169,7 +190,7 @@ class PresetEntryScreenTest {
       val reloaded = library.storedPreset(stored.id)
       val saved = reloaded.content.entries.first { it.id == entry.id }
       assertFalse(saved.enabled)
-      assertEquals(EntryRole.User, saved.role)
+      assertEquals(PromptRole.User, saved.role)
       assertEquals(EntryPlacement.InChat(EDITED_DEPTH), saved.placement)
       assertEquals("Roleplay Rules", saved.name)
       assertEquals("Write slowly and stay in character.", saved.text)
@@ -209,6 +230,31 @@ class PresetEntryScreenTest {
     }
   }
 
+  private fun assertEveryRefusalFocuses(stored: String, refused: String, otherField: String) = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val preset = library.deepPreset()
+      showEntry(library, PresetEntryRoute(PresetRoute(preset.id), preset.content.entries.last().id))
+      replace(stored, refused)
+      val field = onNode(hasSetTextAction() and hasText(refused))
+
+      repeat(ATTEMPTS) {
+        onNode(hasSetTextAction() and hasText(otherField)).requestFocus()
+        field.assertIsNotFocused()
+
+        tap(hasText(preset.name) and hasClickAction(), inScroll = false)
+        field.assertIsFocused()
+      }
+    }
+  }
+
+  @Test
+  fun everyRefusedNameTakesFocusBackToItsField() =
+    assertEveryRefusalFocuses(stored = "Auxiliary Prompt", refused = "   ", otherField = "4")
+
+  @Test
+  fun everyRefusedDepthTakesFocusBackToItsField() =
+    assertEveryRefusalFocuses(stored = "4", refused = "4a", otherField = "Auxiliary Prompt")
+
   @Test
   fun savingPutsTheStoredDepthBackInPlaceOfABadOne() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -228,6 +274,38 @@ class PresetEntryScreenTest {
       waitForNone(hasSetTextAction() and hasText("4a"))
     }
   }
+
+  private fun assertChecksTheEntryAsLastEntered(pressed: (Preset) -> SemanticsMatcher) = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.last()
+      val route = PresetEntryRoute(PresetRoute(stored.id), entry.id)
+      val sessions = library.koin.get<PresetSessions>()
+      val navigator = showEntry(library, route)
+      replace("Auxiliary Prompt", "Style")
+      replace("4", "4a")
+      tap(hasText(text(Res.string.entry_in_order_title)) and hasClickAction())
+      waitForNone(hasText("4a"))
+      val press = heldClick(pressed(stored) and hasClickAction())
+
+      runOnIdle {
+        val backInTheChat = PresetIntent.SetPlacement(entry.id, EntryPlacement.InChat(4))
+        sessions.edit(EditedPreset.Stored(stored.id), stored, backInTheChat)
+        press()
+      }
+
+      waitFor(hasText(text(Res.string.depth_error)))
+      assertTrue(route in navigator.stack(Destination.Library))
+      assertEquals(entry.name, library.storedPreset(stored.id).content.entries.last().name)
+    }
+  }
+
+  @Test
+  fun saveChecksTheDepthOfAnEntryJustPutBackInTheChat() =
+    assertChecksTheEntryAsLastEntered { hasText(text(Res.string.save)) }
+
+  @Test
+  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered { hasText(it.name) }
 
   @Test
   fun filledByAppEntryKeepsTextReadOnlyWhileOnToggleSaves() = runComposeUiTest {

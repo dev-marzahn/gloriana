@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexSetZipImportFailure
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexSetZipImportResult
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexSetZipImporter
+import dev.marzahn.gloriana.logic.regexscripts.import.RegexZipSkipReason
 import dev.marzahn.gloriana.logic.regexscripts.import.SkippedRegexZipEntry
 import dev.marzahn.gloriana.ui.files.ActiveImports
 import dev.marzahn.gloriana.ui.files.RunningImport
@@ -28,6 +29,8 @@ import kotlin.uuid.Uuid
 
 sealed interface RegexImportFailureKind {
   data object NoValidScripts : RegexImportFailureKind
+
+  data class NoneImported(val skippedFiles: List<SkippedRegexZipEntry>) : RegexImportFailureKind
 
   data object Unsafe : RegexImportFailureKind
 
@@ -77,8 +80,7 @@ class RegexSetImports(
       try {
         when (val result = importer.import(file)) {
           is RegexSetZipImportResult.Imported -> {
-            val skippedNames = result.skippedFiles.map(SkippedRegexZipEntry::name)
-            sessions.setSkippedImportFiles(result.set.id, skippedNames)
+            sessions.importNotes.setSkippedImportFiles(result.set.id, result.skippedFiles)
             mutableState.update { it.copy(runningFileName = null) }
             val imported = ImportedRegexSet(result.set.id, result.set.name, result.set.scripts.size)
             if (pages.offer(imported)) {
@@ -88,7 +90,7 @@ class RegexSetImports(
             }
           }
           is RegexSetZipImportResult.NoValidScripts ->
-            recordFailure(file.name, RegexImportFailureKind.NoValidScripts)
+            recordFailure(file.name, result.toFailureKind())
           is RegexSetZipImportResult.Failed ->
             recordFailure(file.name, result.reason.toFailureKind())
         }
@@ -126,6 +128,13 @@ class RegexSetImports(
     messages.show(AppMessage(text, action))
   }
 }
+
+private fun RegexSetZipImportResult.NoValidScripts.toFailureKind(): RegexImportFailureKind =
+  if (skippedFiles.all { it.reason == RegexZipSkipReason.NotARegexScript }) {
+    RegexImportFailureKind.NoValidScripts
+  } else {
+    RegexImportFailureKind.NoneImported(skippedFiles)
+  }
 
 private fun RegexSetZipImportFailure.toFailureKind(): RegexImportFailureKind = when (this) {
   RegexSetZipImportFailure.Unsafe -> RegexImportFailureKind.Unsafe

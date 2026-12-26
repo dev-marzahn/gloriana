@@ -1,21 +1,22 @@
 package dev.marzahn.gloriana.logic.folders
 
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
+import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.ImporterCorpus
-import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.folders.storage.FOLDERS_TABLE
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.lorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.presets.presetWrites
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
+import dev.marzahn.gloriana.logic.presets.storage.readShippedPreset
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -28,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 class FolderRepositoryTest {
   @TempDir
@@ -42,36 +44,9 @@ class FolderRepositoryTest {
   fun open() {
     library = CharacterLibrary(directory)
     val db = library.database
-    val tombstones = Tombstones(db, library.updatedAt)
-    val tagStore = db.tagLinkStore(library.updatedAt)
-    personaWrites = PersonaWrites(
-      db,
-      db.personaDao(),
-      UuidV7IdFactory,
-      library.updatedAt,
-      tombstones,
-      db.lorebookLinkRemoval(library.updatedAt),
-      Faults.None,
-      tagStore,
-    )
-    lorebookWrites = LorebookWrites(
-      db,
-      db.lorebookDao(),
-      db.lorebookAttachmentDao(),
-      db.lorebookTimedStateDao(),
-      library.updatedAt,
-      Faults.None,
-      tagStore,
-    )
-    presetWrites = PresetWrites(
-      db,
-      db.presetDao(),
-      UuidV7IdFactory,
-      library.updatedAt,
-      tombstones,
-      Faults.None,
-      tagStore,
-    )
+    personaWrites = db.personaWrites(library.updatedAt)
+    lorebookWrites = db.lorebookWrites(library.updatedAt)
+    presetWrites = db.presetWrites(library.updatedAt)
   }
 
   @AfterEach
@@ -172,6 +147,45 @@ class FolderRepositoryTest {
     assertNull(library.folders.folderOf(LibraryItemKind.Persona, personaId).first())
     assertNull(library.folders.folderOf(LibraryItemKind.Lorebook, lorebookId).first())
     assertNull(library.folders.folderOf(LibraryItemKind.Preset, presetId).first())
+  }
+
+  @Test
+  fun aNewItemKeepsAFolderOfItsKindAndLandsAtTopLevelForAnyOther() = runTest {
+    val cards = listOf(ImporterCorpus.ccv1Json, ImporterCorpus.ccv2Json, ImporterCorpus.ccv3Json).iterator()
+    val shippedPreset = readShippedPreset(UuidV7IdFactory)
+    val savedInto = mapOf<LibraryItemKind, suspend (Uuid) -> Uuid>(
+      LibraryItemKind.Character to { folderId ->
+        val imported = library.repository.import(listOf(cards.next()), { error("asked") }, folderId).single()
+        assertIs<FileImportResult.Imported>(imported).id
+      },
+      LibraryItemKind.Persona to { folderId ->
+        UuidV7IdFactory.newId().also {
+          personaWrites.insert(it, PersonaFields(name = "Aria"), SaveStep.None, folderId)
+        }
+      },
+      LibraryItemKind.Lorebook to { folderId ->
+        UuidV7IdFactory.newId().also {
+          lorebookWrites.insert(Lorebook(it, name = "Atlas", global = false, entries = emptyList()), folderId)
+        }
+      },
+      LibraryItemKind.Preset to { folderId ->
+        presetWrites.insert("Story", shippedPreset.content, shippedPreset.source, folderId)
+      },
+    )
+    val folderOfKind = LibraryItemKind.entries.associateWith { kind ->
+      assertIs<FolderCreateResult.Created>(library.folders.create(kind, "Stories")).folder.id
+    }
+
+    savedInto.forEach { (kind, saveInto) ->
+      val ownFolder = folderOfKind.getValue(kind)
+      val otherKindsFolder = folderOfKind.entries.first { it.key != kind }.value
+      val missingFolder = UuidV7IdFactory.newId()
+
+      val folders = listOf(ownFolder, otherKindsFolder, missingFolder)
+        .map { library.folders.folderOf(kind, saveInto(it)).first() }
+
+      assertEquals(listOf(ownFolder, null, null), folders, kind.name)
+    }
   }
 
   @Test

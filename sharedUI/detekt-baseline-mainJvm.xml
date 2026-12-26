@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>FreshRememberKey:ChatScreen.kt:panel</ID>
+    <ID>StateWrittenDuringLayout:Folding.kt:overflows = fullHeight &gt; limit</ID>
+  </CurrentIssues>
+</SmellBaseline>

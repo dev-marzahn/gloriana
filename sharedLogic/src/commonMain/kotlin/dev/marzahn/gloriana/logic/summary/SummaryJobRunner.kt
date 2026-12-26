@@ -22,22 +22,15 @@ internal class SummaryJobRunner(
   private val chats: ChatRepository,
   private val snippets: SnippetRepository,
   private val writes: SnippetWrites,
-  private val settings: SummarySettingsStore,
+  private val setups: SummarySetups,
+  private val transcripts: SummaryTranscripts,
   private val requester: SummaryRequester,
 ) {
-  suspend fun nextDueWork(chatId: Uuid): DueSummaryWork? {
-    val chat = chats.chat(chatId).first() ?: return null
-    val current = settings.current()
-    val window = snippets.observeVerbatimWindow(chatId).first()
-    return dueCut(window, current) { requester.countWindowTokens(chat, window.countedMessages) }
-      ?: duePromotion(snippets.summary(chatId), current)
-  }
-
   suspend fun runWork(chatId: Uuid, work: DueSummaryWork): SummaryJobResult {
     val chat = chats.chat(chatId).first() ?: return SummaryJobResult.ChatGone
-    val speakers = requester.speakers(chat)
+    val speakers = transcripts.speakers(chat)
     val plan = when (work) {
-      is DueSummaryWork.Cut -> SummaryPlan(requester.formatMessages(speakers, work.counted)) { text ->
+      is DueSummaryWork.Cut -> SummaryPlan(transcripts.formatMessages(speakers, work.counted)) { text ->
         writes.saveLayer0Checked(chatId, text, work.range, work.snapshot).toJobResult()
       }
       is DueSummaryWork.Promotion -> SummaryPlan(work.sources.joinToString(SOURCE_JOIN) { it.text }) { text ->
@@ -45,7 +38,8 @@ internal class SummaryJobRunner(
         writes.savePromotionChecked(chatId, work.targetLayer, ids, text, work.snapshot).toJobResult()
       }
     }
-    return execute(chat, speakers, plan)
+    val setup = setups.of(chat)
+    return execute(chat, speakers, plan, setup) { SummaryFailure.CutOff(setup.fingerprint()) }
   }
 
   suspend fun runRegenerate(snippetId: Uuid): SummaryJobResult = when (val snippet = snippets.find(snippetId)) {
@@ -53,8 +47,10 @@ internal class SummaryJobRunner(
     else -> when (val chat = chats.chat(snippet.chatId).first()) {
       null -> SummaryJobResult.ChatGone
       else -> {
-        val speakers = requester.speakers(chat)
-        regenerationPlan(chat, speakers, snippet)?.let { execute(chat, speakers, it) } ?: SummaryJobResult.Skipped
+        val speakers = transcripts.speakers(chat)
+        regenerationPlan(chat, speakers, snippet)?.let { plan ->
+          execute(chat, speakers, plan, setups.of(chat)) { cutOff -> cutOff }
+        } ?: SummaryJobResult.Skipped
       }
     }
   }
@@ -65,7 +61,7 @@ internal class SummaryJobRunner(
         val inRange = chats.messages(chat.id).first().filter { it.position in range.firstPosition..range.lastPosition }
         val counted = VerbatimWindow(lastCoveredPosition = null, messages = inRange).countedMessages
         val sources = RegenerationSources.Messages(range, snapshotMessages(inRange, range))
-        SummaryPlan(requester.formatMessages(speakers, counted)) { text ->
+        SummaryPlan(transcripts.formatMessages(speakers, counted)) { text ->
           writes.saveRegenerated(snippet.id, text, sources).toJobResult()
         }
       }
@@ -79,15 +75,21 @@ internal class SummaryJobRunner(
       }
     }
 
-  private suspend fun execute(chat: Chat, speakers: SummarySpeakers, plan: SummaryPlan): SummaryJobResult =
-    when (val reply = requester.request(chat, speakers, settings.current(), plan.rawSource)) {
-      is SummaryReply.Failed -> SummaryJobResult.Failed(reply.failure)
-      is SummaryReply.Text -> if (chats.chat(chat.id).first() == null) {
-        SummaryJobResult.ChatGone
-      } else {
-        plan.commit(reply.text)
-      }
+  private suspend fun execute(
+    chat: Chat,
+    speakers: SummarySpeakers,
+    plan: SummaryPlan,
+    setup: SummarySetup,
+    failureWhenCutOff: (SummaryFailure.RequestFailed) -> SummaryFailure.Live,
+  ): SummaryJobResult = when (val reply = requester.request(chat, speakers.characterName, setup, plan.rawSource)) {
+    is SummaryReply.CutOff -> SummaryJobResult.Failed(failureWhenCutOff(reply.failure))
+    is SummaryReply.Failed -> SummaryJobResult.Failed(reply.failure)
+    is SummaryReply.Text -> if (chats.chat(chat.id).first() == null) {
+      SummaryJobResult.ChatGone
+    } else {
+      plan.commit(reply.text)
     }
+  }
 }
 
 private fun SnippetSaveResult.toJobResult(): SummaryJobResult = when (this) {

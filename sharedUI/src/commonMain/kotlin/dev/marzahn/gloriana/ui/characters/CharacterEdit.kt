@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import kotlin.uuid.Uuid
 
-sealed interface CharacterEdit : DraftEdit<CharacterCopy> {
+sealed interface CharacterEdit : CharacterIntent.OnPage, DraftEdit<CharacterCopy> {
   override fun replaces(earlier: DraftEdit<CharacterCopy>): Boolean = false
 
   fun answered(session: CharacterSession): CharacterSession = session
@@ -47,7 +47,7 @@ sealed interface CharacterEdit : DraftEdit<CharacterCopy> {
     override fun answered(session: CharacterSession) = session.copy(depthInvalid = false)
   }
 
-  data class SetRole(val role: NoteRole) : CharacterEdit {
+  data class SetRole(val role: PromptRole) : CharacterEdit {
     override fun applied(to: CharacterCopy) = to.withNote { it.copy(role = role) }
   }
 

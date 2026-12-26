@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +30,9 @@ import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelPlace
+import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_header
 import dev.marzahn.gloriana.ui.resources.cancel_replace_value
@@ -68,8 +70,16 @@ private val RemoveButtonSize = 36.dp
 fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   var added by rememberSaveable { mutableStateOf<Int?>(null) }
+  val headers = editing.form.headers
   Column(
-    modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
+    modifier
+      .animateContentSize(GlorianaTheme.motion.spatial.default.spec())
+      .onceLaidOut(added, headers) {
+        headers.firstOrNull { it.id == added }?.let { row ->
+          editing.focus(FormField.HeaderName(row.id)).requestFocus()
+          added = null
+        }
+      },
     verticalArrangement = Arrangement.spacedBy(spacing.s10),
   ) {
     Text(
@@ -77,7 +87,6 @@ fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: 
       style = GlorianaTheme.type.material.labelMedium,
       color = GlorianaTheme.colors.textSubtle,
     )
-    val headers = editing.form.headers
     if (headers.isNotEmpty()) {
       Column {
         headers.forEachIndexed { index, row ->
@@ -85,11 +94,6 @@ fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: 
           HeaderBlock(page, editing, row)
         }
       }
-    }
-    LaunchedEffect(added, headers) {
-      val row = headers.firstOrNull { it.id == added } ?: return@LaunchedEffect
-      editing.focus(FormField.HeaderName(row.id)).requestFocus()
-      added = null
     }
     AddRow(
       stringResource(Res.string.add_header),
@@ -156,14 +160,12 @@ private fun HeaderPart(
   modifier: Modifier = Modifier,
   fields: @Composable RowScope.() -> Unit,
 ) {
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Text(label, style = GlorianaTheme.type.material.labelMedium, color = GlorianaTheme.colors.textSubtle)
+  LabelledField(label, modifier, hint = hint, error = error, labelPlace = LabelPlace.Above) {
     Row(
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
       verticalAlignment = Alignment.CenterVertically,
       content = fields,
     )
-    FieldNote(hint, error)
   }
 }
 
@@ -197,6 +199,7 @@ private fun RowScope.HeaderNameField(editing: FormEditing, row: HeaderRow, error
     placeholder = HEADER_NAME_EXAMPLE,
     error = error,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+    answer = editing.answer,
   )
 }
 
@@ -216,6 +219,7 @@ private fun RowScope.HeaderValueField(editing: FormEditing, row: HeaderRow, stor
         enabled = editing.enabled,
         error = error,
         placeholder = stringResource(Res.string.header_value_placeholder),
+        answer = editing.answer,
       )
       if (stored != null) {
         GlorianaIconButton(

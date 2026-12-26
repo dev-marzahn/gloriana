@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.itempages
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigation3.runtime.NavKey
@@ -24,7 +24,7 @@ fun ItemPageEffects(
   val navigator = LocalShellNavigator.current
   CloseWhenGone(destination, route, gone)
   val savedRoute = shownRoute?.takeIf { it != route }
-  LaunchedEffect(savedRoute) {
+  SideEffect(savedRoute) {
     savedRoute?.let { navigator.replaceWithoutAsking(destination, shown = route, with = it) }
   }
   CloseSessionOffScreen(route, onClose)
@@ -34,7 +34,7 @@ fun ItemPageEffects(
 @Composable
 fun CloseWhenGone(destination: Destination, route: NavKey, gone: Boolean) {
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(gone) {
+  SideEffect(gone) {
     if (gone) navigator.closeWithoutAsking(destination, route)
   }
 }

@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
 import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.HoldsUnsavedCopy
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
@@ -14,21 +15,17 @@ import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import kotlinx.coroutines.flow.Flow
 
 data class LorebookSession(
-  val unsaved: UnsavedCopy<LorebookCopy>? = null,
+  override val unsaved: UnsavedCopy<LorebookCopy>? = null,
   override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val notSaved: SaveFailure? = null,
   val saved: Boolean = false,
-) : HoldsItemWork<LorebookSession> {
-  val isSaving: Boolean get() = unsaved?.isSaving == true
-
+) : HoldsItemWork<LorebookSession>, HoldsUnsavedCopy {
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
   override val canActOnStored: Boolean get() = isIdle
 
   override fun withWork(work: ItemWork) = copy(work = work)
-
-  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
 
   fun canSave(edited: EditedLorebook): Boolean =
     isIdle && unsaved != null && (edited is EditedLorebook.New || unsaved.hasChanges)

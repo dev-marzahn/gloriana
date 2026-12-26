@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.regexscripts
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
@@ -59,13 +58,12 @@ class RegexSetCommands(
 
   fun save(
     edited: EditedRegexSet,
-    invalidDepthScriptIds: Set<Uuid> = emptySet(),
-    onRefused: (RegexSetSaveRefusal) -> Unit = {},
+    onRefused: (RegexSetSaveRefusal) -> Unit,
   ) {
     val saves = sessions.saves(edited)
     saves.startUnless(
       ready = { session, _ -> session.canSave(edited) },
-      refusal = { set -> firstRefusal(set, invalidDepthScriptIds) },
+      refusal = { set -> firstRefusal(set, sessions.current(edited).invalidDepthScriptIds) },
       refused = { session, refusal ->
         when (refusal) {
           RegexSetSaveRefusal.NoSetName -> session.copy(nameMissing = true)
@@ -99,7 +97,7 @@ class RegexSetCommands(
         onRefused(RegexSetSaveRefusal.InvalidReplacement(firstBad.id))
         return@launch
       }
-      val failure = failingAs({ error -> if (error.isStorageFull()) SaveFailure.Storage else SaveFailure.Other }) {
+      val failure = failingAs(SaveFailure.Other, storageFull = SaveFailure.Storage) {
         repository.save(set)
         null
       }

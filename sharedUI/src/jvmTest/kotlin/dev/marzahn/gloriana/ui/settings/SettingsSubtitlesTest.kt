@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -16,7 +15,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,6 +32,7 @@ import dev.marzahn.gloriana.ui.testing.NoKeychain
 import dev.marzahn.gloriana.ui.testing.awaitText
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -94,7 +93,7 @@ class SettingsSubtitlesTest {
       subtitles.forEach { subtitle ->
         onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(subtitle))
         awaitText(subtitle)
-        assertFalse(layoutOf(subtitle).hasVisualOverflow, "\"$subtitle\" is cut off at font scale $fontScale")
+        assertFalse(textLayoutOf(subtitle).hasVisualOverflow, "\"$subtitle\" is cut off at font scale $fontScale")
       }
     }
   }
@@ -104,12 +103,5 @@ class SettingsSubtitlesTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) {
       onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
     }
-  }
-
-  private fun ComposeUiTest.layoutOf(shown: String): TextLayoutResult {
-    val layouts = mutableListOf<TextLayoutResult>()
-    val node = onAllNodes(hasText(shown), useUnmergedTree = true).onFirst().fetchSemanticsNode()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    return layouts.single()
   }
 }

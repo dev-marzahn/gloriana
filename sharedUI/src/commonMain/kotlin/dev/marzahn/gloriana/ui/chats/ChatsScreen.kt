@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -9,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,23 +33,22 @@ import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.LineTone
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.components.textWith
-import dev.marzahn.gloriana.ui.folders.SearchFailedNote
 import dev.marzahn.gloriana.ui.lists.KeyHints
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
-import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
+import dev.marzahn.gloriana.ui.lists.loadingRows
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.OnReselect
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -97,18 +94,18 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   var characterPickerOpen by rememberSaveable { mutableStateOf(false) }
 
-  LaunchedEffect(navigator.reselections) {
-    if (navigator.reselections > 0 && navigator.current == Destination.Chats) viewModel.resetOnReselect()
-  }
+  OnReselect(Destination.Chats, viewModel::resetOnReselect)
 
   val actions = ChatsActions(
     onPickCharacter = { navigator.showLibrary() },
     onOpen = navigator::pickChat,
     onRetry = viewModel::retry,
-    onSearchChange = viewModel::setSearchText,
-    onOpenCharacterFilter = { characterPickerOpen = true },
-    onSelectCharacter = viewModel::setFilterCharacter,
-    onRetrySearch = viewModel::retrySearch,
+    search = ChatSearchActions(
+      onSearchChange = viewModel::setSearchText,
+      onOpenCharacterFilter = { characterPickerOpen = true },
+      onSelectCharacter = viewModel::setFilterCharacter,
+      onRetrySearch = viewModel::retrySearch,
+    ),
   )
   ChatsContent(state, actions, navigator.shownChat()?.takeIf { onWorkbench }, rememberChatTimes(), modifier)
   val loaded = state as? ChatsState.Loaded
@@ -154,10 +151,8 @@ internal fun ChatsContent(
     val listState = rememberLazyListState()
     TopLevelContent.Items(
       nothingPicked,
-      create = TitleCreate(
-        onClick = actions.onPickCharacter,
-        label = Res.string.create,
-        description = Res.string.chats_start_new,
+      TitleControls(
+        TitleCreate(actions.onPickCharacter, label = Res.string.create, description = Res.string.chats_start_new),
       ),
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
       scroll = listState,
@@ -186,44 +181,31 @@ private fun ChatRows(
   LazyColumn(
     listModifier,
     state = listState,
-    contentPadding = topLevelListPadding(inPane),
+    contentPadding = if (inPane) topLevelListPadding(top = GlorianaTheme.spacing.s12) else topLevelListPadding(),
   ) {
     when (state) {
-      ChatsState.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      ChatsState.CouldNotLoad -> item(key = "error") {
-        RetryNote(stringResource(Res.string.chats_error), Res.string.chats_error_detail, onRetry = actions.onRetry)
+      ChatsState.Loading -> loadingRows()
+      ChatsState.CouldNotLoad ->
+        couldNotLoadNote(Res.string.chats_error, Res.string.chats_error_detail, density, actions.onRetry)
+      is ChatsState.Loaded -> {
+        chatSearchRows(state, actions.search, density, searchFocus)
+        foundChatRows(state, actions, selected, times, density)
       }
-      is ChatsState.Loaded -> loadedChatRows(state, actions, selected, times, density, searchFocus)
     }
   }
 }
 
-private fun LazyListScope.loadedChatRows(
+private fun LazyListScope.foundChatRows(
   state: ChatsState.Loaded,
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
   density: ListDensity,
-  searchFocus: FocusRequester,
 ) {
-  item(key = "chat-search-header") {
-    ChatSearchHeader(state, density, actions, searchFocus)
-  }
-  if (state.searchFailed) {
-    item(key = "chat-search-failed") {
-      SearchFailedNote(
-        onRetry = actions.onRetrySearch,
-        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
-      )
-    }
-  }
-  if (state.isSearchingOrFiltering) {
-    item(key = "chat-search-count") { ChatSearchCountBanner(state, density) }
-  }
   val noMatchReason = state.noMatchReason
   if (noMatchReason != null) {
     item(key = "chat-no-match") {
-      ChatSearchNoMatch(noMatchReason, density, onClearCharacter = { actions.onSelectCharacter(null) })
+      ChatSearchNoMatch(noMatchReason, density, onClearCharacter = actions.search::clearCharacter)
     }
   } else {
     val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }
@@ -268,7 +250,7 @@ private fun LazyItemScope.ChatListRow(
     thirdLine = row.status?.rowLine(),
     onClick = { actions.onOpen(row) },
     avatar = { ChatAvatar(row.picture, avatar.side) },
-    modifier = listMotion(),
+    modifier = Modifier.listMotion(this),
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,
     time = times.rowTime(row.activeAt),

@@ -13,9 +13,9 @@ val topLevelListInset: Dp
 
 @Composable
 @ReadOnlyComposable
-fun topLevelListPadding(inPane: Boolean): PaddingValues {
+fun topLevelListPadding(top: Dp = 0.dp): PaddingValues {
   val inset = topLevelListInset
-  return PaddingValues(inset, if (inPane) inset else 0.dp, inset, GlorianaTheme.spacing.s16)
+  return PaddingValues(inset, top, inset, GlorianaTheme.spacing.s16)
 }
 
 @Composable

@@ -11,7 +11,7 @@ class ReplyReaderTest {
 
   private fun StreamReader.readAll(vararg data: String): List<ModelEvent> = data.flatMap(::read) + ended()
 
-  private fun hostError(body: String) = ModelEvent.Failed(ModelApiError.HostError(status = null, body = body))
+  private fun hostError(body: String) = ModelEvent.Failed(noSecrets.errorSaidIn(body))
 
   @Test
   fun anthropicPromptTokensAddCacheCreationAndCacheReads() {

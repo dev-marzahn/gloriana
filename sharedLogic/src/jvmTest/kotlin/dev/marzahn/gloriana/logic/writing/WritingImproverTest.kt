@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.characters.DeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
+import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
@@ -15,6 +16,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyDeleteResult
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyHarness
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
+import dev.marzahn.gloriana.logic.keys.KeyFileResult
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -103,6 +105,20 @@ class WritingImproverTest {
   }
 
   @Test
+  fun aKeyThatCannotBeOpenedRefusesTheImprovementAndLogsNothing() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat()
+      val erased = harness.library.connections.vault.erase(assertNotNull(chat.connectionId))
+      assertEquals(KeyFileResult.Done, erased)
+
+      val refused = assertIs<WritingStartResult.KeysNotReady>(harness.writingImprover.improve(chat.id, "quick draft"))
+
+      assertEquals(ModelApiError.KeysMissing(HeldSecrets.Key), refused.error)
+      assertEquals(emptyList(), harness.library.contextLogs.logs(chat.id).first())
+    }
+  }
+
+  @Test
   fun rejectsWhitespaceOnlyDraft() = runBlocking {
     ReplyHarness(directory).use { harness ->
       val chat = harness.chat()
@@ -162,6 +178,40 @@ class WritingImproverTest {
       assertEquals(RequestKind.ImproveWriting, log.kind)
       assertEquals(RequestFailure.HostError, log.failure)
       assertEquals(log.id, failed.logId)
+    }
+  }
+
+  @Test
+  fun aStreamThatEndsEarlyFailsAsTheHostsAndNotAsGlorianas() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat("cut-off")
+
+      assertEquals(WritingStartResult.Started, harness.writingImprover.improve(chat.id, "draft kept"))
+      val ended = withTimeout(5.seconds) {
+        harness.writingImprover.improvements.first { it[chat.id] is LiveWritingImprovement.Failed }
+          .getValue(chat.id)
+      }
+
+      assertEquals(ReplyFailure.EndedEarly, assertIs<LiveWritingImprovement.Failed>(ended).failure)
+      assertEquals(RequestFailure.EndedEarly, harness.library.contextLogs.logs(chat.id).first().single().failure)
+    }
+  }
+
+  @Test
+  fun aReplyCutOffAtItsTokenLimitFailsAndLeavesTheDraftToRestore() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat("length")
+
+      assertEquals(WritingStartResult.Started, harness.writingImprover.improve(chat.id, "draft kept"))
+      val ended = withTimeout(5.seconds) {
+        harness.writingImprover.improvements.first { it[chat.id] is LiveWritingImprovement.Failed }
+          .getValue(chat.id)
+      }
+
+      val failed = assertIs<LiveWritingImprovement.Failed>(ended)
+      assertEquals(ReplyFailure.WritingTooLong, failed.failure)
+      assertEquals("draft kept", failed.originalDraft)
+      assertEquals(RequestFailure.WritingTooLong, harness.library.contextLogs.logs(chat.id).first().single().failure)
     }
   }
 

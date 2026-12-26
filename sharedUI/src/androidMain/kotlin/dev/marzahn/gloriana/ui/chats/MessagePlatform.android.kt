@@ -8,6 +8,4 @@ internal actual fun plainTextClip(text: String): ClipEntry = ClipEntry(ClipData.
 
 internal actual val copyShowsItsOwnConfirmation: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-internal actual val commandKeyIsMeta: Boolean = false
-
 internal actual val keyboardAndPointerFirst: Boolean = false

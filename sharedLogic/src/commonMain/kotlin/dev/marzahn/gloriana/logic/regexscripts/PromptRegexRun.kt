@@ -34,38 +34,26 @@ internal suspend fun runPromptRegex(
 ): PromptRegexResult {
   if (scripts.isEmpty()) return PromptRegexResult(messages, fired, emptyList())
   val errors = mutableListOf<RegexScriptError>()
+  suspend fun rewritten(text: String, placement: RegexPlacement, depth: Int?): String {
+    val pass = RegexPass(placement, RegexRunMode.Prompt, depth)
+    val run = RegexScriptRunner.runAll(scripts, text, pass, macros, matcher)
+    errors += run.errors
+    return run.text
+  }
   val depths = visibleMessageDepths(messages)
   val updatedMessages = messages.map { message ->
     val depth = depths[message.id]
     if (depth == null) {
       message
     } else {
-      val run = RegexScriptRunner.runAll(
-        scripts = scripts,
-        rawText = message.shown.text,
-        placement = message.role.regexPlacement(),
-        mode = RegexRunMode.Prompt,
-        macros = macros,
-        matcher = matcher,
-        depth = depth,
-      )
-      errors += run.errors
-      if (run.text == message.shown.text) message else message.copy(shown = message.shown.copy(text = run.text))
+      val text = rewritten(message.shown.text, message.role.regexPlacement(), depth)
+      if (text == message.shown.text) message else message.copy(shown = message.shown.copy(text = text))
     }
   }
   val updatedFired = fired.map { entry ->
     val entryDepth = if (entry.position == EntryPosition.AtDepth) entry.depth else null
-    val run = RegexScriptRunner.runAll(
-      scripts = scripts,
-      rawText = entry.content,
-      placement = RegexPlacement.WorldInfo,
-      mode = RegexRunMode.Prompt,
-      macros = macros,
-      matcher = matcher,
-      depth = entryDepth,
-    )
-    errors += run.errors
-    if (run.text == entry.content) entry else entry.withContent(run.text)
+    val content = rewritten(entry.content, RegexPlacement.WorldInfo, entryDepth)
+    if (content == entry.content) entry else entry.withContent(content)
   }
   return PromptRegexResult(updatedMessages, updatedFired, errors)
 }
