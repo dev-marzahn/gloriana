@@ -3,40 +3,23 @@ package dev.marzahn.gloriana.ui.regexscripts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
-import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
-import dev.marzahn.gloriana.logic.regexscripts.import.RegexScriptFileRead
-import dev.marzahn.gloriana.logic.regexscripts.import.RegexScriptFileReader
-import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetReads
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
-import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
-import dev.marzahn.gloriana.ui.messages.AppMessage
-import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.regex_added_from_json
 import dev.marzahn.gloriana.ui.state.DraftEdit
-import dev.marzahn.gloriana.ui.state.StoredReads
-import dev.marzahn.gloriana.ui.state.StoredRow
-import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getPluralString
 import kotlin.uuid.Uuid
 
 typealias ScriptChange = (RegexScript) -> RegexScript
@@ -107,55 +90,49 @@ sealed interface RegexSetPageState {
 }
 
 class RegexSetViewModel(
-  private val setReads: RegexSetReads,
+  private val pages: RegexSetPageStates,
   private val sessions: RegexSetSessions,
   private val commands: RegexSetCommands,
   private val exports: RegexSetExports,
-  private val validator: FindRegexValidator,
-  private val fileReader: RegexScriptFileReader,
-  private val messages: AppMessages,
+  private val jsonAppend: RegexSetJsonAppend,
   private val ids: IdFactory,
 ) : ViewModel() {
   private val route = MutableStateFlow<RegexSetPageRoute?>(null)
-  private val reads = StoredReads.rows<ListedRegexSet>()
-  private val findChecks = InvalidFindChecks(validator)
   private val refusals = Channel<RegexSetSaveRefusal>(Channel.CONFLATED)
 
   val saveRefused: Flow<RegexSetSaveRefusal> = refusals.receiveAsFlow()
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<RegexSetPageState> = route.filterNotNull()
-    .flatMapLatest { findChecks.markedOn(it, pageState(it)) }
+    .flatMapLatest(pages::of)
     .stateIn(viewModelScope, WhileCollected, RegexSetPageState.Loading)
 
   fun show(route: RegexSetPart) {
     this.route.value = route.page
   }
 
-  suspend fun validateFind(findRegex: String): FindRegexValidation = validator.validate(findRegex)
-
   fun scriptNow(scriptId: Uuid): RegexScript? = (state.value as? RegexSetPageState.Shown)?.let { page ->
-    val set = sessions.current(page.route.edited).unsaved?.draft ?: latestStored(page)
+    val set = sessions.current(page.route.edited).unsaved?.draft ?: pages.latestStored(page)
     set?.scripts?.firstOrNull { it.id == scriptId }
   }
 
   fun addReplacement(): RegexReplacementRoute? {
     val page = state.value as? RegexSetPageState.Shown ?: return null
     val scriptId = ids.newId()
-    val added = sessions.edit(page.route.edited, latestStored(page), RegexSetEdit.AddScript(scriptId))
+    val added = sessions.edit(page.route.edited, pages.latestStored(page), RegexSetEdit.AddScript(scriptId))
     return if (added) page.route.replacementRoute(scriptId) else null
   }
 
   fun on(intent: RegexSetIntent) {
     when (intent) {
-      RegexSetIntent.Retry -> reads.retry()
+      RegexSetIntent.Retry -> pages.retry()
       is RegexSetIntent.OnPage -> (state.value as? RegexSetPageState.Shown)?.let { onPage(it, intent) }
     }
   }
 
   private fun onPage(page: RegexSetPageState.Shown, intent: RegexSetIntent.OnPage) {
     val edited = page.route.edited
-    val stored = latestStored(page)
+    val stored = pages.latestStored(page)
     when (intent) {
       is RegexSetIntent.Edit -> sessions.edit(edited, stored, intent.edit)
       is RegexSetIntent.ChangeScript -> scriptNow(intent.scriptId)?.let { script ->
@@ -164,15 +141,14 @@ class RegexSetViewModel(
       is RegexSetIntent.SetDepthValidity ->
         sessions.setDepthValidity(edited, intent.scriptId, intent.bound, intent.valid)
       RegexSetIntent.Save -> commands.save(edited, refusals::trySend)
-      is RegexSetIntent.AddFromJson -> addFromJson(edited, stored, intent.file)
+      is RegexSetIntent.AddFromJson -> viewModelScope.launch {
+        jsonAppend.append(edited, latestStored = { pages.latestStored(page) }, intent.file)
+      }
       RegexSetIntent.DismissSkippedImport -> sessions.importNotes.dismissSkippedImportFiles(edited)
       RegexSetIntent.DismissRejectedJson -> sessions.importNotes.dismissRejectedJsonFile(edited)
       is RegexSetIntent.OnStored -> page.stored?.let { onStored(it, sessions.current(edited).hasChanges, intent) }
     }
   }
-
-  private fun latestStored(page: RegexSetPageState.Shown): RegexSet? =
-    (reads.latest(page.route) as? StoredValue.Found)?.value?.set ?: page.stored
 
   private fun onStored(stored: RegexSet, hasChanges: Boolean, intent: RegexSetIntent.OnStored) {
     when (intent) {
@@ -182,41 +158,6 @@ class RegexSetViewModel(
       is RegexSetIntent.ExportSet -> if (!hasChanges) exports.exportSet(stored.id, intent.target)
       is RegexSetIntent.ExportScript -> if (!hasChanges) exports.exportScript(stored.id, intent.scriptId, intent.target)
       RegexSetIntent.DismissExportNote -> exports.runs.dismiss(stored.id)
-    }
-  }
-
-  private fun addFromJson(edited: EditedRegexSet, stored: RegexSet?, file: PickedFile) {
-    viewModelScope.launch {
-      when (val read = fileReader.read(file)) {
-        RegexScriptFileRead.NotRegexScripts -> sessions.importNotes.setRejectedJsonFile(edited, file.name)
-        is RegexScriptFileRead.Parsed -> {
-          sessions.edit(edited, stored, RegexSetEdit.AppendScripts(read.scripts))
-          val count = read.scripts.size
-          messages.show(AppMessage(getPluralString(Res.plurals.regex_added_from_json, count, count)))
-        }
-      }
-    }
-  }
-
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun pageState(route: RegexSetPageRoute): Flow<RegexSetPageState> = when (route) {
-    is NewRegexSetRoute -> sessions.session(route.edited).newPageUntilSaved(
-      savedAs = { session -> RegexSetRoute(route.opening.id).takeIf { session.saved } },
-      savedPage = ::pageState,
-      newPage = { session -> RegexSetPageState.Shown(route, stored = null, chatCount = 0, session = session) },
-    )
-    is RegexSetRoute -> {
-      val stored = reads.follow(route) { setReads.observeListed(route.id) }
-        .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value.set) }
-      combine(stored, sessions.session(route.edited), exports.runs.state(route.id)) { row, session, export ->
-        when (row) {
-          StoredValue.Loading -> RegexSetPageState.Loading
-          StoredValue.CouldNotLoad -> RegexSetPageState.CouldNotLoad
-          StoredRow.Gone -> RegexSetPageState.Gone
-          is StoredValue.Found ->
-            RegexSetPageState.Shown(route, row.value.set, row.value.chatCount, session, export = export)
-        }
-      }
     }
   }
 }
