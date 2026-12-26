@@ -29,6 +29,7 @@ enum class RequestFailure {
   KeysNotReady,
   Refused,
   SummaryTooLong,
+  WritingTooLong,
   EndedEarly,
   GlorianaProblem,
 }

@@ -419,6 +419,19 @@ class ContextLogScreensTest {
   }
 
   @Test
+  fun `after a restart a failed summary's Result points to Summary settings and names no Connection`() =
+    runComposeUiTest {
+      val log = contextLog(summary(failure = RequestFailure.HostError, kind = RequestKind.Summarisation))
+      showPage(ContextLogPageState.Shown(LoggedPage(log, LogFailureWords.AfterRestart(homeBox)), folded = emptySet()))
+      val result = listOf(
+        text(Res.string.log_result_failed),
+        "The Snippet failed.",
+        "Retry, or check the Connection in Summary settings if it keeps happening.",
+      ).joinToString(" ")
+      onNodeWithText(result).performScrollTo().assertIsDisplayed()
+    }
+
+  @Test
   fun `a log opened from the chat goes back to Chat`() = runComposeUiTest {
     showPage(shown(), openedFrom = LogOpenedFrom.Chat)
     onNodeWithText(text(Res.string.back_to_chat), substring = true).assertExists()

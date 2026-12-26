@@ -5,9 +5,12 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.settings.LibrarySetting
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.SettingChange
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -41,40 +44,54 @@ internal val SummaryWarningsSetting = LibrarySetting(
   MapSerializer(String.serializer(), serializer<PersistedSummaryWarning>()),
 )
 
-internal class SummaryWarnings(private val settings: LibrarySettings, private val problems: ProblemLog) {
-  fun observe(): Flow<Map<Uuid, SummaryFailure>> = settings.observe(SummaryWarningsSetting)
-    .map { raw ->
-      raw.orEmpty().entries.mapNotNull { (key, value) ->
-        parseUuid(key)?.let { it to value.toFailure() }
+private val SummaryStopsSetting = LibrarySetting(
+  "summaryStops",
+  MapSerializer(String.serializer(), serializer<SummarySetupFingerprint>()),
+)
+
+internal class SummaryWarnings(
+  private val database: GlorianaDatabase,
+  private val settings: LibrarySettings,
+  private val problems: ProblemLog,
+) {
+  fun observe(): Flow<Map<Uuid, SummaryFailure>> =
+    combine(settings.observe(SummaryWarningsSetting), settings.observe(SummaryStopsSetting)) { warnings, stops ->
+      warnings.orEmpty().entries.mapNotNull { (key, warning) ->
+        parseUuid(key)?.let { it to (stops?.get(key)?.let(SummaryFailure::CutOff) ?: warning.toFailure()) }
       }.toMap()
-    }
-    .distinctUntilChanged()
+    }.distinctUntilChanged()
 
   suspend fun find(chatId: Uuid): SummaryFailure? = failingAs({ cause ->
     problems.record("Summary warning could not be read", cause)
     null
-  }) { settings.read(SummaryWarningsSetting)?.get(chatId.toString())?.toFailure() }
+  }) { observe().first()[chatId] }
 
-  suspend fun markInFlight(chatId: Uuid) = update(chatId, WrittenSummaryWarning.Interrupted)
+  suspend fun markInFlight(chatId: Uuid) = update(chatId, WrittenSummaryWarning.Interrupted, stoppedBy = null)
 
-  suspend fun markFailed(chatId: Uuid, failure: SummaryFailure) = update(chatId, failure.persisted())
+  suspend fun markFailed(chatId: Uuid, failure: SummaryFailure) =
+    update(chatId, failure.persisted(), stoppedBy = (failure as? SummaryFailure.CutOff)?.setup)
 
-  suspend fun clear(chatId: Uuid) = update(chatId, null)
+  suspend fun clear(chatId: Uuid) = update(chatId, warning = null, stoppedBy = null)
 
-  private suspend fun update(chatId: Uuid, warning: WrittenSummaryWarning?) {
+  private suspend fun update(chatId: Uuid, warning: WrittenSummaryWarning?, stoppedBy: SummarySetupFingerprint?) {
     failingAs({ problems.record("Summary warning could not be updated", it) }) {
-      val key = chatId.toString()
-      settings.update(SummaryWarningsSetting) { current ->
-        val map = current.orEmpty()
-        val next = if (warning == null) map - key else map + (key to warning.persisted)
-        if (next == map) {
-          SettingChange.Keep(Unit)
-        } else {
-          SettingChange.Write(next.takeIf { it.isNotEmpty() }, Unit)
-        }
+      database.writeTransaction {
+        settings.setForChat(SummaryWarningsSetting, chatId, warning?.persisted)
+        settings.setForChat(SummaryStopsSetting, chatId, stoppedBy)
       }
     }
   }
+}
+
+private suspend fun <T : Any> LibrarySettings.setForChat(
+  setting: LibrarySetting<Map<String, T>>,
+  chatId: Uuid,
+  value: T?,
+) = update(setting) { current ->
+  val key = chatId.toString()
+  val before = current.orEmpty()
+  val after = if (value == null) before - key else before + (key to value)
+  if (after == before) SettingChange.Keep(Unit) else SettingChange.Write(after.takeIf { it.isNotEmpty() }, Unit)
 }
 
 private fun parseUuid(raw: String): Uuid? = try {
@@ -90,6 +107,7 @@ private fun SummaryFailure.persisted(): WrittenSummaryWarning = when (this) {
   SummaryFailure.BackgroundTimeRanOut,
   SummaryFailure.StorageFull,
   SummaryFailure.Failed,
+  is SummaryFailure.CutOff,
   is SummaryFailure.RequestFailed,
   SummaryFailure.Restored,
   -> WrittenSummaryWarning.Failed

@@ -190,6 +190,7 @@ class SummaryBlockersTest {
       assertTrue("Summary check after saved message failed" in harness.problems)
       assertEquals(SummaryFailure.Failed, harness.summaryScheduler.observeFailure(chat.id).first())
       val persisted = SummaryWarnings(
+        harness.library.database,
         LibrarySettings(harness.library.database, UpdatedAtClock()),
         ProblemLog { _, _ -> },
       ).observe().first()[chat.id]

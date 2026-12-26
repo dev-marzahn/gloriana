@@ -41,7 +41,11 @@ internal fun GlorianaDatabase.chatRowRemovals(clock: UpdatedAtClock, faults: Fau
     lorebookLinkRemoval(clock),
     ChatRegexSetRemovals(regexSetDao(), Tombstones(this, clock)),
     ChatVariableRemovals(variableDao(), clock),
-    ChatSnippetRemovals(snippetDao(), clock, SummaryWarnings(LibrarySettings(this, clock), ProblemLog { _, _ -> })),
+    ChatSnippetRemovals(
+      snippetDao(),
+      clock,
+      SummaryWarnings(this, LibrarySettings(this, clock), ProblemLog { _, _ -> }),
+    ),
     renderingStateRemoval(clock),
   )
   return ChatRowRemovals(chatDao(), chatRemovalDao(), linked, clock, faults)

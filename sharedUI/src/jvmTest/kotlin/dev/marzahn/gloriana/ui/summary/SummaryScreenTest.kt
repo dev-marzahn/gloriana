@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
+import dev.marzahn.gloriana.logic.summary.SummarySetupFingerprint
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -72,6 +73,7 @@ import dev.marzahn.gloriana.ui.resources.summary_verbatim_count
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
+import dev.marzahn.gloriana.ui.resources.summary_warning_stopped_detail
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
@@ -94,6 +96,7 @@ import kotlin.uuid.Uuid
 
 private val SCREEN_WIDTH = 420.dp
 private val SCREEN_HEIGHT = 900.dp
+private val cutOff = SummaryFailure.CutOff(SummarySetupFingerprint("setup"))
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -305,6 +308,7 @@ class SummaryScreenTest {
       SummaryFailure.NoConnection to noConnection,
       SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,
+      cutOff to runBlocking { getString(Res.string.summary_warning_stopped_detail) },
     )
     listOf(false, true).forEach { dark ->
       runComposeUiTest {
@@ -343,6 +347,34 @@ class SummaryScreenTest {
     onNodeWithText(runBlocking { getString(Res.string.summary_status_overdue) }).assertIsDisplayed()
     val fullLine = runBlocking { getString(Res.string.summary_countdown_overdue) }
     assertTrue(onAllNodesWithText(fullLine, substring = true).fetchSemanticsNodes().isEmpty())
+  }
+
+  @Test
+  fun aStoppedChatSaysSoPromisesNoSummaryAndOffersTryNowWhetherOrNotASnippetIsDue() {
+    listOf(8, 33).forEach { countedMessages ->
+      runComposeUiTest {
+        val page = samplePage(UuidV7IdFactory.newId(), chatFailure = cutOff, countedMessages = countedMessages)
+        val intents = mutableListOf<SummaryIntent>()
+        var settingsOpened = 0
+        setContent {
+          GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+            Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+              SummaryContent(
+                SummaryUiState.Shown(page),
+                SummaryActions({}, { settingsOpened++ }, {}, {}, { intents += it }),
+              )
+            }
+          }
+        }
+
+        onNodeWithText("Summarising has stopped").assertIsDisplayed()
+        onNodeWithText("Every message is sent word for word.").assertIsDisplayed()
+        onNodeWithText("Try now").performClick()
+        onNodeWithText("Open Summary settings").performClick()
+        assertEquals(listOf<SummaryIntent>(SummaryIntent.TryNow), intents)
+        assertEquals(1, settingsOpened)
+      }
+    }
   }
 
   @Test

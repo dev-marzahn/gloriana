@@ -804,17 +804,18 @@ private class SummaryHarness(
     settings,
     windowTokens,
   )
-  val warnings = SummaryWarnings(librarySettings, log)
+  val warnings = SummaryWarnings(library.database, librarySettings, log)
+  private val setups =
+    SummarySetups(library.repository, settings, requestConnections, GlobalModelSettings(connections.settings))
   val scheduler = SummaryScheduler(
     DueSummaries(library.repository, snippets, settings, windowTokens),
     SummaryJobRunner(
       chats = library.repository,
       snippets = snippets,
       writes = snippetWrites,
-      settings = settings,
+      setups = setups,
       transcripts = SummaryTranscripts(library.characters.lookup, library.personas.prompts),
       requester = SummaryRequester(
-        connections = requestConnections,
         requests = TextRequests(ReplyCollector(api, connections.tokenFactors, log), tokens, clock),
         contextLogs = library.contextLogs,
         transform = transform,
@@ -828,6 +829,7 @@ private class SummaryHarness(
         problems = log,
       ),
     ),
+    setups,
     snippets,
     warnings,
     tasks,

@@ -14,6 +14,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.ui.chats.FailedSnippetActions
+import dev.marzahn.gloriana.ui.chats.FailedSnippetCard
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.Confirmation
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
@@ -124,13 +126,15 @@ private fun LazyListScope.shownSummaryItems(page: SummaryPage, actions: SummaryA
   item(key = "status") { SummaryStatusPanel(page, actions.onOpenSettings) }
   page.chatFailure?.let { failure ->
     item(key = "warning-failure") {
-      FailedSnippetWarning(
+      FailedSnippetCard(
         failure = failure,
         running = page.running,
-        keptLogs = page.keptLogs,
-        onTryNow = { actions.onIntent(SummaryIntent.TryNow) },
-        onOpenSettings = actions.onOpenSettings,
-        onOpenLog = actions.onOpenLog,
+        keepsLog = page.keptLogs::contains,
+        actions = FailedSnippetActions(
+          onTryNow = { actions.onIntent(SummaryIntent.TryNow) },
+          onOpenSettings = actions.onOpenSettings,
+          onOpenLog = actions.onOpenLog,
+        ),
       )
     }
   }
@@ -149,7 +153,7 @@ private fun LazyListScope.shownSummaryItems(page: SummaryPage, actions: SummaryA
     }
   }
   if (!page.hasSnippets) {
-    item(key = "empty") { SummaryEmptyState(page.countdown, page.snippetMessages) }
+    item(key = "empty") { SummaryEmptyState(page) }
   } else {
     page.layers.forEach { layer ->
       item(key = "layer-${layer.layer}") { LayerHeading(layer.layer, layer.snippets.size, Modifier.listMotion(this)) }

@@ -337,6 +337,7 @@ class ChatSettingsPanelTest {
       SummaryCountdownState.Counting(24, tokensUntilCut = null) to "First Snippet in 24 messages",
       SummaryCountdownState.Due to "First Snippet after next message",
       SummaryCountdownState.Overdue to "First Snippet overdue",
+      SummaryCountdownState.Stopped to "Summarising has stopped",
     )
     lines.forEach { (countdown, line) ->
       runComposeUiTest {

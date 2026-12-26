@@ -89,7 +89,7 @@ class SummaryViewModel(
   private fun tryNow() {
     val page = currentPage() ?: return
     if (!page.readOnly && !page.running) {
-      viewModelScope.launch { scheduler.onMessageSaved(page.chatId) }
+      viewModelScope.launch { scheduler.tryNow(page.chatId) }
     }
   }
 

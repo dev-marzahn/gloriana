@@ -39,6 +39,7 @@ class OutdatedSummaryWarningTest {
       harness.awaitSummaryEnd(chat.id)
 
       val stored = SummaryWarnings(
+        harness.library.database,
         LibrarySettings(harness.library.database, UpdatedAtClock()),
         ProblemLog { _, _ -> },
       )
@@ -74,6 +75,26 @@ class OutdatedSummaryWarningTest {
     }
 
     assertEquals(SummaryFailure.Restored, failureAfterRestart(chat.id))
+  }
+
+  @Test
+  fun aRunWhoseMessagesWereRecalledKeepsAStoppedChatStopped() = runBlocking {
+    val chat = ReplyHarness(directory).use { harness ->
+      harness.chatWithOneCutDue("length").also {
+        harness.summaryScheduler.onMessageSaved(it.id)
+        harness.awaitSummaryEnd(it.id)
+        val stop = assertIs<SummaryFailure.CutOff>(harness.summaryScheduler.observeFailure(it.id).first())
+
+        val working = ConnectionPick.Chosen(harness.connected("normal"))
+        harness.summarySettings.save(CUT_AFTER_TWO_MESSAGES.copy(summaryConnection = working))
+        harness.recallDuringSummary(it.id)
+
+        assertEquals(stop, harness.summaryScheduler.observeFailure(it.id).first())
+      }
+    }
+
+    assertIs<SummaryFailure.CutOff>(failureAfterRestart(chat.id))
+    Unit
   }
 
   private suspend fun failureAfterRestart(chatId: Uuid): SummaryFailure? =

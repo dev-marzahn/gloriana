@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.summary.SummaryIntent
 import dev.marzahn.gloriana.ui.summary.SummaryUiState
 import dev.marzahn.gloriana.ui.summary.SummaryViewModel
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.koin.core.parameter.parametersOf
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -162,6 +164,38 @@ class ChatSummaryAndForkViewModelTest {
         vm.awaitSummary {
           it.snippetCount > 1 && it.shownFailure == null && it.countdown is SummaryCountdownState.Counting
         }
+
+        collector.cancel()
+        coroutineContext.cancelChildren()
+      }
+    }
+  }
+
+  @Test
+  fun aStoppedChatIsTriedAgainFromItsWarningAndFromTheSummaryPage() = LiveLibrary.use { library ->
+    val finish = AtomicReference("length")
+    StubModelServer.start(summaryFinish = finish).use { server ->
+      runBlocking {
+        library.created("Stub", baseUrl = server.baseUrl)
+        library.koin.get<SummarySettingsStore>().save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
+        val id = library.startedChat()
+        val vm = createViewModel(library)
+        val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
+        vm.show(id)
+        sendAndSettle(library.koin.get<ReplyWriter>(), id, "First user message")
+        val stopped = vm.awaitSummary { it.countdown == SummaryCountdownState.Stopped }
+
+        vm.on(ChatIntent.TrySummaryNow)
+        vm.awaitSummary {
+          it.countdown == SummaryCountdownState.Stopped && it.shownFailure?.id != stopped.shownFailure?.id
+        }
+
+        finish.set("stop")
+        val summaryPage = library.viewModel<SummaryViewModel>()
+        summaryPage.show(id)
+        withTimeout(WAIT_MILLIS) { summaryPage.state.first { it is SummaryUiState.Shown } }
+        summaryPage.on(SummaryIntent.TryNow)
+        vm.awaitSummary { it.snippetCount == 1 && it.shownFailure == null }
 
         collector.cancel()
         coroutineContext.cancelChildren()

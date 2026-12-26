@@ -21,6 +21,9 @@ import dev.marzahn.gloriana.ui.resources.impersonate_failed
 import dev.marzahn.gloriana.ui.resources.impersonate_failed_because
 import dev.marzahn.gloriana.ui.resources.improve_writing_failed
 import dev.marzahn.gloriana.ui.resources.improve_writing_failed_because
+import dev.marzahn.gloriana.ui.resources.improve_writing_reason_too_long
+import dev.marzahn.gloriana.ui.resources.improve_writing_step_after_restart
+import dev.marzahn.gloriana.ui.resources.improve_writing_step_too_long
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed_because
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
@@ -31,7 +34,6 @@ import dev.marzahn.gloriana.ui.resources.reply_reason_ended_early
 import dev.marzahn.gloriana.ui.resources.reply_reason_key_rejected
 import dev.marzahn.gloriana.ui.resources.reply_reason_not_saved
 import dev.marzahn.gloriana.ui.resources.reply_reason_storage_full
-import dev.marzahn.gloriana.ui.resources.reply_step_after_restart
 import dev.marzahn.gloriana.ui.resources.reply_step_bad_address
 import dev.marzahn.gloriana.ui.resources.reply_step_ended_early
 import dev.marzahn.gloriana.ui.resources.reply_step_gloriana
@@ -39,7 +41,6 @@ import dev.marzahn.gloriana.ui.resources.reply_step_headers
 import dev.marzahn.gloriana.ui.resources.reply_step_host_error
 import dev.marzahn.gloriana.ui.resources.reply_step_local_network
 import dev.marzahn.gloriana.ui.resources.reply_step_no_key
-import dev.marzahn.gloriana.ui.resources.reply_step_pick_connection
 import dev.marzahn.gloriana.ui.resources.reply_step_plain_http
 import dev.marzahn.gloriana.ui.resources.reply_step_rate_limited
 import dev.marzahn.gloriana.ui.resources.reply_step_replace_key
@@ -47,7 +48,6 @@ import dev.marzahn.gloriana.ui.resources.reply_step_storage_full
 import dev.marzahn.gloriana.ui.resources.reply_step_stream
 import dev.marzahn.gloriana.ui.resources.reply_step_timeout
 import dev.marzahn.gloriana.ui.resources.reply_step_unreachable
-import dev.marzahn.gloriana.ui.resources.reply_stopped
 import dev.marzahn.gloriana.ui.resources.reply_stopped_because
 import dev.marzahn.gloriana.ui.resources.summary_failed
 import dev.marzahn.gloriana.ui.resources.summary_failed_because
@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.resources.summary_reason_background_timeout
 import dev.marzahn.gloriana.ui.resources.summary_reason_connection_unreadable
 import dev.marzahn.gloriana.ui.resources.summary_reason_refused
 import dev.marzahn.gloriana.ui.resources.summary_reason_too_long
+import dev.marzahn.gloriana.ui.resources.summary_step_after_restart
 import dev.marzahn.gloriana.ui.resources.summary_step_refused
 import dev.marzahn.gloriana.ui.resources.summary_step_too_long
 import org.jetbrains.compose.resources.StringResource
@@ -78,17 +79,23 @@ enum class FailedRequest(
   internal val failedBecause: StringResource,
   internal val refused: FixedWords = HostErrorWords,
   internal val keysNotOpened: FixedWords = GlorianaProblemWords,
+  internal val stepAfterRestart: StepAfterRestart = StepAfterRestart.CheckTheChatsConnection,
 ) {
   Reply(Res.string.reply_failed, Res.string.reply_failed_because),
   NewSwipe(Res.string.new_swipe_failed, Res.string.new_swipe_failed_because),
   Continue(Res.string.continue_failed, Res.string.continue_failed_because),
   Impersonate(Res.string.impersonate_failed, Res.string.impersonate_failed_because),
-  ImproveWriting(Res.string.improve_writing_failed, Res.string.improve_writing_failed_because),
+  ImproveWriting(
+    Res.string.improve_writing_failed,
+    Res.string.improve_writing_failed_because,
+    stepAfterRestart = StepAfterRestart.Fixed(Res.string.improve_writing_step_after_restart),
+  ),
   Summarisation(
     Res.string.summary_failed,
     Res.string.summary_failed_because,
     refused = FixedWords(Res.string.summary_reason_refused, Res.string.summary_step_refused),
     keysNotOpened = FixedWords(Res.string.summary_reason_connection_unreadable, Res.string.reply_step_gloriana),
+    stepAfterRestart = StepAfterRestart.Fixed(Res.string.summary_step_after_restart),
   ),
 }
 
@@ -115,22 +122,6 @@ fun failureCopy(
 }
 
 @Composable
-fun restartCopy(
-  connection: Connection?,
-  hadText: Boolean,
-  request: FailedRequest,
-): FailureCopy {
-  val stopped = hadText && request == FailedRequest.Reply
-  val headline = stringResource(if (stopped) Res.string.reply_stopped else request.failed)
-  val step = if (connection == null) {
-    stringResource(Res.string.reply_step_pick_connection)
-  } else {
-    stringResource(Res.string.reply_step_after_restart, connection.fields.name)
-  }
-  return FailureCopy(AnnotatedString(headline), said = null, step, opensConnection = false)
-}
-
-@Composable
 internal fun FailureReason.copy(hadText: Boolean, currentConnection: Connection?, request: FailedRequest): FailureCopy =
   when (this) {
     is FailureReason.Known -> failureCopy(failure, connection, hadText, request)
@@ -147,6 +138,8 @@ private fun causeOf(failure: ReplyFailure, connection: Connection, request: Fail
   }
   ReplyFailure.Refused -> fixedCause(request.refused)
   ReplyFailure.SummaryTooLong -> plainCause(Res.string.summary_reason_too_long, Res.string.summary_step_too_long)
+  ReplyFailure.WritingTooLong ->
+    plainCause(Res.string.improve_writing_reason_too_long, Res.string.improve_writing_step_too_long)
   ReplyFailure.EndedEarly -> plainCause(Res.string.reply_reason_ended_early, Res.string.reply_step_ended_early)
   ReplyFailure.GlorianaProblem -> fixedCause(GlorianaProblemWords)
   ReplyFailure.NotSaved -> plainCause(Res.string.reply_reason_not_saved, Res.string.reply_step_gloriana)
@@ -205,6 +198,7 @@ internal fun summaryFailureReason(failure: SummaryFailure): AnnotatedString? = w
   SummaryFailure.BackgroundTimeRanOut -> AnnotatedString(stringResource(Res.string.summary_reason_background_timeout))
   SummaryFailure.StorageFull -> AnnotatedString(stringResource(Res.string.reply_reason_storage_full))
   SummaryFailure.Failed -> AnnotatedString(stringResource(Res.string.reason_unexpected))
+  is SummaryFailure.CutOff -> AnnotatedString(stringResource(Res.string.summary_reason_too_long))
   is SummaryFailure.RequestFailed -> causeOf(failure.why, failure.connection, FailedRequest.Summarisation).reason
 }
 

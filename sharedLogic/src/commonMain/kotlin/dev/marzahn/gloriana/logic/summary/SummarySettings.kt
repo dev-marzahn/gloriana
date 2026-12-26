@@ -21,8 +21,10 @@ import dev.marzahn.gloriana.logic.summary.storage.SummaryVerbatimTokensSetting
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
+@Serializable
 data class SummarySettings(
   val verbatimMessages: Int = DEFAULT_VERBATIM_MESSAGES,
   val verbatimTokens: Int? = null,

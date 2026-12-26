@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.connection
 
 import dev.marzahn.gloriana.logic.json.NoFields
 import dev.marzahn.gloriana.logic.keys.SealedSecret
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -11,6 +12,7 @@ enum class ApiFormat(val samplerRanges: Map<Sampler, SamplerRange>) {
   OpenAiResponses(responsesSamplerRanges),
 }
 
+@Serializable
 data class ConnectionFields(
   val name: String,
   val format: ApiFormat,

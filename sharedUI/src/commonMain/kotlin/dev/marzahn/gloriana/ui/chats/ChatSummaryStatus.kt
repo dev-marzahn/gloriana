@@ -50,7 +50,7 @@ internal class ChatSummaryStatus(
   suspend fun on(page: ChatPage, intent: ChatIntent.Summary) {
     val chatId = page.chat.id
     when (intent) {
-      ChatIntent.TrySummaryNow -> scheduler.onMessageSaved(chatId)
+      ChatIntent.TrySummaryNow -> scheduler.tryNow(chatId)
       ChatIntent.DismissSummaryFailure ->
         page.summary.shownFailure?.let { dismissals.dismissFailure(chatId, it.id) }
       ChatIntent.DismissPresetSummaryWarning ->
@@ -63,7 +63,7 @@ internal class ChatSummaryStatus(
     return ChatSummaryUi(
       snippetCount = state.snippetCount,
       lastCoveredPosition = state.lastCoveredPosition,
-      countdown = state.stateWhen(running = progress.writing, failed = progress.failure != null),
+      countdown = state.stateWhen(running = progress.writing, failure = progress.failure?.failure),
       shownFailure = progress.failure?.takeUnless { it.id == warnings.dismissals.failureOccurrenceId },
       presetLeftOut = presetLeftOutWarning(presetId, state.snippetCount, warnings),
     )
