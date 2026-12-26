@@ -55,25 +55,27 @@ internal fun ButtonSize.scale(): ButtonScale {
   val spacing = GlorianaTheme.spacing
   val shapes = GlorianaTheme.shapes
   val type = GlorianaTheme.type.material
+  val smallRound = TighteningCorners(shapes.pill, shapes.radiusMedium)
+  val smallSquare = TighteningCorners(shapes.medium, shapes.radiusSmall)
   return when (this) {
     ButtonSize.Shortcut -> ButtonScale(
       ButtonInsets(spacing.s8, spacing.s4, ButtonIconSize, spacing.s4, ElizabethTokens.targetTouch),
       round = TighteningCorners(shapes.pill, shapes.radiusSmall),
-      square = TighteningCorners(shapes.medium, shapes.radiusSmall),
+      square = smallSquare,
       IconButtonWidths(narrowInset = spacing.s4, wideOutset = spacing.s8),
       type.labelMedium,
     )
     ButtonSize.XS -> ButtonScale(
       ButtonInsets(spacing.s12, spacing.s4, chip = spacing.s24),
-      round = TighteningCorners(shapes.pill, shapes.radiusMedium),
-      square = TighteningCorners(shapes.medium, shapes.radiusSmall),
+      round = smallRound,
+      square = smallSquare,
       IconButtonWidths(narrowInset = spacing.s4, wideOutset = spacing.s8),
       type.labelLarge,
     )
     ButtonSize.S -> ButtonScale(
       ButtonInsets(spacing.s16, spacing.s8, chip = ElizabethTokens.iconSmall + spacing.s8),
-      round = TighteningCorners(shapes.pill, shapes.radiusMedium),
-      square = TighteningCorners(shapes.medium, shapes.radiusSmall),
+      round = smallRound,
+      square = smallSquare,
       IconButtonWidths(narrowInset = spacing.s8, wideOutset = spacing.s12),
       type.labelLarge,
     )

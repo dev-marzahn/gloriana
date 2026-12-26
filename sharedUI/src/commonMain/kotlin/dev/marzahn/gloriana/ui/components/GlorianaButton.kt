@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,6 +132,7 @@ private fun Modifier.speaking(label: String?): Modifier =
   if (label == null) this else semantics { contentDescription = label }
 
 @Composable
+@ReadOnlyComposable
 private fun chipModifier(size: Dp, enabled: Boolean): Modifier {
   val color = if (enabled) GlorianaTheme.colors.accentChip else Color.Transparent
   return Modifier.size(size).background(color, GlorianaTheme.shapes.pill)
