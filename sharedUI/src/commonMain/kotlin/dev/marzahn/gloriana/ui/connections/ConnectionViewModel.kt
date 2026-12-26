@@ -8,6 +8,8 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
+import dev.marzahn.gloriana.logic.connection.Sampler
+import dev.marzahn.gloriana.logic.connection.SamplerRange
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
@@ -60,6 +62,13 @@ sealed interface PageIntent {
 
   class Toggle(val change: FormChange) : FormEdit {
     override fun applied(to: ConnectionForm) = change(to)
+  }
+
+  data class TypeSampler(val sampler: Sampler, val text: String, val range: SamplerRange) : FormIntent {
+    fun editOn(form: ConnectionForm): Edit {
+      val amount = form.samplers.typed(sampler, text, range)
+      return Edit(FormField.SamplerField(sampler)) { it.copy(samplers = it.samplers.with(sampler, amount)) }
+    }
   }
 
   data object Discard : FormIntent

@@ -163,6 +163,41 @@ private class PageSubject(private val context: PageContext, private val commands
   }
 }
 
+private class PageFormEdits(private val context: PageContext, private val askToUnlock: (AfterUnlock) -> Unit) {
+  fun on(intent: PageIntent.FormIntent) {
+    when (intent) {
+      is PageIntent.Edit -> edit(intent)
+      is PageIntent.TypeSampler -> context.page()?.let { edit(intent.editOn(it.form)) }
+      is PageIntent.Toggle -> change(intent) { it }
+      PageIntent.Discard -> context.changeUnlocked { page ->
+        page.withUnsaved { it.discarded() }.copy(errors = FormErrors.None, note = null)
+      }
+    }
+  }
+
+  private fun edit(edit: PageIntent.Edit) {
+    val page = context.page() ?: return
+    if (context.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
+      context.session.update { it.copy(refusedEdits = it.refusedEdits + 1) }
+      askToUnlock(AfterUnlock.Edit(edit))
+    } else {
+      apply(edit)
+    }
+  }
+
+  fun apply(edit: PageIntent.Edit) = change(edit) { current ->
+    current.copy(
+      errors = current.errors.without(edit.field),
+      modelListNote = current.modelListNote.takeUnless { edit.field == FormField.Model },
+    )
+  }
+
+  private fun change(edit: PageIntent.FormEdit, adjust: (PageSession) -> PageSession) =
+    context.changeUnlocked { page ->
+      if (page.unsaved == null) page else adjust(page.withUnsaved { it.edited(edit) }.copy(test = null, note = null))
+    }
+}
+
 internal class PageWork(
   private val context: PageContext,
   private val repository: ConnectionRepository,
@@ -177,17 +212,14 @@ internal class PageWork(
     PagePassphrase(context, vault, UnlockFlow(vault, keys::holding, context.scope, PageUnlockSlot(session)))
   private val probing = PageProbing(context, probe, onLocked = passphrase::ask)
   private val subject = PageSubject(context, commands)
+  private val formEdits = PageFormEdits(context, ::askToUnlock)
   private val saves = UnsavedSaves(context.whole, { it.page.unsaved }) { current, unsaved ->
     current.copy(page = current.page.copy(unsaved = unsaved))
   }
 
   fun on(intent: PageIntent.PageAction, route: ConnectionRoute) {
     when (intent) {
-      is PageIntent.Edit -> edit(intent)
-      is PageIntent.Toggle -> changeForm(intent) { it }
-      PageIntent.Discard -> context.changeUnlocked { page ->
-        page.withUnsaved { it.discarded() }.copy(errors = FormErrors.None, note = null)
-      }
+      is PageIntent.FormIntent -> formEdits.on(intent)
       PageIntent.Save -> save(route)
       PageIntent.Test -> probing.test()
       PageIntent.OpenModelList -> probing.openModelList()
@@ -195,7 +227,7 @@ internal class PageWork(
       PageIntent.CloseModelList -> context.activity(PageActivity.Idle)
       is PageIntent.PickModel -> {
         context.activity(PageActivity.Idle)
-        edit(PageIntent.Edit(FormField.Model) { it.withPicked(intent.model) })
+        formEdits.on(PageIntent.Edit(FormField.Model) { it.withPicked(intent.model) })
       }
       is PageIntent.SubjectIntent -> subject.on(intent)
       PageIntent.Unlock -> askToUnlock(AfterUnlock.OnlyUnlock)
@@ -210,7 +242,7 @@ internal class PageWork(
       AfterUnlock.Test -> probing.test()
       AfterUnlock.ModelList -> probing.openModelList()
       AfterUnlock.OnlyUnlock -> Unit
-      is AfterUnlock.Edit -> applyEdit(then.edit)
+      is AfterUnlock.Edit -> formEdits.apply(then.edit)
     }
   }
 
@@ -218,28 +250,6 @@ internal class PageWork(
     context.idlePage() ?: return
     passphrase.ask(then)
   }
-
-  private fun edit(edit: PageIntent.Edit) {
-    val page = context.page() ?: return
-    if (context.secrets is SecretsState.Locked && page.form.needsKeysToBecome(edit.applied(page.form))) {
-      session.update { it.copy(refusedEdits = it.refusedEdits + 1) }
-      askToUnlock(AfterUnlock.Edit(edit))
-    } else {
-      applyEdit(edit)
-    }
-  }
-
-  private fun applyEdit(edit: PageIntent.Edit) = changeForm(edit) { current ->
-    current.copy(
-      errors = current.errors.without(edit.field),
-      modelListNote = current.modelListNote.takeUnless { edit.field == FormField.Model },
-    )
-  }
-
-  private fun changeForm(edit: PageIntent.FormEdit, adjust: (PageSession) -> PageSession) =
-    context.changeUnlocked { page ->
-      if (page.unsaved == null) page else adjust(page.withUnsaved { it.edited(edit) }.copy(test = null, note = null))
-    }
 
   private fun save(route: ConnectionRoute) {
     val form = context.whole.value.takeIf { it.isIdle }?.page?.unsaved?.draft ?: return

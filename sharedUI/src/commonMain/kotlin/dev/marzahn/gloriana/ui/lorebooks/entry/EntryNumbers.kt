@@ -13,6 +13,9 @@ import dev.marzahn.gloriana.ui.components.FieldRule
 import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 
+internal val ChanceRange = 0..100
+internal val ChanceRule = FieldRule.NumberWithin(ChanceRange)
+
 internal class EntryNumber<V>(
   val field: EntryField<V>,
   rule: FieldRule<V>,
@@ -27,6 +30,7 @@ internal class EntryNumber<V>(
 internal class EntryNumbers(fields: LorebookEntryFields) {
   val depth = EntryNumber(EntryNumberFields.Depth, FieldRule.RequiredNumber, fields)
   val order = EntryNumber(EntryNumberFields.Order, FieldRule.RequiredNumber, fields)
+  val chance = EntryNumber(EntryNumberFields.Chance, ChanceRule, fields, folded = true)
   val weight = EntryNumber(EntryNumberFields.Weight, FieldRule.RequiredNumber, fields, folded = true)
   val scanDepth = EntryNumber(EntryNumberFields.ScanDepth, FieldRule.OptionalNumber, fields, folded = true)
   val sticky = EntryNumber(EntryNumberFields.Sticky, FieldRule.OptionalNumber, fields, folded = true)
@@ -35,11 +39,15 @@ internal class EntryNumbers(fields: LorebookEntryFields) {
   val delayUntilRecursion =
     EntryNumber(EntryNumberFields.DelayUntilRecursion, FieldRule.OffWhenEmpty, fields, folded = true)
 
-  private val all = listOf(depth, order, weight, scanDepth, sticky, cooldown, delay, delayUntilRecursion)
+  private val all = listOf(depth, order, chance, weight, scanDepth, sticky, cooldown, delay, delayUntilRecursion)
 
   var unfoldAsked by mutableStateOf(false)
 
-  fun anyBad(fields: LorebookEntryFields): Boolean = badIn(fields).isNotEmpty()
+  fun holdsOnLeave(fields: LorebookEntryFields, stored: LorebookEntryFields?): Boolean =
+    !isUntouched(fields, stored) && badIn(fields).isNotEmpty()
+
+  fun checkOnLeave(fields: LorebookEntryFields, stored: LorebookEntryFields?): Boolean =
+    isUntouched(fields, stored) || check(fields)
 
   fun follow(fields: LorebookEntryFields, edits: UnsavedEdits) = all.forEach { it.follow(fields, edits) }
 
@@ -51,9 +59,15 @@ internal class EntryNumbers(fields: LorebookEntryFields) {
     return false
   }
 
+  private fun isUntouched(fields: LorebookEntryFields, stored: LorebookEntryFields?): Boolean =
+    fields == stored && all.none { it.number.isEdited }
+
   private fun badIn(fields: LorebookEntryFields): List<EntryNumber<*>> {
-    val shown = if (fields.position == EntryPosition.AtDepth) all else all - depth
-    return shown.filter { it.number.isBad }
+    val unused = setOfNotNull(
+      depth.takeIf { fields.position != EntryPosition.AtDepth },
+      chance.takeIf { !fields.useProbability && !it.number.isEdited },
+    )
+    return (all - unused).filter { it.number.isBad }
   }
 }
 
