@@ -40,12 +40,12 @@ import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.back_to_janitor
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.ic_lock_20
 import dev.marzahn.gloriana.ui.resources.ic_login_20
-import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_again
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_host
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_info
@@ -157,7 +157,7 @@ private fun CompactSignInBody(
       .padding(pushedPagePadding(showsBack = true)),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    BackButton(stringResource(Res.string.janitor_title), onClose)
+    BackButton(stringResource(Res.string.back_to_janitor), onClose)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
       Text(
         stringResource(Res.string.janitor_sign_in_title),

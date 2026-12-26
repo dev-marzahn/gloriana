@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
@@ -64,8 +65,11 @@ import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.awaitText
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.tap
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.waitFor
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.koinInject
@@ -108,6 +112,8 @@ class SetupScreenTest {
 
   private fun progress(step: StringResource, number: Int) = text(Res.string.setup_progress, number, 4, text(step))
 
+  private fun backToTheStepBefore() = hasContentDescription(text(Res.string.setup_back)) and hasClickAction()
+
   private fun ComposeUiTest.click(text: String) = onNodeWithText(text).performClick()
 
   private fun ComposeUiTest.skipToStep(step: StringResource, number: Int) {
@@ -141,7 +147,7 @@ class SetupScreenTest {
       skipToStep(Res.string.setup_step_character, 2)
 
       click(text(Res.string.setup_write_character))
-      awaitText(text(Res.string.back_to_setup))
+      waitFor(backTo(Res.string.back_to_setup))
       click(text(Res.string.setup_skip_setup))
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.koin.get<FirstSetup>().gate.value == SetupGate.Ended }
@@ -185,10 +191,9 @@ class SetupScreenTest {
   fun backLeavesAStepButNotTheWelcome() = runComposeUiTest {
     LiveLibrary.use(firstSetupShown = true) { library ->
       val welcome = text(Res.string.setup_welcome_title)
-      val back = text(Res.string.setup_back)
       val harness = showApp(library)
       awaitText(welcome)
-      onNodeWithText(back).assertDoesNotExist()
+      onNode(backToTheStepBefore()).assertDoesNotExist()
 
       harness.back.back()
       waitForIdle()
@@ -196,7 +201,7 @@ class SetupScreenTest {
 
       click(text(Res.string.setup_begin))
       awaitText(progress(Res.string.setup_step_connection, 1))
-      click(back)
+      tap(backToTheStepBefore())
       awaitText(welcome)
 
       click(text(Res.string.setup_begin))
@@ -215,7 +220,7 @@ class SetupScreenTest {
       awaitText(A_TEMPLATE)
 
       click(A_TEMPLATE)
-      awaitText(text(Res.string.back_to_setup))
+      waitFor(backTo(Res.string.back_to_setup))
       harness.back.back()
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Settings).isEmpty() }
@@ -229,7 +234,7 @@ class SetupScreenTest {
     click(text(Res.string.setup_begin))
     awaitText(A_TEMPLATE)
     click(A_TEMPLATE)
-    awaitText(text(Res.string.back_to_setup))
+    waitFor(backTo(Res.string.back_to_setup))
 
     val label = hasText(text(Res.string.field_model))
     val model = hasSetTextAction() and (label or hasAnyDescendant(label))
@@ -266,10 +271,10 @@ class SetupScreenTest {
       awaitText(saved)
 
       click(text(Res.string.setup_write_character))
-      awaitText(text(Res.string.back_to_setup))
+      waitFor(backTo(Res.string.back_to_setup))
       waitForIdle()
       mainClock.advanceTimeBy(WAIT_MILLIS)
-      click(text(Res.string.back_to_setup))
+      tap(backTo(Res.string.back_to_setup))
       awaitText(progress(Res.string.setup_step_character, 2))
       onNodeWithText(saved).assertDoesNotExist()
     }
@@ -285,9 +290,9 @@ class SetupScreenTest {
       skipToStep(Res.string.setup_step_character, 2)
 
       click(text(Res.string.setup_write_character))
-      awaitText(text(Res.string.back_to_setup))
+      waitFor(backTo(Res.string.back_to_setup))
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Draft")
-      click(text(Res.string.back_to_setup))
+      tap(backTo(Res.string.back_to_setup))
       awaitText(text(Res.string.discard_character_title))
       click(text(Res.string.discard))
 
@@ -297,7 +302,7 @@ class SetupScreenTest {
       onNodeWithText(text(Res.string.setup_next)).assertDoesNotExist()
 
       click(text(Res.string.setup_write_character))
-      awaitText(text(Res.string.back_to_setup))
+      waitFor(backTo(Res.string.back_to_setup))
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ada")
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 
@@ -305,7 +310,7 @@ class SetupScreenTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Library).isEmpty() }
       onNodeWithText(text(Res.string.snack_saved, "Ada")).assertDoesNotExist()
 
-      click(text(Res.string.setup_back))
+      tap(backToTheStepBefore())
       awaitText(text(Res.string.setup_character_done_one, "Ada"))
       onNodeWithText(text(Res.string.setup_next)).assertExists()
       onNodeWithText(text(Res.string.setup_write_character)).assertDoesNotExist()
@@ -328,13 +333,13 @@ class SetupScreenTest {
       onNodeWithText(text(Res.string.setup_go_into_app)).assertExists()
       onNodeWithText(text(Res.string.setup_skip_step)).assertDoesNotExist()
 
-      click(text(Res.string.setup_back))
+      tap(backToTheStepBefore())
       awaitText(progress(Res.string.setup_step_character, 2))
 
       skipToStep(Res.string.setup_step_you, 3)
       skipToStep(Res.string.setup_step_first_chat, 4)
       click(text(Res.string.setup_write_character))
-      awaitText(text(Res.string.back_to_setup))
+      waitFor(backTo(Res.string.back_to_setup))
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ada")
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 

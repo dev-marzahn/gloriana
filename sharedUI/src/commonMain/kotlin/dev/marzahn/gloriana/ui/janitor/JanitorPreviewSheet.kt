@@ -72,7 +72,6 @@ import dev.marzahn.gloriana.ui.resources.janitor_already_text_lorebook_refreshes
 import dev.marzahn.gloriana.ui.resources.janitor_already_text_lorebooks_beside
 import dev.marzahn.gloriana.ui.resources.janitor_already_text_lorebooks_stay
 import dev.marzahn.gloriana.ui.resources.janitor_import
-import dev.marzahn.gloriana.ui.resources.janitor_importing
 import dev.marzahn.gloriana.ui.resources.janitor_preview_closed
 import dev.marzahn.gloriana.ui.resources.janitor_preview_hidden
 import dev.marzahn.gloriana.ui.resources.janitor_preview_private_lorebook
@@ -317,30 +316,24 @@ private fun PreviewActionButton(
   onSignIn: () -> Unit,
 ) {
   val tall = Modifier.fillMaxWidth().heightIn(min = PreviewButtonHeight)
-  when {
-    needsSignIn -> GlorianaButton(
+  if (needsSignIn) {
+    GlorianaButton(
       stringResource(Res.string.janitor_sign_in_to_import),
       onSignIn,
       tall,
       kind = ButtonKind.Primary,
       icon = Res.drawable.ic_login_20,
     )
-    importingThisCard -> GlorianaButton(
-      stringResource(Res.string.janitor_importing),
-      onClick = {},
-      tall,
-      kind = ButtonKind.Primary,
-      icon = Res.drawable.ic_download_20,
-      enabled = false,
-    )
-    else -> Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
+  } else {
+    Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
       GlorianaButton(
         stringResource(Res.string.janitor_import),
         onImport,
         tall,
         kind = ButtonKind.Primary,
         icon = Res.drawable.ic_download_20,
-        enabled = !otherImportRunning,
+        enabled = !importingThisCard && !otherImportRunning,
+        running = importingThisCard,
       )
       if (otherImportRunning) ImportDisabledHint()
     }

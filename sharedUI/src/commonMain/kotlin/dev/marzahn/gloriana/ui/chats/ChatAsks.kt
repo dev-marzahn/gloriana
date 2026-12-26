@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.SheetButtons
+import dev.marzahn.gloriana.ui.components.deletingLabel
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 import dev.marzahn.gloriana.ui.navigation.discardConfirmation
 import dev.marzahn.gloriana.ui.picker.PickerDialog
@@ -27,7 +28,6 @@ import dev.marzahn.gloriana.ui.resources.delete_message_writing
 import dev.marzahn.gloriana.ui.resources.delete_messages_text
 import dev.marzahn.gloriana.ui.resources.delete_messages_title
 import dev.marzahn.gloriana.ui.resources.delete_messages_writing
-import dev.marzahn.gloriana.ui.resources.deleting
 import dev.marzahn.gloriana.ui.resources.discard_edit_text
 import dev.marzahn.gloriana.ui.resources.discard_edit_title
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
@@ -66,7 +66,7 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: ChatPageActions
         ),
         onConfirm = { actions.on(ChatIntent.ConfirmDelete) },
         onDismiss = onDismiss,
-        busy = ask.busy,
+        busyLabel = deletingLabel(ask.busy),
       )
     }
     is ChatAsk.Unlock -> UnlockPromptSheet(ask.prompt) { actions.on(ChatIntent.Passphrase(it)) }
@@ -75,7 +75,7 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: ChatPageActions
       deleteMessagesConfirmation(ask),
       onConfirm = { actions.on(MessageIntent.ConfirmDelete) },
       onDismiss = onDismiss,
-      busy = ask.busy,
+      busyLabel = deletingLabel(ask.busy),
     )
     ChatAsk.DiscardEdit -> GlorianaConfirmation(
       discardConfirmation(stringResource(Res.string.discard_edit_title), stringResource(Res.string.discard_edit_text)),
@@ -113,7 +113,7 @@ private fun deleteMessagesConfirmation(ask: ChatAsk.DeleteMessages): Confirmatio
   return Confirmation(
     title = title,
     lines = listOf(writing?.let { stringResource(Res.string.two_sentences, line, it) } ?: line),
-    confirmLabel = stringResource(if (ask.busy) Res.string.deleting else Res.string.delete),
+    confirmLabel = stringResource(Res.string.delete),
   )
 }
 

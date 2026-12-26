@@ -100,6 +100,7 @@ import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.MemoryKeychain
+import dev.marzahn.gloriana.ui.testing.backTo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -305,7 +306,7 @@ class JanitorBrowseScreenTest {
           onAllNodesWithText(secondSnack).fetchSemanticsNodes().isEmpty()
         }
 
-        onNodeWithText(getString(Res.string.all_characters)).performClick()
+        onNode(backTo(Res.string.all_characters)).performClick()
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           navigator.stack(Destination.Library).lastOrNull() != JanitorBrowseRoute
         }
@@ -350,7 +351,7 @@ class JanitorBrowseScreenTest {
         onNodeWithText(importedSnack).assertIsDisplayed()
         onNodeWithText(getString(Res.string.open)).assertIsDisplayed()
 
-        onNodeWithText(getString(Res.string.all_characters)).performClick()
+        onNode(backTo(Res.string.all_characters)).performClick()
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           navigator.stack(Destination.Library).lastOrNull() != JanitorBrowseRoute
         }

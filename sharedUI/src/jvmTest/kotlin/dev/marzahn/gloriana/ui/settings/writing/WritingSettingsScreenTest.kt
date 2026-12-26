@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,6 +43,7 @@ import dev.marzahn.gloriana.ui.resources.writing_prompt_empty_error
 import dev.marzahn.gloriana.ui.resources.writing_settings
 import dev.marzahn.gloriana.ui.resources.writing_use_defaults
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.backTo
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -131,7 +131,7 @@ class WritingSettingsScreenTest {
       openWritingSettings(library, width = PHONE_WIDTH)
 
       onAllNodes(hasSetTextAction())[0].performTextReplacement("Unsaved edit.")
-      tap(hasText(getString(Res.string.back_to_settings)) and !isSelectable() and hasClickAction())
+      tap(backTo(Res.string.back_to_settings))
 
       waitFor(hasText(getString(Res.string.discard_writing_settings)))
       tap(hasText(getString(Res.string.discard)) and hasClickAction())

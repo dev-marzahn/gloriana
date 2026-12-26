@@ -72,6 +72,7 @@ import dev.marzahn.gloriana.ui.resources.show_all
 import dev.marzahn.gloriana.ui.resources.show_less
 import dev.marzahn.gloriana.ui.state.StoredValue
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.testing.hostSayingNothing
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -434,8 +435,8 @@ class ContextLogScreensTest {
   @Test
   fun `a log opened from the chat goes back to Chat`() = runComposeUiTest {
     showPage(shown(), openedFrom = LogOpenedFrom.Chat)
-    onNodeWithText(text(Res.string.back_to_chat), substring = true).assertExists()
-    onNodeWithText(text(Res.string.context_logs)).assertDoesNotExist()
+    onNode(backTo(Res.string.back_to_chat)).assertExists()
+    onNode(backTo(Res.string.context_logs)).assertDoesNotExist()
   }
 
   @Test

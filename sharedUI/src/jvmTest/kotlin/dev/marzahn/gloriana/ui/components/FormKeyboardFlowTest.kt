@@ -39,9 +39,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.PronounForm
-import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
-import dev.marzahn.gloriana.logic.connection.SecretsState
-import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.CharacterContent
@@ -50,23 +47,18 @@ import dev.marzahn.gloriana.ui.characters.CharacterPageState
 import dev.marzahn.gloriana.ui.characters.CharacterSession
 import dev.marzahn.gloriana.ui.characters.EditedCharacter
 import dev.marzahn.gloriana.ui.characters.PageActions
-import dev.marzahn.gloriana.ui.connections.ConnectionForm
-import dev.marzahn.gloriana.ui.connections.ConnectionPageState
 import dev.marzahn.gloriana.ui.connections.ConnectionPanels
 import dev.marzahn.gloriana.ui.connections.FocusRequesters
 import dev.marzahn.gloriana.ui.connections.FormEditing
-import dev.marzahn.gloriana.ui.connections.FormErrors
-import dev.marzahn.gloriana.ui.connections.KeyEdit
 import dev.marzahn.gloriana.ui.connections.NewPassphraseActions
 import dev.marzahn.gloriana.ui.connections.NewPassphraseEntry
 import dev.marzahn.gloriana.ui.connections.NewPassphraseFields
-import dev.marzahn.gloriana.ui.connections.PageActivity
-import dev.marzahn.gloriana.ui.lists.ItemWork
+import dev.marzahn.gloriana.ui.connections.TEST_CUSTOM_BODY
+import dev.marzahn.gloriana.ui.connections.testConnectionPage
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
-import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.testing.pronounField
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -77,8 +69,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-private const val CUSTOM_BODY = """{"k":1}"""
-
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class FormKeyboardFlowTest {
@@ -88,37 +78,9 @@ class FormKeyboardFlowTest {
   private fun ComposeUiTest.fieldByText(value: String): SemanticsNodeInteraction =
     onAllNodes(hasSetTextAction() and hasText(value)).onFirst()
 
-  private fun sampleConnectionPage(): ConnectionPageState.Shown {
-    val form = ConnectionForm.of(ConnectionTemplate.OpenRouter).copy(
-      name = "Work",
-      baseUrl = "https://example.test/v1",
-      key = KeyEdit.Entering,
-      model = "gpt-test",
-      timeout = "60",
-      customBody = CUSTOM_BODY,
-    )
-    return ConnectionPageState.Shown(
-      saved = null,
-      isDefault = false,
-      showDefaultMark = false,
-      summaries = SummariesOnDelete.Unaffected,
-      unsaved = UnsavedCopy.of(form) { a, b -> a == b },
-      errors = FormErrors.None,
-      secrets = SecretsState.Usable,
-      activity = PageActivity.Idle,
-      work = ItemWork(),
-      test = null,
-      note = null,
-      modelListNote = null,
-      isIdle = true,
-      canEdit = true,
-      refusedEdits = 0,
-    )
-  }
-
   @Test
   fun connectionPageOneLineFieldsShowNextAndMoveFocusInReadingOrder() = runComposeUiTest {
-    val page = sampleConnectionPage()
+    val page = testConnectionPage()
     setContent {
       Box(Modifier.size(400.dp, 900.dp)) {
         GlorianaTheme(WidthClass.Compact) {
@@ -135,7 +97,7 @@ class FormKeyboardFlowTest {
     val baseUrl = fieldByText("https://example.test/v1")
     val model = fieldByText("gpt-test")
     val timeout = fieldByText("60")
-    val customBody = fieldByText(CUSTOM_BODY)
+    val customBody = fieldByText(TEST_CUSTOM_BODY)
 
     assertEquals(ImeAction.Next, name.imeAction())
     assertEquals(ImeAction.Next, baseUrl.imeAction())
@@ -165,7 +127,7 @@ class FormKeyboardFlowTest {
     timeout.performImeAction()
     customBody.assertIsFocused()
     customBody.performKeyInput { pressKey(Key.Enter) }
-    fieldByText("$CUSTOM_BODY\n").assertIsFocused()
+    fieldByText("$TEST_CUSTOM_BODY\n").assertIsFocused()
   }
 
   private fun sampleCharacterPage(): CharacterPageState.Shown {

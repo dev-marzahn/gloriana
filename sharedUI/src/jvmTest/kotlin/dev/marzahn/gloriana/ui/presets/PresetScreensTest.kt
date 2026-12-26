@@ -15,7 +15,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -71,6 +70,7 @@ import dev.marzahn.gloriana.ui.testing.awaitGone
 import dev.marzahn.gloriana.ui.testing.awaitNode
 import dev.marzahn.gloriana.ui.testing.awaitOnFrames
 import dev.marzahn.gloriana.ui.testing.awaitSignal
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.withManualClock
 import kotlinx.coroutines.CompletableDeferred
@@ -567,7 +567,7 @@ class PresetScreensTest {
 
       onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Closing Beat")
       onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("End gently.")
-      onAllNodes(hasText("Plain") and !isSelectable() and hasClickAction()).onFirst().performClick()
+      tap(backTo("Plain"))
       waitForPage("Plain")
       awaitNode(hasText("Closing Beat"))
 

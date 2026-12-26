@@ -8,7 +8,6 @@ import dev.marzahn.gloriana.ui.resources.set_passphrase_failed
 import dev.marzahn.gloriana.ui.resources.set_passphrase_failed_detail
 import dev.marzahn.gloriana.ui.resources.set_passphrase_text
 import dev.marzahn.gloriana.ui.resources.set_passphrase_title
-import dev.marzahn.gloriana.ui.resources.setting
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -39,7 +38,6 @@ internal fun PageSheets(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
         setPassphraseText(),
         activity.entry,
         newPassphraseActions(onSetting),
-        ConfirmStyle.Primary,
         onCancel = { onSetting(PassphraseIntent.Cancel) },
       )
     }
@@ -58,8 +56,7 @@ private fun setPassphraseText(): PassphraseSheetText {
     title = stringResource(Res.string.set_passphrase_title),
     text = stringResource(Res.string.set_passphrase_text),
     fieldLabel = stringResource(Res.string.passphrase),
-    confirm = stringResource(Res.string.set_passphrase_and_save),
-    busyConfirm = stringResource(Res.string.setting),
+    confirm = PassphraseConfirm.Save(stringResource(Res.string.set_passphrase_and_save)),
     failure = { failed },
   )
 }

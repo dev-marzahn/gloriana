@@ -63,6 +63,7 @@ import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
+import dev.marzahn.gloriana.ui.resources.back_to
 import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
 import dev.marzahn.gloriana.ui.resources.ic_login_20
 import dev.marzahn.gloriana.ui.resources.ic_logout_20
@@ -355,7 +356,7 @@ private fun JanitorTopBarLeading(
         if (showBack) {
           GlorianaIconButton(
             Res.drawable.ic_arrow_back_tight,
-            allCharacters,
+            stringResource(Res.string.back_to, allCharacters),
             onBack,
             Modifier.testTag(JANITOR_COLLAPSED_BACK_TAG),
             edge = EdgeAlignment(Edge.Start, contentInset),
