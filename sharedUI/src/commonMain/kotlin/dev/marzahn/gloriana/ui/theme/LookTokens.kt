@@ -14,12 +14,13 @@ data class LookTokens(
   val dark: LookSet,
   val fonts: LookFonts,
   val baseRadius: Dp,
+  val pressedRadii: PressedRadii,
   val spacing: Spacing,
   val motion: LookMotion,
   val sizes: LookSizes,
   val states: LookStates,
 ) {
-  val shapes: LookShapes = LookShapes(baseRadius)
+  val shapes: LookShapes = LookShapes(baseRadius, pressedRadii)
 
   fun forMode(dark: Boolean): LookSet = if (dark) this.dark else light
 }
@@ -59,6 +60,9 @@ data class LookStates(
   val stateLayerFocus: Float,
   val stateLayerPressed: Float,
 )
+
+@Immutable
+data class PressedRadii(val control: Dp, val circle: Dp, val smallCircle: Dp, val pill: Dp)
 
 @Immutable
 data class LookSet(val colors: LookColors, val shadows: LookShadows, val chat: ChatLook)

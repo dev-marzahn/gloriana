@@ -85,6 +85,13 @@ private val DefaultStates = LookStates(
   stateLayerPressed = Tokens.stateLayerPressed,
 )
 
+private val DefaultPressedRadii = PressedRadii(
+  control = 6.dp,
+  circle = 12.dp,
+  smallCircle = Tokens.radiusBrand,
+  pill = Tokens.radiusBrand,
+)
+
 private fun spatial(dampingRatio: Float, stiffness: Float) = MotionSpring(dampingRatio, stiffness, mayOvershoot = true)
 
 private fun effects(dampingRatio: Float, stiffness: Float) = MotionSpring(dampingRatio, stiffness, mayOvershoot = false)
@@ -116,6 +123,7 @@ fun defaultLookTokens(fonts: LookFonts): LookTokens = LookTokens(
   dark = defaultLookSet(DarkLookColors),
   fonts = fonts,
   baseRadius = Tokens.radiusBrandLg,
+  pressedRadii = DefaultPressedRadii,
   spacing = DefaultSpacing,
   motion = DefaultMotion,
   sizes = DefaultSizes,
