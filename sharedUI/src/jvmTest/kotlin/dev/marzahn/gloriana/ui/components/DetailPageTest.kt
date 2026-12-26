@@ -8,10 +8,12 @@ import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -24,7 +26,8 @@ import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
-import dev.marzahn.gloriana.ui.resources.saving
+import dev.marzahn.gloriana.ui.resources.in_progress
+import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.assertEvenGutters
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.inkOf
@@ -169,10 +172,12 @@ class DetailPageTest {
 
   @HeavyUi
   @Test
-  fun aSavingPageReadsSavingAndCantSaveAgain() = runComposeUiTest {
+  fun aSavingPageKeepsItsSaveLabelSaysItIsBusyAndCantSaveAgain() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) { SaveButton(saving = true, enabled = false, onSave = {}) }
 
-    onNodeWithText(runBlocking { getString(Res.string.saving) }).assertIsNotEnabled()
+    onNodeWithText(runBlocking { getString(Res.string.save) })
+      .assertIsNotEnabled()
+      .assert(hasStateDescription(runBlocking { getString(Res.string.in_progress) }))
   }
 
   @HeavyUi

@@ -40,7 +40,6 @@ import dev.marzahn.gloriana.ui.resources.edit_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_full_detail
 import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.save
-import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.summary_edit_empty
 import dev.marzahn.gloriana.ui.resources.summary_not_saved
 import dev.marzahn.gloriana.ui.resources.summary_not_saved_gone
@@ -141,7 +140,7 @@ private fun SnippetEditButtons(saving: Boolean, canSave: Boolean, onIntent: (Sum
       enabled = !saving,
     )
     GlorianaButton(
-      stringResource(if (saving) Res.string.saving else Res.string.save),
+      stringResource(Res.string.save),
       { onIntent(SummaryIntent.SaveEdit) },
       kind = ButtonKind.Primary,
       icon = Res.drawable.ic_check_20,
