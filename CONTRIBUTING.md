@@ -392,7 +392,28 @@ how `ui/theme/` maps it.
     `shortcutHint` out.
   - **A number in a range:** `GlorianaSlider`. It takes its label as `name`, and its own `hint` (`null` for none) and
     `error`, so it needs no `LabelledField`. `scale` sets the range and step, `rangeText` tells screen readers the
-    range, and `shown` formats a value. A `null` value is unset, and `onChange` gets `null` when the user clears it.
+    range, and `shown` formats a number for the ends of the track, the bubble over the handle and screen readers. The
+    user can move the handle or type the amount in the slider's own field; `amountModifier` applies to that field.
+    - **What you pass:** a `SliderAmount` (`ui/components/SliderAmount.kt`). `text` is what the field shows while it has
+      focus. Without focus, the field draws a negative number with a minus sign (`−1.5` for `-1.5`) and cuts text that
+      doesn't fit with an ellipsis. Both affect only the drawing: `text` stays as you passed it. `value` is the number
+      in `text`, also when it is outside the range, and `null` when there is none. With `SliderStep.Whole`, pass `null`
+      for a number with decimals (`1.5`) too: the slider checks only the range. `lastValid` is the last `value` within
+      the range: the handle stays there while `value` is `null`. Where the slider can be unset, pass `null` as
+      `lastValid` once `text` is empty, or the slider doesn't show as unset. `unit` is drawn after the amount.
+      `canUnset = false` is for an amount that must be set: it removes the Unset button, and `onChange` never gets
+      `null`.
+    - **When the user types:** `onType` gets the field's text on every edit, also when it is empty, no number or outside
+      the range. Store it unchanged and pass it back as `text`. When the user leaves the field after typing and
+      `value` is within the range, `onChange` gets `value`, so the page can tidy the text (`1.50` to `1.5`). It gets no
+      call when `value` is `null` or outside the range, or when `text` isn't what the user typed.
+    - **When the user moves or clears the slider:** `onChange` gets the new number, or `null` when they clear it with
+      the Unset button, Delete or Backspace on the track, or the screen reader action. Set `text` from it: the number
+      as text, or empty for `null`. The number is always a `Double`: with `SliderStep.Whole`, write it without decimals
+      (`50`, not `50.0`). A move to the number `value` already holds makes no call. Emptying the field by hand calls
+      `onType("")` instead.
+    - **`error`:** pass it whenever `text` is not acceptable. The slider hides it from the first edit until the user
+      leaves the field or moves or clears the slider.
 - **Field labels.** Wrap a text field or select in `LabelledField` (`ui/components/GlorianaTextField.kt`) and pass the
   label, hint and error there: `GlorianaTextField` and `GlorianaDropdownField` have no parameter for the field's label.
   The `GlorianaTextField` inside, also when another field wraps it, picks the label up and draws it within its frame.

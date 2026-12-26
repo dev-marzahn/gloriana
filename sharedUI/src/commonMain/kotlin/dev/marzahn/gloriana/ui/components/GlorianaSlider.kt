@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +53,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.rememberTextMeasurer
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_close
@@ -67,14 +64,13 @@ import dev.marzahn.gloriana.ui.resources.slider_unset_action
 import dev.marzahn.gloriana.ui.resources.slider_unset_value
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
-import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.stringResource
 
 private val UnsetButtonSize = ElizabethTokens.targetDense
 private val UnsetBoxGap = ElizabethTokens.space4
-private val ValueBoxHeight = ElizabethTokens.targetDense
+private val HeaderGap = ElizabethTokens.space12
 
-internal const val SLIDER_VALUE_BOX_TAG = "slider-value-box"
+internal const val SLIDER_TRACK_TAG = "slider-track"
 
 sealed interface SliderState {
   val value: Double?
@@ -100,17 +96,20 @@ sealed interface SliderState {
 fun GlorianaSlider(
   name: String,
   hint: String?,
-  value: Double?,
+  amount: SliderAmount,
   scale: SliderScale,
   rangeText: String,
   shown: @Composable (Double) -> String,
+  onType: (String) -> Unit,
   onChange: (Double?) -> Unit,
   modifier: Modifier = Modifier,
-  trackModifier: Modifier = Modifier,
+  amountModifier: Modifier = Modifier,
   error: String? = null,
   enabled: Boolean = true,
 ) {
-  val state = SliderState.of(value, scale)
+  val state = amount.state(scale)
+  val edits = SliderEdits(amount, scale, remember { mutableStateOf(null) }, onType, onChange)
+  val shownError = error.takeUnless { edits.isTyping }
   val nameAndRange = stringResource(Res.string.slider_name_and_range, name, rangeText)
   val notSent = stringResource(Res.string.slider_not_sent)
   val unsetAction = stringResource(Res.string.slider_unset_action)
@@ -121,30 +120,25 @@ fun GlorianaSlider(
     is SliderState.Set -> boxText
   }
   val trackFocus = remember { FocusRequester() }
-  val currentValue by rememberUpdatedState(value)
-  val currentOnChange by rememberUpdatedState(onChange)
-  fun emit(next: Double?) {
-    if (next != currentValue) currentOnChange(next)
-  }
   Column(
     modifier.semantics(mergeDescendants = true) {
       contentDescription = nameAndRange
       stateDescription = spoken
       progressBarRangeInfo = ProgressBarRangeInfo(
-        current = (value?.coerceIn(scale.range) ?: scale.range.start).toFloat(),
+        current = (state.value?.coerceIn(scale.range) ?: scale.range.start).toFloat(),
         range = scale.range.start.toFloat()..scale.range.endInclusive.toFloat(),
         steps = scale.stepsBetweenEnds,
       )
-      if (error != null) error(error)
+      if (shownError != null) error(shownError)
       if (enabled) {
         setProgress { target ->
-          emit(scale.snapped(target.toDouble()))
+          edits.move(scale.snapped(target.toDouble()))
           true
         }
-        if (state !is SliderState.NotSent) {
+        if (amount.canClear) {
           customActions = listOf(
             CustomAccessibilityAction(unsetAction) {
-              emit(null)
+              edits.move(null)
               true
             },
           )
@@ -158,17 +152,15 @@ fun GlorianaSlider(
     SliderHeader(
       name = name,
       hint = hint,
-      error = error,
-      boxText = boxText,
-      notSent = notSent,
-      state = state,
+      error = shownError,
+      amount = amount,
       enabled = enabled,
       onUnset = {
-        emit(null)
+        edits.move(null)
         trackFocus.requestFocus()
       },
-    )
-    SliderTrack(state, scale, boxText, enabled, ::emit, trackModifier.focusRequester(trackFocus))
+    ) { SliderAmountField(name, amount, scale, shownError, enabled, edits, amountModifier) }
+    SliderTrack(state, scale, boxText, enabled, edits::move, Modifier.focusRequester(trackFocus))
     SliderBounds(scale, shown, state, notSent, enabled)
   }
 }
@@ -195,74 +187,49 @@ private fun SliderHeader(
   name: String,
   hint: String?,
   error: String?,
-  boxText: String,
-  notSent: String,
-  state: SliderState,
+  amount: SliderAmount,
   enabled: Boolean,
   onUnset: () -> Unit,
+  amountField: @Composable () -> Unit,
 ) {
-  val widthClass = GlorianaTheme.widthClass
-  val spacing = GlorianaTheme.spacing
-  val slotSize = widthClass.targetBox(UnsetButtonSize)
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        name,
-        style = GlorianaTheme.type.material.labelMedium,
-        color = GlorianaTheme.colors.text.disabledUnless(enabled),
-      )
-      FieldNote(hint?.let(::AnnotatedString), error, enabled = enabled)
-    }
-    Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, spacing.s12)))
-    Box(Modifier.size(slotSize), contentAlignment = Alignment.Center) {
-      if (state !is SliderState.NotSent) {
-        val unsetLabel = stringResource(Res.string.slider_unset, name)
-        GlorianaTooltip(unsetLabel) {
-          GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
-        }
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+        Text(
+          name,
+          style = GlorianaTheme.type.material.labelMedium,
+          color = GlorianaTheme.colors.text.disabledUnless(enabled),
+        )
+        FieldNote(hint?.let(::AnnotatedString), error, enabled = enabled)
+      }
+      if (amount.canUnset) {
+        UnsetSlot(name, amount.canClear, enabled, onUnset)
+      } else {
+        Spacer(Modifier.width(HeaderGap))
       }
     }
-    Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, UnsetBoxGap)))
-    ValueBox(boxText, notSent, state, error != null, enabled)
+    amountField()
   }
 }
 
 @Composable
-private fun ValueBox(text: String, notSent: String, state: SliderState, hasError: Boolean, enabled: Boolean) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val style = GlorianaTheme.type.material.labelLarge.withTabularFigures()
-  val measurer = rememberTextMeasurer()
-  val density = LocalDensity.current
-  val minWidth = remember(notSent, style, density) {
-    with(density) { measurer.measure(notSent, style).size.width.toDp() } + spacing.s12 * 2
-  }
-  val invalid = hasError || state is SliderState.OutOfRange
-  val fill = when {
-    !enabled -> colors.surface2
-    invalid -> colors.dangerContainer
-    else -> colors.surface3
-  }
-  val textColor = when {
-    invalid -> colors.onDangerContainer
-    state is SliderState.NotSent -> colors.textSubtle
-    else -> colors.text
-  }
+private fun UnsetSlot(name: String, canClear: Boolean, enabled: Boolean, onUnset: () -> Unit) {
+  val widthClass = GlorianaTheme.widthClass
   Box(
     Modifier
-      .testTag(SLIDER_VALUE_BOX_TAG)
-      .widthIn(min = minWidth)
-      .height(ValueBoxHeight)
-      .background(fill, GlorianaTheme.shapes.control)
-      .padding(horizontal = spacing.s12),
+      .padding(
+        start = widthClass.gapPast(UnsetButtonSize, HeaderGap),
+        end = widthClass.gapPast(UnsetButtonSize, UnsetBoxGap),
+      )
+      .size(widthClass.targetBox(UnsetButtonSize)),
     contentAlignment = Alignment.Center,
   ) {
-    Text(
-      text,
-      style = style,
-      color = textColor.disabledUnless(enabled),
-      maxLines = 1,
-    )
+    if (canClear) {
+      val unsetLabel = stringResource(Res.string.slider_unset, name)
+      GlorianaTooltip(unsetLabel) {
+        GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
+      }
+    }
   }
 }
 
@@ -295,6 +262,7 @@ private fun SliderTrack(
   val trackColors = TrackColors.of(GlorianaTheme.colors, GlorianaTheme.states, enabled)
   Box(
     modifier
+      .testTag(SLIDER_TRACK_TAG)
       .fillMaxWidth()
       .height(if (dense) sizes.sliderHandleDense else ElizabethTokens.targetTouch)
       .onSizeChanged { trackWidth = it.width.toFloat() }

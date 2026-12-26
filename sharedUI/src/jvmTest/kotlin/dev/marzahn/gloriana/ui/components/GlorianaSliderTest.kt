@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,15 +23,17 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -39,13 +42,18 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.COLOR_TOLERANCE
@@ -64,37 +72,185 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val NAME = "Temperature"
-private const val TRACK = "track"
+private const val BAD_AMOUNT = "Use a number from 0 to 2."
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class GlorianaSliderTest {
-  private var value by mutableStateOf<Double?>(null)
+  private var amount by mutableStateOf("")
+  private var value: Double?
+    get() = amount.toDoubleOrNull()
+    set(next) {
+      amount = next?.toString().orEmpty()
+      lastValid = next
+    }
+  private var lastValid by mutableStateOf<Double?>(null)
+  private var composed by mutableStateOf(true)
   private var width by mutableStateOf(320.dp)
+
+  @Composable
+  private fun TestSlider(
+    hint: String? = "What it does",
+    range: ClosedFloatingPointRange<Double> = 0.0..2.0,
+    error: String? = null,
+    canUnset: Boolean = true,
+  ) {
+    GlorianaSlider(
+      name = NAME,
+      hint = hint,
+      amount = SliderAmount(
+        amount,
+        value,
+        lastValid.takeUnless { canUnset && amount.isEmpty() },
+        canUnset = canUnset,
+      ),
+      scale = SliderScale(range, SliderStep.Hundredth),
+      rangeText = "0 to 2",
+      shown = { it.toString() },
+      onType = { amount = it },
+      onChange = { value = it },
+      modifier = Modifier.width(width),
+      error = error,
+    )
+  }
 
   private fun ComposeUiTest.show(
     start: Double?,
     range: ClosedFloatingPointRange<Double> = 0.0..2.0,
     error: String? = null,
+    canUnset: Boolean = true,
   ) {
     value = start
-    val scale = SliderScale(range, SliderStep.Hundredth)
+    setContent {
+      GlorianaTheme(WidthClass.Compact) { TestSlider(range = range, error = error, canUnset = canUnset) }
+    }
+  }
+
+  private fun ComposeUiTest.showChecked(start: Double?) {
+    value = start
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        GlorianaSlider(
-          name = NAME,
-          hint = "What it does",
-          value = value,
-          scale = scale,
-          rangeText = "0 to 2",
-          shown = { it.toString() },
-          onChange = { value = it },
-          modifier = Modifier.width(width),
-          trackModifier = Modifier.testTag(TRACK),
-          error = error,
-        )
+        val accepted = amount.isEmpty() || value in listOf(0.5, 0.51, 1.25, 1.5)
+        if (composed) TestSlider(error = BAD_AMOUNT.takeUnless { accepted })
       }
     }
+  }
+
+  @Test
+  fun aTypedAmountMovesTheSliderAndIsTidiedOnDone() = runComposeUiTest {
+    showChecked(null)
+    amountField().performTextInput("1.50")
+    onNode(sliderShowing(NAME, "1.5")).assertExists()
+    amountField().assertTextEquals("1.50")
+    amountField().performImeAction()
+    amountField().assertIsNotFocused().assertTextEquals("1.5")
+    assertEquals(1.5, value)
+  }
+
+  @Test
+  fun aLongAmountWidensItsBoxUpToHalfTheSliderAndKeepsItsWholeText() = runComposeUiTest {
+    show(1.5)
+    val short = valueBox()
+    value = 0.123456789
+    val long = valueBox()
+    assertTrue(long.width > short.width, "a long amount should widen its box")
+    assertEquals(short.right, long.right)
+    value = 0.12345678901234568
+    val longest = valueBox()
+    assertTrue(longest.width in long.width..width / 2, "the box should stop at half the slider")
+    amountField().assertTextEquals("0.12345678901234568")
+  }
+
+  private fun ComposeUiTest.valueBox(): DpRect {
+    waitForIdle()
+    return onNodeWithTag(SLIDER_VALUE_BOX_TAG, useUnmergedTree = true).getBoundsInRoot()
+  }
+
+  @Test
+  fun emptyingTheAmountUnsetsTheSlider() = runComposeUiTest {
+    showChecked(1.5)
+    amountField().performTextReplacement("")
+    amountField().performImeAction()
+    onNode(sliderShowing(NAME, "Not sent")).assertExists()
+    onNodeWithText("—", useUnmergedTree = true).assertExists()
+    assertEquals("", amount)
+  }
+
+  @Test
+  fun anEmptiedAmountKeepsTheHandleWhereTheSliderCannotBeUnset() = runComposeUiTest {
+    show(1.5, canUnset = false)
+    onNodeWithContentDescription("Unset $NAME").assertDoesNotExist()
+    amountField().performTextReplacement("")
+    amountField().performImeAction()
+    onNode(sliderShowing(NAME, "1.5")).assertExists()
+    track().requestFocus()
+    track().performKeyInput { pressKey(Key.DirectionRight) }
+    assertEquals(1.51, value)
+    track().performKeyInput { pressKey(Key.Delete) }
+    assertEquals(1.51, value)
+  }
+
+  @Test
+  fun textThatIsNoNumberStaysWithTheErrorOnceLeftAndKeepsTheHandle() = runComposeUiTest {
+    showChecked(1.5)
+    amountField().performTextReplacement("1.5x")
+    amountField().assertIsFocused().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+    amountField().performImeAction()
+    amountField().assertIsNotFocused().assertTextEquals("1.5x").assert(showsBadAmount())
+    onNode(sliderShowing(NAME, "1.5") and showsBadAmount()).assertExists()
+  }
+
+  @Test
+  fun aSliderThatLeavesThePageAndReturnsKeepsItsHandleUnderUnreadableText() = runComposeUiTest {
+    showChecked(1.5)
+    amountField().performTextReplacement("1.5x")
+    composed = false
+    waitForIdle()
+    onNode(sliderNamed(NAME)).assertDoesNotExist()
+    composed = true
+    waitForIdle()
+    amountField().assertTextEquals("1.5x").assert(showsBadAmount())
+    onNode(sliderShowing(NAME, "1.5")).assertExists()
+  }
+
+  @Test
+  fun anAmountOutsideTheRangeStaysWithTheErrorOnceLeft() = runComposeUiTest {
+    showChecked(1.5)
+    amountField().performTextReplacement("5.00")
+    amountField().performImeAction()
+    amountField().assertTextEquals("5.00").assert(showsBadAmount())
+    onNode(sliderShowing(NAME, "5.0, out of range")).assertExists()
+  }
+
+  @Test
+  fun focusingAndLeavingAStoredAmountOutsideTheRangeLeavesItAlone() = runComposeUiTest {
+    showChecked(5.25)
+    amountField().requestFocus()
+    amountField().performImeAction()
+    amountField().assertTextEquals("5.25").assert(showsBadAmount())
+    assertEquals("5.25", amount)
+  }
+
+  @Test
+  fun movingTheSliderReplacesWhatWasJustTyped() = runComposeUiTest {
+    showChecked(null)
+    amountField().performTextInput("abc")
+    onNode(sliderNamed(NAME)).setProgress(1.25f)
+    amountField().assertTextEquals("1.25")
+    amountField().performTextReplacement("0.5")
+    track().requestFocus()
+    track().performKeyInput { pressKey(Key.DirectionRight) }
+    amountField().assertTextEquals("0.51")
+  }
+
+  @Test
+  fun unsettingRightAfterTypingLeavesTheSliderUnset() = runComposeUiTest {
+    showChecked(null)
+    amountField().performTextInput("1.5")
+    onNodeWithContentDescription("Unset $NAME").performClick()
+    waitForIdle()
+    assertEquals("", amount)
+    track().assertIsFocused()
   }
 
   @Test
@@ -157,17 +313,7 @@ class GlorianaSliderTest {
             }
           },
         ) {
-          GlorianaSlider(
-            name = NAME,
-            hint = "What it does",
-            value = value,
-            scale = SliderScale(0.0..2.0, SliderStep.Hundredth),
-            rangeText = "0 to 2",
-            shown = { it.toString() },
-            onChange = { value = it },
-            modifier = Modifier.width(width),
-            trackModifier = Modifier.testTag(TRACK),
-          )
+          TestSlider()
         }
       }
     }
@@ -243,17 +389,7 @@ class GlorianaSliderTest {
   fun aDragKeepsGoingWhileItsValueRecomposesTheSlider() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        GlorianaSlider(
-          name = NAME,
-          hint = null,
-          value = value,
-          scale = SliderScale(0.0..2.0, SliderStep.Hundredth),
-          rangeText = "0 to 2",
-          shown = { it.toString() },
-          onChange = { value = it },
-          modifier = Modifier.width(320.dp),
-          trackModifier = Modifier.testTag(TRACK),
-        )
+        TestSlider(hint = null)
       }
     }
     track().performTouchInput {
@@ -307,17 +443,7 @@ class GlorianaSliderTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         accent = GlorianaTheme.colors.accent
-        GlorianaSlider(
-          name = NAME,
-          hint = null,
-          value = value,
-          scale = SliderScale(0.0..2.0, SliderStep.Hundredth),
-          rangeText = "0 to 2",
-          shown = { it.toString() },
-          onChange = { value = it },
-          modifier = Modifier.width(320.dp),
-          trackModifier = Modifier.testTag(TRACK),
-        )
+        TestSlider(hint = null)
       }
     }
     waitForIdle()
@@ -391,16 +517,7 @@ class GlorianaSliderTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         accent = GlorianaTheme.colors.accent
-        GlorianaSlider(
-          name = NAME,
-          hint = null,
-          value = null,
-          scale = SliderScale(0.0..1.0, SliderStep.Hundredth),
-          rangeText = "0 to 1",
-          shown = { it.toString() },
-          onChange = {},
-          trackModifier = Modifier.width(width).testTag(TRACK),
-        )
+        TestSlider(hint = null, range = 0.0..1.0)
       }
     }
     val pixels = track().captureToImage().toPixelMap()
@@ -418,17 +535,7 @@ class GlorianaSliderTest {
       GlorianaTheme(WidthClass.Compact) {
         accent = GlorianaTheme.colors.accent
         inputModeManager = LocalInputModeManager.current
-        GlorianaSlider(
-          name = NAME,
-          hint = null,
-          value = value,
-          scale = SliderScale(0.0..1.0, SliderStep.Hundredth),
-          rangeText = "0 to 1",
-          shown = { it.toString() },
-          onChange = { value = it },
-          modifier = Modifier.width(320.dp),
-          trackModifier = Modifier.testTag(TRACK),
-        )
+        TestSlider(hint = null, range = 0.0..1.0)
       }
     }
     runOnIdle { inputModeManager.requestInputMode(InputMode.Touch) }
@@ -455,17 +562,7 @@ class GlorianaSliderTest {
         accent = GlorianaTheme.colors.accent
         focusManager = LocalFocusManager.current
         inputModeManager = LocalInputModeManager.current
-        GlorianaSlider(
-          name = NAME,
-          hint = null,
-          value = value,
-          scale = SliderScale(0.0..1.0, SliderStep.Hundredth),
-          rangeText = "0 to 1",
-          shown = { it.toString() },
-          onChange = { value = it },
-          modifier = Modifier.width(320.dp),
-          trackModifier = Modifier.testTag(TRACK),
-        )
+        TestSlider(hint = null, range = 0.0..1.0)
       }
     }
     runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
@@ -503,7 +600,11 @@ class GlorianaSliderTest {
   private fun Color.matches(target: Color): Boolean =
     near(target) && abs(alpha - target.alpha) <= COLOR_TOLERANCE
 
-  private fun ComposeUiTest.track() = onNodeWithTag(TRACK, useUnmergedTree = true)
+  private fun ComposeUiTest.track() = onNodeWithTag(SLIDER_TRACK_TAG, useUnmergedTree = true)
+
+  private fun ComposeUiTest.amountField() = onNodeWithContentDescription(NAME)
+
+  private fun showsBadAmount() = SemanticsMatcher.expectValue(SemanticsProperties.Error, BAD_AMOUNT)
 
   private fun SemanticsNodeInteraction.dragAcross(to: Dp) = performTouchInput {
     down(Offset(100.dp.toPx(), centerY))
