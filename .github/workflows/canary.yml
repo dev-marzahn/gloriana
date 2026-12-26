@@ -34,7 +34,6 @@ jobs:
       app-name: gloriana
       version: ${{ needs.version.outputs.version }}
       channel: canary
-      macos-app-task: ':desktopApp:createReleaseDistributable'
       msi-task: ':desktopApp:packageReleaseLzxMsi'
       deb-task: ':desktopApp:packageReleaseDeb'
       linux-app-task: ':desktopApp:createReleaseDistributable'
@@ -63,8 +62,6 @@ jobs:
         gloriana-canary-arm64-v8a.apk
         gloriana-canary-armeabi-v7a.apk
         gloriana-canary-x86_64.apk
-        gloriana-canary-macos-arm64.dmg
-        gloriana-canary-macos-x64.dmg
         gloriana-canary-windows-x64.msi
         gloriana-canary-linux-x64.deb
         gloriana-canary-linux-x64.AppImage

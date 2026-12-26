@@ -50,7 +50,6 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       channel: release
       commit: ${{ needs.check.outputs.commit }}
-      macos-app-task: ':desktopApp:createReleaseDistributable'
       msi-task: ':desktopApp:packageReleaseLzxMsi'
       deb-task: ':desktopApp:packageReleaseDeb'
       linux-app-task: ':desktopApp:createReleaseDistributable'
