@@ -16,9 +16,10 @@ fun cardFile(
   alternateGreetings: List<String> = emptyList(),
   creator: String = "",
   version: String = "",
+  firstGreeting: String = "Hello, {{user}}.",
 ): DesktopPickedFile {
   val alternates = alternateGreetings.joinToString { "\"$it\"" }
-  val data = """{"name": "$name", "first_mes": "Hello, {{user}}.", "alternate_greetings": [$alternates], """ +
+  val data = """{"name": "$name", "first_mes": "$firstGreeting", "alternate_greetings": [$alternates], """ +
     """"creator": "$creator", "character_version": "$version"}"""
   val card = """{"spec": "chara_card_v2", "spec_version": "2.0", "data": $data}"""
   return DesktopPickedFile(Files.createTempFile("card", ".json").apply { writeText(card) })

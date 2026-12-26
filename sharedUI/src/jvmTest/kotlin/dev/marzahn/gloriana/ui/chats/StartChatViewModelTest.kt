@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.chat.ChatRepository
@@ -10,7 +8,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
-import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -202,19 +199,22 @@ class StartChatViewModelTest {
   }
 
   @Test
-  fun aCharacterThatCantBeReadClosesTheSheetAndSaysSo() = LiveLibrary.use { library ->
+  fun eachOpeningOfACharacterThatCantBeReadClosesTheSheetAndSaysSo() = LiveLibrary.use { library ->
     runBlocking {
       val id = library.importedCharacter("Ada")
-      makeUnreadable(library, id)
+      library.makeCardUnreadable(id)
       val sheet = library.viewModel<StartChatViewModel>()
       launch(Dispatchers.Main) { sheet.state.collect {} }
-      val outcome = nextOutcome(sheet)
-      val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
 
-      sheet.open(id)
+      listOf("first", "second").forEach { opening ->
+        val outcome = nextOutcome(sheet)
+        val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
 
-      assertEquals(StartOutcome.Closed, outcome.await())
-      assertEquals(getString(Res.string.start_chat_character_unreadable, "Ada"), message.await().text)
+        sheet.open(id)
+
+        assertEquals(StartOutcome.Closed, outcome.await(), "the $opening opening")
+        assertEquals(getString(Res.string.start_chat_character_unreadable, "Ada"), message.await().text)
+      }
       coroutineContext.cancelChildren()
     }
   }
@@ -227,16 +227,11 @@ class StartChatViewModelTest {
       val outcome = nextOutcome(sheet)
       val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
 
-      makeUnreadable(library, id)
+      library.makeCardUnreadable(id)
 
       assertEquals(StartOutcome.Closed, outcome.await())
       assertEquals(getString(Res.string.start_chat_character_unreadable, "Ada"), message.await().text)
       coroutineContext.cancelChildren()
     }
   }
-
-  private suspend fun makeUnreadable(library: LiveLibrary, id: Uuid) =
-    library.koin.get<GlorianaDatabase>().useWriterConnection {
-      it.execSQL("UPDATE characters SET avatarHash = 'not a hash' WHERE id = X'${id.toHexString()}'")
-    }
 }

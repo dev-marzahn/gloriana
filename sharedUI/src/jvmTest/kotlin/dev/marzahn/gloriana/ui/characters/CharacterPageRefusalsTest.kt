@@ -14,15 +14,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_cant_open
@@ -74,11 +71,6 @@ class CharacterPageRefusalsTest {
   private suspend fun LiveLibrary.pickAvatar(id: Uuid, file: PickedFile) =
     koin.get<CharacterEditing>()
       .pickAvatar(EditedCharacter.Stored(id), copyOf(stored(id), CharacterLorebooks.None), file)
-
-  private suspend fun LiveLibrary.makeTagsUnreadable(id: Uuid) =
-    koin.get<GlorianaDatabase>().useWriterConnection {
-      it.execSQL("UPDATE characters SET keptFields = 'not json' WHERE id = X'${id.toHexString()}'")
-    }
 
   @HeavyUi
   @Test

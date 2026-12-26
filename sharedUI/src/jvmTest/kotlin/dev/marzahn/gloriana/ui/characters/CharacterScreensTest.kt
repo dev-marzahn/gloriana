@@ -129,6 +129,7 @@ import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.setup.CharacterStep
 import dev.marzahn.gloriana.ui.setup.CharacterStepActions
 import dev.marzahn.gloriana.ui.setup.NameEntry
+import dev.marzahn.gloriana.ui.setup.SetupCharacters
 import dev.marzahn.gloriana.ui.setup.SetupFrameActions
 import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
@@ -304,7 +305,7 @@ class CharacterScreensTest {
     val running = listOf(RunningFile(1, "one.png", RunningStatus.Importing, 1, 1))
     val state = SetupState.Shown(
       SetupStep.Character,
-      SetupLibrary(connection = null, characters = emptyList(), personaName = null),
+      SetupLibrary(connection = null, characters = SetupCharacters.None, personaName = null),
       ImportState(running),
       resumed = false,
       NameEntry(),

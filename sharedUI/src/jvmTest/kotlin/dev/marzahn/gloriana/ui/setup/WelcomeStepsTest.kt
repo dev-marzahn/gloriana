@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 class WelcomeStepsTest {
   private val welcomeState = SetupState.Shown(
     step = SetupStep.Welcome,
-    library = SetupLibrary(connection = null, characters = emptyList(), personaName = "User"),
+    library = SetupLibrary(connection = null, characters = SetupCharacters.None, personaName = "User"),
     imports = ImportState(),
     resumed = false,
     name = NameEntry(),

@@ -96,7 +96,7 @@ internal fun WelcomeStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Uni
     WelcomeRow(
       Res.string.setup_bring_character,
       Res.string.setup_bring_character_line,
-      library.characters.isNotEmpty(),
+      library.characters.all.isNotEmpty(),
     ),
     WelcomeRow(Res.string.setup_choose_name, Res.string.setup_choose_name_line, done = false),
     WelcomeRow(Res.string.setup_start_chat, Res.string.setup_start_chat_line, done = false),

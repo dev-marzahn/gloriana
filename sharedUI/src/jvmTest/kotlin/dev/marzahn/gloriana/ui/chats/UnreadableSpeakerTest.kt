@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -19,9 +16,7 @@ class UnreadableSpeakerTest {
     runBlocking {
       val chatId = library.startedChat()
       val characterId = checkNotNull(library.koin.get<ChatRepository>().chat(chatId).first()).characterIds.single()
-      library.koin.get<GlorianaDatabase>().useWriterConnection {
-        it.execSQL("UPDATE characters SET avatarHash = 'not a hash' WHERE id = X'${characterId.toHexString()}'")
-      }
+      library.makeCardUnreadable(characterId)
 
       val shown = withTimeout(10.seconds) {
         library.koin.get<ChatPageSource>().of(chatId).first { it is ChatPageState.Shown }
