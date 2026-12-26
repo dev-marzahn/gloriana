@@ -57,6 +57,7 @@ import dev.marzahn.gloriana.ui.resources.setup_chat_no_connection
 import dev.marzahn.gloriana.ui.resources.setup_chat_one
 import dev.marzahn.gloriana.ui.resources.setup_chat_one_empty
 import dev.marzahn.gloriana.ui.resources.setup_chat_one_pick
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_unreadable
 import dev.marzahn.gloriana.ui.resources.setup_chat_several
 import dev.marzahn.gloriana.ui.resources.setup_go_into_app
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
@@ -168,10 +169,11 @@ internal fun FirstChatStep(
 }
 
 @Composable
-private fun firstChatLine(characters: SetupCharacters, running: List<RunningFile>): String? = when (characters) {
+private fun firstChatLine(characters: SetupCharacters, running: List<RunningFile>): String = when (characters) {
   is SetupCharacters.One -> when (val greeting = characters.greeting) {
     is OnlyCharactersGreeting.Read -> greetingLine(characters.character.name, greeting.case)
-    OnlyCharactersGreeting.CardUnreadable -> null
+    OnlyCharactersGreeting.CardUnreadable ->
+      stringResource(Res.string.setup_chat_one_unreadable, characters.character.name)
   }
   is SetupCharacters.Several -> stringResource(Res.string.setup_chat_several)
   SetupCharacters.None ->

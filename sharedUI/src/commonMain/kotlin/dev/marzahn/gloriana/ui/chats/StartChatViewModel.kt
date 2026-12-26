@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
@@ -68,9 +68,9 @@ sealed interface StartChatState {
   }
 }
 
-private enum class StartPhase { Idle, Starting, Started }
+private class Opening(val characterId: Uuid)
 
-private data class Progress(val phase: StartPhase = StartPhase.Idle, val note: StartNote? = null)
+private data class Progress(val starting: Boolean = false, val note: StartNote? = null)
 
 sealed interface StartOutcome {
   data class Started(val chatId: Uuid) : StartOutcome
@@ -84,26 +84,29 @@ class StartChatViewModel(
   private val choices: ChatChoices,
   private val messages: AppMessages,
 ) : ViewModel() {
-  private val characterId = MutableStateFlow<Uuid?>(null)
+  private val current = MutableStateFlow<Opening?>(null)
   private val picks = MutableStateFlow<StartPicks?>(null)
   private val progress = MutableStateFlow(Progress())
   private val outcomes = MutableSharedFlow<StartOutcome>(extraBufferCapacity = 1)
-  private val closed = MutableStateFlow(false)
 
   val outcome: SharedFlow<StartOutcome> = outcomes.asSharedFlow()
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  val state: StateFlow<StartChatState> = characterId.filterNotNull()
-    .flatMapLatest { id -> combine(characterOf(id), knownChoices(), picks, progress, ::stateOf) }
+  val state: StateFlow<StartChatState> = current
+    .flatMapLatest { opening ->
+      if (opening == null) {
+        flowOf(StartChatState.Loading)
+      } else {
+        combine(characterOf(opening), knownChoices(), picks, progress, ::stateOf)
+      }
+    }
     .stateIn(viewModelScope, WhileCollected, StartChatState.Loading)
 
   fun open(id: Uuid) {
-    val stillOpen = characterId.value == id && progress.value.phase != StartPhase.Started && !closed.value
-    if (stillOpen) return
-    closed.value = false
+    if (current.value?.characterId == id) return
     picks.value = null
     progress.value = Progress()
-    characterId.value = id
+    current.value = Opening(id)
     viewModelScope.launch { picks.value = chats.newChatDefaults().toPicks() }
   }
 
@@ -117,28 +120,25 @@ class StartChatViewModel(
   }
 
   fun start() {
+    val opening = current.value
     val shown = state.value as? StartChatState.Ready
     val ready = picks.value?.let { shown?.copy(picks = it) } ?: return
-    val ids = ready.picks.ids
-    val personaId = ids.personaId
-    val presetId = ids.presetId
-    if (progress.value.phase != StartPhase.Idle || personaId == null || presetId == null) return
-    progress.value = Progress(StartPhase.Starting)
-    viewModelScope.launch {
-      val chat = NewChat(ready.character.id, personaId, presetId, ids.connectionId, ready.picks.greeting)
-      handle(chats.start(chat), ready)
-    }
+    val chat = ready.picks.toNewChat(ready.character.id)
+    if (opening == null || chat == null || progress.value.starting) return
+    progress.value = Progress(starting = true)
+    viewModelScope.launch { handle(chats.start(chat), ready, opening) }
   }
 
-  private suspend fun handle(result: StartChatResult, ready: StartChatState.Ready) {
+  private suspend fun handle(result: StartChatResult, ready: StartChatState.Ready, opening: Opening) {
     when (result) {
       is StartChatResult.Started -> {
-        progress.value = Progress(StartPhase.Started)
+        current.compareAndSet(opening, null)
         outcomes.emit(StartOutcome.Started(result.chatId))
       }
-      StartChatResult.CharacterGone -> close(Closing(Res.string.start_chat_character_deleted, ready.character.name))
+      StartChatResult.CharacterGone ->
+        close(opening, Closing(Res.string.start_chat_character_deleted, ready.character.name))
       StartChatResult.CharacterUnreadable ->
-        close(Closing(Res.string.start_chat_character_unreadable, ready.character.name))
+        close(opening, Closing(Res.string.start_chat_character_unreadable, ready.character.name))
       StartChatResult.GreetingGone -> {
         picks.update { it?.copy(greeting = Greeting.First) }
         progress.value = Progress()
@@ -160,19 +160,21 @@ class StartChatViewModel(
 
   private suspend fun defaultIdOf(kind: PickerKind): Uuid? = chats.newChatDefaults().toPicks().ids[kind]
 
-  private suspend fun close(closing: Closing) {
-    if (!closed.compareAndSet(expect = false, update = true)) return
-    messages.show(AppMessage(getString(closing.message, closing.name)))
-    outcomes.emit(StartOutcome.Closed)
+  private fun close(opening: Opening, closing: Closing) {
+    if (!current.compareAndSet(opening, null)) return
+    viewModelScope.launch {
+      messages.show(AppMessage(getString(closing.message, closing.name)))
+      outcomes.emit(StartOutcome.Closed)
+    }
   }
 
   private fun knownChoices(): Flow<KnownChoices> =
     choices.lists.runningFold(KnownChoices.None) { known, lists -> known.after(lists) }.drop(1)
 
-  private fun characterOf(id: Uuid): Flow<StartCharacter?> = characters.storedCharacter(id)
+  private fun characterOf(opening: Opening): Flow<StartCharacter?> = characters.storedCharacter(opening.characterId)
     .runningFold(CharacterStep(null, null)) { step, now -> CharacterStep(step.now, now) }
     .drop(1)
-    .onEach { step -> step.closing?.let { close(it) } }
+    .onEach { step -> step.closing?.let { close(opening, it) } }
     .map { (it.now as? StoredCharacter.Readable)?.character?.toStart() }
 
   private fun stateOf(
@@ -181,9 +183,8 @@ class StartChatViewModel(
     picks: StartPicks?,
     progress: Progress,
   ): StartChatState {
-    if (character == null || picks == null || progress.phase == StartPhase.Started) return StartChatState.Loading
-    val starting = progress.phase == StartPhase.Starting
-    return StartChatState.Ready(character, choices.lists, picks, starting, progress.note, choices.names)
+    if (character == null || picks == null) return StartChatState.Loading
+    return StartChatState.Ready(character, choices.lists, picks, progress.starting, progress.note, choices.names)
   }
 }
 
@@ -208,5 +209,12 @@ private class CharacterStep(val before: StoredCharacter?, val now: StoredCharact
 }
 
 private fun Character.toStart() = StartCharacter(id, fields.name, chatGreetings())
+
+private fun StartPicks.toNewChat(characterId: Uuid): NewChat? {
+  val personaId = ids.personaId
+  val presetId = ids.presetId
+  if (personaId == null || presetId == null) return null
+  return NewChat(characterId, personaId, presetId, ids.connectionId, greeting)
+}
 
 private fun NewChatDefaults.toPicks() = StartPicks(Picks(personaId, presetId, connectionId))

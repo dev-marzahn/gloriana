@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import dev.marzahn.gloriana.ui.resources.start_note_picked_gone
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -76,9 +76,8 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
   val navigator = LocalShellNavigator.current
   val dismiss by rememberUpdatedState(onDismiss)
   val chatOpens by rememberUpdatedState(onChatOpen)
-  SideEffect(characterId) { viewModel.open(characterId) }
-  LaunchedEffect(viewModel) {
-    viewModel.outcome.collect { outcome ->
+  LaunchedEffect(viewModel, characterId) {
+    viewModel.outcome.onSubscription { viewModel.open(characterId) }.collect { outcome ->
       when (outcome) {
         is StartOutcome.Started -> {
           chatOpens()

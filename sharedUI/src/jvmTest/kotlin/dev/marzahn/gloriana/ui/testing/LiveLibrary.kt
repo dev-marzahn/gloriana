@@ -465,6 +465,12 @@ class LiveLibrary private constructor(
   fun renameCharacter(characterId: Uuid, name: String) =
     onDatabase("UPDATE characters SET name = '$name' WHERE id = X'${characterId.toHexString()}'")
 
+  fun makeCardUnreadable(characterId: Uuid) =
+    onDatabase("UPDATE characters SET avatarHash = 'not a hash' WHERE id = X'${characterId.toHexString()}'")
+
+  fun makeTagsUnreadable(characterId: Uuid) =
+    onDatabase("UPDATE characters SET keptFields = '{\"tags\": 5}' WHERE id = X'${characterId.toHexString()}'")
+
   fun makeUnreadable(table: String) = onDatabase("ALTER TABLE $table RENAME TO ${table}_away")
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")

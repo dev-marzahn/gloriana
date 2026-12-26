@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.ui.resources.setup_chat_no_character
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character_info
 import dev.marzahn.gloriana.ui.resources.setup_chat_one
 import dev.marzahn.gloriana.ui.resources.setup_chat_one_empty
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_unreadable
 import dev.marzahn.gloriana.ui.resources.setup_choose_name
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_continue
@@ -61,6 +62,7 @@ import dev.marzahn.gloriana.ui.resources.setup_write_character
 import dev.marzahn.gloriana.ui.resources.setup_you_title
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.resources.start_chat
+import dev.marzahn.gloriana.ui.resources.start_chat_character_unreadable
 import dev.marzahn.gloriana.ui.resources.start_chat_start
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
@@ -397,6 +399,28 @@ class SetupScreenTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.koin.get<FirstSetup>().gate.value == SetupGate.Ended }
       waitForIdle()
       assertEquals(Destination.Chats, harness.navigator.current)
+    }
+  }
+
+  @Test
+  fun theLastStepSaysTheOnlyCharactersCardCantBeReadAndStartAChatAnswersEveryTap() = runComposeUiTest {
+    LiveLibrary.use(firstSetupShown = true) { library ->
+      library.created("Work")
+      library.makeCardUnreadable(runBlocking { library.importedCharacter("Ada") })
+      showApp(library)
+      awaitText(text(Res.string.setup_continue))
+      click(text(Res.string.setup_continue))
+      awaitText(text(Res.string.setup_you_title))
+      click(text(Res.string.setup_next))
+      awaitText(text(Res.string.setup_chat_one_unreadable, "Ada"))
+
+      val noChatStarted = text(Res.string.start_chat_character_unreadable, "Ada")
+      click(text(Res.string.start_chat))
+      awaitText(noChatStarted)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(noChatStarted)).fetchSemanticsNodes().isEmpty() }
+
+      click(text(Res.string.start_chat))
+      awaitText(noChatStarted)
     }
   }
 }
