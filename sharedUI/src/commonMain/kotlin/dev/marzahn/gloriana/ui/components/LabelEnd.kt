@@ -24,7 +24,8 @@ internal class LabelEnd {
 
   @Composable
   fun Shown(modifier: Modifier = Modifier) {
-    content?.let { content -> Box(modifier.centeredWithoutGrowingRow()) { content() } }
+    val besideLabel = if (labelClaimed) modifier else modifier.centeredWithoutGrowingRow()
+    content?.let { content -> Box(besideLabel) { content() } }
   }
 }
 

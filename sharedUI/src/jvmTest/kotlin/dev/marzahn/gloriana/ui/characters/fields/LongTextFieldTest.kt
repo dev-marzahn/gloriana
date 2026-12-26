@@ -493,6 +493,15 @@ class LongTextFieldTest {
   }
 
   @Test
+  fun previewSitsClearAboveTheField() = runComposeUiTest {
+    page(WRITTEN)
+
+    val preview = onNode(hasContentDescription("Preview $LABEL")).unclippedBounds()
+    val box = field().unclippedBounds()
+    assertTrue(preview.bottom <= box.top, "preview $preview overlaps the field $box")
+  }
+
+  @Test
   fun previewIsDisabledUntilTheFieldHasText() = runComposeUiTest {
     page(" \n ")
 
