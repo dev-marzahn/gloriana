@@ -41,12 +41,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.FieldHintGap
-import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelPlace
+import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_remove_chip
 import dev.marzahn.gloriana.ui.state.ListChange
@@ -100,25 +100,30 @@ internal fun ChipField(
 ) {
   val spacing = GlorianaTheme.spacing
   val typing = remember { ChipTyping() }
-  val label = if (text.optional) stringResource(Res.string.field_optional, text.label) else text.label
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
-    Text(label, style = GlorianaTheme.type.material.labelMedium, color = GlorianaTheme.colors.textSubtle)
-    FlowRow(
-      Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(spacing.s6),
-      verticalArrangement = Arrangement.spacedBy(spacing.s6),
-    ) {
-      chips.forEachIndexed { index, chip ->
-        Chip(chip, selected = typing.lastSelected && index == chips.lastIndex) {
-          typing.remove(chip, onChange)
+  LabelledField(
+    text.label,
+    modifier,
+    hint = text.hint?.let(::AnnotatedString),
+    optional = text.optional,
+    labelPlace = LabelPlace.Above,
+  ) {
+    Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
+      FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(spacing.s6),
+      ) {
+        chips.forEachIndexed { index, chip ->
+          Chip(chip, selected = typing.lastSelected && index == chips.lastIndex) {
+            typing.remove(chip, onChange)
+          }
         }
+        ChipTypingField(text.placeholder, typing, chips, onChange)
       }
-      ChipTypingField(text.placeholder, typing, chips, onChange)
+      suggestionsFor(typing.text, choices, chips).forEach { choice ->
+        Suggestion(choice) { typing.pick(choice, onChange) }
+      }
     }
-    suggestionsFor(typing.text, choices, chips).forEach { choice ->
-      Suggestion(choice) { typing.pick(choice, onChange) }
-    }
-    if (text.hint != null) FieldNote(AnnotatedString(text.hint), null)
   }
 }
 

@@ -191,7 +191,7 @@ private fun SliderHeader(
   onUnset: () -> Unit,
   amountField: @Composable () -> Unit,
 ) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.keptInViewWhileTypedIn(), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
         Text(

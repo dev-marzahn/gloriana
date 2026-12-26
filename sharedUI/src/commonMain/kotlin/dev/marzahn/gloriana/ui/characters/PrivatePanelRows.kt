@@ -18,7 +18,6 @@ import dev.marzahn.gloriana.ui.characters.fields.FieldMacros
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarImageFiles
 import dev.marzahn.gloriana.ui.components.AvatarSize
-import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.RetryNote
@@ -94,15 +93,13 @@ private fun TagsRow(input: PanelInput) {
     }
     return
   }
-  KeptInViewWhileFocused {
-    TagsField(
-      label = label,
-      tags = parseTagsText(input.copy.tagsText),
-      knownTags = input.editing.knownTags,
-      onChange = { input.editing.onIntent(CharacterIntent.ChangeTags(it)) },
-      enabled = input.enabled,
-    )
-  }
+  TagsField(
+    label = label,
+    tags = parseTagsText(input.copy.tagsText),
+    knownTags = input.editing.knownTags,
+    onChange = { input.editing.onIntent(CharacterIntent.ChangeTags(it)) },
+    enabled = input.enabled,
+  )
 }
 
 @Composable

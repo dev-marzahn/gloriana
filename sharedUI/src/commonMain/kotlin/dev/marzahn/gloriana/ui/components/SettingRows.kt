@@ -29,7 +29,7 @@ fun SettingRow(
   control: @Composable () -> Unit,
 ) {
   Row(
-    modifier.fillMaxWidth(),
+    modifier.fillMaxWidth().keptInViewWhileTypedIn(),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
   ) {

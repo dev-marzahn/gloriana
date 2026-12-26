@@ -148,7 +148,7 @@ private fun PronounGroup(
 ) {
   val hintColor = GlorianaTheme.colors.textSubtle.disabledUnless(enabled)
   val type = GlorianaTheme.type.material
-  Column {
+  Column(Modifier.keptInViewWhileTypedIn()) {
     CellRow(forms, columns, Alignment.Bottom) { form, cell ->
       val label = stringResource(form.copy.label)
       Text(label, cell.unheard(AnnotatedString(label)), style = type.labelMedium, color = fieldLabelColor(enabled))

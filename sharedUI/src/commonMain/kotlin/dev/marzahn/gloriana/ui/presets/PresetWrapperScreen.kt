@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
+import dev.marzahn.gloriana.ui.components.keptInViewWhileTypedIn
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.entry_text
@@ -91,7 +92,7 @@ private fun WrapperText(
     Res.drawable.ic_notes,
     stringResource(Res.string.entry_text),
     listOf {
-      Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
+      Column(Modifier.keptInViewWhileTypedIn(), verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
         GlorianaTextField(
           text,
           {
