@@ -292,6 +292,23 @@ fun GlorianaGroupedMenu(
 }
 
 @Composable
+private fun MenuItemText(label: String, detail: String?, detailMaxLines: Int = Int.MAX_VALUE) {
+  val type = GlorianaTheme.type.material
+  Column {
+    Text(label, style = type.bodyLarge)
+    if (detail != null) {
+      Text(
+        detail,
+        style = type.bodySmall,
+        color = GlorianaTheme.colors.textSubtle,
+        maxLines = detailMaxLines,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
 private fun MenuEntryRow(item: MenuItem, onDismiss: () -> Unit) {
   val colors = GlorianaTheme.colors
   val labelColor = if (item.tone == MenuItemTone.Danger) colors.dangerText else colors.text
@@ -301,20 +318,7 @@ private fun MenuEntryRow(item: MenuItem, onDismiss: () -> Unit) {
     MenuItemTone.Danger -> colors.dangerText
   }
   DropdownMenuItem(
-    text = {
-      Column {
-        Text(item.label, style = GlorianaTheme.type.material.bodyLarge)
-        item.detail?.let {
-          Text(
-            it,
-            style = GlorianaTheme.type.material.bodySmall,
-            color = colors.textSubtle,
-            maxLines = MENU_DETAIL_MAX_LINES,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
-    },
+    text = { MenuItemText(item.label, item.detail, MENU_DETAIL_MAX_LINES) },
     onClick = {
       onDismiss()
       item.onClick()
@@ -397,12 +401,7 @@ private fun SelectMenuOption(
   val colors = GlorianaTheme.colors
   val itemInteraction = remember { MutableInteractionSource() }
   DropdownMenuItem(
-    text = {
-      Column {
-        Text(label, style = GlorianaTheme.type.material.bodyLarge)
-        detail?.let { Text(it, style = GlorianaTheme.type.material.bodySmall, color = colors.textSubtle) }
-      }
-    },
+    text = { MenuItemText(label, detail) },
     onClick = onClick,
     modifier = Modifier
       .background(if (isSelected) colors.accentSoft else Color.Transparent)
