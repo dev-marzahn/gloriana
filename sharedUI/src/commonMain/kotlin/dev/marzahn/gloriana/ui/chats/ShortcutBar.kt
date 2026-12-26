@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import org.jetbrains.compose.resources.stringResource
 
 internal val ShortcutBarMinHeight = 40.dp
+internal val ShortcutControlSize = 32.dp
 private val ShortcutMaxWidth = 120.dp
 private val DividerHeight = 20.dp
 internal const val SHORTCUT_BAR_TAG = "shortcutBar"
@@ -129,7 +130,7 @@ internal fun ShortcutBar(
     modifier.fillMaxWidth().heightIn(min = minHeight).testTag(SHORTCUT_BAR_TAG),
     contentPadding = PaddingValues(horizontal = edgePadding),
   ) {
-    IconButtonRow(minHeight = ButtonSize.XS.minHeight, spacing = 0.dp) {
+    IconButtonRow(minHeight = ShortcutControlSize, spacing = 0.dp) {
       ImpersonateButton(impersonate, actions.onImpersonate)
       ImproveWritingButton(improveWriting, hasDraft, actions.onImproveWriting)
     }
@@ -178,7 +179,7 @@ private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
     label,
     onClick,
     enabled = impersonate.state == ImpersonateState.Ready,
-    size = ButtonSize.XS.minHeight,
+    size = ShortcutControlSize,
     tooltip = tooltip,
   )
 }
@@ -196,7 +197,7 @@ private fun ImproveWritingButton(state: ImproveWritingState, hasDraft: Boolean, 
     label,
     onClick,
     enabled = enabled,
-    size = ButtonSize.XS.minHeight,
+    size = ShortcutControlSize,
   )
 }
 

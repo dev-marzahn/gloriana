@@ -10,7 +10,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaGroupedMenu
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.IconButtonRow
@@ -53,7 +52,7 @@ internal fun BubbleWithMenu(menu: RowMenu, end: UserEnd, bubble: @Composable () 
 @Composable
 internal fun ReplyFooter(moves: SwipeMoves?, menu: RowMenu, showMore: Boolean) {
   if (moves == null && !showMore) return
-  IconButtonRow(minHeight = ButtonSize.XS.minHeight) {
+  IconButtonRow(minHeight = RowButtonSize) {
     if (moves != null) SwipeControlItems(moves)
     if (showMore) MoreButton(menu)
   }
@@ -66,7 +65,7 @@ internal fun MoreButton(menu: RowMenu) {
       Res.drawable.ic_more_horiz,
       stringResource(Res.string.message_more),
       { menu.moveTo(MenuPlace.More) },
-      size = ButtonSize.XS.minHeight,
+      size = RowButtonSize,
     )
     GlorianaGroupedMenu(menu.moreOpen, { menu.moveTo(null) }, menu.groups)
   }

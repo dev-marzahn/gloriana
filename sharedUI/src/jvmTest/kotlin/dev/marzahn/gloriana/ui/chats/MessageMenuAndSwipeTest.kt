@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
@@ -366,7 +365,7 @@ class MessageMenuAndSwipeTest {
     runComposeUiTest {
       setContent {
         GlorianaTheme(WidthClass.of(PhoneWidth)) {
-          GlorianaIconButton(icon, "icon", {}, enabled = enabled, size = ButtonSize.XS.minHeight)
+          GlorianaIconButton(icon, "icon", {}, enabled = enabled, size = RowButtonSize)
         }
       }
       waitForIdle()
