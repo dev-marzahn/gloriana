@@ -53,7 +53,7 @@ import dev.marzahn.gloriana.logic.presets.groupOf
 import dev.marzahn.gloriana.logic.presets.moved
 import dev.marzahn.gloriana.logic.presets.placeOf
 import dev.marzahn.gloriana.ui.components.AddRow
-import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
 import dev.marzahn.gloriana.ui.components.PoliteAnnouncement
@@ -262,15 +262,15 @@ private fun PanelBody(
       AddRow(
         stringResource(Res.string.add_group),
         { actions.onAskGroup(GroupPrompt.Add) },
+        AddRowSize.S,
         Modifier.padding(GlorianaTheme.spacing.s8),
-        ListDensity.Pane,
       )
       HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
       AddRow(
         stringResource(Res.string.add_entry),
         actions.onAddEntry,
+        AddRowSize.S,
         Modifier.padding(GlorianaTheme.spacing.s8),
-        ListDensity.Pane,
       )
     }
   }

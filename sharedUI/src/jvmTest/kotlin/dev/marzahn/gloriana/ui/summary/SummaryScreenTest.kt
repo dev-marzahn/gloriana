@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
@@ -76,14 +78,13 @@ import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
 import dev.marzahn.gloriana.ui.resources.summary_warning_stopped_detail
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.InteractionState
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import dev.marzahn.gloriana.ui.theme.fillFor
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -460,7 +461,6 @@ class SummaryScreenTest {
     }
 
     assertBorderIntact("resting")
-    val hoverColor = colors.fillFor(InteractionState.Hovered)
     listOf("Built from 1 Snippet", editLabel).forEach { label ->
       val button = onNode(hasText(label) and hasClickAction())
       button.performMouseInput { enter(center) }
@@ -472,7 +472,12 @@ class SummaryScreenTest {
       val midY = ((bounds.top + bounds.bottom) / 2f).roundToInt()
       val gap = (lineCols.last + 1) until textLeftPx
       assertTrue(gap.any { x -> pixels[x, midY] == colors.accent }, "dark=$dark $label: no focus ring")
-      assertEquals(hoverColor, pixels[textLeftPx - 2, midY], "dark=$dark $label: expected Ghost hover fill")
+      val expectedFill =
+        colors.text.copy(alpha = ElizabethTokens.stateLayerFocus).compositeOver(resting[textLeftPx - 2, midY])
+      assertTrue(
+        pixels[textLeftPx - 2, midY].near(expectedFill),
+        "dark=$dark $label: expected Ghost focus layer $expectedFill, was ${pixels[textLeftPx - 2, midY]}",
+      )
       assertBorderIntact("hovered+focused $label")
       button.performMouseInput { exit() }
     }

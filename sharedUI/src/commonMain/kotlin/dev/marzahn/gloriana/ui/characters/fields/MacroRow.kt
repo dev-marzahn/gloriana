@@ -20,7 +20,6 @@ import dev.marzahn.gloriana.ui.components.DockedBarReach
 import dev.marzahn.gloriana.ui.components.FadingSidewaysRow
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_list
@@ -68,16 +67,15 @@ private fun AllMacrosButton(target: PaddingValues, onClick: () -> Unit) {
     commandKeyIsMeta -> AllMacrosLabel.WithMetaShortcut
     else -> AllMacrosLabel.WithCtrlShortcut
   }
-  GlorianaTooltip(stringResource(label.shown)) {
-    GlorianaIconButton(
-      Res.drawable.ic_list,
-      stringResource(label.spoken),
-      onClick,
-      size = AllMacrosFace,
-      takesFocus = false,
-      targetPadding = target,
-    )
-  }
+  GlorianaIconButton(
+    Res.drawable.ic_list,
+    stringResource(label.spoken),
+    onClick,
+    size = AllMacrosFace,
+    takesFocus = false,
+    targetPadding = target,
+    tooltip = stringResource(label.shown),
+  )
 }
 
 private enum class AllMacrosLabel(val shown: StringResource, val spoken: StringResource) {
@@ -98,7 +96,7 @@ private fun MacroChip(macro: FieldMacro, target: PaddingValues, onInsert: (Field
     macro.written,
     { onInsert(macro) },
     kind = ButtonKind.Secondary,
-    size = ButtonSize.ExtraSmall,
+    size = ButtonSize.Shortcut,
     spokenLabel = stringResource(Res.string.long_field_macro_spoken, macro.spokenName(), stringResource(macro.meaning)),
     labelLines = 1,
     targetPadding = target,

@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -318,6 +319,28 @@ class BackButtonTest {
     assertEquals(1, words.lineCount)
     assertTrue(words.hasVisualOverflow, "the label is not long enough to be cut")
     assertTrue(bounds.right <= phone - themeGutter + 1.dp, "back button ended at ${bounds.right}")
+  }
+
+  @HeavyUi
+  @Test
+  fun optionalDestinationOmitsLabelAndKeepsAccessibleBackName() = runComposeUiTest {
+    var backed = false
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        Box(Modifier.width(phone).padding(horizontal = gutter)) {
+          BackButton(label = "   ", onBack = { backed = true })
+        }
+      }
+    }
+    val node = onNode(hasClickAction()).fetchSemanticsNode()
+    assertEquals(listOf("Back"), node.config.getOrNull(SemanticsProperties.ContentDescription))
+    assertEquals(null, node.config.getOrNull(SemanticsProperties.Text))
+    onNode(hasClickAction()).performMouseInput { enter(center) }
+    mainClock.advanceTimeBy(1500)
+    onNodeWithText("Back").assertIsDisplayed()
+    onNode(hasClickAction()).performMouseInput { exit() }
+    onRoot().performTouchInput { click(Offset(with(density) { 20.dp.toPx() }, with(density) { 24.dp.toPx() })) }
+    assertTrue(backed)
   }
 
   private fun PixelMap.at(x: Dp, y: Dp, density: Density): Color {

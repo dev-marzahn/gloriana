@@ -40,10 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
@@ -259,16 +259,16 @@ private fun ReplacementsPanel(page: RegexSetPageState.Shown, editing: RegexSetEd
       AddRow(
         stringResource(Res.string.regex_add_replacement),
         editing.onAddReplacement,
+        AddRowSize.S,
         Modifier.padding(horizontal = spacing.s8, vertical = spacing.s6),
-        ListDensity.Screen,
         enabled = enabled,
       )
       RowDivider()
       AddRow(
         stringResource(Res.string.regex_add_from_json),
         editing.onAddFromJson,
+        AddRowSize.S,
         Modifier.padding(horizontal = spacing.s8, vertical = spacing.s6),
-        ListDensity.Screen,
         enabled = enabled,
         icon = Res.drawable.ic_upload_file,
       )

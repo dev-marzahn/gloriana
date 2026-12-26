@@ -41,7 +41,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val TitleIconButtonSize = 32.dp
 private val HintIconSize = 16.dp
 
 @Immutable
@@ -80,7 +79,7 @@ internal fun TitleActions(controls: TitleControls, size: ButtonSize) {
   }
   val spacing = GlorianaTheme.spacing
   val dense = GlorianaTheme.widthClass.pointerDense
-  val iconSize = if (dense) IconButtonSize else TitleIconButtonSize
+  val iconSize = if (dense) IconButtonSize else ButtonSize.XS.minHeight
   Row(
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
@@ -115,13 +114,13 @@ private fun CreateButton(create: TitleCreate, size: ButtonSize, targetPadding: P
 @Composable
 private fun NewFolderButton(onNewFolder: () -> Unit, size: Dp) {
   val label = stringResource(Res.string.folder_new)
-  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_create_new_folder, label, onNewFolder, size = size) }
+  GlorianaIconButton(Res.drawable.ic_create_new_folder, label, onNewFolder, size = size)
 }
 
 @Composable
 private fun ReorderButton(reorder: ReorderControl, size: Dp) {
   val label = stringResource(Res.string.reorder_kind, reorder.kind)
-  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_swap_vert, label, reorder.onStart, size = size) }
+  GlorianaIconButton(Res.drawable.ic_swap_vert, label, reorder.onStart, size = size)
 }
 
 @Composable

@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
@@ -202,16 +201,14 @@ private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
       .align(Alignment.BottomEnd)
       .padding(end = iconButtonInset(gutter), bottom = iconButtonInset(GlorianaTheme.spacing.s8)),
   ) {
-    GlorianaTooltip(label) {
-      GlorianaIconButton(
-        Res.drawable.ic_arrow_downward_20,
-        label,
-        onClick = {
-          scope.launch { if (reducedMotion) list.scrollToItem(0) else list.glideToLatest(glide) }
-        },
-        kind = IconButtonKind.Outlined,
-      )
-    }
+    GlorianaIconButton(
+      Res.drawable.ic_arrow_downward_20,
+      label,
+      onClick = {
+        scope.launch { if (reducedMotion) list.scrollToItem(0) else list.glideToLatest(glide) }
+      },
+      kind = IconButtonKind.Outlined,
+    )
   }
 }
 

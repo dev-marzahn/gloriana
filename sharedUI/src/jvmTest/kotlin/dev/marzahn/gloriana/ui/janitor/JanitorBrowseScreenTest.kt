@@ -12,8 +12,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -202,7 +204,9 @@ class JanitorBrowseScreenTest {
         onNode(hasSetTextAction()).performTextInput("missing")
         onNode(hasSetTextAction()).performImeAction()
         waitForText(getString(Res.string.janitor_search_empty, "missing"))
-        onNodeWithText(getString(Res.string.janitor_search_clear)).assertIsDisplayed().performClick()
+        onNode(hasText(getString(Res.string.janitor_search_clear)) and hasClickAction())
+          .assertIsDisplayed()
+          .performClick()
         waitForText("Trending Lead")
       }
     }

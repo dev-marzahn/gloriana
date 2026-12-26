@@ -25,8 +25,7 @@ import androidx.compose.ui.window.Dialog
 import dev.marzahn.gloriana.ui.components.ApplyDialogScrim
 import dev.marzahn.gloriana.ui.components.DialogFocusHost
 import dev.marzahn.gloriana.ui.components.Edge
-import dev.marzahn.gloriana.ui.components.EdgeIcon
-import dev.marzahn.gloriana.ui.components.EdgeIconButton
+import dev.marzahn.gloriana.ui.components.EdgeAlignment
 import dev.marzahn.gloriana.ui.components.EdgeToEdgeDialogBars
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.PageAnswer
@@ -38,6 +37,7 @@ import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.close
+import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.picker_back
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -111,7 +111,12 @@ fun PickerHeader(
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     if (exit == PickerExit.Back) {
-      EdgeIconButton(EdgeIcon.Back, stringResource(Res.string.picker_back), onExit, Edge.Start, GlorianaTheme.gutter)
+      GlorianaIconButton(
+        Res.drawable.ic_arrow_back_tight,
+        stringResource(Res.string.picker_back),
+        onExit,
+        edge = EdgeAlignment(Edge.Start, GlorianaTheme.gutter),
+      )
     }
     Column(Modifier.weight(1f)) {
       Text(title, style = type.titleLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

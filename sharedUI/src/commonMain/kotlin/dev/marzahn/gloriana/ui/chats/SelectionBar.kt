@@ -18,7 +18,6 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.isCommandPressed
 import dev.marzahn.gloriana.ui.components.isPress
 import dev.marzahn.gloriana.ui.resources.Res
@@ -105,5 +104,5 @@ internal fun Modifier.selectionKeys(selecting: Boolean, on: (MessageIntent) -> U
 @Composable
 private fun BarButton(icon: DrawableResource, label: StringResource, onClick: () -> Unit) {
   val text = stringResource(label)
-  GlorianaTooltip(text) { GlorianaIconButton(icon, text, onClick) }
+  GlorianaIconButton(icon, text, onClick)
 }

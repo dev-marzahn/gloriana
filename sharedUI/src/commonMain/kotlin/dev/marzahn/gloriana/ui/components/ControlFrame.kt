@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -18,7 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -32,12 +32,18 @@ fun Modifier.fadeWhenDisabled(enabled: Boolean): Modifier {
   return graphicsLayer { this.alpha = alpha }
 }
 
-internal fun Modifier.describingState(description: String?): Modifier =
-  if (description == null) this else semantics { stateDescription = description }
+internal fun Modifier.describingState(description: String?, live: Boolean = false): Modifier =
+  if (description == null) {
+    this
+  } else {
+    semantics {
+      stateDescription = description
+      if (live) liveRegion = LiveRegionMode.Polite
+    }
+  }
 
-internal fun Modifier.paddedTarget(
+internal fun Modifier.pressTarget(
   interactionSource: MutableInteractionSource,
-  padding: PaddingValues,
   enabled: Boolean,
   takesFocus: Boolean,
   onClick: () -> Unit,
@@ -49,7 +55,6 @@ internal fun Modifier.paddedTarget(
     role = Role.Button,
     onClick = onClick,
   )
-  .padding(padding)
 
 @Composable
 internal fun ControlFrame(

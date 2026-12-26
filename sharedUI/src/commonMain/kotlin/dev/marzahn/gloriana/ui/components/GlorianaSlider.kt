@@ -66,7 +66,6 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.stringResource
 
-private val UnsetButtonSize = ElizabethTokens.targetDense
 private val UnsetBoxGap = ElizabethTokens.space4
 private val HeaderGap = ElizabethTokens.space12
 
@@ -215,20 +214,19 @@ private fun SliderHeader(
 @Composable
 private fun UnsetSlot(name: String, canClear: Boolean, enabled: Boolean, onUnset: () -> Unit) {
   val widthClass = GlorianaTheme.widthClass
+  val unsetSize = ButtonSize.XS.minHeight
   Box(
     Modifier
       .padding(
-        start = widthClass.gapPast(UnsetButtonSize, HeaderGap),
-        end = widthClass.gapPast(UnsetButtonSize, UnsetBoxGap),
+        start = widthClass.gapPast(unsetSize, HeaderGap),
+        end = widthClass.gapPast(unsetSize, UnsetBoxGap),
       )
-      .size(widthClass.targetBox(UnsetButtonSize)),
+      .size(widthClass.targetBox(unsetSize)),
     contentAlignment = Alignment.Center,
   ) {
     if (canClear) {
       val unsetLabel = stringResource(Res.string.slider_unset, name)
-      GlorianaTooltip(unsetLabel) {
-        GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
-      }
+      GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = unsetSize)
     }
   }
 }
