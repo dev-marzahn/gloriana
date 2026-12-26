@@ -63,6 +63,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -116,7 +117,7 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(400) }
     waitForIdle()
 
-    val back = onNodeWithText("Settings").getBoundsInRoot()
+    val back = onNode(backTo("Settings")).getBoundsInRoot()
     val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
     val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
     val more = onNodeWithText("More").assertIsDisplayed().getBoundsInRoot()
@@ -210,7 +211,7 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(300) }
     waitForIdle()
 
-    val back = onNodeWithText("Settings").getBoundsInRoot()
+    val back = onNode(backTo("Settings")).getBoundsInRoot()
     val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
     val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
     assertEquals(pageTop(), back.top)
@@ -274,7 +275,7 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(200) }
     waitForIdle()
 
-    val back = onNodeWithText("Settings").getBoundsInRoot()
+    val back = onNode(backTo("Settings")).getBoundsInRoot()
     assertEquals(pageTop(), back.top)
     assertEquals(back.bottom, onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot().top)
   }
@@ -349,7 +350,7 @@ class DetailPagePinnedTopTest {
 
     runBlocking { viewport.scroll.scrollTo(260) }
     waitForIdle()
-    val backBottom = onNodeWithText("Settings").getBoundsInRoot().bottom
+    val backBottom = onNode(backTo("Settings")).getBoundsInRoot().bottom
     assertTrue(onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot().bottom <= backBottom)
 
     runOnIdle { firstFieldFocus.requestFocus() }
@@ -379,7 +380,7 @@ class DetailPagePinnedTopTest {
                   if (key == detailKey) {
                     viewport = rememberScrollViewport()
                     DetailPage(
-                      back = PageBack("Back to list", onBack = {}, shown = BackButtonShown.OnEveryWidth),
+                      back = PageBack("All Personas", onBack = {}, shown = BackButtonShown.OnEveryWidth),
                       viewport = viewport,
                       header = { Spacer(Modifier.height(80.dp)) },
                       pinnedActions = PinnedActions {
@@ -413,7 +414,7 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(300) }
     waitForIdle()
 
-    val back = onNodeWithText("Back to list").getBoundsInRoot()
+    val back = onNode(backTo("All Personas")).getBoundsInRoot()
     val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
     assertTrue(actions.top >= back.bottom, "the actions $actions must stay stuck under the back row $back")
   }
@@ -541,7 +542,7 @@ class DetailPagePinnedTopTest {
     runBlocking { viewport.scroll.scrollTo(400) }
     waitForIdle()
 
-    val back = onNodeWithText("Settings").assertIsDisplayed().getBoundsInRoot()
+    val back = onNode(backTo("Settings")).assertIsDisplayed().getBoundsInRoot()
     val first = onNodeWithText("Save changes").assertIsDisplayed().getBoundsInRoot()
     val second = onNodeWithText("Start a chat").assertIsDisplayed().getBoundsInRoot()
     val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()

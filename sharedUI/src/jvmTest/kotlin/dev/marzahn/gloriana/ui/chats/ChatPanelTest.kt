@@ -94,8 +94,11 @@ import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.waitFor
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -559,10 +562,7 @@ class ChatPanelTest {
     val pushed = assertIs<CharacterRoute>(navigator.stack(Destination.Chats).last())
     assertEquals(LibraryPageFrom.Chat, pushed.from)
     assertEquals(ChatRoute(chatId), navigator.stack(Destination.Chats).dropLast(1).last())
-    val backToChat = text(Res.string.back_to_chat)
-    waitForNode(backToChat)
-
-    onAllNodes(hasText(backToChat) and hasClickAction()).onFirst().performClick()
+    tap(backTo(Res.string.back_to_chat))
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
     waitForIdle()
@@ -589,10 +589,7 @@ class ChatPanelTest {
     fun trigger(test: ComposeUiTest)
 
     data object Button : BackMethod {
-      override fun trigger(test: ComposeUiTest) {
-        val backToChat = runBlocking { getString(Res.string.back_to_chat) }
-        test.onAllNodes(hasText(backToChat) and hasClickAction()).onFirst().performClick()
-      }
+      override fun trigger(test: ComposeUiTest) = test.tap(backTo(Res.string.back_to_chat))
     }
 
     class System(private val input: BackInput) : BackMethod {
@@ -630,7 +627,7 @@ class ChatPanelTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
     onAllNodes(target).onFirst().performScrollTo().performClick()
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == expectedRoute }
-    waitForNode(text(Res.string.back_to_chat))
+    waitFor(backTo(Res.string.back_to_chat))
     back.trigger(this)
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
     waitForIdle()
@@ -766,11 +763,11 @@ class ChatPanelTest {
 
         runOnUiThread { navigator.push(SummaryRoute(chatId), Destination.Chats) }
         mainClock.autoAdvance = true
-        waitForNode(text(Res.string.back_to_chat))
+        waitFor(backTo(Res.string.back_to_chat))
         runOnIdle { navigator.select(Destination.Library) }
         waitForIdle()
         runOnIdle { navigator.select(Destination.Chats) }
-        waitForNode(text(Res.string.back_to_chat))
+        waitFor(backTo(Res.string.back_to_chat))
         BackMethod.System(back).trigger(this@runComposeUiTest)
         waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
         waitForIdle()

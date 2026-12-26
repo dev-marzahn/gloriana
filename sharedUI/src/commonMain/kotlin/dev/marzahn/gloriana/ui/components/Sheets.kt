@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
+import dev.marzahn.gloriana.ui.resources.deleting
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.MotionSpring
 import dev.marzahn.gloriana.ui.theme.SheetStyle
@@ -427,13 +428,17 @@ class Confirmation(
 )
 
 @Composable
+fun deletingLabel(deleting: Boolean): String? = stringResource(Res.string.deleting).takeIf { deleting }
+
+@Composable
 fun GlorianaConfirmation(
   confirmation: Confirmation,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
-  busy: Boolean = false,
+  busyLabel: String? = null,
 ) {
+  val busy = busyLabel != null
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
   val dismiss = { if (!busy) onDismiss() }
@@ -459,7 +464,13 @@ fun GlorianaConfirmation(
       )
     }
     val confirm = @Composable { buttonModifier: Modifier ->
-      GlorianaButton(confirmation.confirmLabel, onConfirm, buttonModifier, kind = ButtonKind.Danger, enabled = !busy)
+      GlorianaButton(
+        busyLabel ?: confirmation.confirmLabel,
+        onConfirm,
+        buttonModifier,
+        kind = ButtonKind.Danger,
+        enabled = !busy,
+      )
     }
     SheetButtons(Modifier.padding(top = spacing.s24)) { buttonModifier ->
       if (style == SheetStyle.BottomSheet) {

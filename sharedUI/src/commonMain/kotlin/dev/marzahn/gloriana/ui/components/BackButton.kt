@@ -15,12 +15,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back
+import dev.marzahn.gloriana.ui.resources.back_to
 import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -30,7 +34,8 @@ import dev.marzahn.gloriana.ui.theme.pressedCorners
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val BackButtonFillMinHeight = ButtonSize.S.minHeight
+private val BackButtonFillMinSize = ButtonSize.S.minHeight
+private val ArrowWidth = 12.dp
 private val BackButtonTargetVerticalPadding = 4.dp
 
 @Composable
@@ -39,23 +44,26 @@ fun BackButton(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  spokenLabel: String? = null,
 ) {
   val destination = label?.takeIf { it.isNotBlank() }
-  val backText = if (destination == null) stringResource(Res.string.back) else null
-  val button: @Composable () -> Unit = {
-    BackButtonFace(destination, backText, onBack, enabled, modifier)
-  }
-  if (backText != null) {
-    GlorianaTooltip(backText) { button() }
+  val spoken = spokenLabel ?: spokenBackTo(destination)
+  val button: @Composable () -> Unit = { BackButtonFace(destination, spoken, onBack, enabled, modifier) }
+  if (destination == null) {
+    GlorianaTooltip(spoken) { button() }
   } else {
     button()
   }
 }
 
 @Composable
+private fun spokenBackTo(destination: String?): String =
+  if (destination == null) stringResource(Res.string.back) else stringResource(Res.string.back_to, destination)
+
+@Composable
 private fun BackButtonFace(
   label: String?,
-  backText: String?,
+  spokenLabel: String,
   onBack: () -> Unit,
   enabled: Boolean,
   modifier: Modifier = Modifier,
@@ -69,29 +77,33 @@ private fun BackButtonFace(
   val fill = remember(corners) { GlorianaIndication(corners.drawShape) }
   val disabled = disabledControlColors(hasContainer = false)
   val contentColor by animateLookColor(if (enabled) colors.text else disabled.content)
-  val fillStartInset = gutter - spacing.s8
+  val besideArrowAlone = (BackButtonFillMinSize - ArrowWidth) / 2
+  val beforeArrow = if (label == null) besideArrowAlone else spacing.s8
+  val afterContent = if (label == null) besideArrowAlone else spacing.s12
   Box(
     modifier
       .pullStartBy(gutter)
+      .semantics { contentDescription = spokenLabel }
       .pressTarget(interactionSource, enabled, takesFocus = true, onBack)
       .padding(
-        start = fillStartInset,
+        start = gutter - beforeArrow,
         top = BackButtonTargetVerticalPadding,
         bottom = BackButtonTargetVerticalPadding,
       ),
   ) {
     Row(
       Modifier
-        .heightIn(min = BackButtonFillMinHeight)
+        .heightIn(min = BackButtonFillMinSize)
         .indication(interactionSource, fill)
-        .padding(start = spacing.s8, end = spacing.s12, top = spacing.s10, bottom = spacing.s10),
+        .padding(start = beforeArrow, end = afterContent, top = spacing.s10, bottom = spacing.s10),
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(painterResource(Res.drawable.ic_arrow_back_tight), contentDescription = backText, tint = contentColor)
+      Icon(painterResource(Res.drawable.ic_arrow_back_tight), contentDescription = null, tint = contentColor)
       if (label != null) {
         Text(
           label,
+          Modifier.unheard(AnnotatedString(label)),
           style = GlorianaTheme.type.material.labelLarge,
           color = contentColor,
           maxLines = 1,

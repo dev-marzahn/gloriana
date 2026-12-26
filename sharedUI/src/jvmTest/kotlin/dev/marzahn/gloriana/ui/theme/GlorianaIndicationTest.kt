@@ -218,33 +218,6 @@ class GlorianaIndicationTest {
 
   @HeavyScreenshot
   @Test
-  fun `inverse focus outline uses inverse accent`() = runComposeUiTest {
-    val source = MutableInteractionSource()
-    setContent {
-      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
-        val colors = GlorianaTheme.colors
-        Box(Modifier.background(colors.inverse).padding(16.dp)) {
-          Box(
-            Modifier
-              .size(48.dp)
-              .testTag(BOX_TAG)
-              .focusRing(source, RectangleShape, onInverse = true)
-              .background(colors.inverse),
-          )
-        }
-      }
-    }
-    val bounds = onNodeWithTag(BOX_TAG).fetchSemanticsNode().boundsInRoot
-    val ringX = ((bounds.left + bounds.right) / 2).toInt()
-    val ringY = (bounds.top - with(density) { FocusRingCenterOffset.toPx() }).toInt()
-
-    source.tryEmit(FocusInteraction.Focus())
-    waitForIdle()
-    assertColorNear(LightLookColors.inverseAccent, onRoot().captureToImage().toPixelMap()[ringX, ringY], "inverse ring")
-  }
-
-  @HeavyScreenshot
-  @Test
   fun `layer and outline removal animate on effects fast and stand still with reduced motion`() {
     fun runTransition(reducedMotion: Boolean): Pair<Color, Color> {
       var midHover = Color.Unspecified

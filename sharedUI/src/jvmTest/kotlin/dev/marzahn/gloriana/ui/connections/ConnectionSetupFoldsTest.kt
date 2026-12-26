@@ -52,6 +52,7 @@ import dev.marzahn.gloriana.ui.resources.setup_begin
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.test
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
 import org.jetbrains.compose.resources.StringResource
@@ -137,7 +138,7 @@ class ConnectionSetupFoldsTest {
         onNode(requestFold()).assert(hasStateDescription(expanded))
         waitFor(streaming)
 
-        tap(Res.string.back_to_setup)
+        tap(backTo(Res.string.back_to_setup))
         val templateRow = hasText("OpenAI") and hasClickAction() and !hasSetTextAction()
         waitFor(templateRow)
         tap(templateRow)

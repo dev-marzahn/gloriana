@@ -39,7 +39,6 @@ import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
-import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.setup_begin
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.setup_bring_character_line
@@ -56,7 +55,6 @@ import dev.marzahn.gloriana.ui.resources.setup_name_not_saved
 import dev.marzahn.gloriana.ui.resources.setup_name_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.setup_name_not_saved_storage
 import dev.marzahn.gloriana.ui.resources.setup_name_not_saved_storage_detail
-import dev.marzahn.gloriana.ui.resources.setup_next
 import dev.marzahn.gloriana.ui.resources.setup_resumed
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
 import dev.marzahn.gloriana.ui.resources.setup_start_chat_line
@@ -188,7 +186,7 @@ internal fun ConnectionStep(
 internal fun YouStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Unit, actions: SetupFrameActions) {
   val entry = state.name
   val submit = { if (!entry.saving) onIntent(SetupIntent.SaveName) }
-  val primary = nextButton(submit, if (entry.saving) Res.string.saving else Res.string.setup_next, !entry.saving)
+  val primary = nextButton(submit, running = entry.saving)
   val focus = remember { FocusRequester() }
   SetupFrame(SetupStep.You, actions, primary) {
     SetupHeading(stringResource(Res.string.setup_you_title), stringResource(Res.string.setup_you_text))

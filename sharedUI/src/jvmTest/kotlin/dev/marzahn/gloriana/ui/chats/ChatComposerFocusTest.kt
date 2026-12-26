@@ -8,11 +8,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -32,6 +35,7 @@ import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_send
+import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -50,6 +54,30 @@ class ChatComposerFocusTest {
 
   private fun ComposeUiTest.composerInput() =
     onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(COMPOSER_FIELD_TAG)))
+
+  private fun ComposeUiTest.showInFocusHost(
+    page: ChatPage,
+    composerActions: ComposerActions,
+    modalOpen: () -> Boolean = { false },
+  ) {
+    val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
+    val draft = TextFieldState("Draft")
+    setContent {
+      WindowFocusHost { host ->
+        Box(Modifier.size(400.dp, 800.dp).then(host)) {
+          GlorianaTheme(WidthClass.Compact) {
+            ChatContent(
+              ui,
+              ComposerInput(draft, emptyList(), emptyFlow()),
+              PanelPlace(standingOpen = false, modalOpen = modalOpen(), subpage = null),
+              testChatScreenActions.copy(composer = composerActions),
+              rememberChatTimes(),
+            )
+          }
+        }
+      }
+    }
+  }
 
   @Test
   fun openingAMessageMenuLeavesTheComposerUnfocusedAndClosingKeepsItUnfocused() = runComposeUiTest {
@@ -132,23 +160,7 @@ class ChatComposerFocusTest {
     val page = testChatPage(
       listOf(shownMessage(Uuid.random(), byUser = false, text = "Hello there.", look = MessageLook.Complete)),
     )
-    val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
-    val draft = TextFieldState("Draft")
-    setContent {
-      WindowFocusHost { host ->
-        Box(Modifier.size(400.dp, 800.dp).then(host)) {
-          GlorianaTheme(WidthClass.Compact) {
-            ChatContent(
-              ui,
-              ComposerInput(draft, emptyList(), emptyFlow()),
-              PanelPlace(standingOpen = false, modalOpen = modalOpen, subpage = null),
-              testChatScreenActions.copy(composer = testComposerActions.copy(onSend = { sent++ })),
-              rememberChatTimes(),
-            )
-          }
-        }
-      }
-    }
+    showInFocusHost(page, testComposerActions.copy(onSend = { sent++ }), modalOpen = { modalOpen })
 
     val composer = composerInput()
     composer.assertIsNotFocused()
@@ -166,6 +178,22 @@ class ChatComposerFocusTest {
     modalOpen = true
     waitForIdle()
     composer.assertIsNotFocused()
+  }
+
+  @Test
+  fun `a tap just outside Stop's drawn edge stops the reply and keeps the composer focused`() = runComposeUiTest {
+    var stopped = 0
+    val reply = shownMessage(Uuid.random(), byUser = false, text = "Once upon", look = MessageLook.Writing)
+    showInFocusHost(testChatPage(listOf(reply), writing = true), testComposerActions.copy(onStop = { stopped++ }))
+
+    val composer = composerInput()
+    composer.performClick()
+    composer.assertIsFocused()
+
+    onNodeWithContentDescription(text(Res.string.composer_stop))
+      .performTouchInput { click(Offset(right + 2.dp.toPx(), centerY)) }
+    assertEquals(1, stopped)
+    composer.assertIsFocused()
   }
 
   @Test

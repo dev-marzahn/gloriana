@@ -45,6 +45,7 @@ import dev.marzahn.gloriana.ui.resources.samplers_imported_without
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.wrapper_persona_description
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.backTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -119,7 +120,7 @@ class PresetRenameTest {
       waitFor(hasSetTextAction() and hasText("Late Night Story"))
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().assertIsNotEnabled()
 
-      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(backTo(Res.string.back_to_presets))
       waitFor(hasText("Late Night Story") and hasClickAction())
       assertEquals(listOf("Late Night Story"), library.presets().map { it.name })
     }
@@ -177,7 +178,7 @@ class PresetRenameTest {
       assertEquals("Custom Adventure", created.name)
       assertEquals("Custom Adventure", library.stored(created.id).name)
 
-      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(backTo(Res.string.back_to_presets))
       waitFor(hasText("Custom Adventure") and hasClickAction())
       assertEquals(listOf("Default", "Custom Adventure"), library.presets().map { it.name })
     }

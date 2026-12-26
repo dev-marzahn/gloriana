@@ -10,10 +10,10 @@ import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NotMadeDefaultNote
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
+import dev.marzahn.gloriana.ui.components.deletingLabel
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_title
-import dev.marzahn.gloriana.ui.resources.deleting
 import dev.marzahn.gloriana.ui.resources.ic_star
 import dev.marzahn.gloriana.ui.resources.make_default
 import dev.marzahn.gloriana.ui.resources.more_for
@@ -52,16 +52,15 @@ fun ItemDeleteQuestion(
   onDismiss: () -> Unit,
 ) {
   val impact = work.askedImpact ?: return
-  val deleting = work.activity is ItemActivity.Deleting
   GlorianaConfirmation(
     Confirmation(
       title = stringResource(Res.string.delete_title, name),
       lines = lines(impact),
-      confirmLabel = stringResource(if (deleting) Res.string.deleting else Res.string.delete),
+      confirmLabel = stringResource(Res.string.delete),
     ),
     onConfirm = onConfirm,
     onDismiss = onDismiss,
-    busy = deleting,
+    busyLabel = deletingLabel(work.activity is ItemActivity.Deleting),
   )
 }
 

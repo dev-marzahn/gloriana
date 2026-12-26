@@ -8,12 +8,11 @@ import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -24,11 +23,12 @@ import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
-import dev.marzahn.gloriana.ui.resources.saving
+import dev.marzahn.gloriana.ui.resources.in_progress
+import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.assertEvenGutters
 import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.inkOf
-import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -55,14 +55,14 @@ class DetailPageTest {
     }
   }
 
-  private fun ComposeUiTest.count(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().size
+  private fun ComposeUiTest.backButtons() = onAllNodes(backTo("All Presets")).fetchSemanticsNodes().size
 
   @HeavyUi
   @Test
   fun theBackButtonShowsBelowTheWorkbench() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench)
 
-    assertEquals(1, count("All Presets"))
+    assertEquals(1, backButtons())
   }
 
   @HeavyUi
@@ -70,11 +70,11 @@ class DetailPageTest {
   fun theWorkbenchHidesTheBackButtonUnlessThePageAsksForItOnEveryWidth() {
     runComposeUiTest {
       page(Desktop, BackButtonShown.BelowTheWorkbench)
-      assertEquals(0, count("All Presets"))
+      assertEquals(0, backButtons())
     }
     runComposeUiTest {
       page(Desktop, BackButtonShown.OnEveryWidth)
-      assertEquals(1, count("All Presets"))
+      assertEquals(1, backButtons())
     }
   }
 
@@ -84,7 +84,7 @@ class DetailPageTest {
     var exited = false
     page(Desktop, BackButtonShown.OnEveryWidth, PageExit.To("Skip setup") { exited = true })
 
-    assertEquals(1, count("All Presets"))
+    assertEquals(1, backButtons())
     onNodeWithText("Skip setup").performClick()
     assertTrue(exited)
   }
@@ -99,9 +99,8 @@ class DetailPageTest {
       }
     }
 
-    val back = onNodeWithText(longLabel).getBoundsInRoot()
+    val back = onNode(backTo(longLabel)).getBoundsInRoot()
     val exit = onNodeWithText("Skip setup").getBoundsInRoot()
-    assertEquals(1, textLayoutOf(longLabel).lineCount)
     assertTrue(back.right <= exit.left, "back ended at ${back.right}, exit started at ${exit.left}")
   }
 
@@ -140,7 +139,7 @@ class DetailPageTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) { Text("Body") }
 
     val contentStart = onNodeWithText("Body").getBoundsInRoot().left
-    assertOn(contentStart, inkOf(hasText("All Presets") and hasClickAction()).start, "back arrow ink start")
+    assertOn(contentStart, inkOf(backTo("All Presets")).start, "back arrow ink start")
   }
 
   @HeavyUi
@@ -151,7 +150,7 @@ class DetailPageTest {
       GlorianaTheme(WidthClass.of(Phone)) { DetailPage(PageBack("All Presets", onBack = { wentBack = true })) {} }
     }
 
-    onNodeWithText("All Presets").performClick()
+    onNode(backTo("All Presets")).performClick()
 
     assertTrue(wentBack)
   }
@@ -164,15 +163,17 @@ class DetailPageTest {
       DetailHeader(Res.drawable.ic_hub, name, meta = { Text("Not saved yet") })
     }
 
-    assertEquals(1, count("New Connection"))
+    onNodeWithText("New Connection").assertExists()
   }
 
   @HeavyUi
   @Test
-  fun aSavingPageReadsSavingAndCantSaveAgain() = runComposeUiTest {
+  fun aSavingPageKeepsItsSaveLabelSaysItIsBusyAndCantSaveAgain() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) { SaveButton(saving = true, enabled = false, onSave = {}) }
 
-    onNodeWithText(runBlocking { getString(Res.string.saving) }).assertIsNotEnabled()
+    onNodeWithText(runBlocking { getString(Res.string.save) })
+      .assertIsNotEnabled()
+      .assert(hasStateDescription(runBlocking { getString(Res.string.in_progress) }))
   }
 
   @HeavyUi

@@ -16,8 +16,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -67,6 +69,7 @@ import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.app_name
 import dev.marzahn.gloriana.ui.resources.back_to_chat
+import dev.marzahn.gloriana.ui.resources.back_to_janitor
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chats_start_new
@@ -78,7 +81,6 @@ import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_title
-import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.resources.not_now
 import dev.marzahn.gloriana.ui.resources.picker_back
 import dev.marzahn.gloriana.ui.resources.reorder_hint
@@ -100,6 +102,7 @@ import dev.marzahn.gloriana.ui.summary.SummaryUiState
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertStacked
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -135,8 +138,8 @@ class TopRowInsetTest {
     assertTrue(row.height >= PlatformMinimumTouchTarget, "the row $row is too small to touch")
   }
 
-  private fun ComposeUiTest.backRowOnTheInset(label: String): DpRect =
-    onNodeWithText(label).getBoundsInRoot().also(::assertRowSitsOnTheInset)
+  private fun ComposeUiTest.backRowOnTheInset(backButton: SemanticsMatcher): DpRect =
+    onNode(backButton).getBoundsInRoot().also(::assertRowSitsOnTheInset)
 
   private fun assertCentredIn(row: DpRect, control: DpRect) {
     assertTrue(control.top >= row.top && control.bottom <= row.bottom, "$control is cut off by its row $row")
@@ -284,7 +287,7 @@ class TopRowInsetTest {
         }
 
         assertStacked(
-          "the back row" to backRowOnTheInset("All Characters"),
+          "the back row" to backRowOnTheInset(backTo("All Characters")),
           "the body" to onNodeWithTag("page-body").getBoundsInRoot(),
         )
       }
@@ -309,7 +312,6 @@ class TopRowInsetTest {
 
   @Test
   fun characterPageBackRowSitsOnTheTopInsetWithDetailHeaderUnderIt() {
-    val allCharacters = runBlocking { getString(Res.string.all_characters) }
     listOf(PhoneWidth, MediumWidth).forEach { width ->
       runComposeUiTest {
         setContent {
@@ -323,7 +325,7 @@ class TopRowInsetTest {
         }
 
         assertStacked(
-          "the back row" to backRowOnTheInset(allCharacters),
+          "the back row" to backRowOnTheInset(backTo(Res.string.all_characters)),
           "the header" to onNodeWithTag(DETAIL_HEADER_TAG).getBoundsInRoot(),
         )
       }
@@ -332,7 +334,6 @@ class TopRowInsetTest {
 
   @Test
   fun shortcutButtonsBackRowSitsOnTheTopInsetOnCompactAndMediumNormalAndPinned() {
-    val backLabel = runBlocking { getString(Res.string.back_to_settings) }
     val title = runBlocking { getString(Res.string.shortcut_buttons) }
     val reorderLabel = runBlocking { getString(Res.string.reorder_kind, title) }
     val buttons = listOf(
@@ -354,17 +355,16 @@ class TopRowInsetTest {
           }
         }
 
-        backRowOnTheInset(backLabel)
+        backRowOnTheInset(backTo(Res.string.back_to_settings))
 
         onNodeWithContentDescription(reorderLabel).performClick()
-        backRowOnTheInset(backLabel)
+        backRowOnTheInset(backTo(Res.string.back_to_settings))
       }
     }
   }
 
   @Test
   fun summaryBackRowSitsOnTheTopInsetWithTitleUnderIt() {
-    val backToChat = runBlocking { getString(Res.string.back_to_chat) }
     val summaryTitle = runBlocking { getString(Res.string.summary_title) }
     listOf(PhoneWidth, MediumWidth).forEach { width ->
       runComposeUiTest {
@@ -379,7 +379,7 @@ class TopRowInsetTest {
         }
 
         assertStacked(
-          "the back row" to backRowOnTheInset(backToChat),
+          "the back row" to backRowOnTheInset(backTo(Res.string.back_to_chat)),
           "the title" to onNodeWithText(summaryTitle).getBoundsInRoot(),
         )
       }
@@ -388,7 +388,6 @@ class TopRowInsetTest {
 
   @Test
   fun tavoImportResultBackRowSitsOnTheTopInsetWithTitleUnderIt() {
-    val settingsLabel = runBlocking { getString(Res.string.destination_settings) }
     val importDone = runBlocking { getString(Res.string.tavo_import_done) }
     listOf(PhoneWidth, MediumWidth).forEach { width ->
       runComposeUiTest {
@@ -407,7 +406,7 @@ class TopRowInsetTest {
         }
 
         assertStacked(
-          "the back row" to backRowOnTheInset(settingsLabel),
+          "the back row" to backRowOnTheInset(backTo(Res.string.destination_settings)),
           "the title" to onNodeWithText(importDone).getBoundsInRoot(),
         )
       }
@@ -416,7 +415,6 @@ class TopRowInsetTest {
 
   @Test
   fun janitorSignInBackRowSitsOnTheTopInsetWithTitleUnderIt() = runComposeUiTest {
-    val janitorTitle = runBlocking { getString(Res.string.janitor_title) }
     val signInTitle = runBlocking { getString(Res.string.janitor_sign_in_title) }
     setContent {
       CompositionLocalProvider(LocalSafeArea provides WindowInsets(top = TopInset)) {
@@ -439,7 +437,7 @@ class TopRowInsetTest {
     }
 
     assertStacked(
-      "the back row" to backRowOnTheInset(janitorTitle),
+      "the back row" to backRowOnTheInset(backTo(Res.string.back_to_janitor)),
       "the title" to onNodeWithText(signInTitle).getBoundsInRoot(),
     )
   }
@@ -516,14 +514,13 @@ class TopRowInsetTest {
     }
 
     assertStacked(
-      "the back row" to backRowOnTheInset(setupBack),
+      "the back row" to backRowOnTheInset(hasContentDescription(setupBack)),
       "the progress" to onNodeWithText("Step 1 of 4", substring = true).getBoundsInRoot(),
     )
   }
 
   @Test
   fun janitorBrowseBarSitsOnTheTopInset() = runComposeUiTest {
-    val allCharacters = runBlocking { getString(Res.string.all_characters) }
     setContent {
       GlorianaTheme(WidthClass.of(PhoneWidth)) {
         Box(Modifier.size(PhoneWidth, 640.dp).windowInsetsPadding(WindowInsets(top = TopInset))) {
@@ -546,7 +543,7 @@ class TopRowInsetTest {
     }
 
     assertRowSitsOnTheInset(onNodeWithTag(JANITOR_TOP_BAR_TAG).getBoundsInRoot())
-    backRowOnTheInset(allCharacters)
+    backRowOnTheInset(backTo(Res.string.all_characters))
   }
 
   @Test

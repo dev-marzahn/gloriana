@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.summary
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +18,9 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.chats.keyboardAndPointerFirst
-import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.EditButtons
 import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
@@ -33,14 +31,10 @@ import dev.marzahn.gloriana.ui.components.isPress
 import dev.marzahn.gloriana.ui.components.keptInViewWhileTypedIn
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_ctrl
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_meta
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_full_detail
-import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.save
-import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.summary_edit_empty
 import dev.marzahn.gloriana.ui.resources.summary_not_saved
 import dev.marzahn.gloriana.ui.resources.summary_not_saved_gone
@@ -88,7 +82,12 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
     } else {
       edit.saveError?.let { SnippetNotSavedNote(it) }
     }
-    SnippetEditButtons(edit.saving, canSave = edit.changed && !edit.gone, onIntent)
+    EditButtons(
+      edit.saving,
+      canSave = edit.changed && !edit.gone,
+      onCancel = { onIntent(SummaryIntent.CancelEdit) },
+      onSave = { onIntent(SummaryIntent.SaveEdit) },
+    )
     if (keyboardAndPointerFirst) {
       val hintRes = if (commandKeyIsMeta) Res.string.edit_hint_save_meta else Res.string.edit_hint_save_ctrl
       Text(
@@ -128,26 +127,6 @@ private fun SnippetEditField(
     maxLines = Int.MAX_VALUE,
     textStyle = GlorianaTheme.type.reading.copy(fontSize = bodySize),
   )
-}
-
-@Composable
-private fun SnippetEditButtons(saving: Boolean, canSave: Boolean, onIntent: (SummaryIntent) -> Unit) {
-  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    GlorianaButton(
-      stringResource(Res.string.cancel),
-      { onIntent(SummaryIntent.CancelEdit) },
-      kind = ButtonKind.Ghost,
-      enabled = !saving,
-    )
-    GlorianaButton(
-      stringResource(if (saving) Res.string.saving else Res.string.save),
-      { onIntent(SummaryIntent.SaveEdit) },
-      kind = ButtonKind.Primary,
-      icon = Res.drawable.ic_check_20,
-      enabled = canSave && !saving,
-      running = saving,
-    )
-  }
 }
 
 @Composable

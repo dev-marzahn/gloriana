@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.SheetButtons
+import dev.marzahn.gloriana.ui.components.deletingLabel
 import dev.marzahn.gloriana.ui.components.focusOnceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
@@ -101,6 +102,7 @@ fun FolderNameSheet(
           kind = ButtonKind.Primary,
           icon = Res.drawable.ic_check_20,
           enabled = !busy,
+          running = busy,
         )
       }
     }
@@ -175,7 +177,7 @@ fun DeleteFolderConfirmation(
     onConfirm = onConfirm,
     onDismiss = onDismiss,
     modifier = modifier,
-    busy = busy,
+    busyLabel = deletingLabel(busy),
   )
 }
 

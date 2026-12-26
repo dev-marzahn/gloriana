@@ -34,7 +34,6 @@ fun UnlockPromptSheet(prompt: UnlockPrompt, onIntent: (PassphraseIntent) -> Unit
       resetSheetText(prompt.holding),
       prompt.entry,
       newPassphraseActions(onIntent),
-      ConfirmStyle.Danger,
       onCancel = { onIntent(PassphraseIntent.Cancel) },
     )
   }

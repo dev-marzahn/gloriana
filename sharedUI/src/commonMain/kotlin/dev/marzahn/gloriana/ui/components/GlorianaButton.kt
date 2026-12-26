@@ -58,7 +58,7 @@ private fun buttonLook(kind: ButtonKind, opaqueSurface: Boolean): ControlLook {
       border = colors.borderStrong,
     )
     ButtonKind.Ghost -> ControlLook(Color.Transparent, colors.text, hasContainer = false)
-    ButtonKind.Inverse -> ControlLook(colors.inverse, colors.inverseFg, hasContainer = true, onInverse = true)
+    ButtonKind.Inverse -> ControlLook(colors.inverse, colors.inverseFg, hasContainer = true)
     ButtonKind.Danger -> ControlLook(colors.danger, colors.onDanger, hasContainer = true)
     ButtonKind.DangerTonal -> ControlLook(colors.dangerContainer, colors.onDangerContainer, hasContainer = true)
   }

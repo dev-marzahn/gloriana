@@ -57,6 +57,7 @@ import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.heldClick
 import dev.marzahn.gloriana.ui.testing.strongestContrastWithCorner
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -221,7 +222,7 @@ class PresetEntryScreenTest {
       waitFor(hasText("Give this entry a name."))
       assertEquals("Be vivid.", library.storedPreset(stored.id).content.entries.first { it.id == entry.id }.text)
 
-      tap(hasText(stored.name) and hasClickAction(), inScroll = false)
+      tap(backTo(stored.name), inScroll = false)
       assertTrue(route in navigator.stack(Destination.Library))
       waitFor(hasText("Give this entry a name."))
 
@@ -245,7 +246,7 @@ class PresetEntryScreenTest {
         onNode(hasSetTextAction() and hasText(otherField)).requestFocus()
         field.assertIsNotFocused()
 
-        tap(hasText(preset.name) and hasClickAction(), inScroll = false)
+        tap(backTo(preset.name), inScroll = false)
         field.assertIsFocused()
       }
     }
@@ -309,7 +310,7 @@ class PresetEntryScreenTest {
     assertChecksTheEntryAsLastEntered { hasText(text(Res.string.save)) }
 
   @Test
-  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered { hasText(it.name) }
+  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered { backTo(it.name) }
 
   @Test
   fun filledByAppEntryKeepsTextReadOnlyWhileOnToggleSaves() = runComposeUiTest {
@@ -459,7 +460,8 @@ class PresetEntryScreenTest {
       val labels = buttonsAbovePanel
         .flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
         .map { it.text }
-      assertEquals(listOf(stored.name, text(Res.string.save)), labels)
+      onNode(backTo(stored.name)).assertExists()
+      assertEquals(listOf(text(Res.string.save)), labels)
     }
   }
 }

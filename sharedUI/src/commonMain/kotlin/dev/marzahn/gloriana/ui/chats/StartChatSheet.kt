@@ -43,7 +43,6 @@ import dev.marzahn.gloriana.ui.resources.start_chat_line_empty
 import dev.marzahn.gloriana.ui.resources.start_chat_not_set
 import dev.marzahn.gloriana.ui.resources.start_chat_not_set_line
 import dev.marzahn.gloriana.ui.resources.start_chat_start
-import dev.marzahn.gloriana.ui.resources.start_chat_starting
 import dev.marzahn.gloriana.ui.resources.start_chat_title
 import dev.marzahn.gloriana.ui.resources.start_note_connection_unset
 import dev.marzahn.gloriana.ui.resources.start_note_default_again
@@ -170,12 +169,13 @@ internal fun ColumnScope.StartChatContent(ready: StartChatState.Ready, actions: 
       enabled = !ready.starting,
     )
     GlorianaButton(
-      stringResource(if (ready.starting) Res.string.start_chat_starting else Res.string.start_chat_start),
+      stringResource(Res.string.start_chat_start),
       actions.onStart,
       buttonModifier,
       kind = ButtonKind.Primary,
       icon = Res.drawable.ic_add_comment_20,
       enabled = ready.canStart,
+      running = ready.starting,
     )
   }
 }

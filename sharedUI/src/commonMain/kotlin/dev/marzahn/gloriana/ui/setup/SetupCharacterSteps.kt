@@ -86,7 +86,12 @@ internal fun CharacterStep(
   val characters = library.characters
   val running = state.imports.running
   val primary = if (characters.isEmpty()) {
-    SetupPrimary.Button(Res.string.create_import, Res.drawable.ic_file_open, running.isEmpty(), importing.picker::pick)
+    SetupPrimary.Button(
+      Res.string.create_import,
+      Res.drawable.ic_file_open,
+      enabled = running.isEmpty(),
+      onClick = importing.picker::pick,
+    )
   } else {
     nextButton({ onIntent(SetupIntent.Next) })
   }

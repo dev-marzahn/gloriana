@@ -10,6 +10,7 @@
     <string name="reply_to_message">Reply</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
+    <string name="back_to">Back to %1$s</string>
     <string name="in_progress">In progress</string>
     <string name="open">Open</string>
     <string name="search_clear">Clear search</string>
@@ -252,7 +253,6 @@
     <string name="meta_dot_suffix"> ·</string>
     <string name="joined_by_dot">%1$s · %2$s</string>
     <string name="save">Save</string>
-    <string name="saving">Saving…</string>
     <string name="snack_saved">%1$s was saved.</string>
     <string name="snack_saved_not_set_on_chat">%1$s was saved, but the chat couldn't be set to use it. Pick it in the chat's settings.</string>
     <string name="not_saved_storage">%1$s wasn't saved: there isn't enough storage.</string>
@@ -382,6 +382,7 @@
     <string name="create_janitor">From JanitorAI</string>
     <string name="create_janitor_text">Browse and search janitorai.com, and import a Character from there.</string>
     <string name="janitor_title">From JanitorAI</string>
+    <string name="back_to_janitor">JanitorAI</string>
     <string name="janitor_signed_in">Signed in to janitorai.com</string>
     <string name="janitor_signed_out">Not signed in</string>
     <string name="janitor_more">More for JanitorAI</string>
@@ -432,7 +433,6 @@
     <string name="janitor_preview_private_lorebook">Its creator keeps its Lorebook private. Import brings the Character without it.</string>
     <string name="janitor_import">Import</string>
     <string name="janitor_sign_in_to_import">Sign in to import</string>
-    <string name="janitor_importing">Importing…</string>
     <string name="janitor_imported_snack">%1$s was imported.</string>
     <string name="janitor_updated_snack">%1$s was updated.</string>
     <string name="janitor_imported_leftover_snack">%1$s was imported. A chat with it was left on your JanitorAI account.</string>

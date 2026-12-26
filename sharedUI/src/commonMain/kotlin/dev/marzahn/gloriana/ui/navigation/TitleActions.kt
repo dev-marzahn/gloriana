@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
@@ -114,13 +115,25 @@ private fun CreateButton(create: TitleCreate, size: ButtonSize, targetPadding: P
 @Composable
 private fun NewFolderButton(onNewFolder: () -> Unit, size: Dp) {
   val label = stringResource(Res.string.folder_new)
-  GlorianaIconButton(Res.drawable.ic_create_new_folder, label, onNewFolder, size = size)
+  GlorianaIconButton(
+    Res.drawable.ic_create_new_folder,
+    label,
+    onNewFolder,
+    size = size,
+    iconSize = ElizabethTokens.iconDefault,
+  )
 }
 
 @Composable
 private fun ReorderButton(reorder: ReorderControl, size: Dp) {
   val label = stringResource(Res.string.reorder_kind, reorder.kind)
-  GlorianaIconButton(Res.drawable.ic_swap_vert, label, reorder.onStart, size = size)
+  GlorianaIconButton(
+    Res.drawable.ic_swap_vert,
+    label,
+    reorder.onStart,
+    size = size,
+    iconSize = ElizabethTokens.iconDefault,
+  )
 }
 
 @Composable

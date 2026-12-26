@@ -49,6 +49,7 @@ import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.back_to_janitor
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.janitor_import
@@ -62,10 +63,10 @@ import dev.marzahn.gloriana.ui.resources.janitor_signed_in
 import dev.marzahn.gloriana.ui.resources.janitor_signed_in_snack
 import dev.marzahn.gloriana.ui.resources.janitor_signed_out
 import dev.marzahn.gloriana.ui.resources.janitor_signed_out_snack
-import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.resources.unlock
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
+import dev.marzahn.gloriana.ui.testing.backTo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -206,7 +207,7 @@ class JanitorSignInFlowTest {
         clickMoreMenuItem(getString(Res.string.janitor_sign_in))
         waitForText(getString(Res.string.janitor_sign_in_title))
 
-        onNodeWithText(getString(Res.string.janitor_title)).performClick()
+        onNode(backTo(Res.string.back_to_janitor)).performClick()
         waitForText(getString(Res.string.janitor_signed_out))
         assertEquals(JanitorBrowseRoute, navigator.stack(Destination.Library).last())
         assertFalse(runBlocking { library.koin.get<JanitorSessionStore>().hasStoredSession() })
@@ -318,7 +319,7 @@ class JanitorSignInFlowTest {
         assertFalse(runBlocking { store.hasStoredSession() })
         assertEquals(0, webStorage.clearedCount.get())
 
-        onNodeWithText(getString(Res.string.janitor_title)).performClick()
+        onNode(backTo(Res.string.back_to_janitor)).performClick()
         waitUntil(timeoutMillis = FLOW_WAIT_MILLIS) { webStorage.clearedCount.get() == 1 }
       }
     }

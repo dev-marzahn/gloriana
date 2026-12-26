@@ -94,14 +94,15 @@ sealed interface SetupPrimary {
     val label: StringResource,
     val icon: DrawableResource?,
     val enabled: Boolean = true,
+    val running: Boolean = false,
     val onClick: () -> Unit,
   ) : SetupPrimary
 
   data class StartChat(val characterId: Uuid, val onChatOpen: () -> Unit) : SetupPrimary
 }
 
-internal fun nextButton(onNext: () -> Unit, label: StringResource = Res.string.setup_next, enabled: Boolean = true) =
-  SetupPrimary.Button(label, Res.drawable.ic_arrow_forward_20, enabled, onNext)
+internal fun nextButton(onNext: () -> Unit, label: StringResource = Res.string.setup_next, running: Boolean = false) =
+  SetupPrimary.Button(label, Res.drawable.ic_arrow_forward_20, enabled = !running, running, onNext)
 
 @Composable
 internal fun SetupFrame(
@@ -162,7 +163,10 @@ private fun TopRow(onBack: (() -> Unit)?, onSkipSetup: () -> Unit) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(Modifier.weight(1f)) {
-      onBack?.let { BackButton(stringResource(Res.string.setup_back), it) }
+      if (onBack != null) {
+        val back = stringResource(Res.string.setup_back)
+        BackButton(back, onBack, spokenLabel = back)
+      }
     }
     GlorianaButton(stringResource(Res.string.setup_skip_setup), onSkipSetup, kind = ButtonKind.Ghost)
   }
@@ -246,5 +250,6 @@ private fun SetupActionButton(button: SetupPrimary.Button, kind: ButtonKind, mod
     kind = kind,
     icon = button.icon,
     enabled = button.enabled,
+    running = button.running,
   )
 }

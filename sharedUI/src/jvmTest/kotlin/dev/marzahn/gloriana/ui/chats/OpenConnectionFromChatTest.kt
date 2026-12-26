@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.not_made_default
 import dev.marzahn.gloriana.ui.resources.open_connection
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.tap
@@ -121,8 +122,7 @@ class OpenConnectionFromChatTest {
       )
       assertEquals(listOf(Destination.Settings.root), navigator.stack(Destination.Settings))
 
-      onNode(hasText(runBlocking { getString(Res.string.back_to_chat) }) and hasClickAction())
-        .performClick()
+      onNode(backTo(Res.string.back_to_chat)).performClick()
 
       waitForIdle()
       assertEquals(Destination.Chats, navigator.current)
@@ -148,7 +148,7 @@ class OpenConnectionFromChatTest {
       openFromTheKeysMissingNote("Home box")
       waitFor(hasSetTextAction() and hasText("Home box"))
 
-      tap(hasText(runBlocking { getString(Res.string.back_to_chat) }) and hasClickAction())
+      tap(backTo(Res.string.back_to_chat))
 
       waitForIdle()
       assertEquals(ChatRoute(id), navigator.stack(Destination.Chats).last())
