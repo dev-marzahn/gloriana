@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
@@ -15,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -24,11 +27,17 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.theme.FocusRingCenterOffset
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -130,7 +139,7 @@ class SegmentedControlTest {
       var selected by mutableStateOf("a")
       lateinit var colors: LookColors
       setContent {
-        GlorianaTheme(WidthClass.of(400.dp)) {
+        GlorianaTheme(WidthClass.of(400.dp), dark = false) {
           colors = GlorianaTheme.colors
           Box(Modifier.width(400.dp)) {
             SegmentedControl(tabs, selected = selected, onSelect = { selected = it }, width = SegmentWidth.Scrolling)
@@ -269,7 +278,7 @@ class SegmentedControlTest {
         var selected by mutableIntStateOf(1)
         lateinit var colors: LookColors
         setContent {
-          GlorianaTheme(WidthClass.of(300.dp), reducedMotion = reducedMotion) {
+          GlorianaTheme(WidthClass.of(300.dp), dark = false, reducedMotion = reducedMotion) {
             colors = GlorianaTheme.colors
             Box(Modifier.width(300.dp)) {
               SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
@@ -320,7 +329,7 @@ class SegmentedControlTest {
       lateinit var colors: LookColors
       mainClock.autoAdvance = false
       setContent {
-        GlorianaTheme(WidthClass.of(300.dp)) {
+        GlorianaTheme(WidthClass.of(300.dp), dark = false) {
           colors = GlorianaTheme.colors
           Box(Modifier.width(300.dp)) {
             SegmentedControl(segments, selected = 8, onSelect = {}, scrollState = scroll)
@@ -338,6 +347,55 @@ class SegmentedControlTest {
         "Expected pill on segment 8 on first frame, got ${pixels[probeX, scanY]}",
       )
     }
+
+  @HeavyUi
+  @Test
+  fun aFocusedSegmentAtEitherEdgeOfTheStripShowsItsWholeOutline() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        Box(Modifier.width(300.dp)) {
+          SegmentedControl(segments, selected = 1, onSelect = {}, edgePadding = 16.dp)
+        }
+      }
+    }
+
+    listOf(4, 8, 3, 1).forEach { segment ->
+      assertFocusShowsWholeOutline(onTab("Segment number $segment"), viewportWidth = 300.dp)
+    }
+  }
+
+  @HeavyUi
+  @Test
+  fun aPressShowsItsLayerAndLeavesTheFocusOutline() = runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
+    lateinit var colors: LookColors
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = false) {
+        colors = GlorianaTheme.colors
+        Box(Modifier.width(400.dp).padding(12.dp)) {
+          SegmentedControl(kinds.take(2), "Characters", onSelect = {}, width = SegmentWidth.Filling)
+        }
+      }
+    }
+
+    fun pixelNear(label: String, below: Dp): Color {
+      waitForIdle()
+      val bounds = tabBounds(label)
+      val pixels = onRoot().captureToImage().toPixelMap()
+      return pixels[(bounds.left + 10.dp).value.roundToInt(), (bounds.top + below).value.toInt()]
+    }
+
+    val focused = onTab("Personas")
+    focused.requestFocus()
+    focused.performKeyInput { keyDown(Key.Enter) }
+    assertEquals(colors.accent, pixelNear("Personas", below = -FocusRingCenterOffset), "with Enter down")
+    focused.performKeyInput { keyUp(Key.Enter) }
+    assertEquals(colors.accent, pixelNear("Personas", below = -FocusRingCenterOffset), "with Enter released")
+
+    onTab("Characters").performTouchInput { down(center) }
+    val pressLayer = colors.text.copy(alpha = ElizabethTokens.stateLayerPressed)
+    val pressed = pixelNear("Characters", below = 10.dp)
+    assertTrue(pressed.isCloseTo(pressLayer.compositeOver(colors.raised), tolerance = 0.02f), "Pressed, got $pressed")
+  }
 
   @HeavyUi
   @Test

@@ -9,11 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.DockedBarReach
@@ -22,6 +20,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
+import dev.marzahn.gloriana.ui.components.reachingVertically
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_list
 import dev.marzahn.gloriana.ui.resources.long_field_all_macros
@@ -46,7 +45,7 @@ internal fun MacroRow(macros: List<FieldMacro>, onInsert: (FieldMacro) -> Unit, 
   val beside = (MacroTarget - AllMacrosFace) / 2
   CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
     Row(
-      Modifier.fillMaxWidth().testTag(MACRO_ROW_TAG).reachingAbove(DockedBarReach),
+      Modifier.fillMaxWidth().testTag(MACRO_ROW_TAG).reachingVertically(above = DockedBarReach),
       verticalAlignment = Alignment.Bottom,
     ) {
       FadingSidewaysRow(
@@ -84,12 +83,6 @@ private enum class AllMacrosLabel(val shown: StringResource, val spoken: StringR
   Plain(Res.string.long_field_all_macros, Res.string.long_field_all_macros),
   WithCtrlShortcut(Res.string.long_field_all_macros_ctrl, Res.string.long_field_all_macros_ctrl_spoken),
   WithMetaShortcut(Res.string.long_field_all_macros_meta, Res.string.long_field_all_macros_meta_spoken),
-}
-
-private fun Modifier.reachingAbove(reach: Dp): Modifier = layout { measurable, constraints ->
-  val reachPx = reach.roundToPx()
-  val placeable = measurable.measure(constraints.offset(vertical = reachPx))
-  layout(placeable.width, (placeable.height - reachPx).coerceAtLeast(0)) { placeable.place(0, -reachPx) }
 }
 
 @Composable

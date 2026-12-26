@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_collapsed
@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabledControlColors
 import org.jetbrains.compose.resources.DrawableResource
@@ -50,6 +51,7 @@ import org.jetbrains.compose.resources.stringResource
 private val ChipHeightRegular = ElizabethTokens.targetDense
 private val ChipHeightDense = ElizabethTokens.iconSmall + ElizabethTokens.space8
 private val ChipIconSize = ElizabethTokens.iconInline
+private val WidthClass.chipHeight: Dp get() = if (pointerDense) ChipHeightDense else ChipHeightRegular
 
 class FilterChipClear(val description: String, val onClick: () -> Unit)
 
@@ -133,9 +135,8 @@ fun GlorianaFilterChip(
 ) {
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.control
-  val dense = GlorianaTheme.widthClass.pointerDense
-  val height = if (dense) ChipHeightDense else ChipHeightRegular
-  val horizontalPadding = if (dense) spacing.s8 else spacing.s12
+  val height = GlorianaTheme.widthClass.chipHeight
+  val horizontalPadding = if (GlorianaTheme.widthClass.pointerDense) spacing.s8 else spacing.s12
   val source = interactionSource ?: remember { MutableInteractionSource() }
   val palette = chipPalette(selected, enabled)
   val containerColor by animateLookColor(palette.container, label = "chip-container")
@@ -150,25 +151,24 @@ fun GlorianaFilterChip(
     onClick = onClick,
   )
 
-  Box(modifier.minimumInteractiveComponentSize().then(interaction), contentAlignment = Alignment.Center) {
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
-      Row(
-        Modifier
-          .indication(source, GlorianaIndication(shape))
-          .heightIn(min = height)
-          .background(containerColor, shape)
-          .border(ElizabethTokens.hairline, borderColor, shape)
-          .padding(horizontal = horizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.s6),
-      ) {
-        val activeIcon = if (selected) selectedLeadingIcon else leadingIcon
-        Crossfade(targetState = activeIcon, animationSpec = fadeFastSpec(), label = "chip-leading-icon") { icon ->
-          Icon(painterResource(icon), null, Modifier.size(ChipIconSize), tint = contentColor)
-        }
-        Text(label, style = GlorianaTheme.type.material.labelLarge, color = contentColor, maxLines = 1)
-        ChipTrailing(clear, trailingIcon, enabled, expanded, contentColor)
+  CompositionLocalProvider(LocalContentColor provides contentColor) {
+    Row(
+      modifier
+        .then(interaction)
+        .indication(source, GlorianaIndication(shape))
+        .heightIn(min = height)
+        .background(containerColor, shape)
+        .border(ElizabethTokens.hairline, borderColor, shape)
+        .padding(horizontal = ElizabethTokens.hairline + horizontalPadding),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s6),
+    ) {
+      val activeIcon = if (selected) selectedLeadingIcon else leadingIcon
+      Crossfade(targetState = activeIcon, animationSpec = fadeFastSpec(), label = "chip-leading-icon") { icon ->
+        Icon(painterResource(icon), null, Modifier.size(ChipIconSize), tint = contentColor)
       }
+      Text(label, style = GlorianaTheme.type.material.labelLarge, color = contentColor, maxLines = 1)
+      ChipTrailing(clear, trailingIcon, enabled, expanded, contentColor)
     }
   }
 }
@@ -191,7 +191,7 @@ private fun ChipTrailing(
       Box(Modifier.size(ChipIconSize), contentAlignment = Alignment.Center) {
         Box(
           Modifier
-            .requiredSize(GlorianaTheme.widthClass.controlTarget)
+            .requiredSize(GlorianaTheme.widthClass.run { targetBox(min = chipHeight) })
             .semantics { contentDescription = clear.description }
             .clickable(
               interactionSource = null,

@@ -326,6 +326,7 @@ class LibraryKindPickerTest {
                   koinEntryProvider(),
                   escapeKey = EscapeKey(),
                   navigator = rememberShellNavigator(Destination.Library),
+                  dark = false,
                 )
               }
             }

@@ -1,11 +1,9 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -34,11 +33,13 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.PressedCorners
 import dev.marzahn.gloriana.ui.theme.animateLookColor
+import dev.marzahn.gloriana.ui.theme.pressedCorners
 import kotlin.math.roundToInt
 
 private val TrackInset = ElizabethTokens.segmentInset
-private val SegmentRadius = ElizabethTokens.segmentRadius
+private val SegmentShape = RoundedCornerShape(ElizabethTokens.segmentRadius)
 private val NotchWidth = ElizabethTokens.iconInline
 private val NotchHeight = ElizabethTokens.focusWidth
 private val NotchBottomOffset = ElizabethTokens.focusOffset
@@ -69,11 +70,13 @@ fun <T> SegmentedControl(
   }
   val scroll = scrollState ?: rememberScrollState()
   val reveal = rememberChoiceReveal<T>(scroll)
-  Box(
-    with(reveal) { modifier.fillMaxWidth().horizontalScroll(scroll).revealing(segments, chosenIndex) },
-    propagateMinConstraints = width == SegmentWidth.FillingWhereItFits,
-  ) {
-    SegmentedTrack(segments, chosenIndex, enabled, onSelect, width, Modifier.padding(horizontal = edgePadding))
+  ScrollsFocusClearOfEdges {
+    Box(
+      with(reveal) { modifier.fillMaxWidth().horizontalScroll(scroll).revealing(segments, chosenIndex) },
+      propagateMinConstraints = width == SegmentWidth.FillingWhereItFits,
+    ) {
+      SegmentedTrack(segments, chosenIndex, enabled, onSelect, width, Modifier.padding(horizontal = edgePadding))
+    }
   }
 }
 
@@ -87,18 +90,20 @@ private fun <T> SegmentedTrack(
   modifier: Modifier = Modifier,
 ) {
   val sources = remember(segments.size) { List(segments.size) { MutableInteractionSource() } }
-  val pressed = sources.map { source -> key(source) { source.collectIsPressedAsState().value } }
+  val corners = sources.map { source ->
+    key(source) { source.pressedCorners(SegmentShape, GlorianaTheme.shapes.tagRadius) }
+  }
   val pillSlide = rememberPillSlide<T>()
   Layout(
     content = {
-      SegmentIndicator(pillSlide, pressed = enabled && pressed.getOrElse(chosenIndex) { false })
+      SegmentIndicator(pillSlide, corners.getOrNull(chosenIndex)?.drawShape ?: SegmentShape)
       segments.forEachIndexed { index, segment ->
         SegmentView(
           segment = segment,
           chosen = index == chosenIndex,
           trackEnabled = enabled,
-          pressed = pressed[index],
           interactionSource = sources[index],
+          corners = corners[index],
           onClick = { onSelect(segment.value) },
         )
       }
@@ -132,19 +137,9 @@ private fun <T> SegmentedTrack(
 }
 
 @Composable
-private fun animateSegmentShape(pressed: Boolean): RoundedCornerShape {
-  val radius by animateDpAsState(
-    targetValue = if (pressed) GlorianaTheme.shapes.tagRadius else SegmentRadius,
-    animationSpec = spatialFastSpec(),
-    label = "segment-radius",
-  )
-  return RoundedCornerShape(radius)
-}
-
-@Composable
-private fun SegmentIndicator(slide: PillSlide<*>, pressed: Boolean) {
+private fun SegmentIndicator(slide: PillSlide<*>, shape: Shape) {
   Box(
-    Modifier.background(GlorianaTheme.colors.scheme.containerBright, animateSegmentShape(pressed)),
+    Modifier.background(GlorianaTheme.colors.scheme.containerBright, shape),
     contentAlignment = Alignment.BottomCenter,
   ) {
     Box(
@@ -234,8 +229,8 @@ private fun SegmentView(
   segment: Segment<*>,
   chosen: Boolean,
   trackEnabled: Boolean,
-  pressed: Boolean,
   interactionSource: MutableInteractionSource,
+  corners: PressedCorners,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -245,6 +240,7 @@ private fun SegmentView(
     target = if (chosen) colors.text else colors.textMuted,
     label = "segment-label-color",
   )
+  val indication = remember(corners) { GlorianaIndication(corners.drawShape) }
   CompositionLocalProvider(LocalContentColor provides textColor) {
     Box(
       modifier
@@ -254,7 +250,7 @@ private fun SegmentView(
           enabled = enabled,
           role = Role.Tab,
           interactionSource = interactionSource,
-          indication = GlorianaIndication(animateSegmentShape(enabled && pressed)),
+          indication = indication,
           onClick = onClick,
         )
         .heightIn(min = GlorianaTheme.widthClass.controlTarget)
