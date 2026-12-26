@@ -24,11 +24,13 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.FilterChipClear
+import dev.marzahn.gloriana.ui.components.FilterChipPicker
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaFilterChip
+import dev.marzahn.gloriana.ui.components.GlorianaPickerChip
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.TouchesReachIntoGaps
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.folders.SearchCountLine
@@ -56,8 +58,8 @@ import dev.marzahn.gloriana.ui.resources.chats_search_no_match
 import dev.marzahn.gloriana.ui.resources.chats_search_no_match_character
 import dev.marzahn.gloriana.ui.resources.chats_search_no_match_with
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
-import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_person
+import dev.marzahn.gloriana.ui.resources.ic_person_filled
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
@@ -115,29 +117,31 @@ private fun ColumnScope.ChatSearchParts(
     onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.clearCharacter() } },
     shortcutHint = searchShortcutHint(),
   )
-  CharacterFilterChip(
-    selected = state.filterCharacter,
-    onOpen = actions.onOpenCharacterFilter,
-    onClear = actions::clearCharacter,
-    modifier = Modifier.padding(horizontal = gutter),
-  )
+  TouchesReachIntoGaps {
+    CharacterFilterChip(
+      selected = state.filterCharacter,
+      picker = actions.characterPicker,
+      onClear = actions::clearCharacter,
+      modifier = Modifier.padding(horizontal = gutter),
+    )
+  }
 }
 
 @Composable
 private fun CharacterFilterChip(
   selected: ChatFilterCharacter?,
-  onOpen: () -> Unit,
+  picker: FilterChipPicker,
   onClear: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val clearDescription = stringResource(Res.string.chats_filter_clear_character)
-  GlorianaFilterChip(
+  GlorianaPickerChip(
     label = selected?.name ?: stringResource(Res.string.chats_filter_any_character),
     selected = selected != null,
-    onClick = onOpen,
+    picker = picker,
     modifier = modifier,
     leadingIcon = Res.drawable.ic_person,
-    trailingIcon = Res.drawable.ic_arrow_drop_down.takeIf { selected == null },
+    selectedLeadingIcon = Res.drawable.ic_person_filled,
     clear = if (selected != null) FilterChipClear(clearDescription, onClear) else null,
   )
 }

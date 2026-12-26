@@ -6,10 +6,10 @@ import dev.marzahn.gloriana.ui.lists.RowAction
 import kotlin.uuid.Uuid
 
 class PersonasActions(
+  val browse: LibraryBrowseActions<PersonaSort>,
   val onCreate: () -> Unit = {},
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onRow: (RowAction) -> Unit = {},
   val onMovePersona: (PersonaItem) -> Unit = {},
-  val browse: LibraryBrowseActions<PersonaSort> = LibraryBrowseActions(),
 )

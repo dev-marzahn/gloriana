@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onFirst
@@ -36,6 +37,8 @@ import dev.marzahn.gloriana.ui.resources.chats_filter_clear_character
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_library
+import dev.marzahn.gloriana.ui.resources.details_collapsed
+import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import kotlinx.coroutines.runBlocking
@@ -208,6 +211,26 @@ class ChatsSearchTest {
 
       onNode(hasSetTextAction() and hasText("Citadel")).assertIsDisplayed()
       onNodeWithText("Harbour Watch").assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun theCharacterChipIsExpandedOnlyWhileItsPickerIsOpenWithOrWithoutACharacterPicked() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      runBlocking { seedChats(library) }
+      openChats(library)
+      val expanded = hasStateDescription(getString(Res.string.details_expanded))
+      val collapsed = hasStateDescription(getString(Res.string.details_collapsed))
+      val anyCharacter = hasText(getString(Res.string.chats_filter_any_character))
+
+      tap(anyCharacter and collapsed)
+      waitFor(anyCharacter and expanded)
+      tap(hasText("Mara Solberg") and hasClickAction() and hasAnyAncestor(isDialog()))
+
+      tap(hasText("Mara Solberg") and collapsed)
+      waitFor(hasText("Mara Solberg") and expanded)
+      tap(hasText("Mara Solberg") and hasClickAction() and hasAnyAncestor(isDialog()))
+      waitFor(hasText("Mara Solberg") and collapsed)
     }
   }
 

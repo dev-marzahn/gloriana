@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -32,6 +33,8 @@ import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.details_collapsed
+import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_show_characters
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_show_lorebooks
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_show_personas
@@ -60,6 +63,18 @@ class TagsFilterSheetCountTest {
 
   private fun ComposeUiTest.waitForText(expected: String) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() }
+  }
+
+  private fun ComposeUiTest.waitForTagsChip(state: StringResource) {
+    val chip = hasText(text(Res.string.filter_tags)) and hasStateDescription(text(state))
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(chip).fetchSemanticsNodes().isNotEmpty() }
+  }
+
+  private fun ComposeUiTest.openTagsPicker() {
+    waitForTagsChip(Res.string.details_collapsed)
+    onNodeWithText(text(Res.string.filter_tags)).performClick()
+    waitForText(text(Res.string.filter_by_tags_title))
+    waitForTagsChip(Res.string.details_expanded)
   }
 
   private fun ComposeUiTest.openLibraryKind(library: LiveLibrary, kind: LibraryKind) {
@@ -105,17 +120,16 @@ class TagsFilterSheetCountTest {
       openLibraryKind(library, LibraryKind.Characters)
       waitForText("Tala")
 
-      onNodeWithText(text(Res.string.filter_tags)).performClick()
-      waitForText(text(Res.string.filter_by_tags_title))
+      openTagsPicker()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_characters, 1)).assertIsDisplayed()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_characters, 1)).performClick()
+      waitForTagsChip(Res.string.details_collapsed)
 
       waitForText("Stories")
       onAllNodes(hasText("Stories") and hasClickAction()).onFirst().performClick()
       waitForText("Mara")
 
-      onNodeWithText(text(Res.string.filter_tags)).performClick()
-      waitForText(text(Res.string.filter_by_tags_title))
+      openTagsPicker()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_characters, 2)).assertIsDisplayed()
     }
   }
@@ -142,17 +156,16 @@ class TagsFilterSheetCountTest {
       openLibraryKind(library, LibraryKind.Personas)
       waitForText("Lira")
 
-      onNodeWithText(text(Res.string.filter_tags)).performClick()
-      waitForText(text(Res.string.filter_by_tags_title))
+      openTagsPicker()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_personas, 2)).assertIsDisplayed()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_personas, 2)).performClick()
+      waitForTagsChip(Res.string.details_collapsed)
 
       waitForText("Main Cast")
       onAllNodes(hasText("Main Cast") and hasClickAction()).onFirst().performClick()
       waitForText("Rowan")
 
-      onNodeWithText(text(Res.string.filter_tags)).performClick()
-      waitForText(text(Res.string.filter_by_tags_title))
+      openTagsPicker()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_personas, 1)).assertIsDisplayed()
     }
   }
@@ -179,17 +192,16 @@ class TagsFilterSheetCountTest {
       openLibraryKind(library, LibraryKind.Lorebooks)
       waitForText("Citadel")
 
-      onNodeWithText(text(Res.string.filter_tags)).performClick()
-      waitForText(text(Res.string.filter_by_tags_title))
+      openTagsPicker()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_lorebooks, 1)).assertIsDisplayed()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_lorebooks, 1)).performClick()
+      waitForTagsChip(Res.string.details_collapsed)
 
       waitForText("Coast")
       onAllNodes(hasText("Coast") and hasClickAction()).onFirst().performClick()
       waitForText("Harbour")
 
-      onNodeWithText(text(Res.string.filter_tags)).performClick()
-      waitForText(text(Res.string.filter_by_tags_title))
+      openTagsPicker()
       onNodeWithText(plural(Res.plurals.filter_by_tags_show_lorebooks, 1)).assertIsDisplayed()
     }
   }

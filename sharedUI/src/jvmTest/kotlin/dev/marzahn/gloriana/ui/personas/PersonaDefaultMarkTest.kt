@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.search.PersonaSort
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -51,7 +52,7 @@ class PersonaDefaultMarkTest {
               listing = Listing.Loaded(listOf(sole), sole.id),
               browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = 1),
               searchResults = null,
-              actions = PersonasActions(),
+              actions = PersonasActions(testLibraryBrowseActions()),
               shown = RowsShown.None,
               kindPicker = {},
               moves = rememberUnstoredMoves(),
@@ -79,7 +80,7 @@ class PersonaDefaultMarkTest {
               listing = Listing.Loaded(listOf(defaultItem, duplicate), defaultItem.id),
               browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = 2),
               searchResults = null,
-              actions = PersonasActions(),
+              actions = PersonasActions(testLibraryBrowseActions()),
               shown = RowsShown.None,
               kindPicker = {},
               moves = rememberUnstoredMoves(),

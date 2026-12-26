@@ -409,6 +409,17 @@ how `ui/theme/` maps it.
     (`ui/components/ChoiceSheet.kt`), which supplies the group and its `GlorianaRadioRow`s.
   - If clicking the row does something else, such as open the item, don't use `ToggleableRow`. Give `GlorianaSwitch`
     its own `onCheckedChange`, and a `label` for screen readers.
+- **Filter chips.** Pick the chip by what a tap does. Both are in `ui/components/GlorianaFilterChip.kt`. Set `selected`
+  to true while the chip's filter is on, and to false on a chip that sets no filter, such as Library's sort chip. A
+  selected chip shows `selectedLeadingIcon` instead of `leadingIcon`, so pass the filled icon there.
+  - **Turns a filter on or off:** `GlorianaFilterChip`. `onClick` gets no value, so flip the filter there. Screen
+    readers get a checkbox, checked while `selected` is true.
+  - **Opens a menu or picker:** `GlorianaPickerChip`, with a `FilterChipPicker(open, onOpen)` as `picker`. For `open`,
+    pass the state that shows the menu or picker, and set that state to true in `onOpen`. The chip draws an arrow,
+    turned over while `open` is true. Screen readers get a button that is expanded or collapsed.
+  - **Clears its filter too:** pass `GlorianaPickerChip` a `FilterChipClear(description, onClick)` as `clear` while the
+    filter is on, and `null` while it is off. The clear button takes the arrow's place, and screen readers read its
+    `description`.
 - **Text fields.** Pick the field by what the user enters:
   - **Text:** `GlorianaTextField`, with the page's `String`. If the page also needs the selection, pass the `FieldText`
     that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`.

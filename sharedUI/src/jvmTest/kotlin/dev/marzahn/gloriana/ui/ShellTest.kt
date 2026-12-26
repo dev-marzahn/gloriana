@@ -34,6 +34,8 @@ import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.chats.testChatsActions
 import dev.marzahn.gloriana.ui.components.EmptyBlock
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
+import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryState
@@ -106,7 +108,9 @@ class ShellTest {
   private fun ComposeUiTest.showApp(
     width: Dp,
     hasSystemBack: Boolean = false,
-    library: @Composable () -> Unit = { LibraryContent(LibraryState.Empty) },
+    library: @Composable () -> Unit = {
+      LibraryContent(LibraryState.Empty, LibraryActions(testLibraryBrowseActions()))
+    },
     settings: @Composable () -> Unit = {
       SettingsContent(
         SettingsState(ConnectionsList.Loaded(emptyList())),
@@ -392,7 +396,7 @@ class ShellTest {
     val screen: @Composable () -> Unit = {
       val navigator = LocalShellNavigator.current
       WhileRootShown(Destination.Library) { pages.collect { navigator.push(it, Destination.Library) } }
-      LibraryContent(LibraryState.Empty)
+      LibraryContent(LibraryState.Empty, LibraryActions(testLibraryBrowseActions()))
     }
   }
 

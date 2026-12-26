@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.ui.personas.PersonasActions
 import dev.marzahn.gloriana.logic.search.PersonaSort
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
 import dev.marzahn.gloriana.ui.personas.PersonasContent
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_library
@@ -138,7 +139,8 @@ class KeyHintFooterTest {
               WithoutSystemBars {
                 val listing = Listing.Loaded(personas.map { PersonaItem(it, avatarPath = null) }, null)
                 val browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = personas.size)
-                PersonasContent(listing, browse, null, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
+                val actions = PersonasActions(testLibraryBrowseActions())
+                PersonasContent(listing, browse, null, actions, RowsShown.None, {}, rememberUnstoredMoves())
               }
             }
           }

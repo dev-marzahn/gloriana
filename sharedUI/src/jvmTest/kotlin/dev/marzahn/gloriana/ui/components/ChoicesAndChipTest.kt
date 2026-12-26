@@ -11,12 +11,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,14 +33,25 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.ic_favorite
+import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
+import dev.marzahn.gloriana.ui.resources.ic_person
+import dev.marzahn.gloriana.ui.resources.ic_person_filled
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -368,6 +385,216 @@ class ChoicesAndChipTest {
     }
 
   @Test
+  fun filterChipOwnsFilledIconDropsOutlineOnSelectedAndSplitsDisabled() =
+    runSkikoComposeUiTest(Size(260f, 120f), Density(1f)) {
+      var selected by mutableStateOf(false)
+      var enabled by mutableStateOf(true)
+      var clicks = 0
+      val source = MutableInteractionSource()
+      lateinit var colors: LookColors
+      setContent {
+        GlorianaTheme(WidthClass.Compact, reducedMotion = true) {
+          colors = GlorianaTheme.colors
+          Box(Modifier.testTag(BOX_TAG).background(colors.canvas).padding(16.dp)) {
+            GlorianaFilterChip(
+              label = "Alice",
+              selected = selected,
+              onClick = { clicks++ },
+              leadingIcon = Res.drawable.ic_person,
+              selectedLeadingIcon = Res.drawable.ic_person_filled,
+              modifier = Modifier.testTag(CONTROL_TAG),
+              enabled = enabled,
+              interactionSource = source,
+            )
+          }
+        }
+      }
+      waitForIdle()
+
+      val chip = onNodeWithTag(CONTROL_TAG)
+      val offPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+      val probeX = offPixels.width / 2
+      val probeY = offPixels.height / 2 - ElizabethTokens.targetDense.value.roundToInt() / 2 + 3
+      assertTrue(offPixels.hasPixelCloseTo(colors.borderStrong))
+      assertTrue(offPixels[probeX, probeY].isCloseTo(colors.canvas))
+
+      val chipBounds = chip.fetchSemanticsNode().boundsInRoot
+      val iconXs = (chipBounds.left + ElizabethTokens.space12.value).roundToInt() until
+        (chipBounds.left + ElizabethTokens.space12.value + ElizabethTokens.iconInline.value).roundToInt()
+      val iconYs = (offPixels.height / 2 - ElizabethTokens.iconInline.value.roundToInt() / 2) until
+        (offPixels.height / 2 + ElizabethTokens.iconInline.value.roundToInt() / 2)
+      val offIconCount = offPixels.countPixelsInRect(iconXs, iconYs, colors.textMuted)
+
+      selected = true
+      waitForIdle()
+      val onPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+      val borderY = offPixels.height / 2 - ElizabethTokens.targetDense.value.roundToInt() / 2
+      assertTrue(onPixels[probeX, probeY].isCloseTo(colors.accentSoft))
+      assertTrue(onPixels[probeX, borderY].isCloseTo(colors.accentSoft))
+      val onIconCount = onPixels.countPixelsInRect(iconXs, iconYs, colors.accentText)
+      assertTrue(onIconCount > offIconCount + 10, "Expected filled person icon ($onIconCount vs $offIconCount)")
+
+      val hover = HoverInteraction.Enter()
+      source.tryEmit(hover)
+      waitForIdle()
+      val hoveredFill = colors.accentText.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(colors.accentSoft)
+      assertTrue(onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()[probeX, probeY].isCloseTo(hoveredFill))
+      source.tryEmit(HoverInteraction.Exit(hover))
+
+      enabled = false
+      waitForIdle()
+      chip.performClick()
+      assertEquals(0, clicks)
+      val disabledFill = colors.text.copy(alpha = ElizabethTokens.disabledContainerAlpha).compositeOver(colors.canvas)
+      assertTrue(onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()[probeX, probeY].isCloseTo(disabledFill))
+    }
+
+  @Test
+  fun pickerFilterChipExposesButtonSemanticsRotatesArrowShowsFocusAndTouchClearTarget() =
+    runSkikoComposeUiTest(Size(260f, 120f), Density(1f)) {
+      var open by mutableStateOf(false)
+      var showClear by mutableStateOf(false)
+      var clears = 0
+      val source = MutableInteractionSource()
+      lateinit var colors: LookColors
+      setContent {
+        GlorianaTheme(WidthClass.Compact, reducedMotion = true) {
+          colors = GlorianaTheme.colors
+          Box(Modifier.testTag(BOX_TAG).background(colors.canvas).padding(16.dp)) {
+            GlorianaPickerChip(
+              label = "Alice",
+              selected = showClear,
+              picker = FilterChipPicker(open) {},
+              leadingIcon = Res.drawable.ic_person,
+              selectedLeadingIcon = Res.drawable.ic_person_filled,
+              clear = if (showClear) FilterChipClear("Clear character") { clears++ } else null,
+              modifier = Modifier.testTag(CONTROL_TAG),
+              interactionSource = source,
+            )
+          }
+        }
+      }
+      waitForIdle()
+
+      val chip = onNodeWithTag(CONTROL_TAG)
+      chip.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+      chip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+      val chipBounds = chip.fetchSemanticsNode().boundsInRoot
+      val collapsedPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+      val arrowRightX = (chipBounds.right - ElizabethTokens.space12.value).roundToInt()
+      val arrowXs = (arrowRightX - ElizabethTokens.iconInline.value.roundToInt()) until arrowRightX
+      val arrowYs = (collapsedPixels.height / 2 - ElizabethTokens.iconInline.value.roundToInt() / 2) until
+        (collapsedPixels.height / 2 + ElizabethTokens.iconInline.value.roundToInt() / 2)
+      val collapsedArrowY = collapsedPixels.meanYInRect(arrowXs, arrowYs, colors.textMuted)
+
+      open = true
+      waitForIdle()
+      chip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+      val expandedArrowY = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+        .meanYInRect(arrowXs, arrowYs, colors.textMuted)
+      assertTrue(expandedArrowY > collapsedArrowY + 0.2f, "Expected arrow flip ($collapsedArrowY vs $expandedArrowY)")
+
+      val focus = FocusInteraction.Focus()
+      source.tryEmit(focus)
+      waitForIdle()
+      val focusedPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+      val ringY = focusedPixels.height / 2 - ElizabethTokens.targetDense.value.roundToInt() / 2 -
+        (ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2).value.roundToInt()
+      assertTrue(focusedPixels[focusedPixels.width / 2, ringY].isCloseTo(colors.accent))
+      source.tryEmit(FocusInteraction.Unfocus(focus))
+
+      showClear = true
+      waitForIdle()
+      val clearNode = onNodeWithContentDescription("Clear character")
+      val clearBounds = clearNode.getBoundsInRoot()
+      assertTrue(clearBounds.right - clearBounds.left >= ElizabethTokens.targetTouch)
+      assertTrue(clearBounds.bottom - clearBounds.top >= ElizabethTokens.targetTouch)
+      clearNode.performClick()
+      assertEquals(1, clears)
+    }
+
+  @Test
+  fun pressAndFocusOnAPhoneChipsClearButtonStayInsideTheChipAndOffItsName() =
+    assertClearButtonFeedbackStaysInsideTheChipAndOffItsName(WidthClass.Compact)
+
+  @Test
+  fun pressAndFocusOnADenseChipsClearButtonStayInsideTheChipAndOffItsName() =
+    assertClearButtonFeedbackStaysInsideTheChipAndOffItsName(WidthClass.Expanded)
+
+  private fun assertClearButtonFeedbackStaysInsideTheChipAndOffItsName(widthClass: WidthClass) =
+    runSkikoComposeUiTest(Size(260f, 120f), Density(1f)) {
+      lateinit var focusManager: FocusManager
+      lateinit var inputModeManager: InputModeManager
+      setContent {
+        focusManager = LocalFocusManager.current
+        inputModeManager = LocalInputModeManager.current
+        GlorianaTheme(widthClass, reducedMotion = true) {
+          Box(Modifier.background(GlorianaTheme.colors.canvas).padding(24.dp)) {
+            GlorianaPickerChip(
+              label = "Alice",
+              selected = true,
+              picker = FilterChipPicker(open = false) {},
+              leadingIcon = Res.drawable.ic_person,
+              clear = FilterChipClear("Clear character") {},
+              modifier = Modifier.testTag(CONTROL_TAG),
+            )
+          }
+        }
+      }
+      waitForIdle()
+      val chip = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+      val name = onNodeWithText("Alice", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+      val insideChipPastName = Rect(name.right, chip.top, chip.right, chip.bottom)
+      val clearButton = onNodeWithContentDescription("Clear character")
+      val atRest = onRoot().captureToImage().toPixelMap()
+
+      fun assertDrawsOnlyPastName(state: String) {
+        waitForIdle()
+        val changed = onRoot().captureToImage().toPixelMap().pixelsUnlike(atRest)
+        assertTrue(changed.isNotEmpty(), "$state draws nothing")
+        val outside = changed.filterNot { it in insideChipPastName }
+        assertTrue(outside.isEmpty(), "$state draws outside $insideChipPastName, at $outside")
+      }
+
+      runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+      clearButton.requestFocus()
+      assertDrawsOnlyPastName("focus")
+
+      runOnIdle {
+        focusManager.clearFocus()
+        inputModeManager.requestInputMode(InputMode.Touch)
+      }
+      clearButton.performTouchInput { down(center) }
+      assertDrawsOnlyPastName("press")
+    }
+
+  @Test
+  fun toggleFilterChipExposesCheckboxRoleAndToggleableState() =
+    runSkikoComposeUiTest(Size(220f, 100f), Density(1f)) {
+      var selected by mutableStateOf(false)
+      setContent {
+        GlorianaTheme(WidthClass.Compact, reducedMotion = true) {
+          GlorianaFilterChip(
+            label = "Favourites",
+            selected = selected,
+            onClick = { selected = !selected },
+            leadingIcon = Res.drawable.ic_favorite,
+            selectedLeadingIcon = Res.drawable.ic_favorite_filled,
+            modifier = Modifier.testTag(CONTROL_TAG),
+          )
+        }
+      }
+      waitForIdle()
+
+      val chip = onNodeWithTag(CONTROL_TAG)
+      chip.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+      chip.assertIsOff()
+      chip.performClick()
+      waitForIdle()
+      chip.assertIsOn()
+    }
+
+  @Test
   fun radioRowShowsHaloOnControlWithoutFillingRowBackground() =
     runSkikoComposeUiTest(Size(260f, 100f), Density(1f)) {
       lateinit var colors: LookColors
@@ -412,6 +639,11 @@ class ChoicesAndChipTest {
     return xs.first()..xs.last()
   }
 
+  private fun PixelMap.pixelsUnlike(other: PixelMap): List<Offset> =
+    (0 until height).flatMap { y ->
+      (0 until width).filter { x -> this[x, y] != other[x, y] }.map { x -> Offset(x.toFloat(), y.toFloat()) }
+    }
+
   private fun PixelMap.hasPixelCloseTo(target: Color): Boolean = countPixelsCloseTo(target) > 0
 
   private fun PixelMap.countPixelsCloseTo(target: Color, tolerance: Float = 0.04f): Int {
@@ -445,5 +677,30 @@ class ChoicesAndChipTest {
       }
     }
     return count
+  }
+
+  private fun PixelMap.countPixelsInRect(xs: IntRange, ys: IntRange, target: Color): Int {
+    var count = 0
+    for (y in ys) {
+      for (x in xs) {
+        if (this[x, y].isCloseTo(target, tolerance = 0.25f)) count++
+      }
+    }
+    return count
+  }
+
+  private fun PixelMap.meanYInRect(xs: IntRange, ys: IntRange, target: Color): Float {
+    var sumY = 0f
+    var count = 0
+    for (y in ys) {
+      for (x in xs) {
+        if (this[x, y].isCloseTo(target, tolerance = 0.25f)) {
+          sumY += y
+          count++
+        }
+      }
+    }
+    assertTrue(count > 0, "Expected matching pixels in rect $xs x $ys")
+    return sumY / count
   }
 }
