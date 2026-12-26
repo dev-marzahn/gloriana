@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
-import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.unit.IntSize
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -10,11 +11,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.cef.browser.CefBrowser
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Image
+import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -22,8 +25,18 @@ import kotlin.time.Duration.Companion.seconds
 private val RESET_TIMEOUT: Duration = 2.seconds
 private val PAINT_RETRY_INTERVAL: Duration = 500.milliseconds
 private const val TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS = """{"color":{"r":0,"g":0,"b":0,"a":0}}"""
-private const val AWAIT_IMAGES_DECODED_SCRIPT =
-  "Promise.all(Array.from(document.images).map(i => i.decode().catch(() => {}))).then(() => 'ok')"
+private const val AWAIT_IMAGES_DECODED_SCRIPT = """
+  Promise.all(Array.from(document.images).map(image => {
+    image.loading = 'eager';
+    return image.decode().catch(() => {});
+  })).then(() => 'ok')
+"""
+
+internal class SnapshotPart(val offsetYPx: Int, val heightPx: Int) {
+  fun topCssPx(density: Float): Double = offsetYPx / density.toDouble()
+}
+
+internal fun cssPxCovering(devicePx: Int, density: Float): Int = ceil(devicePx / density).toInt()
 
 class DesktopWebRenderer internal constructor(
   private val session: DesktopBrowserSession,
@@ -57,10 +70,15 @@ class DesktopWebRenderer internal constructor(
     browser.invalidate()
   }
 
-  internal suspend fun captureSnapshot(viewport: DesktopViewport, timeout: Duration): PaintedFrame? {
+  internal suspend fun captureSnapshot(
+    viewport: DesktopViewport,
+    part: SnapshotPart,
+    timeout: Duration,
+  ): ImageBitmap? {
     configureViewport(viewport)
     val metricsParams = buildJsonObject {
-      putLogicalSize(viewport)
+      put("width", viewport.logicalWidth)
+      put("height", viewport.logicalHeight)
       put("deviceScaleFactor", viewport.density.toDouble())
       put("mobile", false)
     }.toString()
@@ -92,8 +110,9 @@ class DesktopWebRenderer internal constructor(
         "clip",
         buildJsonObject {
           put("x", 0)
-          put("y", 0)
-          putLogicalSize(viewport)
+          put("y", part.topCssPx(viewport.density))
+          put("width", viewport.logicalWidth)
+          put("height", cssPxCovering(part.heightPx, viewport.density))
           put("scale", 1.0)
         },
       )
@@ -103,7 +122,7 @@ class DesktopWebRenderer internal constructor(
       attemptTimeout = attemptTimeout,
     )
     return DesktopJcefConfig.parseScreenshotPng(raw)?.let { bytes ->
-      withContext(decoding) { decodePngFrame(bytes) }
+      withContext(decoding) { decodeTopRows(bytes, part.heightPx) }
     }
   }
 
@@ -147,21 +166,14 @@ class DesktopWebRenderer internal constructor(
   }
 }
 
-private fun JsonObjectBuilder.putLogicalSize(viewport: DesktopViewport) {
-  put("width", viewport.logicalWidth)
-  put("height", viewport.logicalHeight)
-}
-
-private fun decodePngFrame(pngBytes: ByteArray): PaintedFrame? = try {
+private fun decodeTopRows(pngBytes: ByteArray, heightPx: Int): ImageBitmap? = try {
   Image.makeFromEncoded(pngBytes).use { image ->
-    if (image.width <= 0 || image.height <= 0) {
+    if (image.width <= 0 || image.height < heightPx) {
       null
     } else {
-      PaintedFrame(
-        bitmap = image.toComposeImageBitmap(),
-        widthPx = image.width,
-        heightPx = image.height,
-      )
+      val rows = Bitmap().apply { allocN32Pixels(image.width, heightPx) }
+      Canvas(rows).use { it.drawImage(image, 0f, 0f) }
+      rows.setImmutable().asComposeImageBitmap()
     }
   }
 } catch (_: IllegalArgumentException) {

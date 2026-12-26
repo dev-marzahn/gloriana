@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.onWorkerThread
+import dev.marzahn.gloriana.ui.testing.solidPngBytes
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -59,7 +60,6 @@ import org.cef.browser.CefFrame
 import org.cef.handler.CefResourceRequestHandler
 import org.cef.network.CefRequest
 import org.cef.network.CefResponse
-import org.jetbrains.skia.Bitmap as SkiaBitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.junit.jupiter.api.AfterAll
@@ -513,7 +513,7 @@ class DesktopJcefLiveTest {
   fun switchingLoadImagesDrawsAndStopsRemoteImageOnDesktopWithoutRestart() {
     LiveLibrary.use { library ->
       val imageLoading = library.koin.get<ImageLoading>()
-      val greenPng = solidPngBytes(REMOTE_IMAGE_SIDE_PX, REMOTE_IMAGE_SIDE_PX, REMOTE_IMAGE_ARGB)
+      val greenPng = solidPngBytes(REMOTE_IMAGE_SIDE_PX, REMOTE_IMAGE_ARGB)
       val imagePool = testJcefPool(
         fetchImage = { _, _ ->
           if (imageLoading.allowed.first()) {
@@ -583,15 +583,6 @@ class DesktopJcefLiveTest {
       classifiedTier = Tier.Web,
       tier = Tier.Web,
     )
-  }
-
-  private fun solidPngBytes(width: Int, height: Int, argb: Int): ByteArray {
-    val bitmap = SkiaBitmap().apply {
-      allocN32Pixels(width, height)
-      erase(argb)
-    }
-    return Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)?.bytes
-      ?: error("Failed to encode solid test PNG")
   }
 
   private fun containsPixelColor(image: ImageBitmap, expectedArgb: Int): Boolean {

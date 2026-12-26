@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import androidx.compose.ui.geometry.Rect
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.app.recordingCause
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.ContentHeight
@@ -9,6 +10,8 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotLinkRects
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTargets
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +22,22 @@ import kotlin.time.Duration.Companion.seconds
 private const val INITIAL_LAYOUT_HEIGHT_CSS = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val SNAPSHOT_PAINT_TIMEOUT: Duration = 10.seconds
+
+private const val HOLD_ELEMENTS_WHERE_PICTURED_SCRIPT = """
+  for (const element of document.querySelectorAll('*')) {
+    const position = getComputedStyle(element).position;
+    if (position === 'fixed' && !element.offsetParent) {
+      element.style.setProperty('display', 'none', 'important');
+    } else if (position === 'sticky') {
+      const pictured = { left: element.offsetLeft, top: element.offsetTop };
+      element.style.setProperty('position', 'relative', 'important');
+      element.style.setProperty('inset', 'auto', 'important');
+      const left = pictured.left - element.offsetLeft, top = pictured.top - element.offsetTop;
+      element.style.setProperty('left', left + 'px', 'important');
+      element.style.setProperty('top', top + 'px', 'important');
+    }
+  }
+"""
 
 class DesktopSnapshotRenderer(
   private val pool: WebRendererPool<DesktopWebRenderer>,
@@ -40,7 +59,7 @@ class DesktopSnapshotRenderer(
     request: SnapshotRequest,
   ): SnapshotResult {
     val env = request.environment
-    val logicalWidth = ceil(env.widthPx / env.density).toInt()
+    val logicalWidth = cssPxCovering(env.widthPx, env.density)
     renderer.configureViewport(DesktopViewport(logicalWidth, INITIAL_LAYOUT_HEIGHT_CSS, env.density))
 
     val loaded = renderer.loader.loadAndAwaitFinished(
@@ -49,57 +68,73 @@ class DesktopSnapshotRenderer(
       timeout = SNAPSHOT_LOAD_TIMEOUT,
       onLinkTap = null,
     )
-    if (!loaded) return SnapshotResult.Failed("Timed out waiting for document load")
-
-    val fallbackHeightPx = ceil(env.fontSizeCssPx * env.density).toInt()
-    val contentHeight = SnapshotHeightSettler.resolveContentHeight(
-      contentHeightCss = renderer.devTools.contentHeightCss(),
-      density = env.density,
-      fallbackHeightPx = fallbackHeightPx,
-    )
-    val contentHeightPx = contentHeight.px
-    val snapshotHeightPx = contentHeightPx.coerceIn(1, request.maxHeightPx)
-    val logicalHeight = ceil(snapshotHeightPx / env.density).toInt()
-
-    return captureAndReadLinks(
-      contentHeight = contentHeight,
-      density = env.density,
-      capture = {
-        renderer.captureSnapshot(
-          DesktopViewport(logicalWidth, logicalHeight, env.density),
-          timeout = SNAPSHOT_PAINT_TIMEOUT,
-        )
-      },
-      evaluateString = { expression, timeout ->
-        renderer.devTools.evaluateIdempotentString(
-          expression = expression,
-          attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT),
-        )
-      },
-    )
+    return if (loaded) {
+      renderer.drawLoadedPage(request, logicalWidth)
+    } else {
+      SnapshotResult.Failed("Timed out waiting for document load")
+    }
   }
 }
 
-internal suspend fun captureAndReadLinks(
-  contentHeight: ContentHeight,
-  density: Float,
-  capture: suspend () -> PaintedFrame?,
-  evaluateString: suspend (String, Duration) -> String?,
-): SnapshotResult {
-  val painted = capture() ?: return SnapshotResult.Failed("Snapshot capture returned no frame")
-  val rawLinks = evaluateString(
-    SnapshotLinkRects.EXTRACT_LINKS_SCRIPT,
-    SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+private suspend fun DesktopWebRenderer.drawLoadedPage(request: SnapshotRequest, logicalWidth: Int): SnapshotResult {
+  val env = request.environment
+  val contentHeight = SnapshotHeightSettler.resolveContentHeight(
+    contentHeightCss = devTools.contentHeightCss(),
+    density = env.density,
+    fallbackHeightPx = ceil(env.fontSizeCssPx * env.density).toInt(),
   )
-  return if (rawLinks == null) {
-    SnapshotResult.Failed("Link extraction returned no result")
-  } else {
-    SnapshotResult.Ready(
-      SnapshotBitmap(
-        image = painted.bitmap,
-        content = ContentHeight(maxOf(contentHeight.px, painted.heightPx), contentHeight.measured),
-        targets = SnapshotLinkRects.parseLines(rawLinks, density),
-      ),
-    )
+  val slices = TileLayout.slicesFor(contentHeight.px)
+  val slice = slices.firstOrNull { request.offsetYPx < it.bottomPx }
+    ?: return SnapshotResult.Failed("Offset ${request.offsetYPx} past content height ${contentHeight.px}")
+  val part = SnapshotPart(
+    offsetYPx = request.offsetYPx,
+    heightPx = minOf(request.maxHeightPx, slice.bottomPx - request.offsetYPx),
+  )
+  val sameViewportForEveryPart =
+    DesktopViewport(logicalWidth, cssPxCovering(slices.first().heightPx, env.density), env.density)
+  return drawPart(part, sameViewportForEveryPart, contentHeight)
+}
+
+private suspend fun DesktopWebRenderer.drawPart(
+  part: SnapshotPart,
+  viewport: DesktopViewport,
+  contentHeight: ContentHeight,
+): SnapshotResult {
+  val image = captureSnapshot(viewport, part, SNAPSHOT_PAINT_TIMEOUT)
+    ?: return SnapshotResult.Failed("Snapshot capture returned no frame")
+  return when (val targets = readTargets(part, viewport.density)) {
+    null -> SnapshotResult.Failed("Link extraction returned no result")
+    else -> SnapshotResult.Ready(SnapshotBitmap(image, contentHeight, part.offsetYPx, targets))
   }
+}
+
+private suspend fun DesktopWebRenderer.readTargets(part: SnapshotPart, density: Float): SnapshotTargets? {
+  val holdElements = if (part.offsetYPx > 0) HOLD_ELEMENTS_WHERE_PICTURED_SCRIPT else ""
+  val answer = devTools.evaluateIdempotentString(
+    expression = """
+      (() => {
+        $holdElements
+        window.scrollTo({top:${part.topCssPx(density)},behavior:'instant'});
+        return window.scrollY + '\n' + ${SnapshotLinkRects.EXTRACT_LINKS_SCRIPT};
+      })()
+    """.trimIndent(),
+    attemptTimeout = DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT,
+  )
+  val windowTopCssPx = answer?.substringBefore('\n')?.toFloatOrNull() ?: return null
+  return SnapshotLinkRects.parseLines(answer.substringAfter('\n'), density)
+    .movedInto(part, windowTopPx = windowTopCssPx * density)
+}
+
+private fun SnapshotTargets.movedInto(part: SnapshotPart, windowTopPx: Float): SnapshotTargets {
+  fun Rect.inPart(): Rect? = translate(0f, windowTopPx - part.offsetYPx)
+    .let { it.copy(top = it.top.coerceAtLeast(0f), bottom = it.bottom.coerceAtMost(part.heightPx.toFloat())) }
+    .takeUnless { it.isEmpty }
+  return SnapshotTargets(
+    links = links.mapNotNull { link ->
+      Rect(link.leftPx, link.topPx, link.rightPx, link.bottomPx).inPart()
+        ?.let { link.copy(topPx = it.top, bottomPx = it.bottom) }
+    },
+    summaries = summaries.mapNotNull { row -> row.bounds.inPart()?.let { row.copy(bounds = it) } },
+    probeLimitReached = probeLimitReached,
+  )
 }
