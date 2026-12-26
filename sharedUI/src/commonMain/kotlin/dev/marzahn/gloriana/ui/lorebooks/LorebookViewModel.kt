@@ -84,7 +84,7 @@ sealed interface LorebookPageState {
 
     val tags: List<String> get() = draftCopy.tags
 
-    val storedEntryIds: Set<Uuid> = stored?.entries.orEmpty().mapTo(HashSet()) { it.id }
+    fun storedEntry(id: Uuid): LorebookEntry? = stored?.entries?.firstOrNull { it.id == id }
 
     val savedName: String? get() = stored?.name
 

@@ -18,10 +18,12 @@ import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
+import dev.marzahn.gloriana.ui.components.SliderAmount
 import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
 import dev.marzahn.gloriana.ui.components.TagVocabulary
 import dev.marzahn.gloriana.ui.components.TagsField
+import dev.marzahn.gloriana.ui.components.focusWhenAsked
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_casino
 import dev.marzahn.gloriana.ui.resources.ic_cycle
@@ -37,8 +39,10 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_automation_id_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_case_sensitive
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_budget
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_error
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_range
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_unit
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_value
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_hint
@@ -106,10 +110,9 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_whole_words
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
-private const val CHANCE_MOST = 100.0
-private val ChanceScale = SliderScale(0.0..CHANCE_MOST, SliderStep.Whole)
+private val ChanceScale = SliderScale(ChanceRange.first.toDouble()..ChanceRange.last.toDouble(), SliderStep.Whole)
 
 private val EntryTrigger.label: StringResource
   get() = when (this) {
@@ -275,18 +278,7 @@ private fun ChancePanel(input: EntryInput) {
           fields.useProbability,
         ) { on -> input.edit { copy(useProbability = on) } }
       },
-      {
-        GlorianaSlider(
-          name = stringResource(Res.string.lorebook_entry_chance),
-          hint = stringResource(Res.string.lorebook_entry_chance_hint),
-          value = fields.probability.toDouble(),
-          scale = ChanceScale,
-          rangeText = stringResource(Res.string.lorebook_entry_chance_range),
-          shown = { chance -> stringResource(Res.string.lorebook_entry_chance_value, chance.roundToInt()) },
-          onChange = { chance -> chance?.let { input.edit { copy(probability = it.roundToInt()) } } },
-          enabled = fields.useProbability,
-        )
-      },
+      { ChanceSlider(input) },
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_ignore_budget),
@@ -295,6 +287,32 @@ private fun ChancePanel(input: EntryInput) {
         ) { on -> input.edit { copy(ignoreBudget = on) } }
       },
     ),
+  )
+}
+
+@Composable
+private fun ChanceSlider(input: EntryInput) {
+  val chance = input.numbers.chance
+  val useChance = input.fields.useProbability
+  val openToCorrect = remember(chance, useChance) { chance.number.isBad }
+  GlorianaSlider(
+    name = stringResource(Res.string.lorebook_entry_chance),
+    hint = stringResource(Res.string.lorebook_entry_chance_hint),
+    amount = SliderAmount(
+      text = chance.number.text,
+      value = ChanceRule.numberIn(chance.number.text),
+      lastValid = input.fields.probability.toDouble(),
+      unit = stringResource(Res.string.lorebook_entry_chance_unit),
+      canUnset = false,
+    ),
+    scale = ChanceScale,
+    rangeText = stringResource(Res.string.lorebook_entry_chance_range),
+    shown = { stringResource(Res.string.lorebook_entry_chance_value, it.roundToLong()) },
+    onType = { input.type(chance, it) },
+    onChange = { moved -> moved?.let { input.type(chance, it.roundToLong().toString()) } },
+    amountModifier = Modifier.focusWhenAsked(chance.number),
+    error = if (chance.number.isBad) stringResource(Res.string.lorebook_entry_chance_error) else null,
+    enabled = input.enabled && (useChance || openToCorrect),
   )
 }
 

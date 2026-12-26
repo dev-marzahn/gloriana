@@ -61,6 +61,7 @@ import dev.marzahn.gloriana.ui.connections.ModelSettingsViewModel
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseScreen
 import dev.marzahn.gloriana.ui.connections.PassphraseViewModel
+import dev.marzahn.gloriana.ui.connections.connectionsUiModule
 import dev.marzahn.gloriana.ui.contextlog.contextLogUiModule
 import dev.marzahn.gloriana.ui.files.ActiveImports
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
@@ -99,6 +100,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.snapshotsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
+import dev.marzahn.gloriana.ui.settings.settingsUiModule
 import dev.marzahn.gloriana.ui.setup.setupUiModule
 import dev.marzahn.gloriana.ui.summary.summaryUiModule
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
@@ -134,6 +136,8 @@ val uiModule = module {
     bulkImportUiModule,
     summaryUiModule,
     setupUiModule,
+    connectionsUiModule,
+    settingsUiModule,
     contextLogUiModule,
     writtenImagesModule,
     snapshotsUiModule,

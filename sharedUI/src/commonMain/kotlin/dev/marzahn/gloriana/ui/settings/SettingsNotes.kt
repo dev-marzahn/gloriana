@@ -40,9 +40,9 @@ import kotlin.uuid.Uuid
 @Composable
 internal fun ConnectionNotes(state: SettingsState, pageInDetail: Uuid?, onIntent: (SettingsIntent) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    if (state.locked.isNotEmpty()) LockedNote(state.locked) { onIntent(SettingsIntent.AskToUnlock) }
-    when (val keys = state.keys) {
-      is KeysNote.Unreadable -> StartOverNote(unreadableText(keys.holding), failed = false, onIntent)
+    if (state.keys.locked.isNotEmpty()) LockedNote(state.keys.locked) { onIntent(SettingsIntent.AskToUnlock) }
+    when (val note = state.keys.note) {
+      is KeysNote.Unreadable -> StartOverNote(unreadableText(note.holding), failed = false, onIntent)
       KeysNote.UnreadableWhileTheListCantLoad -> NoteCard {
         NoteLine(
           boldThenPlain(
@@ -51,7 +51,7 @@ internal fun ConnectionNotes(state: SettingsState, pageInDetail: Uuid?, onIntent
           ),
         )
       }
-      is KeysNote.StartOverFailed -> StartOverNote(failedText(keys.failure), failed = true, onIntent)
+      is KeysNote.StartOverFailed -> StartOverNote(failedText(note.failure), failed = true, onIntent)
       KeysNote.None -> Unit
     }
     state.rowsAtWork(pageInDetail).forEach { atWork ->

@@ -42,16 +42,12 @@ private val JavaScriptLevelChoices = listOf(
   JavaScriptLevel.Everywhere,
 )
 
-private val JavaScriptLevelFailure.headline: StringResource
+private val JavaScriptLevelFailure.copy: ChoiceFailureCopy
   get() = when (this) {
-    JavaScriptLevelFailure.NotChanged -> Res.string.javascript_not_changed
-    JavaScriptLevelFailure.NoStorage -> Res.string.javascript_not_changed_storage
-  }
-
-private val JavaScriptLevelFailure.detail: StringResource
-  get() = when (this) {
-    JavaScriptLevelFailure.NotChanged -> Res.string.javascript_not_changed_detail
-    JavaScriptLevelFailure.NoStorage -> Res.string.javascript_not_changed_storage_detail
+    JavaScriptLevelFailure.NotChanged ->
+      ChoiceFailureCopy(Res.string.javascript_not_changed, Res.string.javascript_not_changed_detail)
+    JavaScriptLevelFailure.NoStorage ->
+      ChoiceFailureCopy(Res.string.javascript_not_changed_storage, Res.string.javascript_not_changed_storage_detail)
   }
 
 internal val JavaScriptLevel.label: StringResource
@@ -124,7 +120,7 @@ internal fun JavaScriptLevelChoiceSheet(
           )
         }
       }
-      choice.failure?.let { ChoiceFailureNote(it.headline, it.detail) }
+      choice.failure?.let { ChoiceFailureNote(it.copy) }
     },
   )
 }

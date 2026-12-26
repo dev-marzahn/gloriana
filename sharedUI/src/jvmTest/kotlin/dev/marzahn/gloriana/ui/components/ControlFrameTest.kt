@@ -7,17 +7,22 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,6 +50,59 @@ import kotlin.test.assertTrue
 private const val CONTROL_TAG = "shared-control"
 private const val FRAME_MILLIS = 16L
 private const val MID_EPSILON = 0.005f
+private const val LABEL_TAG = "busy-label"
+private const val SLOT_TAG = "busy-slot"
+
+private data class BusyFrame(val control: Rect, val label: Rect, val labelColor: Color, val slotColor: Color)
+
+private class BusySample(val resting: BusyFrame, val fading: BusyFrame, val settled: BusyFrame)
+
+@Composable
+private fun BusyContentFixture(busy: Boolean, reducedMotion: Boolean) {
+  GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = reducedMotion) {
+    val colors = GlorianaTheme.colors
+    Box(Modifier.background(colors.canvas).padding(16.dp)) {
+      CompositionLocalProvider(LocalContentColor provides colors.accent) {
+        Box(Modifier.testTag(CONTROL_TAG)) {
+          BusyContent(
+            busy,
+            spacing = 8.dp,
+            trailing = { Box(Modifier.size(18.dp).testTag(SLOT_TAG).background(colors.danger)) },
+          ) {
+            Box(Modifier.size(40.dp, 16.dp).testTag(LABEL_TAG).background(colors.text))
+          }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.busyFrame(): BusyFrame {
+  fun boundsOf(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+  val pixels = onRoot().captureToImage().toPixelMap()
+  fun colorAt(point: Offset) = pixels[point.x.toInt(), point.y.toInt()]
+  val label = boundsOf(LABEL_TAG)
+  return BusyFrame(boundsOf(CONTROL_TAG), label, colorAt(label.center), colorAt(boundsOf(SLOT_TAG).center))
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun sampleBusyContent(reducedMotion: Boolean): BusySample {
+  lateinit var sample: BusySample
+  runComposeUiTest {
+    mainClock.autoAdvance = false
+    var busy by mutableStateOf(false)
+    setContent { BusyContentFixture(busy, reducedMotion) }
+    mainClock.advanceTimeBy(FRAME_MILLIS)
+    val resting = busyFrame()
+    busy = true
+    repeat(3) { mainClock.advanceTimeBy(FRAME_MILLIS) }
+    val fading = busyFrame()
+    mainClock.advanceTimeBy(1_000L)
+    sample = BusySample(resting, fading, settled = busyFrame())
+  }
+  return sample
+}
 
 @OptIn(ExperimentalTestApi::class)
 class ControlFrameTest {
@@ -113,6 +171,27 @@ class ControlFrameTest {
       .copy(alpha = ElizabethTokens.disabledAlpha)
       .compositeOver(LightLookColors.canvas)
     assertColorNear(expected, onRoot().captureToImage().toPixelMap()[cx, cy], "disabled alpha")
+  }
+
+  @HeavyScreenshot
+  @Test
+  fun `BusyContent keeps label visible and cross-fades only the trailing slot on effects fast`() {
+    val animated = sampleBusyContent(reducedMotion = false)
+    listOf(animated.resting, animated.fading, animated.settled).forEach { frame ->
+      assertEquals(animated.resting.control, frame.control)
+      assertEquals(animated.resting.label, frame.label)
+      assertColorNear(LightLookColors.text, frame.labelColor, "label stays visible")
+    }
+    assertColorNear(LightLookColors.danger, animated.resting.slotColor, "resting trailing icon")
+    assertTrue(
+      channelDistance(animated.fading.slotColor, LightLookColors.danger) > MID_EPSILON &&
+        channelDistance(animated.fading.slotColor, LightLookColors.accent) > MID_EPSILON,
+      "trailing slot should cross-fade on effects.fast: ${animated.fading.slotColor}",
+    )
+    assertColorNear(LightLookColors.accent, animated.settled.slotColor, "busy dot replaces trailing icon")
+
+    val reduced = sampleBusyContent(reducedMotion = true)
+    assertColorNear(LightLookColors.accent, reduced.fading.slotColor, "reduced-motion trailing slot snaps")
   }
 
   @HeavyScreenshot

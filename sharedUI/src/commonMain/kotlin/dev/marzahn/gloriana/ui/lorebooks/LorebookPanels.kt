@@ -24,11 +24,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
@@ -179,8 +179,8 @@ private fun EntriesPanel(page: LorebookPageState.Shown, editing: LorebookEditing
       AddRow(
         stringResource(Res.string.lorebook_add_entry),
         editing.onAddEntry,
+        AddRowSize.S,
         Modifier.padding(GlorianaTheme.spacing.s8),
-        ListDensity.Pane,
         enabled = enabled,
       )
     }

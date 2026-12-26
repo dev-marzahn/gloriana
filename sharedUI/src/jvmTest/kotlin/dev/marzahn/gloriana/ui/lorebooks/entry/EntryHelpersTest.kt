@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 class EntryHelpersTest {
   @Test
@@ -73,6 +74,43 @@ class EntryHelpersTest {
   }
 
   @Test
+  fun aHalfTypedChanceIsNotSavedByTurningTheChanceOff() {
+    val saved = LorebookEntryFields(probability = 40)
+    val numbers = EntryNumbers(saved)
+    var draft = saved
+    val input = EntryInput(Uuid.random(), saved, numbers, enabled = true) { change -> draft = draft.change() }
+    listOf("1", "15", "150").forEach { input.type(numbers.chance, it) }
+    draft = draft.copy(useProbability = false)
+    numbers.follow(draft, UnsavedEdits.Held)
+
+    assertEquals(15, draft.probability)
+    assertFalse(numbers.check(draft))
+    assertFalse(numbers.checkOnLeave(draft, saved))
+    assertTrue(numbers.unfoldAsked)
+
+    input.type(numbers.chance, "60")
+
+    assertTrue(numbers.check(draft))
+    assertEquals(60, draft.probability)
+  }
+
+  @Test
+  fun aStoredChanceOutsideItsRangeBlocksSaveAndLetsAnUntouchedPageGo() {
+    val saved = LorebookEntryFields(probability = 150)
+    val numbers = EntryNumbers(saved)
+    val edited = saved.copy(order = 7)
+
+    assertEquals("150", numbers.chance.number.text)
+    assertFalse(numbers.holdsOnLeave(saved, saved))
+    assertTrue(numbers.checkOnLeave(saved, saved))
+    assertFalse(numbers.check(saved))
+    assertTrue(numbers.check(saved.copy(useProbability = false)))
+    val reopened = EntryNumbers(edited)
+    assertTrue(reopened.holdsOnLeave(edited, saved))
+    assertFalse(reopened.checkOnLeave(edited, saved))
+  }
+
+  @Test
   fun pickingASuggestionLeavesNoChipSelected() {
     val typing = ChipTyping()
     var chips = listOf("anchor")
@@ -104,8 +142,8 @@ class EntryHelpersTest {
     val numbers = EntryNumbers(atDepth)
     numbers.depth.number.typed("")
 
-    assertTrue(numbers.anyBad(atDepth))
-    assertFalse(numbers.anyBad(atDepth.copy(position = EntryPosition.Outlet)))
+    assertTrue(numbers.holdsOnLeave(atDepth, atDepth))
+    assertFalse(numbers.holdsOnLeave(atDepth.copy(position = EntryPosition.Outlet), atDepth))
   }
 
   @Test

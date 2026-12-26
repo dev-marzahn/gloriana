@@ -152,7 +152,7 @@ private fun UserShortcuts(
       actions.onAddShortcuts,
       kind = ButtonKind.Ghost,
       icon = Res.drawable.ic_add_20,
-      size = ButtonSize.Small,
+      size = ButtonSize.XS,
     )
   } else {
     Row(
@@ -174,15 +174,14 @@ private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
   } else {
     label
   }
-  GlorianaTooltip(tooltip) {
-    GlorianaIconButton(
-      Res.drawable.ic_ink_pen_20,
-      label,
-      onClick,
-      enabled = impersonate.state == ImpersonateState.Ready,
-      size = ShortcutControlSize,
-    )
-  }
+  GlorianaIconButton(
+    Res.drawable.ic_ink_pen_20,
+    label,
+    onClick,
+    enabled = impersonate.state == ImpersonateState.Ready,
+    size = ShortcutControlSize,
+    tooltip = tooltip,
+  )
 }
 
 @Composable
@@ -193,15 +192,13 @@ private fun ImproveWritingButton(state: ImproveWritingState, hasDraft: Boolean, 
     !hasDraft -> stringResource(Res.string.improve_writing_empty_reason)
     else -> stringResource(Res.string.improve_writing_label)
   }
-  GlorianaTooltip(label) {
-    GlorianaIconButton(
-      Res.drawable.ic_auto_fix_high_20,
-      label,
-      onClick,
-      enabled = enabled,
-      size = ShortcutControlSize,
-    )
-  }
+  GlorianaIconButton(
+    Res.drawable.ic_auto_fix_high_20,
+    label,
+    onClick,
+    enabled = enabled,
+    size = ShortcutControlSize,
+  )
 }
 
 @Composable
@@ -224,11 +221,12 @@ private fun ShortcutChip(fields: ShortcutFields, enabled: Boolean, onInsert: (St
       { onInsert(fields.text, fields.caretIndex) },
       Modifier.widthIn(max = ShortcutMaxWidth),
       kind = ButtonKind.Secondary,
-      size = ButtonSize.ExtraSmall,
+      size = ButtonSize.Shortcut,
       enabled = enabled,
       stateDescription = description,
       spokenLabel = stringResource(Res.string.shortcut_insert_spoken, fields.label),
       labelLines = 1,
+      opaqueSurface = true,
     )
   }
 }

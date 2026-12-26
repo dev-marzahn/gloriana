@@ -85,8 +85,7 @@ class ConnectionViewModelTest {
   fun aSamplerTheNewFormatDoesNotSendIsKeptInStorageForASwitchBack() = LiveLibrary.use { library ->
     runBlocking {
       val page = shownPage(library, "Work")
-      val seed = FormField.SamplerField(Sampler.Seed)
-      page.on(PageIntent.Edit(seed) { it.copy(samplers = it.samplers.with(Sampler.Seed, "7")) })
+      page.on(PageIntent.TypeSampler(Sampler.Seed, "7", Sampler.Seed.widestRange()))
       page.on(PageIntent.Save)
       page.settled { it.saved?.fields?.samplers?.seed == 7L }
 
@@ -96,6 +95,21 @@ class ConnectionViewModelTest {
       val switched = page.settled { it.saved?.fields?.format == ApiFormat.OpenAiResponses }
       assertEquals(7L, switched.saved?.fields?.samplers?.seed)
       assertEquals(7L, library.connections().single().fields.samplers.seed)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun theLastValidAmountOutlivesTheUnreadableTextTypedAfterIt() = LiveLibrary.use { library ->
+    runBlocking {
+      val page = shownPage(library, "Work")
+      val temperature = Sampler.Temperature
+      listOf("0.7", "0.7x", "0.7xy").forEach { text ->
+        page.on(PageIntent.TypeSampler(temperature, text, temperature.widestRange()))
+      }
+
+      val shown = page.settled { it.form.samplers[temperature] == "0.7xy" }
+      assertEquals(0.7, shown.form.samplers.lastValid(temperature))
       coroutineContext.cancelChildren()
     }
   }
@@ -337,7 +351,7 @@ class ConnectionViewModelTest {
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
       val page = with(library.koin) {
-        library.kept(ConnectionViewModel(get(), get(), get(), countingVault, get(), get(), get(), get(), get()))
+        library.kept(ConnectionViewModel(get(), get(), countingVault, get(), get(), get()))
       }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))

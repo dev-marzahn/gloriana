@@ -43,8 +43,11 @@ private fun FormatSamplers(editing: FormEditing, format: ApiFormat) {
         range = range,
         text = samplers[sampler],
         hint = stringResource(sampler.about(SeedFallback.ModelSettings)),
-        errorText = editing.error(field)?.text(),
-        onChange = { text -> editing.edit(field) { it.copy(samplers = it.samplers.with(sampler, text)) } },
+        errorText = sampler.rowError(samplers[sampler], range, refused = editing.error(field)?.text()) {
+          SamplerError.OutOfRange(it, format, range)
+        },
+        lastValid = samplers.lastValid(sampler),
+        onChange = { text -> editing.typeSampler(sampler, text, range) },
         controlModifier = Modifier.focusRequester(editing.focus(field)),
         enabled = editing.enabled,
       )

@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.TouchesReachIntoGaps
 import dev.marzahn.gloriana.ui.components.highlighted
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.folders.SearchCountLine
 import dev.marzahn.gloriana.ui.folders.SearchFailedNote
 import dev.marzahn.gloriana.ui.folders.listHeader
@@ -87,7 +88,7 @@ internal fun LazyListScope.chatSearchRows(
   density: ListDensity,
   searchFocus: FocusRequester,
 ) {
-  listHeader(density) { gutter -> ChatSearchParts(state, density, gutter, actions, searchFocus) }
+  listHeader(density) { gutter -> ChatSearchParts(state, gutter, actions, searchFocus) }
   if (state.searchFailed) {
     item(key = "chat-search-failed") {
       SearchFailedNote(
@@ -104,7 +105,6 @@ internal fun LazyListScope.chatSearchRows(
 @Composable
 private fun ColumnScope.ChatSearchParts(
   state: ChatsState.Loaded,
-  density: ListDensity,
   gutter: Dp,
   actions: ChatSearchActions,
   searchFocus: FocusRequester,
@@ -114,8 +114,8 @@ private fun ColumnScope.ChatSearchParts(
     onQueryChange = actions.onSearchChange,
     placeholder = pluralStringResource(Res.plurals.chats_search_placeholder, state.totalChats, state.totalChats),
     modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).focusRequester(searchFocus),
-    density = density,
     onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.clearCharacter() } },
+    shortcutHint = searchShortcutHint(),
   )
   TouchesReachIntoGaps {
     CharacterFilterChip(

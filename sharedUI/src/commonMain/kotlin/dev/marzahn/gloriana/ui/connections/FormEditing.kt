@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.ui.focus.FocusRequester
+import dev.marzahn.gloriana.logic.connection.Sampler
+import dev.marzahn.gloriana.logic.connection.SamplerRange
 import dev.marzahn.gloriana.ui.components.PageAnswer
 
 class FormEditing(
@@ -19,6 +21,9 @@ class FormEditing(
   fun focus(field: FormField): FocusRequester = focus.of(field)
 
   fun edit(field: FormField, change: (ConnectionForm) -> ConnectionForm) = onIntent(PageIntent.Edit(field, change))
+
+  fun typeSampler(sampler: Sampler, text: String, range: SamplerRange) =
+    onIntent(PageIntent.TypeSampler(sampler, text, range))
 
   fun unlock() = onIntent(PageIntent.Unlock)
 

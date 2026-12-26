@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
-import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Recomposer
@@ -27,6 +26,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.fakeDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
+import dev.marzahn.gloriana.ui.testing.NoNodes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -70,14 +70,6 @@ private fun pageWithOpenSection(id: String) = """
   };
   'ready'
 """.trimIndent()
-
-private object NoNodes : AbstractApplier<Unit>(Unit) {
-  override fun insertTopDown(index: Int, instance: Unit) = Unit
-  override fun insertBottomUp(index: Int, instance: Unit) = Unit
-  override fun remove(index: Int, count: Int) = Unit
-  override fun move(from: Int, to: Int, count: Int) = Unit
-  override fun onClear() = Unit
-}
 
 private class MouseRelease(val x: Int, val y: Int, val heldFor: Duration)
 

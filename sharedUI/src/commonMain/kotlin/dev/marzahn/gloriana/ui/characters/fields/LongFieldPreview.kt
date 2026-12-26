@@ -48,7 +48,7 @@ internal fun PreviewButton(label: String, text: String) {
       Modifier.focusRequester(focus),
       kind = ButtonKind.Ghost,
       icon = Res.drawable.ic_visibility,
-      size = ButtonSize.ExtraSmall,
+      size = ButtonSize.Shortcut,
       enabled = enabled,
       stateDescription = if (enabled) null else empty,
       spokenLabel = spoken,

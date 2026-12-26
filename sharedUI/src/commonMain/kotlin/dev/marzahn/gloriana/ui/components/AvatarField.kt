@@ -127,6 +127,7 @@ private fun AvatarControls(
         AddRow(
           chooseLabel,
           onChoose,
+          AddRowSize.S,
           Modifier.weight(1f).focusRequester(chooseFocus),
           enabled = enabled,
           icon = Res.drawable.ic_image,
@@ -146,6 +147,7 @@ private fun AvatarControls(
         AddRow(
           chooseLabel,
           onChoose,
+          AddRowSize.S,
           Modifier.focusRequester(chooseFocus),
           enabled = enabled,
           icon = Res.drawable.ic_image,

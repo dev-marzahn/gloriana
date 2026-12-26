@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.highlighted
@@ -96,6 +97,7 @@ internal fun CharacterFilterField(input: EntryInput, characters: FilterCharacter
       AddRow(
         stringResource(Res.string.lorebook_entry_pick_character),
         { picking = true },
+        AddRowSize.S,
         enabled = characters is FilterCharacters.Read,
       )
     }

@@ -6,8 +6,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -32,11 +30,11 @@ import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.create_connection
+import dev.marzahn.gloriana.ui.resources.field_api_format
 import dev.marzahn.gloriana.ui.resources.field_base_url
+import dev.marzahn.gloriana.ui.resources.field_model
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.format_openai_chat_completions
-import dev.marzahn.gloriana.ui.resources.model_placeholder
-import dev.marzahn.gloriana.ui.resources.pick_api_format
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -98,16 +96,6 @@ class CreateConnectionFromSendTest {
     return onAllNodes(node).onFirst().performScrollTo()
   }
 
-  private fun ComposeUiTest.fieldUnder(label: String): SemanticsNodeInteraction {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty() }
-    val labelBottom = onAllNodes(hasText(label)).onFirst().fetchSemanticsNode().boundsInRoot.bottom
-    val editable = SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, true)
-    val below = onAllNodes(editable).fetchSemanticsNodes()
-      .filter { it.boundsInRoot.top >= labelBottom }
-      .minBy { it.boundsInRoot.top }
-    return onNode(editable and SemanticsMatcher("node ${below.id}") { it.id == below.id })
-  }
-
   private fun LiveLibrary.chatConnection(id: Uuid): Uuid? =
     runBlocking { koin.get<ChatRepository>().chat(id).first()?.connectionId }
 
@@ -127,11 +115,11 @@ class CreateConnectionFromSendTest {
       onAllNodes(send).onFirst().performClick()
 
       tap(text(Res.string.create_connection), inScroll = false)
-      fieldUnder(text(Res.string.field_name)).performTextReplacement("Local")
-      tap(text(Res.string.pick_api_format))
+      field(text(Res.string.field_name)).performTextReplacement("Local")
+      tap(text(Res.string.field_api_format))
       tap(text(Res.string.format_openai_chat_completions))
-      fieldUnder(text(Res.string.field_base_url)).performTextReplacement(UNREACHABLE)
-      field(text(Res.string.model_placeholder)).performTextReplacement("example/model")
+      field(text(Res.string.field_base_url)).performTextReplacement(UNREACHABLE)
+      field(text(Res.string.field_model)).performTextReplacement("example/model")
       tap(text(Res.string.save), inScroll = false)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }

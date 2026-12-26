@@ -18,6 +18,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
@@ -223,11 +224,11 @@ private fun <Item : Any, Sort> LazyListScope.libraryBrowseFooter(
       AddRow(
         stringResource(context.spec.createLabel),
         callbacks.onCreate,
+        AddRowSize.forDensity(context.density),
         Modifier.listMotion(this)
           .padding(top = GlorianaTheme.spacing.s8)
           .padding(horizontal = drawnBoxInset(context.density))
           .then(callbacks.focusModifier(ADD_ROW_KEY)),
-        context.density,
       )
     }
   }

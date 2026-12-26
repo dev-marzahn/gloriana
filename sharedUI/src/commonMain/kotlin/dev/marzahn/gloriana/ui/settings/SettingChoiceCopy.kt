@@ -11,14 +11,15 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+internal class ChoiceFailureCopy(val headline: StringResource, val detail: StringResource)
+
 internal class SettingChoiceCopy<T, F>(
   val title: StringResource,
   val subtitle: StringResource,
   val options: List<T>,
   val labelOf: (T) -> StringResource,
   val lineOf: (T) -> StringResource,
-  val failureHeadline: (F) -> StringResource,
-  val failureDetail: (F) -> StringResource,
+  val failureCopy: (F) -> ChoiceFailureCopy,
 )
 
 @Composable
@@ -41,14 +42,14 @@ internal fun <T, F> SettingChoiceSheet(
     onDismiss = onDismiss,
     modifier = modifier,
     notice = choice.failure?.let { failure ->
-      { ChoiceFailureNote(copy.failureHeadline(failure), copy.failureDetail(failure)) }
+      { ChoiceFailureNote(copy.failureCopy(failure)) }
     },
   )
 }
 
 @Composable
-internal fun ChoiceFailureNote(headline: StringResource, detail: StringResource) {
+internal fun ChoiceFailureNote(copy: ChoiceFailureCopy) {
   NoteCard(Modifier.padding(bottom = GlorianaTheme.spacing.s16)) {
-    NoteLine(boldThenPlain(stringResource(headline), stringResource(detail)))
+    NoteLine(boldThenPlain(stringResource(copy.headline), stringResource(copy.detail)))
   }
 }

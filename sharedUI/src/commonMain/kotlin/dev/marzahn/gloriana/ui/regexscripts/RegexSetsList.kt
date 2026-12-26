@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -30,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.FileChoice
+import dev.marzahn.gloriana.ui.files.RowExportActions
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
@@ -96,8 +98,7 @@ class RegexSetsActions(
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onRow: (RowAction.Delete) -> Unit = {},
-  val onExport: (ListedRegexSet) -> Unit = {},
-  val onDismissExport: (Uuid) -> Unit = {},
+  val export: RowExportActions<ListedRegexSet> = RowExportActions(),
   val onDismissImportFailure: () -> Unit = {},
 )
 
@@ -124,11 +125,13 @@ fun RegexSetsLibrary(
     onOpen = navigator::pickRegexSet,
     onRetry = viewModel::retry,
     onRow = viewModel::on,
-    onExport = { listed ->
-      exporting = listed.set.id
-      saver.chooseZipFor(listed.set.name)
-    },
-    onDismissExport = viewModel::dismissExport,
+    export = RowExportActions(
+      onExport = { listed ->
+        exporting = listed.set.id
+        saver.chooseZipFor(listed.set.name)
+      },
+      onDismiss = viewModel::dismissExport,
+    ),
     onDismissImportFailure = viewModel::dismissImportFailure,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -263,8 +266,8 @@ private fun LazyListScope.loadedRegexSetItems(
     item(key = "export-${set.id}") {
       RegexSetExportNote(
         export,
-        onExportAgain = { actions.onExport(row.listed) },
-        onDismiss = { actions.onDismissExport(set.id) },
+        onExportAgain = { actions.export.onExport(row.listed) },
+        onDismiss = { actions.export.onDismiss(set.id) },
         modifier = Modifier
           .listMotion(this)
           .padding(horizontal = drawnBoxInset(density))
@@ -287,11 +290,11 @@ private fun LazyListScope.loadedRegexSetItems(
     AddRow(
       stringResource(Res.string.create_regex_set),
       actions.onCreate,
+      AddRowSize.forDensity(density),
       Modifier.listMotion(this)
         .padding(top = GlorianaTheme.spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
         .then(focusModifier(ADD_ROW_KEY)),
-      density,
     )
   }
 }
@@ -317,7 +320,7 @@ private fun RegexSetRow(
       GlorianaMoreMenu(
         stringResource(Res.string.more_for, set.name),
         listOf(
-          regexExportMenuItem(export, hasChanges = false) { actions.onExport(listed) },
+          regexExportMenuItem(export, hasChanges = false) { actions.export.onExport(listed) },
           deleteMenuItem(DefaultDeletion.Allowed, isDefault = false) {
             actions.onRow(StoredRegexSetRows.askToDelete(listed))
           },

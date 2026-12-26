@@ -28,29 +28,32 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlin.uuid.Uuid
 
 private const val FEWEST_ROWS_TO_REORDER = 2
 
 private const val NOT_MOVED_KEY = "not-moved"
 
+internal class MoveOutcomes(notMoved: State<NotMoved?>, saved: State<SavedMove?>) {
+  val notMoved: NotMoved? by notMoved
+  val saved: SavedMove? by saved
+}
+
 @Stable
 class ReorderableList internal constructor(
   private val mode: ReorderMode,
   internal val moves: UserOrderMoves<*>,
   listState: LazyListState,
-  internal val places: LazyRowPlaces,
-  internal val handles: RowHandles<Uuid>,
-  internal val lift: RowLift<Uuid>,
   internal val keyOf: (Uuid) -> Any,
-  notMoved: State<NotMoved?>,
-  saved: State<SavedMove?>,
+  scope: CoroutineScope,
+  internal val outcomes: MoveOutcomes,
 ) : KeyedList(listState) {
+  internal val places = LazyRowPlaces(listState, keyOf)
+  internal val handles = RowHandles<Uuid>()
+  internal val lift = RowLift(places, scope)
+
   val active: Boolean get() = mode.active
-
-  internal val notMoved: NotMoved? by notMoved
-
-  internal val saved: SavedMove? by saved
 
   fun control(kind: String, rowCount: Int): ReorderControl? =
     ReorderControl(kind, active, mode::start, mode::end, listState)
@@ -84,11 +87,7 @@ fun rememberReorderableList(
   SideEffect(moves, mode.active) { if (!mode.active) moves.dismiss() }
   DisposableEffect(moves) { onDispose { moves.dismiss() } }
   val list = remember(mode, moves, listState, scope, notMoved, saved) {
-    val keyOfRow: (Uuid) -> Any = { currentKeyOf(it) }
-    val places = LazyRowPlaces(listState, keyOfRow)
-    val handles = RowHandles<Uuid>()
-    val lift = RowLift(places, scope)
-    ReorderableList(mode, moves, listState, places, handles, lift, keyOfRow, notMoved, saved)
+    ReorderableList(mode, moves, listState, { currentKeyOf(it) }, scope, MoveOutcomes(notMoved, saved))
   }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -136,7 +135,7 @@ fun <T> ReorderableColumn(
     KeyedColumn(list, contentPadding, Modifier.fillMaxSize()) {
       ReorderableListScope(this, order, rows, identity.id).content()
     }
-    val saved = list.saved
+    val saved = list.outcomes.saved
     ReorderAnnouncement(order, saved?.let { ReorderNews(movedText(order, it.name, it.id), it.serial) })
   }
 }

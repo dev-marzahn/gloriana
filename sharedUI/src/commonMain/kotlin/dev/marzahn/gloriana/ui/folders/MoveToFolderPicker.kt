@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,15 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.folders.FolderMoveTarget
 import dev.marzahn.gloriana.logic.folders.MoveTargetDisabled
+import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
@@ -60,7 +57,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private val IndentStep = 24.dp
 private val TileSize = 40.dp
-private val AddRowMinHeight = 44.dp
 
 @Composable
 fun MoveToFolderPicker(
@@ -245,37 +241,12 @@ private fun DestinationRowText(row: DestinationRowModel, active: Boolean, modifi
 
 @Composable
 private fun NewFolderAddRow(onClick: () -> Unit) {
-  val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val shape = GlorianaTheme.shapes.control
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .padding(horizontal = spacing.s16, vertical = spacing.s12)
-      .heightIn(min = AddRowMinHeight)
-      .clip(shape)
-      .drawBehind {
-        val stroke = Stroke(
-          width = 1.dp.toPx(),
-          pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-        )
-        drawRoundRect(color = colors.borderStrong, cornerRadius = CornerRadius(10.dp.toPx()), style = stroke)
-      }
-      .clickable(
-        role = Role.Button,
-        indication = GlorianaIndication(shape),
-        interactionSource = null,
-        onClick = onClick,
-      )
-      .padding(horizontal = spacing.s16, vertical = spacing.s10),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s8, Alignment.CenterHorizontally),
-  ) {
-    Icon(painterResource(Res.drawable.ic_create_new_folder), contentDescription = null, tint = colors.textMuted)
-    Text(
-      text = stringResource(Res.string.folder_new),
-      style = GlorianaTheme.type.material.labelLarge,
-      color = colors.textMuted,
-    )
-  }
+  AddRow(
+    stringResource(Res.string.folder_new),
+    onClick,
+    AddRowSize.S,
+    Modifier.padding(horizontal = spacing.s16, vertical = spacing.s12),
+    icon = Res.drawable.ic_create_new_folder,
+  )
 }

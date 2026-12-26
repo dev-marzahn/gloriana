@@ -6,11 +6,16 @@ internal sealed interface ReadField<out V> {
   data object Bad : ReadField<Nothing>
 }
 
-private fun readWholeNumber(text: String): ReadField<Int> =
-  text.trim()
-    .takeIf { it.isNotEmpty() && it.all { char -> char in '0'..'9' } }
-    ?.toIntOrNull()
-    ?.let { ReadField.Value(it) }
+private val WholeNumbers = 0..Int.MAX_VALUE
+
+private val WholeNumberText = Regex("-?[0-9]+")
+
+private fun wholeNumberIn(text: String): Double? = text.trim().takeIf(WholeNumberText::matches)?.toDouble()
+
+private fun readWholeNumber(text: String, range: IntRange = WholeNumbers): ReadField<Int> =
+  wholeNumberIn(text)
+    ?.takeIf { it >= range.first && it <= range.last }
+    ?.let { ReadField.Value(it.toInt()) }
     ?: ReadField.Bad
 
 internal sealed class FieldRule<V>(private val shownEmpty: V?) {
@@ -20,9 +25,13 @@ internal sealed class FieldRule<V>(private val shownEmpty: V?) {
 
   fun show(value: V): String = if (value == shownEmpty) "" else value.toString()
 
-  data object RequiredNumber : FieldRule<Int>(null) {
-    override fun read(text: String): ReadField<Int> = readWholeNumber(text)
+  open class NumberWithin(private val range: IntRange) : FieldRule<Int>(null) {
+    override fun read(text: String): ReadField<Int> = readWholeNumber(text, range)
+
+    fun numberIn(text: String): Double? = wholeNumberIn(text)
   }
+
+  data object RequiredNumber : NumberWithin(WholeNumbers)
 
   data object OptionalNumber : FieldRule<Int?>(null) {
     override fun read(text: String): ReadField<Int?> =

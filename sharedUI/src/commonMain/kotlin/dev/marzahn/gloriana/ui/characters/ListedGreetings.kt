@@ -22,12 +22,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
-import dev.marzahn.gloriana.ui.components.AddButton
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.FieldMetrics
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
@@ -174,8 +173,8 @@ private fun NoGreetings(shownList: ShownList, actions: BoxActions) {
     AddRow(
       stringResource(shownList.words.addSpoken),
       onClick = { actions.added(shownList) },
+      size = AddRowSize.S,
       modifier = Modifier.focusWhenAimedAt(shownList, Aim.AddFirst),
-      density = ListDensity.Pane,
       enabled = actions.enabled,
     )
   }
@@ -296,12 +295,13 @@ private fun EditRow(shownList: ShownList, key: Int, actions: BoxActions) {
       onClick = { actions.removed(shownList, key, removedNews) },
       enabled = actions.enabled,
     )
-    Spacer(Modifier.weight(1f))
-    AddButton(
+    AddRow(
       stringResource(Res.string.add),
-      stringResource(words.addSpoken),
       onClick = { actions.added(shownList) },
+      size = AddRowSize.S,
+      modifier = Modifier.weight(1f),
       enabled = actions.enabled,
+      spokenLabel = stringResource(words.addSpoken),
     )
   }
 }

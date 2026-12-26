@@ -55,7 +55,7 @@ class LockedSettingsTest {
       assertEquals(KeysGate.Open, gate.gate.value)
       val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked == listOf("Work") } }
       coroutineContext.cancelChildren()
     }
   }
@@ -67,14 +67,14 @@ class LockedSettingsTest {
       library.needKeys()
       val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work", "Home") } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked == listOf("Work", "Home") } }
 
       settings.on(SettingsIntent.AskToUnlock)
-      assertEquals(UnlockPrompt.Unlocking(), settings.state.first { it.unlock != null }.unlock)
+      assertEquals(UnlockPrompt.Unlocking(), settings.state.first { it.keys.unlock != null }.keys.unlock)
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Type(SecretText(PASSPHRASE))))
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Submit))
 
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.locked.isEmpty() && it.unlock == null } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked.isEmpty() && it.keys.unlock == null } }
       coroutineContext.cancelChildren()
     }
   }
@@ -92,19 +92,19 @@ class LockedSettingsTest {
         gate.on(GateIntent.NotNow)
         val settings = library.viewModel<SettingsViewModel>()
         launch(Dispatchers.Main) { settings.state.collect {} }
-        withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
+        withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked == listOf("Work") } }
 
         settings.on(SettingsIntent.AskToUnlock)
         settings.on(SettingsIntent.Passphrase(PassphraseIntent.Type(SecretText(PASSPHRASE))))
         settings.on(SettingsIntent.Passphrase(PassphraseIntent.Submit))
         withTimeout(WAIT_MILLIS) {
-          settings.state.first { (it.unlock as? UnlockPrompt.Unlocking)?.entry?.step == UnlockStep.CouldNotCheck }
+          settings.state.first { (it.keys.unlock as? UnlockPrompt.Unlocking)?.entry?.step == UnlockStep.CouldNotCheck }
         }
         library.passphraseKeysetReadable(true)
         settings.on(SettingsIntent.Passphrase(PassphraseIntent.Retry))
         settings.on(SettingsIntent.Passphrase(PassphraseIntent.Submit))
 
-        withTimeout(WAIT_MILLIS) { settings.state.first { it.locked.isEmpty() && it.unlock == null } }
+        withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked.isEmpty() && it.keys.unlock == null } }
         coroutineContext.cancelChildren()
       }
     }
@@ -116,17 +116,17 @@ class LockedSettingsTest {
       library.needKeys()
       val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked == listOf("Work") } }
 
       settings.on(SettingsIntent.AskToUnlock)
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Forgot))
-      val resetting = withTimeout(WAIT_MILLIS) { settings.state.first { it.unlock is UnlockPrompt.Resetting } }
-      assertEquals(1, (resetting.unlock as UnlockPrompt.Resetting).holding)
+      val resetting = withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.unlock is UnlockPrompt.Resetting } }
+      assertEquals(1, (resetting.keys.unlock as UnlockPrompt.Resetting).holding)
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Type(SecretText("a new passphrase"))))
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.TypeAgain(SecretText("a new passphrase"))))
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Submit))
 
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.locked.isEmpty() && it.unlock == null } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.locked.isEmpty() && it.keys.unlock == null } }
       coroutineContext.cancelChildren()
     }
   }
@@ -142,12 +142,12 @@ class LockedSettingsTest {
       launch(Dispatchers.Main) { settings.state.collect {} }
 
       settings.on(SettingsIntent.AskToUnlock)
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.unlock == UnlockPrompt.DamagedNotCounted } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.unlock == UnlockPrompt.DamagedNotCounted } }
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Retry))
 
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.unlock == UnlockPrompt.DamagedNotCounted } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.unlock == UnlockPrompt.DamagedNotCounted } }
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Cancel))
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.unlock == null } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.unlock == null } }
       coroutineContext.cancelChildren()
     }
   }
@@ -164,11 +164,11 @@ class LockedSettingsTest {
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Type(SecretText("not the passphrase"))))
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Submit))
       withTimeout(WAIT_MILLIS) {
-        settings.state.first { (it.unlock as? UnlockPrompt.Unlocking)?.entry?.step == UnlockStep.Wrong }
+        settings.state.first { (it.keys.unlock as? UnlockPrompt.Unlocking)?.entry?.step == UnlockStep.Wrong }
       }
       settings.on(SettingsIntent.Passphrase(PassphraseIntent.Cancel))
 
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.unlock == null && it.locked == listOf("Work") } }
+      withTimeout(WAIT_MILLIS) { settings.state.first { it.keys.unlock == null && it.keys.locked == listOf("Work") } }
       coroutineContext.cancelChildren()
     }
   }

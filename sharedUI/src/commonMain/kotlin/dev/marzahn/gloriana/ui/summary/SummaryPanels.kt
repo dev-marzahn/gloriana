@@ -110,7 +110,7 @@ internal fun SummaryStatusPanel(
 
 @Composable
 internal fun SummaryStatusSkeleton(modifier: Modifier = Modifier) {
-  val settingsButton = GlorianaTheme.widthClass.targetBox(ButtonSize.Regular.minHeight)
+  val settingsButton = GlorianaTheme.widthClass.targetBox(ButtonSize.S.minHeight)
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
   val texts = drawnLineHeightOf(type.bodyLarge) + spacing.s6 + drawnLineHeightOf(type.bodyMedium)

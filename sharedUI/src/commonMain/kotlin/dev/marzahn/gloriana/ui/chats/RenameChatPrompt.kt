@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.logic.chat.CHAT_TITLE_MAX_LENGTH
 import dev.marzahn.gloriana.logic.chat.ChatTitle
 import dev.marzahn.gloriana.logic.chat.ChatTitleCheck
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -86,7 +87,7 @@ internal fun RenameChatPrompt(
       )
       prompt.failure?.let { RenameFailureCard(it) }
       LabelledField(stringResource(Res.string.rename_chat_field)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
           GlorianaTextField(
             typed,
             {
@@ -101,7 +102,7 @@ internal fun RenameChatPrompt(
             selectAll = true,
             answer = PageAnswer.AtOnce,
           )
-          FieldNote(lengthHint(check), error, Modifier.align(Alignment.End))
+          FieldNote(lengthHint(check), error, Modifier.align(Alignment.End), enabled = !prompt.saving)
         }
       }
       RenameButtons(prompt.saving, submit, onDismiss)

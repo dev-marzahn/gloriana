@@ -19,6 +19,17 @@ class TypedFieldTest {
   }
 
   @Test
+  fun aNumberOutsideItsRangeIsBadButStillANumber() {
+    val rule = FieldRule.NumberWithin(0..100)
+
+    listOf("150" to 150.0, "-5" to -5.0, "99999999999" to 99_999_999_999.0).forEach { (text, number) ->
+      assertEquals(ReadField.Bad, rule.read(text))
+      assertEquals(number, rule.numberIn(text))
+    }
+    listOf("", "+5", "1.5", "4x").forEach { assertEquals(null, rule.numberIn(it)) }
+  }
+
+  @Test
   fun anOptionalNumberLeftEmptyIsUnset() {
     val rule = FieldRule.OptionalNumber
 
@@ -113,6 +124,19 @@ class TypedFieldTest {
     number.follow(4, UnsavedEdits.Held)
 
     assertEquals("4", number.text)
+  }
+
+  @Test
+  fun aBadTextStaysWhenTheNumberTypedOnTheWayToItIsStoredLate() {
+    val chance = TypedField(FieldRule.NumberWithin(0..100), 100)
+    listOf("1", "15", "150").forEach { chance.typed(it) }
+
+    chance.follow(1, UnsavedEdits.Held)
+    chance.follow(15, UnsavedEdits.Held)
+    assertEquals("150", chance.text)
+
+    chance.follow(100, UnsavedEdits.Dropped)
+    assertEquals("100", chance.text)
   }
 
   @Test

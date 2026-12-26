@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.lists.listContentGutter
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.resources.Res
@@ -107,8 +108,8 @@ internal fun <Sort> ColumnScope.LibraryHeaderParts(
     placeholder = folderBar.path.lastOrNull()?.let { stringResource(Res.string.search_folder_placeholder, it.name) }
       ?: pluralStringResource(search.copy.searchPlaceholder, search.totalItems, search.totalItems),
     modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).focusRequester(searchFocus),
-    density = density,
     onEscapeWhenEmpty = { filters.hasFilters.also { if (it) actions.filterRow.onClearFilters() } },
+    shortcutHint = searchShortcutHint(),
   )
   LibraryFilterRow(
     state = FilterRowState(

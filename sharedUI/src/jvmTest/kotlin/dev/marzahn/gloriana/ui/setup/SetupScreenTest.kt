@@ -32,7 +32,7 @@ import dev.marzahn.gloriana.ui.resources.create_import
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.discard_character_title
-import dev.marzahn.gloriana.ui.resources.model_placeholder
+import dev.marzahn.gloriana.ui.resources.field_model
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.setup_back
 import dev.marzahn.gloriana.ui.resources.setup_begin
@@ -231,8 +231,8 @@ class SetupScreenTest {
     click(A_TEMPLATE)
     awaitText(text(Res.string.back_to_setup))
 
-    val placeholder = hasText(text(Res.string.model_placeholder))
-    val model = hasSetTextAction() and (placeholder or hasAnyDescendant(placeholder))
+    val label = hasText(text(Res.string.field_model))
+    val model = hasSetTextAction() and (label or hasAnyDescendant(label))
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(model).fetchSemanticsNodes().isNotEmpty() }
     onAllNodes(model).onFirst().performTextReplacement("example/model")
     onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()

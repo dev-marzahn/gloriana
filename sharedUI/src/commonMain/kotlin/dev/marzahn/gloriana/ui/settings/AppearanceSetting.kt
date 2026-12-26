@@ -24,16 +24,12 @@ import dev.marzahn.gloriana.ui.resources.ic_contrast_20
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val AppearanceFailure.headline: StringResource
+private val AppearanceFailure.copy: ChoiceFailureCopy
   get() = when (this) {
-    AppearanceFailure.NotChanged -> Res.string.appearance_not_changed
-    AppearanceFailure.NoStorage -> Res.string.appearance_not_changed_storage
-  }
-
-private val AppearanceFailure.detail: StringResource
-  get() = when (this) {
-    AppearanceFailure.NotChanged -> Res.string.appearance_not_changed_detail
-    AppearanceFailure.NoStorage -> Res.string.appearance_not_changed_storage_detail
+    AppearanceFailure.NotChanged ->
+      ChoiceFailureCopy(Res.string.appearance_not_changed, Res.string.appearance_not_changed_detail)
+    AppearanceFailure.NoStorage ->
+      ChoiceFailureCopy(Res.string.appearance_not_changed_storage, Res.string.appearance_not_changed_storage_detail)
   }
 
 internal val Appearance.label: StringResource
@@ -75,8 +71,7 @@ private val AppearanceChoiceCopy = SettingChoiceCopy<Appearance, AppearanceFailu
   options = Appearance.entries,
   labelOf = { it.label },
   lineOf = { it.line },
-  failureHeadline = { it.headline },
-  failureDetail = { it.detail },
+  failureCopy = { it.copy },
 )
 
 @Composable

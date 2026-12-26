@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
@@ -201,7 +202,7 @@ private fun ListHeader(
           TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_shortcut_button),
           reorder = reorder,
         ),
-        ButtonSize.Regular,
+        ButtonSize.S,
       )
     }
     Text(stringResource(Res.string.shortcut_buttons_intro), style = type.bodyMedium, color = colors.textMuted)
@@ -227,6 +228,7 @@ private fun LazyItemScope.AddOrEmpty(empty: Boolean, onCreate: () -> Unit, modif
     AddRow(
       stringResource(Res.string.create_shortcut_button),
       onCreate,
+      AddRowSize.M,
       Modifier.listMotion(this)
         .padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(ListDensity.Screen))

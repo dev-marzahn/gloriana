@@ -67,9 +67,11 @@ internal fun SettingsTrailingIcon(end: SettingsRowEnd, enabled: Boolean = true) 
   )
 }
 
-@Composable
-internal fun explanationFor(density: ListDensity, full: StringResource, inPane: StringResource): RowLine =
-  RowLine.Explanation(stringResource(if (density == ListDensity.Pane) inPane else full))
+internal class ExplanationCopy(private val full: StringResource, private val inPane: StringResource) {
+  @Composable
+  fun line(density: ListDensity): RowLine =
+    RowLine.Explanation(stringResource(if (density == ListDensity.Pane) inPane else full))
+}
 
 @Composable
 internal fun DestinationRow(
@@ -120,8 +122,7 @@ private fun shortcutCount(count: Int): String = if (count == 0) {
 private class ImportRowCopy(
   val title: StringResource,
   val icon: DrawableResource,
-  val idleFull: StringResource,
-  val idleShort: StringResource,
+  val idle: ExplanationCopy,
   val reading: StringResource,
   val finishedFailed: StringResource,
   val finished: @Composable (ImportRowState.Finished) -> String,
@@ -130,8 +131,7 @@ private class ImportRowCopy(
 private val TavoImportCopy = ImportRowCopy(
   title = Res.string.tavo_import_title,
   icon = Res.drawable.ic_move_to_inbox_20,
-  idleFull = Res.string.tavo_import_row,
-  idleShort = Res.string.tavo_import_row_short,
+  idle = ExplanationCopy(full = Res.string.tavo_import_row, inPane = Res.string.tavo_import_row_short),
   reading = Res.string.tavo_import_row_reading,
   finishedFailed = Res.string.tavo_import_row_last_failed,
   finished = { stringResource(Res.string.tavo_import_row_last, it.imported, it.skipped, it.failed) },
@@ -140,8 +140,7 @@ private val TavoImportCopy = ImportRowCopy(
 private val SillyTavernImportCopy = ImportRowCopy(
   title = Res.string.sillytavern_import_title,
   icon = Res.drawable.ic_drive_folder_upload,
-  idleFull = Res.string.sillytavern_import_row,
-  idleShort = Res.string.sillytavern_import_row_short,
+  idle = ExplanationCopy(full = Res.string.sillytavern_import_row, inPane = Res.string.sillytavern_import_row_short),
   reading = Res.string.sillytavern_import_row_reading,
   finishedFailed = Res.string.sillytavern_import_row_last_failed,
   finished = {
@@ -167,7 +166,7 @@ private fun ImportSettingsRow(
   val line = when (status) {
     ImportRowState.Idle,
     ImportRowState.Disabled,
-    -> explanationFor(density, copy.idleFull, copy.idleShort)
+    -> copy.idle.line(density)
     ImportRowState.Reading -> RowLine.Running(stringResource(copy.reading))
     is ImportRowState.Running ->
       RowLine.Running(stringResource(Res.string.import_row_running, status.done, status.of))

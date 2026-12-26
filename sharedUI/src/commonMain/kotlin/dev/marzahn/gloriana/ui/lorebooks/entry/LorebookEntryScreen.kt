@@ -17,6 +17,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -80,7 +81,9 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
 internal class EntryPage(val lorebookPage: LorebookPageState.Shown, val entry: LorebookEntry) {
   val lorebookName: String get() = lorebookPage.shownName
 
-  val isNew: Boolean get() = entry.id !in lorebookPage.storedEntryIds
+  val storedFields: LorebookEntryFields? = lorebookPage.storedEntry(entry.id)?.fields
+
+  val isNew: Boolean get() = storedFields == null
 
   val place: Int get() = lorebookPage.draft.entriesInSendOrder.indexOfFirst { it.id == entry.id } + 1
 
@@ -115,10 +118,12 @@ internal fun LorebookEntryContent(
   val entry = page.entry
   val numbers = rememberEntryNumbers(entry.id, entry.fields, page.unsavedEdits)
   val checkNumbers = { entryNow()?.let { numbers.check(it.fields) } ?: true }
-  val leave = { if (checkNumbers()) actions.onLeave() }
+  val leave = {
+    if (entryNow()?.let { numbers.checkOnLeave(it.fields, page.storedFields) } != false) actions.onLeave()
+  }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
-    isBackEnabled = numbers.anyBad(entry.fields),
+    isBackEnabled = numbers.holdsOnLeave(entry.fields, page.storedFields),
     onBackCompleted = { leave() },
   )
   DetailPage(

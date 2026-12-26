@@ -12,7 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
-import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
+import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
@@ -57,20 +57,19 @@ internal fun NoteRow(input: PanelInput) {
 @Composable
 private fun DepthField(input: PanelInput) {
   val error = if (input.page.session.depthInvalid) stringResource(Res.string.depth_invalid) else null
-  KeptInViewWhileFocused(view = input.editing.focus.depth.view) {
-    LabelledField(
-      stringResource(Res.string.field_depth),
-      hint = AnnotatedString(stringResource(Res.string.character_depth_hint)),
+  LabelledField(
+    stringResource(Res.string.field_depth),
+    hint = AnnotatedString(stringResource(Res.string.character_depth_hint)),
+    error = error,
+    labelPlace = LabelPlace.Above,
+  ) {
+    GlorianaTextField(
+      input.copy.note.depthText,
+      { input.edit(CharacterEdit.SetDepth(it)) },
+      Modifier.width(DepthWidth).focusRequester(input.editing.focus.depth),
+      enabled = input.enabled,
       error = error,
-    ) {
-      GlorianaTextField(
-        input.copy.note.depthText,
-        { input.edit(CharacterEdit.SetDepth(it)) },
-        Modifier.width(DepthWidth).focusRequester(input.editing.focus.depth.focus),
-        enabled = input.enabled,
-        error = error,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-      )
-    }
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
   }
 }

@@ -21,7 +21,7 @@ class ModelSettingsSessionTest {
   private val saves = modelSettingsSaves(cell)
 
   private fun editTemperature(text: String) = session.update { current ->
-    current.withPage { it.copy(unsaved = it.unsaved.edited(SetSampler(Sampler.Temperature, text))) }
+    current.withPage { it.typed(Sampler.Temperature, text) }
   }
 
   private fun savingTemperature(text: String): SamplerTexts {

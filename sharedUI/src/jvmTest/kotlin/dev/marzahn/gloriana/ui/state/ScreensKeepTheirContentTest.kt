@@ -195,7 +195,7 @@ class ScreensKeepTheirContentTest {
   fun settings() = inLibrary {
     created("Work")
     viewModel<SettingsViewModel>().state.keepsContentWhileAway(
-      hasContent = { it.connections is ConnectionsList.Loaded && it.shortcutButtons != null },
+      hasContent = { it.connections is ConnectionsList.Loaded && it.preferences.shortcutButtons != null },
       whileAway = { created("Home") },
       showsTheChange = { (it.connections as ConnectionsList.Loaded).rows.size == 2 },
     )

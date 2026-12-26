@@ -52,18 +52,18 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.janitor.JanitorList
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.Edge
-import dev.marzahn.gloriana.ui.components.EdgeIcon
-import dev.marzahn.gloriana.ui.components.EdgeIconButton
+import dev.marzahn.gloriana.ui.components.EdgeAlignment
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
+import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
 import dev.marzahn.gloriana.ui.resources.ic_login_20
 import dev.marzahn.gloriana.ui.resources.ic_logout_20
 import dev.marzahn.gloriana.ui.resources.ic_search
@@ -208,7 +208,6 @@ internal fun rememberJanitorNestedScrollConnection(headerState: JanitorPinnedHea
 internal data class JanitorHeaderSearch(
   val focusRequester: FocusRequester,
   val collapseWithTitle: Boolean,
-  val density: ListDensity,
   val onExpandAndFocus: () -> Unit,
 )
 
@@ -354,13 +353,12 @@ private fun JanitorTopBarLeading(
     if (isCollapsed) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         if (showBack) {
-          EdgeIconButton(
-            EdgeIcon.Back,
+          GlorianaIconButton(
+            Res.drawable.ic_arrow_back_tight,
             allCharacters,
             onBack,
-            Edge.Start,
-            contentInset,
             Modifier.testTag(JANITOR_COLLAPSED_BACK_TAG),
+            edge = EdgeAlignment(Edge.Start, contentInset),
           )
         } else {
           Spacer(Modifier.width(contentInset))
@@ -422,9 +420,9 @@ private fun JanitorSearchField(
     },
     placeholder = placeholder,
     modifier = modifier.focusRequester(search.focusRequester),
-    density = search.density,
     enabled = state.signedIn,
     onSearch = { onIntent(JanitorBrowseIntent.SubmitSearch) },
+    shortcutHint = searchShortcutHint(),
   )
 }
 

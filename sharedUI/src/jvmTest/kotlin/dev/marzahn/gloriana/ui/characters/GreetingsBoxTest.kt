@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -445,5 +446,18 @@ class GreetingsBoxTest {
 
     shows(hasText(text(Res.string.greetings_group_none)))
     showsNo(next)
+  }
+
+  @Test
+  fun editRowAddButtonFillsRemainingRowWidth() = runComposeUiTest {
+    val edited = EditedCopy(cardWith(listOf("Ahoy")))
+    showAlternates(edited)
+
+    val removeBounds = onNode(hasContentDescription(text(Res.string.remove_alternate_greeting, 1))).getBoundsInRoot()
+    val addBounds = onNode(hasContentDescription(text(Res.string.add_alternate_greeting))).getBoundsInRoot()
+    assertTrue(
+      addBounds.left - removeBounds.right <= 12.dp,
+      "Expected AddRow to fill remaining row width after remove button, gap was ${addBounds.left - removeBounds.right}",
+    )
   }
 }

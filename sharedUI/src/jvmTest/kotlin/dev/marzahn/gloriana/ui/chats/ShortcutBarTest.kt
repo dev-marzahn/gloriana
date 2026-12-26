@@ -203,12 +203,14 @@ class ShortcutBarTest {
     button.assertIsEnabled()
     onNode(hasText(label), useUnmergedTree = true).assertDoesNotExist()
 
-    button.performClick()
-    assertEquals(1, taps.impersonated)
-
     button.performMouseInput { enter(center) }
     waitForIdle()
     onNode(hasText(label)).assertIsDisplayed()
+    button.performMouseInput { exit() }
+    waitForIdle()
+
+    button.performClick()
+    assertEquals(1, taps.impersonated)
   }
 
   @HeavyUi

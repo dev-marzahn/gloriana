@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarSize
@@ -122,6 +124,14 @@ class AvatarFieldTest {
     assertTrue(onAllNodes(remove).fetchSemanticsNodes().isEmpty())
     onNode(choose).assertIsFocused()
     assertEquals(1, onAllNodes(politeAnnouncement).fetchSemanticsNodes().size)
+  }
+
+  @Test
+  fun chooseImageAddRowUsesInlineSmallHeight() = runComposeUiTest {
+    showAvatarField(hasAvatarProvider = { false }, onRemove = {})
+    val chooseText = runBlocking { getString(Res.string.choose_image) }
+    onNode(hasText(chooseText) and hasClickAction())
+      .assertHeightIsEqualTo(ElizabethTokens.targetDense + ElizabethTokens.space8)
   }
 
   private fun ComposeUiTest.assertSingleUntruncatedLine(text: String) {

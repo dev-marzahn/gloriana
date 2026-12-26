@@ -63,7 +63,7 @@ fun Folding(
       val label = if (unfolded) Res.string.show_less else Res.string.show_all
       val icon = if (unfolded) Res.drawable.ic_expand_less_20 else Res.drawable.ic_expand_more_20
       val toggleFold = { unfolded = !unfolded }
-      GlorianaButton(stringResource(label), toggleFold, kind = ButtonKind.Ghost, icon = icon, size = ButtonSize.Small)
+      GlorianaButton(stringResource(label), toggleFold, kind = ButtonKind.Ghost, icon = icon, size = ButtonSize.XS)
     }
   }
 }
