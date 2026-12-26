@@ -10,12 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
@@ -62,7 +59,6 @@ import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_deleted_unread
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.SheetStyle
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,7 +70,6 @@ fun ExportSheet(
   modifier: Modifier = Modifier,
 ) {
   var format by rememberSaveable { mutableStateOf(CardFormat.Png) }
-  val cancelFocus = remember { FocusRequester() }
   GlorianaSheet(onDismiss, modifier) {
     SheetTitle(stringResource(Res.string.export_title, character.fields.name))
     SheetText(stringResource(Res.string.export_text))
@@ -107,10 +102,9 @@ fun ExportSheet(
     }
     val cancel = @Composable { buttonModifier: Modifier ->
       val label = stringResource(Res.string.cancel)
-      GlorianaButton(label, onDismiss, buttonModifier.focusRequester(cancelFocus), kind = ButtonKind.Ghost)
+      GlorianaButton(label, onDismiss, buttonModifier.focusFirstForKeyboard(), kind = ButtonKind.Ghost)
     }
     SheetButtons(stacked = listOf(choose), inRow = listOf(cancel, choose))
-    if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) FocusFirstForKeyboard(cancelFocus)
   }
 }
 
@@ -169,7 +163,6 @@ fun DeleteSheet(
   actions: DeleteActions,
   modifier: Modifier = Modifier,
 ) {
-  val cancelFocus = remember { FocusRequester() }
   val deleting = state.progress == DeleteProgress.Deleting
   val copy = deleteCopy(subject)
   GlorianaSheet({ if (!deleting) actions.onDismiss() }, modifier) {
@@ -194,13 +187,12 @@ fun DeleteSheet(
       GlorianaButton(
         stringResource(Res.string.cancel),
         actions.onDismiss,
-        buttonModifier.focusRequester(cancelFocus),
+        buttonModifier.focusFirstForKeyboard(),
         kind = ButtonKind.Ghost,
         enabled = !deleting,
       )
     }
     SheetButtons(stacked = listOf(delete, cancel), inRow = listOf(cancel, delete))
-    FocusFirstForKeyboard(cancelFocus)
   }
 }
 

@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
 import dev.marzahn.gloriana.ui.components.GlorianaMenu
+import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.markedMatch
 import dev.marzahn.gloriana.ui.components.tappable
@@ -63,7 +64,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.bulk_tile_progress
 import dev.marzahn.gloriana.ui.resources.bulk_tile_reading
-import dev.marzahn.gloriana.ui.resources.favourite
+import dev.marzahn.gloriana.ui.resources.favourite_character_tile
 import dev.marzahn.gloriana.ui.resources.folder_tile_count_and_folders
 import dev.marzahn.gloriana.ui.resources.folder_tile_count_only
 import dev.marzahn.gloriana.ui.resources.ic_add
@@ -123,12 +124,12 @@ fun CharacterTileView(
 ) {
   val shape = GlorianaTheme.shapes.control
   val colors = GlorianaTheme.colors
-  val favouriteWord = stringResource(Res.string.favourite)
+  val favouriteLabel = stringResource(Res.string.favourite_character_tile, tile.name)
   TileFrame(
     modifier
       .semantics {
         this.selected = selected
-        if (tile.favourite) contentDescription = "${tile.name}, $favouriteWord"
+        if (tile.favourite) contentDescription = favouriteLabel
       }
       .tappable(shape, onClick = onClick),
   ) {
@@ -384,7 +385,12 @@ fun CreateTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
 fun SkeletonTile(modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  Box(modifier.aspectRatio(TILE_RATIO).background(colors.surface2, GlorianaTheme.shapes.control)) {
+  Box(
+    modifier
+      .semantics { set(IsSkeleton, Unit) }
+      .aspectRatio(TILE_RATIO)
+      .background(colors.surface2, GlorianaTheme.shapes.control),
+  ) {
     val bar = Modifier.height(spacing.s10)
     val barShape = GlorianaTheme.shapes.tag
     Column(

@@ -18,6 +18,9 @@ class FeatureBoundaryTest {
     assertEquals(
       setOf(
         UsedByAnotherFeature("LibraryReadsChatDao.kt", CHAT_DAO),
+        UsedByAnotherFeature("LibraryCallsChatDao.kt", CHAT_DAO),
+        UsedByAnotherFeature("LibraryReferencesChatDao.kt", CHAT_DAO),
+        UsedByAnotherFeature("LibraryCallsRemovalDao.kt", "dev.marzahn.gloriana.logic.storage.RemovalDao"),
         UsedByAnotherFeature("ChatScreenNamesChatEntity.kt", CHAT_ENTITY),
         UsedByAnotherFeature("ChatListImportsChatPackage.kt", CHAT_ENTITY),
         UsedByAnotherFeature("AndroidReadsChatDao.kt", CHAT_DAO),
@@ -37,7 +40,8 @@ class FeatureBoundaryTest {
   fun theDatabaseClassAndUseInsideTheFeatureAreAllowed() {
     val flaggedFiles = featureBoundaryViolations(Konsist.scopeFromDirectory(FIXTURES)).map { it.fileName }
 
-    assertTrue(flaggedFiles.none { it in setOf("FixtureDatabase.kt", "ChatRepository.kt", "ChatDao.kt") })
+    val allowedFiles = setOf("FixtureDatabase.kt", "ChatRepository.kt", "ChatTitles.kt", "ChatDao.kt")
+    assertTrue(flaggedFiles.none { it in allowedFiles })
   }
 
   private companion object {

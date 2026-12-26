@@ -2,10 +2,10 @@ package dev.marzahn.gloriana.ui.presets
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.MoveDirection
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -23,9 +23,10 @@ import dev.marzahn.gloriana.logic.presets.withGroupAdded
 import dev.marzahn.gloriana.logic.presets.withGroupRenamed
 import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.tags.TagRepository
-import dev.marzahn.gloriana.logic.tags.TagWithCount
-import dev.marzahn.gloriana.logic.tags.tagsWithCounts
+import dev.marzahn.gloriana.ui.components.KnownTags
+import dev.marzahn.gloriana.ui.components.knownTagsIn
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
@@ -35,18 +36,19 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.new_preset
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.changedBy
 import dev.marzahn.gloriana.ui.state.defaultIdsOf
 import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
@@ -80,7 +82,7 @@ sealed interface PresetIntent {
     override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(enabled = on) } }
   }
 
-  data class SetRole(val entryId: Uuid, val role: EntryRole) : Edit {
+  data class SetRole(val entryId: Uuid, val role: PromptRole) : Edit {
     override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(role = role) } }
   }
 
@@ -128,6 +130,8 @@ sealed interface PresetIntent {
 
     override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetWrapper && earlier.prompt == prompt
   }
+
+  class ChangeTags(val change: ListChange<String>) : OnPage
 
   data class AddGroup(val name: String, val above: Uuid?) : OnPage
 
@@ -178,9 +182,7 @@ sealed interface PresetPageState {
 
     val content: PresetContent get() = preset.content
 
-    val hasChanges: Boolean get() = unsaved.hasChanges
-
-    val losesEditsOnLeave: Boolean get() = unsaved.losesEditsOnLeave
+    val hasChanges: Boolean get() = session.hasChanges
 
     val canSave: Boolean get() = session.canSave(route.edited)
 
@@ -214,7 +216,7 @@ class PresetViewModel(
   private val commands: PresetCommands,
   private val exports: PresetExports,
   tags: TagRepository,
-  private val folderRepository: FolderRepository,
+  folderRepository: FolderRepository,
   messages: AppMessages,
 ) : ViewModel() {
   private val route = MutableStateFlow<PresetPageRoute?>(null)
@@ -222,15 +224,13 @@ class PresetViewModel(
 
   val folders = ItemFolderMover(LibraryItemKind.Preset, folderRepository, messages, viewModelScope)
 
-  val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .catch { emit(emptyList()) }
-    .stateIn(viewModelScope, WhileCollected, emptyList())
+  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderId: StateFlow<Uuid?> = route
     .flatMapLatest { current ->
       when (current) {
-        is PresetRoute -> folderRepository.folderOf(LibraryItemKind.Preset, current.presetId).catch { emit(null) }
+        is PresetRoute -> folderRepository.folderOf(LibraryItemKind.Preset, current.presetId).fallingBackTo(null)
         is NewPresetRoute -> flowOf(current.targetFolderId)
         null -> flowOf(null)
       }
@@ -240,7 +240,7 @@ class PresetViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderName: StateFlow<String?> = currentFolderId
     .flatMapLatest { folderId ->
-      if (folderId == null) flowOf(null) else folderRepository.folder(folderId).map { it?.name }.catch { emit(null) }
+      if (folderId == null) flowOf(null) else folderRepository.folder(folderId).map { it?.name }.fallingBackTo(null)
     }
     .stateIn(viewModelScope, WhileCollected, null)
 
@@ -253,10 +253,7 @@ class PresetViewModel(
     route.value = part.page
   }
 
-  fun contentNow(): PresetContent? {
-    val page = state.value as? PresetPageState.Shown ?: return null
-    return sessions.current(page.route.edited).unsaved?.draft?.content ?: page.content
-  }
+  fun contentNow(): PresetContent? = (state.value as? PresetPageState.Shown)?.let(::presetNow)?.content
 
   fun entryNow(entryId: Uuid): PresetEntry? = contentNow()?.entry(entryId)
 
@@ -276,6 +273,9 @@ class PresetViewModel(
     }
   }
 
+  private fun presetNow(page: PresetPageState.Shown): Preset =
+    sessions.current(page.route.edited).unsaved?.draft ?: page.preset
+
   private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
     reads.follow(id) {
       val defaults = defaultIdsOf(repository.presets(), lookup.default(), PresetSummary::id, PresetSummary::name)
@@ -290,6 +290,8 @@ class PresetViewModel(
     }
     when (intent) {
       is PresetIntent.Edit -> sessions.edit(edited, latest, intent)
+      is PresetIntent.ChangeTags -> presetNow(page).tags.changedBy(intent.change)
+        ?.let { sessions.edit(edited, latest, PresetIntent.SetTags(it)) }
       is PresetIntent.AddGroup ->
         sessions.edit(edited, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
       PresetIntent.Save -> commands.save(edited)
@@ -308,7 +310,8 @@ class PresetViewModel(
       PresetIntent.DismissImportNotes ->
         sessions.importNotes(stored.id, sessions.current(EditedPreset.Stored(stored.id)).importNotes?.withoutInfo())
       PresetIntent.DismissExportNote -> exports.runs.dismiss(stored.id)
-      is PresetIntent.Export -> if (!page.hasChanges) exports.start(stored.id, intent.target)
+      is PresetIntent.Export ->
+        if (!sessions.current(page.route.edited).hasChanges) exports.start(stored.id, intent.target)
     }
   }
 

@@ -43,7 +43,8 @@ internal class TimedEffects(
 
   private fun startIfIdle(entry: LorebookEntry, effect: TimedEffect) {
     val turns = entry.fields.turnsOf(effect) ?: return
-    states.getOrPut(TimedKey(entry.id, effect)) { started(entry.id, effect, turns, protected = false) }
+    val key = TimedKey(entry.id, effect)
+    if (key !in states) states[key] = started(entry.id, effect, turns, protected = false)
   }
 
   private fun checked(state: LorebookTimedState) {

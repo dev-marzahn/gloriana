@@ -25,6 +25,18 @@ import kotlin.time.Duration
 internal const val RECORD_PATH = "/record"
 internal val ndJson = ContentType("application", "x-ndjson")
 
+private val headersClientsSetThemselves = setOf(
+  HttpHeaders.Accept,
+  "Accept-Charset",
+  HttpHeaders.AcceptEncoding,
+  HttpHeaders.Connection,
+  HttpHeaders.ContentLength,
+  HttpHeaders.ContentType,
+  HttpHeaders.Host,
+  HttpHeaders.TransferEncoding,
+  HttpHeaders.UserAgent,
+)
+
 internal fun Application.stubHost(
   record: RequestRecord,
   endpoints: Endpoints,
@@ -73,7 +85,7 @@ private suspend fun ApplicationCall.serve(
 ) {
   val modelRequest: ModelRequest
   try {
-    modelRequest = wireJson.decodeFromString(ModelRequest.serializer(), body)
+    modelRequest = wireJson.decodeFromString<ModelRequest>(body)
   } catch (invalid: SerializationException) {
     val reason = "The request body is not valid: ${invalid.message}"
     return respondFailure(target.format, Failure(FailureKind.BAD_REQUEST, reason))
@@ -115,8 +127,14 @@ private suspend fun ApplicationCall.answer(
   }
 }
 
-internal suspend fun ApplicationCall.respondEcho(format: ApiFormat, outcome: Outcome.EchoesKey) =
-  respondFailure(format, outcome.failure(format.key(request.headers)))
+internal suspend fun ApplicationCall.respondEcho(format: ApiFormat, outcome: Outcome.EchoesKey) {
+  val key = format.key(request.headers)
+  val notCustom = headersClientsSetThemselves + format.fixedHeaders + listOfNotNull(key?.let { format.keyHeader })
+  val customValues = request.headers.entries()
+    .filterNot { (name, _) -> notCustom.any { it.equals(name, ignoreCase = true) } }
+    .flatMap { (_, values) -> values }
+  respondFailure(format, outcome.failure(key, customValues))
+}
 
 internal suspend fun ApplicationCall.respondRedirect(path: PathAroundMode) {
   response.header(HttpHeaders.Location, path.withMode(NORMAL_MODE))

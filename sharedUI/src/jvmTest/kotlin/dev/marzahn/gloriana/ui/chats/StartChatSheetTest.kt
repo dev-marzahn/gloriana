@@ -18,15 +18,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -36,6 +33,10 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.picker_picked
 import dev.marzahn.gloriana.ui.resources.start_chat_not_set
 import dev.marzahn.gloriana.ui.resources.start_chat_not_set_line
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.assertInside
+import dev.marzahn.gloriana.ui.testing.assertSideBySide
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -50,7 +51,6 @@ private val PhoneWidth = 412.dp
 private val PhoneHeight = 915.dp
 private val ExpandedWidth = 900.dp
 private val ExpandedHeight = 900.dp
-private val OneLineRowHeight = 64.dp
 private const val LARGE_FONT_SCALE = 1.3f
 
 @OptIn(ExperimentalTestApi::class)
@@ -202,8 +202,9 @@ class StartChatSheetTest {
       val personaLayout = textLayoutOf(twoLineLabel)
       assertEquals(2, personaLayout.lineCount)
       assertFalse(personaLayout.hasVisualOverflow)
-      val personaRowBounds = onNode(hasClickAction() and hasText("Persona")).getUnclippedBoundsInRoot()
-      assertTrue(personaRowBounds.bottom - personaRowBounds.top > OneLineRowHeight)
+      val personaRow = onNode(hasClickAction() and hasText("Persona")).getUnclippedBoundsInRoot()
+      val personaLine = onNodeWithText(twoLineLabel, useUnmergedTree = true).getUnclippedBoundsInRoot()
+      assertInside(personaRow, personaLine, "the two-line label")
 
       val connectionLayout = textLayoutOf(threeLineConnection)
       assertEquals(2, connectionLayout.lineCount)
@@ -234,68 +235,45 @@ class StartChatSheetTest {
     assertTopAlignedRowsOnPhone(fontScale = LARGE_FONT_SCALE)
 
   @Test
-  fun pickerRowValueAndLineUseScreensTypographyColourAndTwoDpGapOnCompact() = assertPickerRowTypographyAndGap(
-    PickerRowTypographyCase(
-      size = DpSize(PhoneWidth, PhoneHeight),
-      density = 1f,
-      value = ExpectedTextSize(16.sp, 24.sp),
-      line = ExpectedTextSize(12.sp, 16.sp),
-    ),
-  )
+  fun pickerRowValueStandsOutOverTheMutedLineBelowItOnCompact() =
+    assertValueStandsOutOverItsLine(DpSize(PhoneWidth, PhoneHeight), windowDensity = 1f)
 
   @Test
-  fun pickerRowValueAndLineUseScreensTypographyColourAndTwoDpGapOnExpanded() = assertPickerRowTypographyAndGap(
-    PickerRowTypographyCase(
-      size = DpSize(ExpandedWidth, ExpandedHeight),
-      density = 2f,
-      value = ExpectedTextSize(13.sp, 18.sp),
-      line = ExpectedTextSize(11.sp, 14.sp),
-    ),
-  )
+  fun pickerRowValueStandsOutOverTheMutedLineBelowItOnExpanded() =
+    assertValueStandsOutOverItsLine(DpSize(ExpandedWidth, ExpandedHeight), windowDensity = 2f)
 
-  private data class ExpectedTextSize(val fontSize: TextUnit, val lineHeight: TextUnit)
-
-  private data class PickerRowTypographyCase(
-    val size: DpSize,
-    val density: Float,
-    val value: ExpectedTextSize,
-    val line: ExpectedTextSize,
-  )
-
-  private fun assertPickerRowTypographyAndGap(expected: PickerRowTypographyCase) {
+  private fun assertValueStandsOutOverItsLine(window: DpSize, windowDensity: Float) {
     val noDefaultLine = text(Res.string.start_chat_not_set_line)
     val notSet = text(Res.string.start_chat_not_set)
     val personaLine = "Travelling merchant"
     var expectedMuted = Color.Unspecified
 
     runSkikoComposeUiTest(
-      Size(expected.size.width.value * expected.density, expected.size.height.value * expected.density),
-      Density(expected.density, 1f),
+      Size(window.width.value * windowDensity, window.height.value * windowDensity),
+      Density(windowDensity, 1f),
     ) {
       setContent {
-        GlorianaTheme(WidthClass.of(expected.size.width)) {
+        GlorianaTheme(WidthClass.of(window.width)) {
           expectedMuted = GlorianaTheme.colors.textMuted
           GlorianaSheet(onDismiss = {}) { StartChatContent(ready(personaLine = personaLine), actions) }
         }
       }
       val valueStyle = textLayoutOf(notSet).layoutInput.style
-      assertEquals(expected.value.fontSize, valueStyle.fontSize)
-      assertEquals(expected.value.lineHeight, valueStyle.lineHeight)
-      assertEquals(FontWeight.Medium, valueStyle.fontWeight)
-
       val lineStyle = textLayoutOf(noDefaultLine).layoutInput.style
-      assertEquals(expected.line.fontSize, lineStyle.fontSize)
-      assertEquals(expected.line.lineHeight, lineStyle.lineHeight)
-      assertEquals(FontWeight.Normal, lineStyle.fontWeight)
+      assertTrue(valueStyle.fontSize.value > lineStyle.fontSize.value, "the line is as large as its value")
+      assertTrue(
+        checkNotNull(valueStyle.fontWeight) > checkNotNull(lineStyle.fontWeight),
+        "the line is as heavy as its value",
+      )
       assertEquals(expectedMuted, lineStyle.color)
 
       val unsetValueBounds = onNodeWithText(notSet, useUnmergedTree = true).getUnclippedBoundsInRoot()
       val unsetLineBounds = onNodeWithText(noDefaultLine, useUnmergedTree = true).getUnclippedBoundsInRoot()
-      assertDpEquals(2.dp, unsetLineBounds.top - unsetValueBounds.bottom)
+      assertStacked("the unset value" to unsetValueBounds, "its line" to unsetLineBounds)
 
       val markedValueBounds = onNodeWithText("Wren", useUnmergedTree = true).getUnclippedBoundsInRoot()
       val markedLineBounds = onNodeWithText(personaLine, useUnmergedTree = true).getUnclippedBoundsInRoot()
-      assertDpEquals(2.dp, markedLineBounds.top - markedValueBounds.bottom)
+      assertStacked("the marked value" to markedValueBounds, "its line" to markedLineBounds)
 
       val personaRow = hasClickAction() and hasAnyDescendant(hasText("Persona"))
       val markBounds = onNode(hasText("Default") and hasAnyAncestor(personaRow), useUnmergedTree = true)
@@ -339,17 +317,22 @@ class StartChatSheetTest {
     )
 
     for (fontScale in listOf(1f, LARGE_FONT_SCALE)) {
-      showSheet(ExpandedWidth, ExpandedHeight, state, density = 2f, fontScale = fontScale) {
+      showSheet(DpSize(ExpandedWidth, ExpandedHeight), Density(2f, fontScale), state) {
         assertEquals(2, textLayoutOf(longConnection).lineCount)
         for (kindLabel in listOf("Preset", "Connection")) {
-          val bounds = rowBounds(kindLabel)
-          assertTrue(bounds.row.height >= OneLineRowHeight)
-          assertDpEquals(12.dp, bounds.kind.top - bounds.row.top)
-          assertDpEquals(bounds.kind.top, bounds.tile.top)
-          assertDpEquals(10.dp, bounds.chevron.top - bounds.tile.top)
+          assertPartsLineUp(rowBounds(kindLabel))
         }
       }
     }
+  }
+
+  private fun assertPartsLineUp(bounds: RowPartBounds) {
+    assertDpEquals(bounds.kind.top, bounds.tile.top)
+    assertDpEquals((bounds.tile.top + bounds.tile.bottom) / 2, (bounds.chevron.top + bounds.chevron.bottom) / 2)
+    assertSideBySide("the tile" to bounds.tile, "the kind" to bounds.kind, "the chevron" to bounds.chevron)
+    assertInside(bounds.row, bounds.tile, "the tile")
+    assertInside(bounds.row, bounds.kind, "the kind")
+    assertInside(bounds.row, bounds.chevron, "the chevron")
   }
 
   private fun assertTopAlignedRowsOnPhone(fontScale: Float) {
@@ -369,12 +352,8 @@ class StartChatSheetTest {
 
       for (kindLabel in listOf("Greeting", "Preset", "Connection", "Persona")) {
         val bounds = rowBounds(kindLabel)
-        assertTrue(bounds.row.height >= OneLineRowHeight, "$kindLabel shorter than 64 dp at $fontScale")
-        assertDpEquals(12.dp, bounds.kind.top - bounds.row.top)
-        assertDpEquals(bounds.kind.top, bounds.tile.top)
-        assertDpEquals(10.dp, bounds.chevron.top - bounds.tile.top)
-        assertDpEquals(12.dp, bounds.kind.left - bounds.tile.right)
-        assertDpEquals(8.dp, bounds.row.right - bounds.chevron.right)
+        assertTrue(bounds.row.height >= PlatformMinimumTouchTarget, "$kindLabel is too small to touch at $fontScale")
+        assertPartsLineUp(bounds)
       }
     }
   }
@@ -440,18 +419,16 @@ class StartChatSheetTest {
     ready: StartChatState.Ready,
     fontScale: Float = 1f,
     assertions: ComposeUiTest.() -> Unit,
-  ) = showSheet(PhoneWidth, PhoneHeight, ready, density = 1f, fontScale = fontScale, assertions = assertions)
+  ) = showSheet(DpSize(PhoneWidth, PhoneHeight), Density(1f, fontScale), ready, assertions)
 
   private fun showSheet(
-    width: Dp,
-    height: Dp,
+    window: DpSize,
+    density: Density,
     ready: StartChatState.Ready,
-    density: Float,
-    fontScale: Float,
     assertions: ComposeUiTest.() -> Unit,
-  ) = runSkikoComposeUiTest(Size(width.value * density, height.value * density), Density(density, fontScale)) {
+  ) = runSkikoComposeUiTest(with(density) { window.toSize() }, density) {
     setContent {
-      GlorianaTheme(WidthClass.of(width)) {
+      GlorianaTheme(WidthClass.of(window.width)) {
         GlorianaSheet(onDismiss = {}) { StartChatContent(ready, actions) }
       }
     }

@@ -15,21 +15,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,13 +48,13 @@ import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.WebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -101,7 +101,7 @@ private class FakeLiveWebViewHost(
     val latestLinkTap by rememberUpdatedState(onLinkTap)
     lastRequest = request
     lastOnLinkTap = { url -> latestLinkTap(url) }
-    LaunchedEffect(request) {
+    SideEffect(request) {
       latestCallback(LiveWebState.Active(javaScriptRunning = request.javaScriptRequested && gateAllowed))
     }
     DisposableEffect(request) {
@@ -153,19 +153,24 @@ class LiveWebMessageTest {
     val second = LiveOwnerKey.Message(Uuid.random(), 0)
     val other = LiveWebToken(LiveOwnerKey.Message(Uuid.random(), 0))
 
-    coordinator.goLiveOnceScriptsRun(first)
+    val firstScriptsSaved = coordinator.goLiveOnceScriptsRun(first)
     coordinator.stopAwaitingScripts(second)
     assertEquals(first, coordinator.awaitingScripts.value?.owner)
 
-    coordinator.goLiveOnceScriptsRun(second)
-    assertEquals(second, coordinator.awaitingScripts.value?.owner)
+    val secondScriptsSaved = coordinator.goLiveOnceScriptsRun(second)
+    val pending = coordinator.awaitingScripts.value
+    assertEquals(second, pending?.owner)
+    firstScriptsSaved(true)
+    assertSame(pending, coordinator.awaitingScripts.value)
 
     coordinator.activate(other)
+    secondScriptsSaved(true)
     assertNull(coordinator.awaitingScripts.value)
     assertSame(other, coordinator.activeToken.value)
 
-    coordinator.goLiveOnceScriptsRun(first)
+    val scriptsSavedAfterClear = coordinator.goLiveOnceScriptsRun(first)
     coordinator.clear()
+    scriptsSavedAfterClear(true)
     assertNull(coordinator.awaitingScripts.value)
   }
 
@@ -194,18 +199,16 @@ class LiveWebMessageTest {
     val drawnGate = CompletableDeferred<Unit>()
     val states = mutableListOf<LiveWebState>()
     var readyRenderer: WebRenderer? = null
-    val job = launch {
-      runPooledLiveSession(
-        pool = pool,
-        dark = false,
-        prepare = {},
-        loadAndAwait = { loadGate.await() },
-        onReady = { readyRenderer = it },
-        awaitShown = { drawnGate.await() },
-        onCleanup = {},
-        onStateChange = { states += it },
-      )
+    val gatedSteps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) = loadGate.await()
+
+      override fun onReady(renderer: WebRenderer?) {
+        readyRenderer = renderer
+      }
+
+      override suspend fun awaitShown(renderer: WebRenderer) = drawnGate.await()
     }
+    val job = launch { runPooledLiveSession(pool, dark = false, gatedSteps) { states += it } }
 
     while (states.isEmpty()) kotlinx.coroutines.yield()
     assertEquals(listOf<LiveWebState>(LiveWebState.Loading), states)
@@ -222,19 +225,19 @@ class LiveWebMessageTest {
 
     job.cancel()
     job.join()
+    assertEquals(listOf(LiveWebState.Loading, LiveWebState.Active(javaScriptRunning = false)), states)
     assertNull(readyRenderer)
     assertEquals(1, resetCount)
 
     val timeoutStates = mutableListOf<LiveWebState>()
-    runPooledLiveSession(
-      pool = pool,
-      dark = false,
-      prepare = {},
-      loadAndAwait = { false },
-      onReady = { readyRenderer = it },
-      onCleanup = {},
-      onStateChange = { timeoutStates += it },
-    )
+    val timedOutSteps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) = false
+
+      override fun onReady(renderer: WebRenderer?) {
+        readyRenderer = renderer
+      }
+    }
+    runPooledLiveSession(pool, dark = false, timedOutSteps) { timeoutStates += it }
     assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), timeoutStates)
     assertNull(readyRenderer)
     assertEquals(2, resetCount)
@@ -258,16 +261,10 @@ class LiveWebMessageTest {
       }
     }
     val discardStates = mutableListOf<LiveWebState>()
-    runPooledLiveSession(
-      pool = discardPool,
-      dark = false,
-      prepare = {},
-      loadAndAwait = { false },
-      onReady = {},
-      onCleanup = {},
-      onStateChange = { discardStates += it },
-      releasePolicy = LiveReleasePolicy.Discard,
-    )
+    val timedOutSteps = object : LivePageSteps<WebRenderer> {
+      override suspend fun loadAndAwait(renderer: WebRenderer) = false
+    }
+    runPooledLiveSession(discardPool, dark = false, timedOutSteps, LiveReleasePolicy.Discard) { discardStates += it }
     assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), discardStates)
     assertEquals(1, destroyedCount)
     assertEquals(0, resetCount)
@@ -282,7 +279,7 @@ class LiveWebMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -343,7 +340,7 @@ class LiveWebMessageTest {
         val key = if (request.page.html.contains("First")) "first" else "second"
         renderCounts.compute(key) { _, count -> (count ?: 0) + 1 }
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 100), width, 100, 100))
+        return SnapshotResult.Ready(testSnapshot(width, 100))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -406,7 +403,7 @@ class LiveWebMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -452,7 +449,7 @@ class LiveWebMessageTest {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         renderCalls++
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -516,7 +513,7 @@ class LiveWebMessageTest {
   private fun constantSnapshotRenderer(heightPx: Int = 120): SnapshotRenderer = object : SnapshotRenderer {
     override suspend fun render(request: SnapshotRequest): SnapshotResult {
       val width = request.environment.widthPx
-      return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, heightPx), width, heightPx, heightPx))
+      return SnapshotResult.Ready(testSnapshot(width, heightPx))
     }
   }
 
@@ -597,7 +594,7 @@ class LiveWebMessageTest {
           jsSnapshotGate.await()
         }
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -739,9 +736,11 @@ class LiveWebMessageTest {
 
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } >= 1 }
     waitForIdle()
-    coordinator.goLiveOnceScriptsRun(waiting)
+    val scriptsSaved = coordinator.goLiveOnceScriptsRun(waiting)
     onNodeWithTag("tapped").performClick()
     waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
+    scriptsSaved(true)
+    waitForIdle()
 
     assertEquals(tapped, coordinator.activeToken.value?.ownerKey)
     assertNull(coordinator.awaitingScripts.value)
@@ -755,7 +754,7 @@ class LiveWebMessageTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+        return SnapshotResult.Ready(testSnapshot(width, 120))
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)

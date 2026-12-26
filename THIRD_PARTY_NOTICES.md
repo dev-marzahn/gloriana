@@ -73,6 +73,25 @@ The notices for the libraries built into Chromium ship in CEF's `resources.pak`,
 on macOS, `lib/runtime/lib/resources.pak` in the `.deb`, `usr/lib/runtime/lib/resources.pak` in the AppImage and
 `runtime/bin/resources.pak` in the Windows install.
 
+### FFmpeg
+
+The CEF library in every desktop package statically links FFmpeg, licensed under LGPL-2.1 or later. Its licence text
+ships in `resources.pak`, under `ffmpeg` on the `chrome://credits` page.
+
+The CEF library is CEF `150.0.14-g7c1aa68`, built from
+[CEF commit `7c1aa68`](https://github.com/chromiumembedded/cef/tree/7c1aa68455db1f1fad159c2b83070ad318212b3d) and
+[Chromium `150.0.7871.129`](https://chromium.googlesource.com/chromium/src/+/refs/tags/150.0.7871.129). Its FFmpeg is
+[Chromium's FFmpeg at `ad41607`](https://chromium.googlesource.com/chromium/third_party/ffmpeg.git/+/ad41607c61898cf7150e0fb20fe4bbabd44922a3),
+the revision that Chromium's [`DEPS`](https://chromium.googlesource.com/chromium/src/+/refs/tags/150.0.7871.129/DEPS)
+pins.
+
+**Written offer for FFmpeg.** For at least three years after we last distribute a Gloriana desktop package, we will
+give anyone who asks the complete corresponding source code of the FFmpeg it contains, as the GNU Lesser General Public
+License 2.1 defines it, and the rest of the CEF library as source code, object code or both, with the data and utility
+programs needed to relink the library with a modified FFmpeg, for no more than the cost of making and sending the copy.
+To ask, open an issue in [Gloriana's issue tracker](https://github.com/dev-marzahn/gloriana/issues) naming the Gloriana
+version and the desktop package.
+
 ### AppImage runtime
 
 The Linux AppImage starts through the AppImage Type 2 runtime `20251108`. The table lists the runtime and the

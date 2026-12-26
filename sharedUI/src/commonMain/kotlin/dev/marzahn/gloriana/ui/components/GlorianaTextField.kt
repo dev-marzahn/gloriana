@@ -5,58 +5,45 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine
+import androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_error_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.WidthClass
-import dev.marzahn.gloriana.ui.theme.disabled
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val ErrorOutline = 2.dp
-private val RestOutline = 1.dp
 private val NoteIcon = 16.dp
-private val SuffixGap = 8.dp
 private const val MULTI_LINE_LEAST = 3
 private const val MULTI_LINE_MOST = 10
 private const val SELECTION_ALPHA = 0.4f
@@ -74,16 +61,16 @@ fun GlorianaTextField(
   minLines: Int = if (singleLine) 1 else MULTI_LINE_LEAST,
   maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
   textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
-  visualTransformation: VisualTransformation = VisualTransformation.None,
+  hidden: Boolean = false,
   keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
   keyboardActions: KeyboardActions = KeyboardActions.Default,
   suffix: String? = null,
   trailing: (@Composable () -> Unit)? = null,
   selectAll: Boolean = false,
+  answer: PageAnswer = PageAnswer.Later(),
 ) {
   GlorianaTextField(
-    value = value,
-    onValueChange = onValueChange,
+    text = rememberFieldText(value, onValueChange, answer, selectAll),
     modifier = modifier,
     enabled = enabled,
     readOnly = readOnly,
@@ -93,57 +80,7 @@ fun GlorianaTextField(
     minLines = minLines,
     maxLines = maxLines,
     textStyle = textStyle,
-    visualTransformation = visualTransformation,
-    keyboardOptions = keyboardOptions,
-    keyboardActions = keyboardActions,
-    suffix = suffix,
-    trailing = trailing,
-    selectAll = selectAll,
-  )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun GlorianaTextField(
-  value: String,
-  onValueChange: (String) -> Unit,
-  placeholderSlot: (@Composable () -> Unit)?,
-  modifier: Modifier = Modifier,
-  enabled: Boolean = true,
-  readOnly: Boolean = false,
-  error: String? = null,
-  singleLine: Boolean = true,
-  minLines: Int = if (singleLine) 1 else MULTI_LINE_LEAST,
-  maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
-  textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
-  visualTransformation: VisualTransformation = VisualTransformation.None,
-  keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-  keyboardActions: KeyboardActions = KeyboardActions.Default,
-  suffix: String? = null,
-  trailing: (@Composable () -> Unit)? = null,
-  selectAll: Boolean = false,
-) {
-  var edited by remember {
-    mutableStateOf(TextFieldValue(value, if (selectAll) TextRange(0, value.length) else TextRange(value.length)))
-  }
-  val shown = if (edited.text == value) edited else TextFieldValue(value, TextRange(value.length))
-  LaunchedEffect(selectAll) { if (selectAll) edited = TextFieldValue(value, TextRange(0, value.length)) }
-  GlorianaTextField(
-    value = shown,
-    onValueChange = { changed ->
-      edited = changed
-      if (changed.text != value) onValueChange(changed.text)
-    },
-    modifier = modifier,
-    enabled = enabled,
-    readOnly = readOnly,
-    placeholderSlot = placeholderSlot,
-    error = error,
-    singleLine = singleLine,
-    minLines = minLines,
-    maxLines = maxLines,
-    textStyle = textStyle,
-    visualTransformation = visualTransformation,
+    hidden = hidden,
     keyboardOptions = keyboardOptions,
     keyboardActions = keyboardActions,
     suffix = suffix,
@@ -151,11 +88,9 @@ fun GlorianaTextField(
   )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlorianaTextField(
-  value: TextFieldValue,
-  onValueChange: (TextFieldValue) -> Unit,
+  text: FieldText,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   readOnly: Boolean = false,
@@ -165,7 +100,7 @@ fun GlorianaTextField(
   minLines: Int = if (singleLine) 1 else MULTI_LINE_LEAST,
   maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
   textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
-  visualTransformation: VisualTransformation = VisualTransformation.None,
+  hidden: Boolean = false,
   keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
   keyboardActions: KeyboardActions = KeyboardActions.Default,
   suffix: String? = null,
@@ -182,14 +117,14 @@ fun GlorianaTextField(
     keyboardOptions,
     keyboardActions,
   )
-  val fieldColors = glorianaFieldColors()
-  val isError = error != null
   val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
   val metrics = FieldMetrics.of(GlorianaTheme.widthClass)
+  val lineLimits = if (singleLine) SingleLine else MultiLine(minLines, maxLines)
   CompositionLocalProvider(LocalTextSelectionColors provides selection) {
-    BasicTextField(
-      value = value,
-      onValueChange = onValueChange,
+    FieldInput(
+      text = text,
+      hidden = hidden,
+      keyboard = keyboard,
       modifier = modifier
         .then(keyboard.modifier)
         .defaultMinSize(minHeight = metrics.minHeight)
@@ -197,126 +132,83 @@ fun GlorianaTextField(
       enabled = enabled,
       readOnly = readOnly,
       textStyle = textStyle.copy(color = colors.text.disabledUnless(enabled)),
-      cursorBrush = SolidColor(if (isError) colors.dangerText else colors.accent),
-      visualTransformation = visualTransformation,
-      keyboardOptions = keyboard.options,
-      keyboardActions = keyboard.actions,
+      lineLimits = lineLimits,
       interactionSource = interactionSource,
-      singleLine = singleLine,
-      minLines = minLines,
-      maxLines = maxLines,
-      onTextLayout = { placement?.layout = it },
-    ) { innerTextField ->
-      val endSlot: (@Composable () -> Unit)? = if (suffix == null && trailing == null) {
-        null
-      } else {
-        { FieldEnd(suffix, textStyle, trailing, metrics) }
-      }
-      OutlinedTextFieldDefaults.DecorationBox(
-        value = value.text,
-        innerTextField = placement?.let { { Box(it.modifier) { innerTextField() } } } ?: innerTextField,
+      cursorBrush = SolidColor(if (error != null) colors.dangerText else colors.accent),
+      placement = placement,
+      frame = fieldFrame(
+        state = text.state,
+        mask = Bullets.takeIf { hidden },
         enabled = enabled,
-        singleLine = singleLine,
-        visualTransformation = visualTransformation,
+        isError = error != null,
+        lineLimits = lineLimits,
         interactionSource = interactionSource,
-        isError = isError,
-        placeholder = placeholderSlot?.let { slot -> { ProvideTextStyle(textStyle, slot) } },
-        suffix = endSlot,
-        colors = fieldColors,
-        contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
-        container = { FieldContainer(enabled, isError, interactionSource, fieldColors) },
-      )
-    }
+        textStyle = textStyle,
+        placeholder = placeholderSlot,
+        suffix = suffix,
+        trailing = trailing,
+      ),
+    )
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldContainer(
+private fun FieldInput(
+  text: FieldText,
+  hidden: Boolean,
+  keyboard: FormKeyboard,
   enabled: Boolean,
-  isError: Boolean,
+  readOnly: Boolean,
+  textStyle: TextStyle,
+  lineLimits: TextFieldLineLimits,
   interactionSource: MutableInteractionSource,
-  colors: TextFieldColors,
+  cursorBrush: Brush,
+  placement: TextPlacement?,
+  frame: TextFieldDecorator,
+  modifier: Modifier = Modifier,
 ) {
-  OutlinedTextFieldDefaults.Container(
-    enabled = enabled,
-    isError = isError,
-    interactionSource = interactionSource,
-    colors = colors,
-    shape = GlorianaTheme.shapes.control,
-    focusedBorderThickness = ErrorOutline,
-    unfocusedBorderThickness = if (isError) ErrorOutline else RestOutline,
-  )
+  val typing = modifier.reportingUndo(text, editable = enabled && !readOnly).noticingFocus(text)
+  if (hidden) {
+    BasicSecureTextField(
+      state = text.state,
+      modifier = typing.readAloudAsBullets(text.state),
+      enabled = enabled,
+      readOnly = readOnly,
+      inputTransformation = text.reportsTyping,
+      textStyle = textStyle,
+      keyboardOptions = keyboard.options,
+      onKeyboardAction = keyboard.onAction,
+      interactionSource = interactionSource,
+      cursorBrush = cursorBrush,
+      decorator = frame,
+      textObfuscationMode = TextObfuscationMode.Hidden,
+    )
+  } else {
+    BasicTextField(
+      state = text.state,
+      modifier = typing,
+      enabled = enabled,
+      readOnly = readOnly,
+      inputTransformation = text.reportsTyping,
+      textStyle = textStyle,
+      keyboardOptions = keyboard.options,
+      onKeyboardAction = keyboard.onAction,
+      lineLimits = lineLimits,
+      onTextLayout = placement?.let { { laidOut -> it.layout = laidOut } },
+      interactionSource = interactionSource,
+      cursorBrush = cursorBrush,
+      decorator = placement?.placing(frame) ?: frame,
+    )
+  }
 }
 
-internal class FieldMetrics private constructor(val minHeight: Dp, val buttonSize: Dp) {
-  fun padding(singleLine: Boolean, endsInButton: Boolean): PaddingValues {
-    val vertical = if (singleLine) 0.dp else MultiLineVertical
-    val end = if (endsInButton) ButtonInset else Horizontal
-    return PaddingValues(start = Horizontal, end = end, top = vertical, bottom = vertical)
-  }
-
-  companion object {
-    private val Horizontal = 12.dp
-    private val MultiLineVertical = 10.dp
-    private val ButtonInset = 2.dp
-    private val Pointer = FieldMetrics(minHeight = 36.dp, buttonSize = 32.dp)
-    private val Touch = FieldMetrics(minHeight = 40.dp, buttonSize = 36.dp)
-
-    fun of(widthClass: WidthClass): FieldMetrics = if (widthClass.pointerDense) Pointer else Touch
-  }
+private fun TextPlacement.placing(frame: TextFieldDecorator) = TextFieldDecorator { field ->
+  frame.Decoration { Box(modifier) { field() } }
 }
 
 @Composable
 internal fun FieldPlaceholder(text: String, modifier: Modifier = Modifier) {
   Text(text, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-private fun FieldEnd(
-  suffix: String?,
-  textStyle: TextStyle,
-  trailing: (@Composable () -> Unit)?,
-  metrics: FieldMetrics,
-) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    if (suffix != null) Text(suffix, Modifier.padding(start = SuffixGap), style = textStyle)
-    if (trailing != null) Box(Modifier.drawnAt(metrics.buttonSize), contentAlignment = Alignment.Center) { trailing() }
-  }
-}
-
-internal fun Modifier.drawnAt(size: Dp): Modifier = layout { measurable, _ ->
-  val placeable = measurable.measure(Constraints())
-  val side = size.roundToPx()
-  layout(side, side) { placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2) }
-}
-
-@Composable
-private fun glorianaFieldColors(): TextFieldColors {
-  val colors = GlorianaTheme.colors
-  return OutlinedTextFieldDefaults.colors(
-    focusedTextColor = colors.text,
-    unfocusedTextColor = colors.text,
-    disabledTextColor = colors.text.disabled(),
-    errorTextColor = colors.text,
-    focusedContainerColor = colors.raised,
-    unfocusedContainerColor = colors.raised,
-    disabledContainerColor = colors.raised,
-    errorContainerColor = colors.raised,
-    cursorColor = colors.accent,
-    errorCursorColor = colors.dangerText,
-    focusedBorderColor = colors.accent,
-    unfocusedBorderColor = colors.borderStrong,
-    disabledBorderColor = colors.borderStrong.disabled(),
-    errorBorderColor = colors.dangerText,
-    focusedPlaceholderColor = colors.textSubtle,
-    unfocusedPlaceholderColor = colors.textSubtle,
-    errorPlaceholderColor = colors.textSubtle,
-    focusedSuffixColor = colors.textSubtle,
-    unfocusedSuffixColor = colors.textSubtle,
-    errorSuffixColor = colors.textSubtle,
-    disabledSuffixColor = colors.textSubtle.disabled(),
-  )
 }
 
 @Composable

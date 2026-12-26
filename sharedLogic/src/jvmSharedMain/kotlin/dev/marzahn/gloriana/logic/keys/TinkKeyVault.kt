@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.keys
 
 import com.google.crypto.tink.Aead
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.debug.Faults
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +37,8 @@ internal class TinkKeyVault(
     keyPath = directory.resolve(JANITOR_KEY_FILE),
     sessionPath = directory.resolve(JANITOR_SESSION_FILE),
   )
-  private val keyring = Keyring(directory, device, dataKeys, janitorKey, faults, passphraseCost, derivation)
+  private val keyring =
+    Keyring(KeysetFiles(directory, faults), device, dataKeys, janitorKey, passphraseCost, derivation)
   private val holder = KeysetHolder(keyring)
   private val sweep = StartSweep(dataKeys, janitorKey, stored, holder)
   private val foundMissing = MutableStateFlow<Set<SecretSlot>>(emptySet())
@@ -65,7 +67,7 @@ internal class TinkKeyVault(
           janitorKey.writeSession(sealed.bytes)
           SessionSaveResult.Saved
         } catch (_: IOException) {
-          runCatching { janitorKey.eraseAll() }
+          fallingBackTo(Unit, janitorKey::eraseAll)
           SessionSaveResult.WriteFailed
         }
       }
@@ -128,7 +130,7 @@ internal class TinkKeyVault(
       unlessFilesFail(SealResult.Blocked(KeysBlocked.Unavailable)) {
         val dataKey = dataKeys.findOrMake(slot.connectionId, aead)
         sweep.giveUpForThisRun()
-        SealResult.Sealed(dataKey.sealSecret(slot, value)).also { foundMissing.update { it - slot } }
+        SealResult.Sealed(dataKey.sealSecret(slot, value)).also { foundMissing.update { missing -> missing - slot } }
       }
     }
   }

@@ -10,8 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.QueuedSamplerOffer
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.reportOrNull
@@ -30,12 +28,11 @@ import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_import_folder
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
 import dev.marzahn.gloriana.ui.testing.joinChildren
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.testing.withIsolatedScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import java.nio.file.Files
 import kotlin.io.path.createDirectories
@@ -62,8 +59,6 @@ class BulkImportReviewBlockersTest {
 
     withIsolatedScope { queueScope ->
       val queue = BulkSamplerOfferQueue(
-        connections = library.koin.get<ConnectionRepository>(),
-        connectionLookup = library.koin.get<ConnectionLookup>(),
         offers = library.koin.get<SamplerOffer>(),
         messages = library.koin.get<AppMessages>(),
         scope = queueScope,
@@ -74,9 +69,9 @@ class BulkImportReviewBlockersTest {
         queueScope.joinChildren()
         assertEquals(BulkSamplerQueueState(), queue.currentState)
         listOf(
-          async(Dispatchers.IO) { queue.enqueue(listOf(alpha, beta)) },
-          async(Dispatchers.IO) { queue.onPageShown(true) },
-          async(Dispatchers.IO) { queue.onPageShown(true) },
+          asyncOnWorkerThread { queue.enqueue(listOf(alpha, beta)) },
+          asyncOnWorkerThread { queue.onPageShown(true) },
+          asyncOnWorkerThread { queue.onPageShown(true) },
         ).awaitAll()
         queueScope.joinChildren()
 

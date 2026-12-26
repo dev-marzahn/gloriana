@@ -1,63 +1,84 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import dev.marzahn.gloriana.logic.app.failingAs
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.cef.browser.CefBrowser
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 internal val DEFAULT_DEVTOOLS_TIMEOUT: Duration = 5.seconds
 internal val DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT: Duration = 2.seconds
-internal val DEFAULT_DEVTOOLS_ERROR_BACKOFF: Duration = 100.milliseconds
+private val LIVE_PAGE_ATTEMPT_TIMEOUT: Duration = 500.milliseconds
+internal const val MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS: Int = 3
 
-internal suspend fun CefBrowser.executeDevToolsMethod(
-  method: String,
-  params: String? = null,
-  timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-): String? = awaitDevToolsResult(totalTimeout = timeout) {
-  devToolsClient?.executeDevToolsMethod(method, params)
+internal typealias IdempotentDevToolsDispatch = (IdempotentDevToolsCall) -> CompletableFuture<String>?
+
+internal data class IdempotentDevToolsCall(
+  val method: String,
+  val params: String? = null,
+)
+
+internal class LostDevToolsResultException(
+  val method: String,
+  val lostAttempts: Int,
+) : IllegalStateException("DevTools method $method lost $lostAttempts results before completing")
+
+private sealed interface DevToolsAttempt {
+  data class Settled(val value: String) : DevToolsAttempt
+
+  data class Failed(val error: Throwable) : DevToolsAttempt
+
+  data object Lost : DevToolsAttempt
 }
 
-internal suspend fun CefBrowser.executeDevToolsMethodOnce(
-  method: String,
-  params: String? = null,
-  timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-): String? = awaitSingleDevToolsResult(timeout) {
-  devToolsClient?.executeDevToolsMethod(method, params)
-}
+internal class DesktopDevTools(
+  private val timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  private val dispatch: IdempotentDevToolsDispatch,
+) {
+  suspend fun executeIdempotentCall(
+    call: IdempotentDevToolsCall,
+    attemptTimeout: Duration = timeout,
+    maxAttempts: Int = MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS,
+  ): String = awaitIdempotentDevToolsResult(call, attemptTimeout, maxAttempts, dispatch)
 
-internal suspend fun DesktopWebRenderer.evaluateString(
-  expression: String,
-  timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-  awaitPromise: Boolean = false,
-): String? {
-  val raw = browser.executeDevToolsMethod(
-    method = "Runtime.evaluate",
-    params = runtimeEvaluateParams(expression, awaitPromise),
-    timeout = timeout,
+  suspend fun evaluateIdempotentString(
+    expression: String,
+    attemptTimeout: Duration = timeout,
+    awaitPromise: Boolean = false,
+  ): String? = parseEvalStringValue(
+    executeIdempotentCall(
+      IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(expression, awaitPromise)),
+      attemptTimeout,
+    ),
   )
-  return parseEvalStringValue(raw)
-}
 
-internal suspend fun DesktopWebRenderer.evalStringOnce(
-  expression: String,
-  timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-  awaitPromise: Boolean = true,
-): String? {
-  val raw = browser.executeDevToolsMethodOnce(
-    method = "Runtime.evaluate",
-    params = runtimeEvaluateParams(expression, awaitPromise),
-    timeout = timeout,
-  )
-  return parseEvalStringValue(raw)
+  suspend fun evaluateOnceInPageOrNull(script: String): String? =
+    askLivePageOrNull("((window.glorianaAnswers ??= {})['${Uuid.random()}'] ??= [($script)])[0]")
+
+  suspend fun askLivePageOrNull(script: String): String? = failingAs(null) {
+    val attemptTimeout = minOf(LIVE_PAGE_ATTEMPT_TIMEOUT, timeout)
+    val answer = executeIdempotentCall(
+      call = IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(script, awaitPromise = false)),
+      attemptTimeout = attemptTimeout,
+      maxAttempts = ceil(timeout / attemptTimeout).toInt(),
+    )
+    parseEvalStringValue(answer)
+  }
+
+  suspend fun contentHeightCss(): Int {
+    val metrics = executeIdempotentCall(IdempotentDevToolsCall("Page.getLayoutMetrics"))
+    return DesktopJcefConfig.parseLayoutMetricsHeightCss(metrics)
+  }
 }
 
 private fun runtimeEvaluateParams(expression: String, awaitPromise: Boolean): String = buildJsonObject {
@@ -66,58 +87,37 @@ private fun runtimeEvaluateParams(expression: String, awaitPromise: Boolean): St
   if (awaitPromise) put("awaitPromise", true)
 }.toString()
 
-internal suspend fun awaitSingleDevToolsResult(
-  timeout: Duration,
-  invoke: () -> CompletableFuture<String>?,
-): String? {
-  val future = if (timeout > Duration.ZERO) invoke() else null
-  if (future == null) return null
-  val result = CompletableDeferred<String?>()
-  future.whenComplete { value, error ->
-    result.complete(if (error == null) value else null)
-  }
-  return withTimeoutOrNull(timeout) { result.await() }
-}
-
-internal suspend fun awaitDevToolsResult(
-  totalTimeout: Duration,
-  attemptTimeout: Duration = DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT,
-  errorBackoff: Duration = DEFAULT_DEVTOOLS_ERROR_BACKOFF,
-  invoke: () -> CompletableFuture<String>?,
-): String? {
-  if (totalTimeout <= Duration.ZERO) return null
-  return withTimeoutOrNull(totalTimeout) {
-    val winner = CompletableDeferred<String>()
-    while (!winner.isCompleted) {
-      val future = invoke()
-      if (future == null) {
-        withTimeoutOrNull(errorBackoff) { winner.await() }
-        continue
-      }
-      val attemptFailed = CompletableDeferred<Unit>()
-      future.whenComplete { value, error ->
-        if (error == null && value != null) {
-          winner.complete(value)
-        } else {
-          attemptFailed.complete(Unit)
-        }
-      }
-      val settled = withTimeoutOrNull(attemptTimeout) {
-        select<Boolean> {
-          winner.onAwait { true }
-          attemptFailed.onAwait { false }
-        }
-      }
-      if (settled == true) {
-        return@withTimeoutOrNull winner.await()
-      }
-      if (settled == false) {
-        withTimeoutOrNull(errorBackoff) { winner.await() }
+internal suspend fun awaitIdempotentDevToolsResult(
+  call: IdempotentDevToolsCall,
+  attemptTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  maxAttempts: Int = MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS,
+  dispatch: IdempotentDevToolsDispatch,
+): String {
+  require(maxAttempts > 0) { "maxAttempts must be positive" }
+  require(attemptTimeout > Duration.ZERO) { "attemptTimeout must be positive" }
+  val settled = CompletableDeferred<DevToolsAttempt>()
+  repeat(maxAttempts) {
+    val future = checkNotNull(dispatch(call)) { "DevTools client unavailable for ${call.method}" }
+    future.whenComplete { value, error ->
+      when {
+        error != null -> settled.complete(DevToolsAttempt.Failed(unwrapCompletionException(error)))
+        value != null -> settled.complete(DevToolsAttempt.Settled(value))
+        else -> settled.complete(
+          DevToolsAttempt.Failed(IllegalStateException("DevTools method completed with null result")),
+        )
       }
     }
-    winner.await()
+    when (val attempt = withTimeoutOrNull(attemptTimeout) { settled.await() } ?: DevToolsAttempt.Lost) {
+      is DevToolsAttempt.Settled -> return attempt.value
+      is DevToolsAttempt.Failed -> throw attempt.error
+      DevToolsAttempt.Lost -> Unit
+    }
   }
+  throw LostDevToolsResultException(call.method, maxAttempts)
 }
+
+private fun unwrapCompletionException(error: Throwable): Throwable =
+  generateSequence(error) { (it as? CompletionException)?.cause }.last()
 
 internal fun parseEvalStringValue(rawJson: String?): String? {
   if (rawJson.isNullOrBlank()) return null

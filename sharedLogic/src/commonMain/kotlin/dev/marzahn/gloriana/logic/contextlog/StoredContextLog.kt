@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.contextlog
 
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -94,7 +94,7 @@ private sealed interface StoredEjsError {
 @Serializable
 private class StoredSection(
   val origin: StoredOrigin,
-  val role: SectionRole,
+  val role: String,
   val text: String,
   val tokens: Int,
   val kind: CountKind,
@@ -102,7 +102,7 @@ private class StoredSection(
 )
 
 @Serializable
-private class StoredDetails(
+private data class StoredDetails(
   val host: String,
   val budget: Int,
   val characterName: String,
@@ -179,10 +179,15 @@ internal fun ContextLogSummaryColumns.toSummary(): ContextLogSummary = ContextLo
 )
 
 private fun LoggedSection.stored() =
-  StoredSection(origin.stored(), role, text, count.tokens, count.kind, ejsErrors.map { it.stored() })
+  StoredSection(origin.stored(), role.name, text, count.tokens, count.kind, ejsErrors.map { it.stored() })
 
-private fun StoredSection.logged() =
-  LoggedSection(origin.logged(), role, text, TokenCount(tokens, kind), ejsErrors.map { it.logged() })
+private fun StoredSection.logged() = LoggedSection(
+  origin.logged(),
+  PromptRole.valueOf(role),
+  text,
+  TokenCount(tokens, kind),
+  ejsErrors.map { it.logged() },
+)
 
 private fun EjsError.stored(): StoredEjsError = when (this) {
   is EjsError.Threw -> StoredEjsError.Threw(message, line)

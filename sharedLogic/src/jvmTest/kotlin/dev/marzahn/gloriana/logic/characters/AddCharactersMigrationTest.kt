@@ -1,11 +1,10 @@
 package dev.marzahn.gloriana.logic.characters
 
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.characters.storage.CharacterChildRows
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
+import dev.marzahn.gloriana.logic.characters.storage.KeptLorebookRows
 import dev.marzahn.gloriana.logic.characters.storage.stored
-import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
-import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
-import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
@@ -16,11 +15,6 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
-import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
-import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -51,37 +45,16 @@ class AddCharactersMigrationTest {
     val (tombstones, stored) = harness.migrateToLatest { database ->
       val clock = UpdatedAtClock(TestClock(epochMillis = 1_000))
       val tombstones = Tombstones(database, clock)
-      val lorebooks = database.lorebookLinkRemoval(clock)
-      val removals = ChatRemovals(
-        database,
-        database.chatDao(),
-        database.chatRemovalDao(),
-        lorebooks,
-        database.chatRegexSetRemoval(clock),
-        database.chatVariableRemoval(clock),
-        database.chatSnippetRemoval(clock),
-        database.renderingStateRemoval(clock),
-        clock,
-        Faults.None,
-        { },
-        MessageRegexErrors(),
-      )
-      val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val personas = PersonaLibrary(dataDirectory, database).lookup
       val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)
       val tagStore = database.tagLinkStore(clock)
       val writes = CharacterWrites(
         database,
-        database.characterChildDao(),
+        CharacterChildRows(database.characterChildDao(), UuidV7IdFactory, tombstones, tagStore, cardLorebooks),
+        KeptLorebookRows(database.characterDao(), clock, cardLorebooks),
         UuidV7IdFactory,
         clock,
-        tombstones,
-        chats,
-        lorebooks,
         Faults.None,
-        {},
-        cardLorebooks,
-        tagStore,
       )
       val id = writes.insert(content)
       val storedTags = tagStore.tagNamesOf(LibraryItemKind.Character, id)

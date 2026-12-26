@@ -58,7 +58,8 @@ class ChatExcerptTest {
 
   @Test
   fun lineBreaksAndRunsOfWhiteSpaceFoldToOneSpaceTrimmed() {
-    assertEquals("Line one line two", excerpt("  \n Line one\n\n   line\ttwo \r\n"))
+    val text = listOf("  ", " Line one", "", "   line\ttwo \r", "").joinToString("\n")
+    assertEquals("Line one line two", excerpt(text))
   }
 
   @Test

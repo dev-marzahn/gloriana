@@ -19,6 +19,7 @@ import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +28,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,19 +68,11 @@ private val MenuVerticalMargin = 48.dp
 private val MenuMaxWidth = 280.dp
 private const val MENU_DETAIL_MAX_LINES = 2
 
-internal fun menuBounds(
-  windowSize: IntSize,
-  safeLeft: Int,
-  safeTop: Int,
-  safeRight: Int,
-  safeBottom: Int,
-  horizontalMarginPx: Int,
-  verticalMarginPx: Int,
-): IntRect {
-  val left = safeLeft + horizontalMarginPx
-  val top = safeTop + verticalMarginPx
-  val right = (windowSize.width - safeRight - horizontalMarginPx).coerceAtLeast(left)
-  val bottom = (windowSize.height - safeBottom - verticalMarginPx).coerceAtLeast(top)
+internal fun menuBounds(safeWindow: IntRect, margin: IntSize): IntRect {
+  val left = safeWindow.left + margin.width
+  val top = safeWindow.top + margin.height
+  val right = (safeWindow.right - margin.width).coerceAtLeast(left)
+  val bottom = (safeWindow.bottom - margin.height).coerceAtLeast(top)
   return IntRect(left, top, right, bottom)
 }
 
@@ -148,7 +142,14 @@ private fun menuTransformOrigin(anchorBounds: IntRect, menuRect: IntRect): Trans
 }
 
 @Composable
+@ReadOnlyComposable
 private fun menuOutline() = BorderStroke(MenuOutlineWidth, GlorianaTheme.colors.borderStrong)
+
+enum class MenuItemTone {
+  Normal,
+  Selected,
+  Danger,
+}
 
 class MenuItem(
   val label: String,
@@ -156,8 +157,7 @@ class MenuItem(
   val onClick: () -> Unit,
   val enabled: Boolean = true,
   val detail: String? = null,
-  val danger: Boolean = false,
-  val selected: Boolean = false,
+  val tone: MenuItemTone = MenuItemTone.Normal,
 )
 
 class MenuGroup(val items: List<MenuItem>)
@@ -169,7 +169,7 @@ fun deleteMenuItem(enabled: Boolean = true, detail: String? = null, onClick: () 
   onClick = onClick,
   enabled = enabled,
   detail = detail,
-  danger = true,
+  tone = MenuItemTone.Danger,
 )
 
 @Composable
@@ -194,15 +194,15 @@ fun GlorianaMenu(
 ) {
   val density = LocalDensity.current
   val layoutDirection = LocalLayoutDirection.current
-  val bounds = menuBounds(
-    windowSize = LocalWindowInfo.current.containerSize,
-    safeLeft = safeArea.getLeft(density, layoutDirection),
-    safeTop = safeArea.getTop(density),
-    safeRight = safeArea.getRight(density, layoutDirection),
-    safeBottom = safeArea.getBottom(density),
-    horizontalMarginPx = with(density) { GlorianaTheme.gutter.roundToPx() },
-    verticalMarginPx = with(density) { MenuVerticalMargin.roundToPx() },
+  val window = LocalWindowInfo.current.containerSize
+  val safeWindow = IntRect(
+    left = safeArea.getLeft(density, layoutDirection),
+    top = safeArea.getTop(density),
+    right = window.width - safeArea.getRight(density, layoutDirection),
+    bottom = window.height - safeArea.getBottom(density),
   )
+  val margin = with(density) { IntSize(GlorianaTheme.gutter.roundToPx(), MenuVerticalMargin.roundToPx()) }
+  val bounds = menuBounds(safeWindow, margin)
   val offsetPx = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
   val positionProvider = remember(offsetPx, bounds) { MenuPositionProvider(offsetPx, bounds) }
   val maxWidth = with(density) { bounds.width.toDp() }.coerceAtMost(MenuMaxWidth)
@@ -279,11 +279,11 @@ fun GlorianaGroupedMenu(
 @Composable
 private fun MenuEntryRow(item: MenuItem, onDismiss: () -> Unit) {
   val colors = GlorianaTheme.colors
-  val labelColor = if (item.danger) colors.dangerText else colors.text
-  val iconColor = when {
-    item.danger -> colors.dangerText
-    item.selected -> colors.accentText
-    else -> colors.textMuted
+  val labelColor = if (item.tone == MenuItemTone.Danger) colors.dangerText else colors.text
+  val iconColor = when (item.tone) {
+    MenuItemTone.Normal -> colors.textMuted
+    MenuItemTone.Selected -> colors.accentText
+    MenuItemTone.Danger -> colors.dangerText
   }
   DropdownMenuItem(
     text = {

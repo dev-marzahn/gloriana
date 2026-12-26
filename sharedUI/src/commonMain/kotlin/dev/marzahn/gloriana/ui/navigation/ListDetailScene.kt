@@ -22,7 +22,7 @@ internal object ListDetailSceneStrategy : SceneStrategy<NavKey> {
     ListDetailScene(entries)
 }
 
-private class ListDetailScene(override val entries: List<NavEntry<NavKey>>) : Scene<NavKey> {
+private data class ListDetailScene(override val entries: List<NavEntry<NavKey>>) : Scene<NavKey> {
   private val list = entries.first()
   private val panes = WorkbenchPanes(detailStack = entries.drop(1))
 

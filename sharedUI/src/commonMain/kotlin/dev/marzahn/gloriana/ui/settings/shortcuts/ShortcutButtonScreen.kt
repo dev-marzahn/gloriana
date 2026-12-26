@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.components.rememberFieldText
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -114,7 +116,7 @@ fun ShortcutButtonScreen(route: ShortcutButtonRoute, modifier: Modifier = Modifi
   val navigator = LocalShellNavigator.current
   val sessions: ShortcutSessions = koinInject()
   val focus = remember { ShortcutFieldFocus() }
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   LaunchedEffect(viewModel) { viewModel.focus.collect(focus::request) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? ShortcutPageState.Shown
@@ -124,7 +126,7 @@ fun ShortcutButtonScreen(route: ShortcutButtonRoute, modifier: Modifier = Modifi
     shownRoute = shown?.route,
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.fields?.label, it.fields.label, NewShortcutLeaveCopy) },
-      losesEdits = viewModel::losesEditsOnLeave,
+      losesEdits = { sessions.current(route).losesEditsOnLeave },
       discard = { sessions.discard(route) },
     ),
     onClose = { sessions.closed(route) },
@@ -182,7 +184,7 @@ internal fun ShortcutPageContent(
         }
       is ShortcutPageState.Shown -> {
         Outcome(state, actions.onIntent)
-        ButtonPanel(state, focus) { actions.onIntent(ShortcutIntent.Edit(it)) }
+        ButtonPanel(state, focus, actions.onIntent)
       }
     }
   }
@@ -232,7 +234,7 @@ private fun Outcome(page: ShortcutPageState.Shown, onIntent: (ShortcutIntent) ->
 }
 
 @Composable
-private fun ButtonPanel(page: ShortcutPageState.Shown, focus: ShortcutFieldFocus, onEdit: (ShortcutEdit) -> Unit) {
+private fun ButtonPanel(page: ShortcutPageState.Shown, focus: ShortcutFieldFocus, onIntent: (ShortcutIntent) -> Unit) {
   val fields = page.fields
   val refusals = page.session.refusals
   val enabled = !page.session.isSaving
@@ -258,7 +260,7 @@ private fun ButtonPanel(page: ShortcutPageState.Shown, focus: ShortcutFieldFocus
         ) {
           GlorianaTextField(
             fields.label,
-            { onEdit(ShortcutEdit.SetLabel(it)) },
+            { onIntent(ShortcutIntent.Edit(ShortcutEdit.SetLabel(it))) },
             Modifier.fillMaxWidth().focusRequester(focus.label),
             enabled = enabled,
             error = refused,
@@ -268,7 +270,9 @@ private fun ButtonPanel(page: ShortcutPageState.Shown, focus: ShortcutFieldFocus
       {
         val textRefusal =
           stringResource(Res.string.shortcut_refused_empty_text).takeIf { ShortcutRefusal.EmptyText in refusals }
-        ShortcutTextField(page.route, fields, enabled, textRefusal, focus.text, onEdit)
+        ShortcutTextField(page.route, fields, enabled, textRefusal, focus.text) { text, caretOffset ->
+          onIntent(ShortcutIntent.TypeText(text, caretOffset))
+        }
       },
     ),
   )
@@ -281,7 +285,7 @@ private fun ShortcutTextField(
   enabled: Boolean,
   error: String?,
   focusRequester: FocusRequester,
-  onEdit: (ShortcutEdit) -> Unit,
+  onType: (text: String, caretOffset: Int?) -> Unit,
 ) {
   var edited by remember(route) { mutableStateOf(TextFieldValue(fields.text, TextRange(fields.caretIndex))) }
   val shown = if (edited.text == fields.text && edited.caretOffset() == fields.caretOffset) {
@@ -295,14 +299,9 @@ private fun ShortcutTextField(
     error = error,
   ) {
     GlorianaTextField(
-      shown,
-      { changed ->
-        edited = changed
-        val caretOffset = changed.caretOffset()
-        when {
-          changed.text != fields.text -> onEdit(ShortcutEdit.SetText(changed.text, caretOffset))
-          caretOffset != fields.caretOffset -> onEdit(ShortcutEdit.SetCaret(caretOffset))
-        }
+      rememberFieldText(shown) { edit ->
+        edited = edit.after
+        onType(edit.after.text, edit.after.caretOffset())
       },
       Modifier.fillMaxWidth().focusRequester(focusRequester),
       enabled = enabled,

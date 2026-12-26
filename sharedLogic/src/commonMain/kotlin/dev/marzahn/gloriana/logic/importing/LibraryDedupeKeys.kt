@@ -2,20 +2,15 @@ package dev.marzahn.gloriana.logic.importing
 
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
-import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
-import dev.marzahn.gloriana.logic.presets.PresetRepository
-import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
-import kotlinx.coroutines.flow.first
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlin.uuid.Uuid
 
 internal data class LorebookDedupeKey(
@@ -31,7 +26,7 @@ internal sealed interface PresetRowKey {
     val text: String,
     val filledByApp: Boolean,
     val enabled: Boolean,
-    val role: EntryRole,
+    val role: PromptRole,
     val placement: EntryPlacement,
   ) : PresetRowKey
 
@@ -76,42 +71,20 @@ internal fun presetDedupeKey(name: String, content: PresetContent): PresetDedupe
 internal fun regexSetDedupeKey(set: RegexSet): RegexSetDedupeKey =
   RegexSetDedupeKey(set.name, set.scripts.map { it.copy(id = Uuid.NIL) })
 
-internal suspend fun loadExistingLorebooks(lorebooks: LorebookRepository): MutableMap<LorebookDedupeKey, Uuid> {
-  val map = mutableMapOf<LorebookDedupeKey, Uuid>()
-  for (item in lorebooks.lorebooks().first()) {
-    val full = lorebooks.lorebook(item.id).first() ?: continue
-    map[lorebookDedupeKey(full)] = full.id
-  }
-  return map
+private class LoadedOnFirstUse<T : Any>(private val load: suspend () -> T) {
+  private var loaded: T? = null
+
+  suspend fun value(): T = loaded ?: load().also { loaded = it }
 }
 
-internal suspend fun loadExistingPresets(presets: PresetRepository): MutableMap<PresetDedupeKey, Uuid> {
-  val map = mutableMapOf<PresetDedupeKey, Uuid>()
-  for (summary in presets.presets().first()) {
-    val stored = presets.preset(summary.id).first() as? StoredPreset.Readable ?: continue
-    map[presetDedupeKey(stored.preset.name, stored.preset.content)] = stored.preset.id
-  }
-  return map
-}
+internal class LibraryKeyIndex(library: KeyedLibrary) {
+  private val lorebookKeys = LoadedOnFirstUse(library::lorebookKeys)
+  private val presetKeys = LoadedOnFirstUse(library::presetKeys)
+  private val regexSetKeys = LoadedOnFirstUse(library::regexSetKeys)
 
-internal suspend fun loadExistingRegexSets(regexSets: RegexSetRepository): MutableMap<RegexSetDedupeKey, Uuid> =
-  regexSets.all().associateTo(mutableMapOf()) { set -> regexSetDedupeKey(set) to set.id }
+  suspend fun lorebookKeys(): MutableMap<LorebookDedupeKey, Uuid> = lorebookKeys.value()
 
-internal class LibraryKeyIndex(
-  private val lorebooks: LorebookRepository,
-  private val presets: PresetRepository,
-  private val regexSets: RegexSetRepository,
-) {
-  private var lorebookKeys: MutableMap<LorebookDedupeKey, Uuid>? = null
-  private var presetKeys: MutableMap<PresetDedupeKey, Uuid>? = null
-  private var regexSetKeys: MutableMap<RegexSetDedupeKey, Uuid>? = null
+  suspend fun presetKeys(): MutableMap<PresetDedupeKey, Uuid> = presetKeys.value()
 
-  suspend fun lorebookKeys(): MutableMap<LorebookDedupeKey, Uuid> =
-    lorebookKeys ?: loadExistingLorebooks(lorebooks).also { lorebookKeys = it }
-
-  suspend fun presetKeys(): MutableMap<PresetDedupeKey, Uuid> =
-    presetKeys ?: loadExistingPresets(presets).also { presetKeys = it }
-
-  suspend fun regexSetKeys(): MutableMap<RegexSetDedupeKey, Uuid> =
-    regexSetKeys ?: loadExistingRegexSets(regexSets).also { regexSetKeys = it }
+  suspend fun regexSetKeys(): MutableMap<RegexSetDedupeKey, Uuid> = regexSetKeys.value()
 }

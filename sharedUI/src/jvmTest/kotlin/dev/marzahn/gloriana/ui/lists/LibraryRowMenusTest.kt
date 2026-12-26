@@ -61,42 +61,58 @@ private val MEDIUM_WIDTH = 700.dp
 private val EXPANDED_WIDTH = 1200.dp
 private val WINDOW_HEIGHT = 900.dp
 
-private class LibraryRows(
-  val kind: StringResource,
-  val setting: ChatSetting,
+private class RowTexts(
   val madeDefault: StringResource,
   val defaultCantDelete: StringResource,
   val chatsMove: PluralStringResource,
   val addRow: StringResource,
+)
+
+private class StoredRecords(
   val created: LiveLibrary.(String) -> Uuid,
   val defaultRow: LiveLibrary.() -> Pair<Uuid, String>,
-  val stored: LiveLibrary.() -> Set<Uuid>,
+  val ids: LiveLibrary.() -> Set<Uuid>,
+)
+
+private class LibraryRows(
+  val kind: StringResource,
+  val setting: ChatSetting,
+  val texts: RowTexts,
+  val records: StoredRecords,
   val pageShown: suspend () -> SemanticsMatcher,
 )
 
 private val Presets = LibraryRows(
   kind = Res.string.library_kind_presets,
   setting = ChatSetting.Preset,
-  madeDefault = Res.string.snack_made_default_preset,
-  defaultCantDelete = Res.string.preset_default_cant_delete,
-  chatsMove = Res.plurals.delete_preset_chats,
-  addRow = Res.string.create_preset,
-  created = { createdPreset(it).id },
-  defaultRow = { defaultPreset().let { it.id to it.name } },
-  stored = { (addedPresets().map { it.id } + defaultPreset().id).toSet() },
+  texts = RowTexts(
+    madeDefault = Res.string.snack_made_default_preset,
+    defaultCantDelete = Res.string.preset_default_cant_delete,
+    chatsMove = Res.plurals.delete_preset_chats,
+    addRow = Res.string.create_preset,
+  ),
+  records = StoredRecords(
+    created = { createdPreset(it).id },
+    defaultRow = { defaultPreset().let { it.id to it.name } },
+    ids = { (addedPresets().map { it.id } + defaultPreset().id).toSet() },
+  ),
   pageShown = { isToggleable() },
 )
 
 private val Personas = LibraryRows(
   kind = Res.string.library_kind_personas,
   setting = ChatSetting.Persona,
-  madeDefault = Res.string.snack_made_default_persona,
-  defaultCantDelete = Res.string.persona_default_cant_delete,
-  chatsMove = Res.plurals.delete_persona_chats,
-  addRow = Res.string.create_persona,
-  created = { createdPersona(it).id },
-  defaultRow = { defaultPersona().let { it.id to it.fields.name } },
-  stored = { personas().map { it.id }.toSet() },
+  texts = RowTexts(
+    madeDefault = Res.string.snack_made_default_persona,
+    defaultCantDelete = Res.string.persona_default_cant_delete,
+    chatsMove = Res.plurals.delete_persona_chats,
+    addRow = Res.string.create_persona,
+  ),
+  records = StoredRecords(
+    created = { createdPersona(it).id },
+    defaultRow = { defaultPersona().let { it.id to it.fields.name } },
+    ids = { personas().map { it.id }.toSet() },
+  ),
   pageShown = { hasText(getString(Res.string.persona_panel_private)) },
 )
 
@@ -123,7 +139,7 @@ class LibraryRowMenusTest {
   private suspend fun ComposeUiTest.rowMenu(name: String) = tap(rowMenuOf(name))
 
   private suspend fun ComposeUiTest.openedPage(library: LiveLibrary, rows: LibraryRows) {
-    rows.created(library, ROW)
+    val _ = rows.records.created(library, ROW)
     openList(library, rows, EXPANDED_WIDTH)
     tap(hasText(ROW) and hasClickAction())
     waitFor(rows.pageShown())
@@ -140,17 +156,17 @@ class LibraryRowMenusTest {
 
   private fun makesDefaultFromTheRow(rows: LibraryRows, width: Dp) = runComposeUiTest {
     LiveLibrary.use { library ->
-      val brisk = rows.created(library, ROW)
+      val brisk = rows.records.created(library, ROW)
       openList(library, rows, width)
 
       rowMenu(ROW)
       menuOffersOnly(Res.string.make_default, Res.string.delete)
       tap(Res.string.make_default)
 
-      waitFor(hasText(getString(rows.madeDefault, ROW)))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { rows.defaultRow(library).first == brisk }
+      waitFor(hasText(getString(rows.texts.madeDefault, ROW)))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { rows.records.defaultRow(library).first == brisk }
       rowMenu(ROW)
-      waitFor(hasText(getString(rows.defaultCantDelete)))
+      waitFor(hasText(getString(rows.texts.defaultCantDelete)))
       assertTrue(onAllNodes(hasText(getString(Res.string.make_default))).fetchSemanticsNodes().isEmpty())
       onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).onFirst().assertIsNotEnabled()
     }
@@ -158,26 +174,26 @@ class LibraryRowMenusTest {
 
   private fun deletesFromTheRow(rows: LibraryRows, width: Dp) = runComposeUiTest {
     LiveLibrary.use { library ->
-      val brisk = rows.created(library, ROW)
+      val brisk = rows.records.created(library, ROW)
       library.chatsUsing[rows.setting to brisk] = 2
-      val defaultName = rows.defaultRow(library).second
+      val defaultName = rows.records.defaultRow(library).second
       openList(library, rows, width)
 
       rowMenu(ROW)
       tap(Res.string.delete)
       waitFor(hasText(getString(Res.string.delete_title, ROW)))
-      waitFor(hasText(getPluralString(rows.chatsMove, 2, 2, defaultName)))
+      waitFor(hasText(getPluralString(rows.texts.chatsMove, 2, 2, defaultName)))
       tap(Res.string.delete)
 
       waitFor(hasText(getString(Res.string.snack_deleted, ROW)))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { brisk !in rows.stored(library) }
-      waitFor(hasText(getString(rows.addRow)) and isFocused())
+      waitUntil(timeoutMillis = WAIT_MILLIS) { brisk !in rows.records.ids(library) }
+      waitFor(hasText(getString(rows.texts.addRow)) and isFocused())
     }
   }
 
   private fun opensThePageFromTheRestOfTheRow(rows: LibraryRows, width: Dp) = runComposeUiTest {
     LiveLibrary.use { library ->
-      rows.created(library, ROW)
+      val _ = rows.records.created(library, ROW)
       openList(library, rows, width)
 
       assertTrue(onAllNodes(rows.pageShown()).fetchSemanticsNodes().isEmpty())

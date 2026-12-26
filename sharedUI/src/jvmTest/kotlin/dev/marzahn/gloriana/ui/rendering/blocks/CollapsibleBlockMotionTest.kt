@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -26,6 +27,7 @@ private const val BLOCK = "block"
 private const val MID_MOTION_MS = 100L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class CollapsibleBlockMotionTest {
   @Test
   fun `section grows and shrinks through in-between heights`() = runComposeUiTest {

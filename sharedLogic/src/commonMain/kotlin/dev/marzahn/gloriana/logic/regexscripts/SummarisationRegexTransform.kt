@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.logic.summary.SummarySourceTransform
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import kotlin.uuid.Uuid
 
+private class SummarisationRegexFailure : Exception()
+
 internal class SummarisationRegexTransform(
   private val scripts: ChatRegexScripts,
   private val engine: ScriptEngine,
@@ -23,14 +25,13 @@ internal class SummarisationRegexTransform(
         RegexScriptRunner.runAll(
           scripts = summaryScripts,
           rawText = text,
-          placement = RegexPlacement.AiOutput,
-          mode = RegexRunMode.Summarisation,
+          pass = RegexPass(RegexPlacement.AiOutput, RegexRunMode.Summarisation),
           macros = macros,
           matcher = session::regexMatches,
         )
       }
       result.errors.forEach { error ->
-        problems.record("A summarisation regex script failed", IllegalStateException(error.describe()))
+        problems.record("A summarisation regex script failed: ${error.reason.fixedWords}", SummarisationRegexFailure())
       }
       SummarySourceResult(
         text = result.text,

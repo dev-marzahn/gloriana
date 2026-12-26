@@ -2,8 +2,7 @@ package dev.marzahn.gloriana.ui.testing
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
@@ -65,9 +64,11 @@ import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
+import dev.marzahn.gloriana.logic.testing.HANG_LIMIT
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
+import dev.marzahn.gloriana.ui.di.scopePerViewModel
 import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
@@ -89,6 +90,8 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
 import org.koin.core.KoinApplication
 import org.koin.core.module.Module
+import org.koin.core.parameter.ParametersDefinition
+import org.koin.core.qualifier.TypeQualifier
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.io.IOException
@@ -105,6 +108,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.writeText
+import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.ExperimentalUuidApi
@@ -188,14 +192,15 @@ private class QueryThreads {
 
   val dispatcher: CoroutineDispatcher = threads.asCoroutineDispatcher()
 
+  fun refuseNewQueries() = threads.shutdown()
+
   fun finishRunningQueries() {
-    threads.shutdown()
-    check(threads.awaitTermination(QUERY_FINISH_SECONDS, TimeUnit.SECONDS)) { "A query is still running" }
+    refuseNewQueries()
+    check(threads.awaitTermination(HANG_LIMIT.inWholeSeconds, TimeUnit.SECONDS)) { "A query is still running" }
   }
 
   private companion object {
     const val QUERY_THREADS = 4
-    const val QUERY_FINISH_SECONDS = 10L
   }
 }
 
@@ -214,7 +219,7 @@ class LiveLibrary private constructor(
   private val device: DeviceKeyStore,
   firstSetupShown: Boolean,
   private val extraModule: Module = module {},
-) {
+) : AutoCloseable {
   var keysetWritesFail = false
 
   private var whenTheNextKeysetWriteIsRefused: (() -> Unit)? = null
@@ -242,9 +247,7 @@ class LiveLibrary private constructor(
 
   val writes = WriteGate(clock)
 
-  private val viewModelStoreOwner = object : ViewModelStoreOwner {
-    override val viewModelStore = ViewModelStore()
-  }
+  private val viewModels = TestViewModels()
 
   private lateinit var queries: QueryThreads
 
@@ -284,10 +287,24 @@ class LiveLibrary private constructor(
 
   @Composable
   fun Show(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
+    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
       KoinIsolatedContext(application, content)
     }
   }
+
+  inline fun <reified V : ViewModel> viewModel(noinline parameters: ParametersDefinition? = null): V =
+    built(V::class, parameters)
+
+  fun <V : ViewModel> built(type: KClass<V>, parameters: ParametersDefinition?): V {
+    val scope = koin.createScope(Uuid.random().toString(), TypeQualifier(type))
+    val viewModel: V = scope.get(type, parameters = parameters)
+    viewModel.addCloseable(scope::close)
+    return kept(viewModel)
+  }
+
+  fun <V : ViewModel> kept(viewModel: V): V = viewModels.keep(viewModel)
+
+  fun clearViewModels() = viewModels.clear()
 
   fun created(
     name: String,
@@ -377,18 +394,24 @@ class LiveLibrary private constructor(
   }
 
   @OptIn(ExperimentalPathApi::class)
-  fun close() {
+  override fun close() {
     stopApplication()
     directory.deleteRecursively()
   }
 
-  private fun stopApplication() {
-    viewModelStoreOwner.viewModelStore.clear()
+  private fun stopApplication() = try {
+    stopWorkThenCloseDatabases()
+  } finally {
+    queries.refuseNewQueries()
+    application.close()
+  }
+
+  private fun stopWorkThenCloseDatabases() {
+    viewModels.stop()
     application.koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
     application.koin.get<ContextLogDatabase>().close()
-    application.close()
   }
 
   @OptIn(ExperimentalUuidApi::class)
@@ -424,7 +447,11 @@ class LiveLibrary private constructor(
         }
       }
     }
-    return koinApplication { modules(logicModule, uiModule, platform, extraModule) }
+    return koinApplication {
+      scopePerViewModel()
+      modules(logicModule, uiModule, platform, extraModule)
+    }
+      .also { started -> viewModels.followAllBuiltBy(started.koin) }
       .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }
   }
 
@@ -441,6 +468,16 @@ class LiveLibrary private constructor(
   fun makeUnreadable(table: String) = onDatabase("ALTER TABLE $table RENAME TO ${table}_away")
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")
+
+  fun hideColumnsOf(table: String) {
+    makeUnreadable(table)
+    onDatabase("CREATE TABLE $table (hidden)")
+  }
+
+  fun showColumnsAgain(table: String) {
+    onDatabase("DROP TABLE $table")
+    makeReadableAgain(table)
+  }
 
   fun refuseChangesTo(table: String, because: String = "refused") = listOf("INSERT", "UPDATE").forEach { change ->
     onDatabase("CREATE TRIGGER refuse_$change BEFORE $change ON $table BEGIN SELECT RAISE(ABORT, '$because'); END")
@@ -476,13 +513,6 @@ class LiveLibrary private constructor(
       firstSetupShown: Boolean = false,
       extraModule: Module = module {},
       block: (LiveLibrary) -> T,
-    ): T {
-      val library = start(keychain, firstSetupShown, extraModule)
-      return try {
-        block(library)
-      } finally {
-        library.close()
-      }
-    }
+    ): T = start(keychain, firstSetupShown, extraModule).use(block)
   }
 }

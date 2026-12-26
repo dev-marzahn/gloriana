@@ -1,0 +1,13 @@
+dist/ElizabethTokens.kt sharedUI/src/commonMain/kotlin/dev/marzahn/gloriana/ui/theme/ElizabethTokens.kt
+dist/ElizabethTokens.kt androidApp/src/main/res/values/colors.xml
+fonts/inter/compose/inter_regular.ttf sharedUI/src/commonMain/composeResources/font/inter_regular.ttf
+fonts/inter/compose/inter_medium.ttf sharedUI/src/commonMain/composeResources/font/inter_medium.ttf
+fonts/inter/compose/inter_semibold.ttf sharedUI/src/commonMain/composeResources/font/inter_semibold.ttf
+fonts/literata/compose/literata_regular.ttf sharedUI/src/commonMain/composeResources/font/literata_regular.ttf
+fonts/literata/compose/literata_italic.ttf sharedUI/src/commonMain/composeResources/font/literata_italic.ttf
+fonts/literata/compose/literata_bold.ttf sharedUI/src/commonMain/composeResources/font/literata_bold.ttf
+fonts/literata/compose/literata_bold_italic.ttf sharedUI/src/commonMain/composeResources/font/literata_bold_italic.ttf
+fonts/jetbrains-mono/compose/jetbrains_mono_regular.ttf sharedUI/src/commonMain/composeResources/font/jetbrains_mono_regular.ttf
+fonts/inter/OFL.txt sharedUI/src/commonMain/composeResources/files/licenses/Inter-LICENSE.txt
+fonts/literata/OFL.txt sharedUI/src/commonMain/composeResources/files/licenses/Literata-OFL.txt
+fonts/jetbrains-mono/OFL.txt sharedUI/src/commonMain/composeResources/files/licenses/JetBrainsMono-OFL.txt

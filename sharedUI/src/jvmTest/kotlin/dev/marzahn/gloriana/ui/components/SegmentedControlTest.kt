@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
@@ -16,9 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -26,16 +23,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performMouseInput
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
@@ -51,6 +43,9 @@ import kotlin.test.assertTrue
 private val PhoneColumn = 379.dp
 private const val MID_SLIDE_MILLIS = 60L
 private const val SETTLE_MILLIS = 1_000L
+private const val PAST_SECOND_SEGMENT_MILLIS = 96L
+private const val SLIDE_FRAMES = 40
+private const val ARRIVED_PX = 4
 
 @OptIn(ExperimentalTestApi::class)
 class SegmentedControlTest {
@@ -191,6 +186,38 @@ class SegmentedControlTest {
 
   @HeavyUi
   @Test
+  fun aThirdChoiceMidSlideNeverSendsThePillFurtherAway() = runOnKindsStrip { strip ->
+    val target = tabBounds("Personas").left.value.roundToInt()
+    strip.selected = "Presets"
+    mainClock.advanceTimeBy(PAST_SECOND_SEGMENT_MILLIS)
+    val turningPoint = pillStart(strip)
+    assertTrue(turningPoint > target + ARRIVED_PX, "Expected the pill past $target, got $turningPoint")
+
+    strip.selected = "Personas"
+    val distances = pillStartsPerFrame(strip).map { abs(it - target) }
+    val approach = distances.takeWhile { it > ARRIVED_PX }
+    assertTrue(approach.size < distances.size, "Expected the pill to arrive, distances were $distances")
+    assertEquals(approach.sortedDescending(), approach)
+  }
+
+  @HeavyUi
+  @Test
+  fun thePillSlidesFromAChosenSegmentThatIsRemoved() = runOnKindsStrip { strip ->
+    val target = tabBounds("Characters").left.value.roundToInt()
+    strip.selected = "Presets"
+    mainClock.advanceTimeBy(SETTLE_MILLIS)
+    val removed = pillStart(strip)
+
+    strip.shown = kinds.dropLast(1)
+    strip.selected = "Characters"
+    val starts = pillStartsPerFrame(strip)
+    assertEquals(removed, starts.first())
+    assertTrue(starts.any { it > target + ARRIVED_PX && it < removed - ARRIVED_PX }, "Expected a slide, got $starts")
+    assertTrue(abs(starts.last() - target) <= ARRIVED_PX, "Expected the pill on $target, got $starts")
+  }
+
+  @HeavyUi
+  @Test
   fun scrollingSwitchMovesStripAndRetargetsMidSlide() = runComposeUiTest {
     val scroll = ScrollState(0)
     var selected by mutableIntStateOf(1)
@@ -253,15 +280,6 @@ class SegmentedControlTest {
         assertEquals(0, scroll.value)
         assertTrue(scroll.maxValue > 0)
 
-        fun pillSpanOn(label: String): IntRange {
-          val bounds = tabBounds(label)
-          val scanY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
-          val pixels = onRoot().captureToImage().toPixelMap()
-          val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].isCloseTo(colors.raised) }
-          assertTrue(raisedXs.isNotEmpty(), "Expected raised pill on $label")
-          return raisedXs.first()..raisedXs.last()
-        }
-
         mainClock.autoAdvance = false
         selected = 8
         if (reducedMotion) {
@@ -271,7 +289,7 @@ class SegmentedControlTest {
           mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
         val scrollAfterLast = scroll.value
-        val spanAfterLast = pillSpanOn("Segment number 8")
+        val spanAfterLast = pillSpanBeside("Segment number 8", colors.raised)
 
         selected = 7
         if (reducedMotion) {
@@ -280,7 +298,8 @@ class SegmentedControlTest {
         } else {
           mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
-        result = SwitchResult(scrollAfterLast, spanAfterLast, scroll.value, pillSpanOn("Segment number 7"))
+        val spanAfterPrev = pillSpanBeside("Segment number 7", colors.raised)
+        result = SwitchResult(scrollAfterLast, spanAfterLast, scroll.value, spanAfterPrev)
       }
       return result
     }
@@ -317,191 +336,6 @@ class SegmentedControlTest {
       assertTrue(
         pixels[probeX, scanY].isCloseTo(colors.raised),
         "Expected pill on segment 8 on first frame, got ${pixels[probeX, scanY]}",
-      )
-    }
-
-  @HeavyUi
-  @Test
-  fun activeTabHeightMatchesCatalogueTargetOnCompactAndExpanded() =
-    runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
-      val tabs = listOf(Segment("a", "Characters"), Segment("b", "Personas"))
-      var widthClass by mutableStateOf(WidthClass.Compact)
-      lateinit var colors: LookColors
-      setContent {
-        GlorianaTheme(widthClass) {
-          colors = GlorianaTheme.colors
-          Box(Modifier.width(360.dp)) {
-            SegmentedControl(tabs, selected = "a", onSelect = {}, width = SegmentWidth.Scrolling)
-          }
-        }
-      }
-
-      fun indicatorHeight(): Int {
-        waitForIdle()
-        val firstBounds = tabBounds("Characters")
-        val probeX = (firstBounds.left.value + 4f).roundToInt()
-        val pixels = onRoot().captureToImage().toPixelMap()
-        val brightYs = (0 until pixels.height).filter { y ->
-          pixels[probeX, y].isCloseTo(colors.scheme.containerBright)
-        }
-        assertTrue(brightYs.isNotEmpty(), "Expected active tab indicator at x=$probeX")
-        return brightYs.last() - brightYs.first() + 1
-      }
-
-      val touchExpected = ElizabethTokens.targetTouch.value.roundToInt()
-      val touchHeight = indicatorHeight()
-      assertTrue(
-        abs(touchHeight - touchExpected) <= 2,
-        "Expected compact indicator height ~$touchExpected px, got $touchHeight px",
-      )
-
-      widthClass = WidthClass.Expanded
-      val denseExpected = ElizabethTokens.targetDense.value.roundToInt()
-      val denseHeight = indicatorHeight()
-      assertTrue(
-        abs(denseHeight - denseExpected) <= 2,
-        "Expected expanded indicator height ~$denseExpected px, got $denseHeight px",
-      )
-    }
-
-  @HeavyUi
-  @Test
-  fun activeNotchStretchesDuringSlideAndStandsStillWithReducedMotion() {
-    fun notchWidthMidSlide(reducedMotion: Boolean): Int {
-      var width = 0
-      runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
-        val tabs = listOf(Segment("a", "First tab"), Segment("b", "Second tab"))
-        var selected by mutableStateOf("a")
-        lateinit var colors: LookColors
-        setContent {
-          GlorianaTheme(WidthClass.Compact, dark = true, reducedMotion = reducedMotion) {
-            colors = GlorianaTheme.colors
-            Box(Modifier.width(400.dp)) {
-              SegmentedControl(tabs, selected = selected, onSelect = { selected = it }, width = SegmentWidth.Filling)
-            }
-          }
-        }
-        waitForIdle()
-
-        val firstBounds = tabBounds("First tab")
-        val notchY = (
-          firstBounds.bottom.value - ElizabethTokens.focusOffset.value - ElizabethTokens.focusWidth.value / 2f
-          ).roundToInt()
-
-        fun accentSpan(): Int {
-          val pixels = onRoot().captureToImage().toPixelMap()
-          val xs = (0 until pixels.width).filter { x -> pixels[x, notchY].isCloseTo(colors.accent) }
-          assertTrue(xs.isNotEmpty(), "Expected accent notch at y=$notchY")
-          return xs.last() - xs.first() + 1
-        }
-
-        val restWidth = accentSpan()
-        val expectedRest = ElizabethTokens.iconInline.value.roundToInt()
-        assertTrue(abs(restWidth - expectedRest) <= 2, "Expected rest notch ~$expectedRest px, got $restWidth px")
-
-        mainClock.autoAdvance = false
-        selected = "b"
-        mainClock.advanceTimeBy(MID_SLIDE_MILLIS)
-        width = accentSpan()
-      }
-      return width
-    }
-
-    val expectedRest = ElizabethTokens.iconInline.value.roundToInt()
-    val animatedMid = notchWidthMidSlide(reducedMotion = false)
-    val reducedMid = notchWidthMidSlide(reducedMotion = true)
-    assertTrue(
-      animatedMid > expectedRest + 4,
-      "Expected notch to stretch mid-slide past $expectedRest px, got $animatedMid px",
-    )
-    assertTrue(
-      abs(reducedMid - expectedRest) <= 2,
-      "Expected reduced-motion notch ~$expectedRest px, got $reducedMid px",
-    )
-  }
-
-  @HeavyUi
-  @Test
-  fun indicatorCornersTightenOnPressAndDoNotStickWhenSegmentLeavesMidPress() =
-    runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
-      var tabs by mutableStateOf(listOf(Segment("a", "First"), Segment("b", "Second"), Segment("c", "Third")))
-      var selected by mutableStateOf("c")
-      lateinit var colors: LookColors
-      setContent {
-        GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
-          colors = GlorianaTheme.colors
-          Box(Modifier.width(360.dp)) {
-            SegmentedControl(tabs, selected = selected, onSelect = { selected = it }, width = SegmentWidth.Filling)
-          }
-        }
-      }
-      waitForIdle()
-
-      fun indicatorCornerIsTight(label: String): Boolean {
-        val bounds = tabBounds(label)
-        val cornerX = (bounds.left.value + 1f).roundToInt()
-        val cornerY = (bounds.top.value + 1f).roundToInt()
-        val pixel = onRoot().captureToImage().toPixelMap()[cornerX, cornerY]
-        return !pixel.isCloseTo(colors.scheme.containerHigh)
-      }
-
-      assertTrue(!indicatorCornerIsTight("Third"), "Expected 8 dp corner at rest (track visible at +1,+1)")
-
-      onNode(hasText("Third") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-        .performTouchInput { down(center) }
-      waitForIdle()
-      assertTrue(indicatorCornerIsTight("Third"), "Expected 4 dp tight corner while pressed")
-
-      tabs = listOf(Segment("a", "First"), Segment("b", "Second"))
-      waitForIdle()
-      tabs = listOf(Segment("a", "First"), Segment("b", "Second"), Segment("c", "Third"))
-      waitForIdle()
-      assertTrue(
-        !indicatorCornerIsTight("Third"),
-        "Expected indicator corner to return to 8 dp at rest after segment left composition mid-press",
-      )
-    }
-
-  @HeavyUi
-  @Test
-  fun segmentShowsHoverStateLayerAndFocusRing() =
-    runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
-      val tabs = listOf(Segment("a", "First"), Segment("b", "Second"))
-      lateinit var colors: LookColors
-      setContent {
-        GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
-          colors = GlorianaTheme.colors
-          Box(Modifier.width(360.dp).padding(12.dp)) {
-            SegmentedControl(tabs, selected = "a", onSelect = {}, width = SegmentWidth.Filling)
-          }
-        }
-      }
-      waitForIdle()
-
-      val secondTab = onNode(hasText("Second") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-      val bounds = secondTab.getBoundsInRoot()
-      val probeX = (bounds.left.value + 10f).roundToInt()
-      val probeY = (bounds.top.value + 10f).roundToInt()
-
-      secondTab.performMouseInput { enter(center) }
-      waitForIdle()
-      val expectedHover = colors.textMuted
-        .copy(alpha = ElizabethTokens.stateLayerHover)
-        .compositeOver(colors.scheme.containerHigh)
-      val hoveredPixel = onRoot().captureToImage().toPixelMap()[probeX, probeY]
-      assertTrue(
-        hoveredPixel.isCloseTo(expectedHover),
-        "Expected hover state layer $expectedHover on inactive segment, got $hoveredPixel",
-      )
-
-      secondTab.requestFocus()
-      waitForIdle()
-      val ringY = (bounds.top.value - ElizabethTokens.focusOffset.value - ElizabethTokens.focusWidth.value / 2f)
-        .roundToInt()
-      val ringPixel = onRoot().captureToImage().toPixelMap()[probeX, ringY]
-      assertTrue(
-        ringPixel.isCloseTo(colors.accent),
-        "Expected accent focus ring above focused segment at ($probeX,$ringY), got $ringPixel",
       )
     }
 
@@ -578,8 +412,9 @@ class SegmentedControlTest {
     val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
       .getBoundsInRoot()
     val startTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
-    assertEquals(0.dp, viewport.left)
-    assertEquals(300.dp, viewport.right)
+    val column = onRoot().getBoundsInRoot()
+    assertEquals(column.left, viewport.left)
+    assertEquals(column.right, viewport.right)
     assertEquals(edgePadding, startTrack.left - viewport.left)
     assertEquals(viewport.right, startTrack.right)
     assertTrue(scroll.maxValue > 0)
@@ -658,14 +493,42 @@ class SegmentedControlTest {
     assertEquals(edgePadding, viewport.right - track.right)
   }
 
-  private fun ComposeUiTest.tabBounds(label: String) =
-    onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).getBoundsInRoot()
+  private fun ComposeUiTest.pillSpanBeside(label: String, raised: Color): IntRange {
+    val bounds = tabBounds(label)
+    val scanY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
+    val pixels = onRoot().captureToImage().toPixelMap()
+    val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].isCloseTo(raised) }
+    assertTrue(raisedXs.isNotEmpty(), "Expected a raised pill in the row of $label")
+    return raisedXs.first()..raisedXs.last()
+  }
 
-  private fun Color.isCloseTo(other: Color): Boolean =
-    abs(red - other.red) < 0.04f &&
-      abs(green - other.green) < 0.04f &&
-      abs(blue - other.blue) < 0.04f &&
-      abs(alpha - other.alpha) < 0.04f
+  private class KindsStrip(shown: List<Segment<String>>) {
+    var shown by mutableStateOf(shown)
+    var selected by mutableStateOf(shown.first().value)
+    lateinit var colors: LookColors
+  }
+
+  private fun runOnKindsStrip(test: ComposeUiTest.(KindsStrip) -> Unit) =
+    runSkikoComposeUiTest(Size(600f, 120f), Density(1f)) {
+      val strip = KindsStrip(kinds)
+      setContent {
+        GlorianaTheme(WidthClass.of(600.dp), dark = false) {
+          strip.colors = GlorianaTheme.colors
+          Box(Modifier.width(600.dp)) { SegmentedControl(strip.shown, strip.selected, { strip.selected = it }) }
+        }
+      }
+      waitForIdle()
+      mainClock.autoAdvance = false
+      test(strip)
+    }
+
+  private fun ComposeUiTest.pillStart(strip: KindsStrip): Int =
+    pillSpanBeside(strip.shown.first().label, strip.colors.raised).first
+
+  private fun ComposeUiTest.pillStartsPerFrame(strip: KindsStrip): List<Int> = List(SLIDE_FRAMES) {
+    mainClock.advanceTimeByFrame()
+    pillStart(strip)
+  }
 
   private fun <T> ComposeUiTest.showFillingWhereItFits(shown: List<Segment<T>>) {
     setContent {

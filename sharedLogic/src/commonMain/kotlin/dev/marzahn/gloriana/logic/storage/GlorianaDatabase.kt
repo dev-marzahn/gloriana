@@ -167,10 +167,10 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun folderDao(): FolderDao
 
   internal abstract fun searchDao(): SearchDao
-}
 
-internal fun GlorianaDatabase.libraryItemTables(): LibraryItemTables =
-  libraryItemTables(characterDao(), personaDao(), lorebookDao(), presetDao())
+  internal fun libraryItemTables(): LibraryItemTables =
+    libraryItemTables(characterDao(), personaDao(), lorebookDao(), presetDao())
+}
 
 internal val migrations: List<Migration> =
   listOf(
@@ -199,7 +199,7 @@ internal val migrations: List<Migration> =
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(
   queries: CoroutineDispatcher = Dispatchers.IO,
   driver: SQLiteDriver = BundledSQLiteDriver(),
-): GlorianaDatabase = withDriver(queries, driver).addMigrations(*migrations.toTypedArray()).build()
+): GlorianaDatabase = withDriver(queries, driver).apply { migrations.forEach { addMigrations(it) } }.build()
 
 internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withDriver(
   queries: CoroutineDispatcher,

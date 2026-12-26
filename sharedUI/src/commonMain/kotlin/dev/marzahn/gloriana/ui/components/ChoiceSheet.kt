@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.marzahn.gloriana.ui.resources.Res
@@ -30,7 +30,7 @@ fun GlorianaRadioRow(
   val type = GlorianaTheme.type.material
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  ChoiceRow(selected, Role.RadioButton, onSelect, modifier.fillMaxWidth()) { source ->
+  SelectableRow(selected, onSelect, modifier.fillMaxWidth()) { source ->
     Row(
       Modifier.fillMaxWidth().padding(vertical = spacing.s8),
       verticalAlignment = Alignment.CenterVertically,
@@ -41,6 +41,39 @@ fun GlorianaRadioRow(
         Text(label, style = type.titleMedium, color = colors.text)
         Text(line, style = type.bodyMedium, color = colors.textMuted)
       }
+    }
+  }
+}
+
+@Composable
+fun TitledSheet(
+  title: String,
+  subtitle: String,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  val type = GlorianaTheme.type.material
+  val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
+  GlorianaSheet(onDismiss, modifier) {
+    Text(title, style = type.headlineSmall, color = colors.text)
+    Text(
+      subtitle,
+      Modifier.padding(top = spacing.s8, bottom = spacing.s16),
+      style = type.bodyMedium,
+      color = colors.textMuted,
+    )
+    content()
+    DialogOnlyCancel(onDismiss)
+  }
+}
+
+@Composable
+internal fun DialogOnlyCancel(onCancel: () -> Unit) {
+  if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
+    SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s16)) { buttonModifier ->
+      GlorianaButton(stringResource(Res.string.cancel), onCancel, buttonModifier, kind = ButtonKind.Ghost)
     }
   }
 }
@@ -58,17 +91,7 @@ fun <T> SingleChoiceSheet(
   modifier: Modifier = Modifier,
   notice: (@Composable () -> Unit)? = null,
 ) {
-  val type = GlorianaTheme.type.material
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  GlorianaSheet(onDismiss, modifier) {
-    Text(title, style = type.headlineSmall, color = colors.text)
-    Text(
-      subtitle,
-      Modifier.padding(top = spacing.s8, bottom = spacing.s16),
-      style = type.bodyMedium,
-      color = colors.textMuted,
-    )
+  TitledSheet(title, subtitle, onDismiss, modifier) {
     notice?.invoke()
     Column(Modifier.selectableGroup().semantics { contentDescription = title }) {
       options.forEach { option ->
@@ -78,11 +101,6 @@ fun <T> SingleChoiceSheet(
           selected = option == current,
           onSelect = { onPick(option) },
         )
-      }
-    }
-    if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
-      SheetButtons(Modifier.padding(top = spacing.s16)) { buttonModifier ->
-        GlorianaButton(stringResource(Res.string.cancel), onDismiss, buttonModifier, kind = ButtonKind.Ghost)
       }
     }
   }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
+import dev.marzahn.gloriana.logic.testing.DESKTOP_WINDOW_TAG
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
@@ -49,6 +50,7 @@ import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.junit.jupiter.api.Tag
 import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -233,6 +235,7 @@ class PersonaReorderTest {
   }
 
   @Test
+  @Tag(DESKTOP_WINDOW_TAG)
   fun escapePutsALiftedRowBackThenEndsReordering() = reorderingInADesktopWindow { library ->
     val shipped = library.defaultPersona().fields.name
     focus(text(Res.string.reorder_move_row, "Wren"))
@@ -249,6 +252,7 @@ class PersonaReorderTest {
   }
 
   @Test
+  @Tag(DESKTOP_WINDOW_TAG)
   fun escapeWithDoneFocusedEndsReordering() = reorderingInADesktopWindow {
     focus(text(Res.string.done))
 

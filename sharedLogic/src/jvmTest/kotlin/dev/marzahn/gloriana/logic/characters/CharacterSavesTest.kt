@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.characters.files.PlaceholderAvatar
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.files.FailingToReadFile
 import dev.marzahn.gloriana.logic.files.GoneFile
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -147,7 +148,7 @@ class CharacterSavesTest {
     assertEquals(opening, saved.id)
     val nell = library.character(saved.id)
     assertEquals(saved.id, library.list().first().id)
-    assertEquals(CharacterNote("", depth = 4, role = NoteRole.System), nell.fields.characterNote)
+    assertEquals(CharacterNote("", depth = 4, role = PromptRole.System), nell.fields.characterNote)
     assertEquals("A baker.", nell.fields.description)
     assertEquals(
       KeptCardFields(creationDate = SAVED_AT_SECONDS, modificationDate = SAVED_AT_SECONDS),

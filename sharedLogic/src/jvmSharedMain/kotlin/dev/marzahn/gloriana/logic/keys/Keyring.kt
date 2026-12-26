@@ -2,10 +2,7 @@ package dev.marzahn.gloriana.logic.keys
 
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
-import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.storage.removePartialWrites
 import java.io.IOException
-import java.nio.file.Path
 
 internal sealed interface Keyset {
   val state: VaultState
@@ -68,18 +65,15 @@ internal sealed interface Rewrite {
 }
 
 internal class Keyring(
-  private val directory: Path,
+  private val files: KeysetFiles,
   private val device: DeviceKeyStore,
   private val dataKeys: DataKeys,
   private val janitorKey: JanitorSessionKey,
-  private val faults: Faults,
   private val passphraseCost: Argon2idCost,
   private val derivation: KeyDerivation,
 ) {
-  private val files = KeysetFiles(directory)
-
   fun open(): Keyset = try {
-    directory.removePartialWrites()
+    files.removePartialWrites()
     when (val stored = files.read()) {
       is StoredKeyset.Passphrase -> Keyset.Locked(stored)
       is StoredKeyset.Device -> openDeviceKeyset(stored)
@@ -107,9 +101,7 @@ internal class Keyring(
 
   fun writePassphraseKeyset(keyset: KeysetHandle, passphrase: CharArray): Keyset {
     val protection = newPassphraseProtection(passphraseCost)
-    files.write(protection, keyset, protection.wrapping(passphrase, derivation)) {
-      faults.reached(KeyWritePoint.NewKeysetStaged)
-    }
+    files.write(protection, keyset, protection.wrapping(passphrase, derivation))
     return Keyset.PassphraseUnlocked(Keysets.aead(keyset))
   }
 
@@ -126,11 +118,11 @@ internal class Keyring(
   private fun erasingThenWriting(write: () -> Keyset): Rewrite {
     try {
       dataKeys.eraseAll()
-      janitorKey.eraseAll()
     } catch (_: IOException) {
       return Rewrite.NothingErased
     }
     return try {
+      janitorKey.eraseAll()
       Rewrite.Written(write())
     } catch (_: IOException) {
       Rewrite.ErasedNotWritten
@@ -161,9 +153,7 @@ internal class Keyring(
 
   private fun writeDeviceKeyset(created: NewDeviceKey.Made, replacing: String?): Keyset {
     val keyset = Keysets.newAes256Gcm()
-    files.write(KeysetProtection.Device(created.name), keyset, created.key) {
-      faults.reached(KeyWritePoint.NewKeysetStaged)
-    }
+    files.write(KeysetProtection.Device(created.name), keyset, created.key)
     replacing?.let(device::delete)
     return Keyset.DeviceUnlocked(Keysets.aead(keyset))
   }

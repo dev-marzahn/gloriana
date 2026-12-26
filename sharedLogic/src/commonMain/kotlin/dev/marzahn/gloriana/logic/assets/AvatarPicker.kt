@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.assets
 
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.files.PickedFile
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -27,9 +28,10 @@ internal fun interface AvatarFiles {
 internal class AvatarPicker(
   private val avatars: AvatarFiles,
   private val assetLock: AssetWriteLock,
+  private val fileWrites: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun pick(file: PickedFile): AvatarPick =
-    failingAs({ if (it.isStorageFull()) AvatarPick.StorageFull else AvatarPick.Failed }) {
-      assetLock.whileStoringFile { withContext(Dispatchers.IO) { avatars.store(file) } }
+    failingAs(AvatarPick.Failed, storageFull = AvatarPick.StorageFull) {
+      assetLock.whileStoringFile { withContext(fileWrites) { avatars.store(file) } }
     }
 }

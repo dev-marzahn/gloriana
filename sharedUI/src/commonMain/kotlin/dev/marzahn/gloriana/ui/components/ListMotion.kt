@@ -7,21 +7,25 @@ import androidx.compose.ui.Modifier
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
 @Composable
-fun LazyItemScope.listMotion(): Modifier {
+fun Modifier.listMotion(scope: LazyItemScope): Modifier {
   val motion = GlorianaTheme.motion
-  return Modifier.animateItem(
-    fadeInSpec = motion.fade { default },
-    placementSpec = motion.spatial.default.spec(),
-    fadeOutSpec = motion.fade { default },
-  )
+  return with(scope) {
+    animateItem(
+      fadeInSpec = motion.fade { default },
+      placementSpec = motion.spatial.default.spec(),
+      fadeOutSpec = motion.fade { default },
+    )
+  }
 }
 
 @Composable
-fun LazyGridItemScope.gridMotion(fadesOut: Boolean = true): Modifier {
+fun Modifier.gridMotion(scope: LazyGridItemScope, fadesOut: Boolean = true): Modifier {
   val motion = GlorianaTheme.motion
-  return Modifier.animateItem(
-    fadeInSpec = motion.fade { default },
-    placementSpec = motion.spatial.default.spec(),
-    fadeOutSpec = if (fadesOut) motion.fade { default } else null,
-  )
+  return with(scope) {
+    animateItem(
+      fadeInSpec = motion.fade { default },
+      placementSpec = motion.spatial.default.spec(),
+      fadeOutSpec = if (fadesOut) motion.fade { default } else null,
+    )
+  }
 }

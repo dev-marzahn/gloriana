@@ -90,25 +90,23 @@ private fun WrapperText(
   Panel(
     Res.drawable.ic_notes,
     stringResource(Res.string.entry_text),
-    listOf(
-      {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-          GlorianaTextField(
-            text,
-            {
-              text = it
-              onIntent(PresetIntent.SetWrapper(prompt, it))
-            },
-            Modifier.fillMaxWidth(),
-            singleLine = false,
-            minLines = MIN_LINES,
-            textStyle = type.reading,
-          )
-          val hint = stringResource(Res.string.wrapper_hint)
-          val shownHint = if (text.isEmpty()) stringResource(Res.string.wrapper_hint_empty, hint) else hint
-          FieldNote(AnnotatedString(shownHint), null)
-        }
-      },
-    ),
+    listOf {
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+        GlorianaTextField(
+          text,
+          {
+            text = it
+            onIntent(PresetIntent.SetWrapper(prompt, it))
+          },
+          Modifier.fillMaxWidth(),
+          singleLine = false,
+          minLines = MIN_LINES,
+          textStyle = type.reading,
+        )
+        val hint = stringResource(Res.string.wrapper_hint)
+        val shownHint = if (text.isEmpty()) stringResource(Res.string.wrapper_hint_empty, hint) else hint
+        FieldNote(AnnotatedString(shownHint), null)
+      }
+    },
   )
 }

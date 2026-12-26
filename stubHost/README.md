@@ -40,7 +40,7 @@ record, for example `/chat/normal/v1` and `/summary/normal/v1`. Avoid the [Janit
 | `delay`, `delay-<ms>` | the normal reply after a pause before anything is sent: `--delay-ms`, or the length in the name (`delay-2000`) |
 | `slow`, `slow-<ms>` | the normal reply, streamed with a pause between events: `--slow-ms`, or the length in the name |
 | `401`, `403`, `429`, `500` | that status with the format's own error body; `429` also sends `Retry-After: 1` |
-| `key-echo`, `key-echo-429` | 401 (or 429) with an error body that holds the request's key, or says none was sent |
+| `key-echo`, `key-echo-429` | 401 (or 429) with an error body that repeats the request's key, or says none was sent, and its [custom header values](#key-echo) |
 | `length` | a short reply stopped at the token limit: Anthropic `max_tokens`, Chat Completions `length`, Responses `incomplete` with `max_output_tokens` |
 | `cut-off` | streamed: the normal reply's text, then the stream closes without its closing events; whole: the normal reply |
 | `stall` | the normal reply, streamed with a `--delay-ms` pause halfway through its events |
@@ -58,10 +58,18 @@ Send a JSON object with a `model` string. Set `stream` to `true` for a stream, o
 A missing `model` or invalid `stream` value gives a 400. An unknown mode or wrong method on a generation path
 gives a 404. Both errors use the requested format.
 
+### Key echo
+
+Besides the key, the key echo modes repeat the value of every header except the ones an HTTP client sets itself:
+`Accept`, `Accept-Charset`, `Accept-Encoding`, `Connection`, `Content-Length`, `Content-Type`, `Host`,
+`Transfer-Encoding` and `User-Agent`. An answer in the Anthropic format leaves out `anthropic-version` too. To
+check that a custom header's value is masked, send it under any other name.
+
 ## The model list
 
 Use `GET {base}/models` to list `stub-model-large` and `stub-model-small`. Include the `anthropic-version`
-header for an Anthropic model page or omit it for an OpenAI list.
+header for an Anthropic model page or omit it for an OpenAI list. A request with a bearer token and no `x-api-key`
+gets the OpenAI list even with that header.
 
 The list follows the failure, key echo, delay and redirect modes above. `stream-error` gives a 500. Apart from
 `empty-list` and `no-list`, the remaining modes return the normal list.

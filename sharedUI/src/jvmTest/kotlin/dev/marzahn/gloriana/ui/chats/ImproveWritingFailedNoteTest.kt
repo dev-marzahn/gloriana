@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.open_connection
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
+import dev.marzahn.gloriana.ui.testing.hostSaying
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -30,29 +31,21 @@ class ImproveWritingFailedNoteTest {
     val connection = testConnection(name = "Work", key = SealedSecret(byteArrayOf(1)))
     val logId = Uuid.random()
     val page = testChatPage(
-      connectionId = connection.id,
-      connection = connection,
+      chat = testChat(connectionId = connection.id),
       logs = KeptLogs.Known(setOf(logId)),
-    )
+    ).copy(connection = connection)
+    val said = hostSaying("Invalid key")
     val note = ChatNote.ImproveWritingFailed(
-      failure = ReplyFailure.Host(ModelApiError.KeyRejected(401, """{"error":{"message":"Invalid key"}}""")),
+      failure = ReplyFailure.Host(ModelApiError.KeyRejected(401, said)),
       connection = connection,
       logId = logId,
     )
-    var retried = 0
-    var openedConnection: Uuid? = null
-    var openedLog: Uuid? = null
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
 
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        ImproveWritingFailedNote(
-          note = note,
-          page = page,
-          onDismiss = {},
-          onRetry = { retried++ },
-          onOpenConnection = { openedConnection = it },
-          onOpenLog = { openedLog = it },
-        )
+        ImproveWritingFailedNote(note, page, ChatPageActions(on = intents::add, open = opened::add))
       }
     }
 
@@ -64,36 +57,29 @@ class ImproveWritingFailedNoteTest {
     onNodeWithText(openConnectionLabel).assertIsEnabled().performClick()
     onNodeWithText(seeLogLabel).assertIsEnabled().performClick()
 
-    assertEquals(1, retried)
-    assertEquals(connection.id, openedConnection)
-    assertEquals(logId, openedLog)
+    assertEquals(listOf<ChatIntent>(MessageIntent.ImproveWriting), intents)
+    val connectionPage = ChatTarget.Choice(PickerKind.Connection, connection.id)
+    assertEquals(listOf<ChatTarget>(connectionPage, ChatTarget.Log(logId)), opened)
   }
 
   @Test
   fun disablesRetryWhileGeneratingAndOmitsMissingLogOrUnrelatedConnection() = runComposeUiTest {
     val connection = testConnection(name = "Work", key = SealedSecret(byteArrayOf(1)))
     val page = testChatPage(
-      connectionId = connection.id,
-      connection = connection,
+      chat = testChat(connectionId = connection.id),
       writing = true,
       logs = KeptLogs.Known(emptySet()),
-    )
+    ).copy(connection = connection)
+    val said = hostSaying("Host overloaded")
     val note = ChatNote.ImproveWritingFailed(
-      failure = ReplyFailure.Host(ModelApiError.HostError(500, """{"error":{"message":"Host overloaded"}}""")),
+      failure = ReplyFailure.Host(ModelApiError.HostError(500, said)),
       connection = connection,
       logId = Uuid.random(),
     )
 
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        ImproveWritingFailedNote(
-          note = note,
-          page = page,
-          onDismiss = {},
-          onRetry = {},
-          onOpenConnection = {},
-          onOpenLog = {},
-        )
+        ImproveWritingFailedNote(note, page, testChatPageActions)
       }
     }
 

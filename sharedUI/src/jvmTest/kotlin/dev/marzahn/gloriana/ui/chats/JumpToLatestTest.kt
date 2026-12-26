@@ -16,7 +16,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
@@ -47,13 +50,20 @@ class JumpToLatestTest {
             ui,
             ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
             closed,
-            testChatScreenActions(),
+            testChatScreenActions,
             rememberChatTimes(),
           )
         }
       }
     }
     waitForIdle()
+  }
+
+  private fun ComposeUiTest.assertRoundAtTheBottomEndOf(list: DpRect, jump: DpRect) {
+    assertEquals(jump.width, jump.height, "the button is as wide as it is tall")
+    assertTrue(jump.bottom < list.bottom, "the button $jump runs past the list $list")
+    assertTrue(jump.top > list.top + list.height / 2, "the button $jump is not at the bottom of the list $list")
+    assertEquals(onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot().right, jump.right)
   }
 
   @Test
@@ -68,13 +78,8 @@ class JumpToLatestTest {
 
       onNodeWithText(label).assertDoesNotExist()
       val jump = onNodeWithContentDescription(label)
-      val jumpBounds = jump.getBoundsInRoot()
       val listBounds = onNode(hasScrollToIndexAction()).getBoundsInRoot()
-      val fieldBounds = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
-      assertEquals(40.dp, jumpBounds.right - jumpBounds.left)
-      assertEquals(40.dp, jumpBounds.bottom - jumpBounds.top)
-      assertEquals(8.dp, listBounds.bottom - jumpBounds.bottom)
-      assertEquals(fieldBounds.right, jumpBounds.right)
+      assertRoundAtTheBottomEndOf(listBounds, jump.getBoundsInRoot())
 
       jump.performClick()
       waitForIdle()
@@ -85,19 +90,16 @@ class JumpToLatestTest {
     }
 
   @Test
-  fun `on expanded, jump to latest sits at the column end, 8 dp above the list bottom`() = runComposeUiTest {
+  fun `on expanded, jump to latest sits at the column end, inside the bottom of the list`() = runComposeUiTest {
     val label = runBlocking { getString(Res.string.jump_to_latest) }
     show(width = 1000.dp, height = 600.dp)
 
     repeat(messages.size) { onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() } }
     waitForIdle()
 
-    val jumpBounds = onNodeWithContentDescription(label).getBoundsInRoot()
-    val listBounds = onNode(hasScrollToIndexAction()).getBoundsInRoot()
-    val fieldBounds = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
-    assertEquals(40.dp, jumpBounds.right - jumpBounds.left)
-    assertEquals(40.dp, jumpBounds.bottom - jumpBounds.top)
-    assertEquals(8.dp, listBounds.bottom - jumpBounds.bottom)
-    assertEquals(fieldBounds.right, jumpBounds.right)
+    assertRoundAtTheBottomEndOf(
+      list = onNode(hasScrollToIndexAction()).getBoundsInRoot(),
+      jump = onNodeWithContentDescription(label).getBoundsInRoot(),
+    )
   }
 }

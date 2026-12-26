@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInRetryPolicy
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInSessionTracker
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSupabaseSessionParser
+import dev.marzahn.gloriana.logic.janitor.signin.RetriedRead
 
 internal class DesktopJanitorSignInSession(
   apiBaseUrl: String,
@@ -13,16 +14,14 @@ internal class DesktopJanitorSignInSession(
   onTerminal: (JanitorSignInResult) -> Unit,
   retryPolicy: JanitorSignInRetryPolicy = JanitorSignInRetryPolicy(),
 ) {
+  private val scriptResult = RetriedRead { evaluateScript(JanitorSupabaseSessionParser.SessionReadScript) }
   private val tracker = JanitorSignInSessionTracker(
     apiBaseUrl = apiBaseUrl,
     readCookieSession = {
       readCookies(apiBaseUrl).let(JanitorSupabaseSessionParser::parseFromCookies)
     },
     readScriptSession = { deliver ->
-      val parsed = runCatching { evaluateScript(JanitorSupabaseSessionParser.SessionReadScript) }
-        .getOrNull()
-        ?.let(JanitorSupabaseSessionParser::parseFromScriptResult)
-      deliver(parsed)
+      deliver(scriptResult.orNull()?.let(JanitorSupabaseSessionParser::parseFromScriptResult))
     },
     scheduleRetry = scheduleRetry,
     onTerminal = onTerminal,

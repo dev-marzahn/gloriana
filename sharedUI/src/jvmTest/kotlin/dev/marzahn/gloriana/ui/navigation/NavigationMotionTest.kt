@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,7 +70,6 @@ import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookFonts
-import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.LookShapes
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.defaultLookTokens
@@ -82,7 +78,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -132,13 +127,15 @@ class NavigationMotionSpecTest {
   @Test
   fun containerCornerShapeInterpolatesRadiusByHeight() {
     val density = Density(1f)
-    val shape = ContainerCornerShape(rowHeight = 72.dp, pageHeightPx = 872f, rowRadius = 10.dp)
+    val rowRadius = 10.dp
+    val shape = ContainerCornerShape(rowHeight = 72.dp, pageHeightPx = 872f, rowRadius = rowRadius)
 
     val atRow = assertIs<Outline.Rounded>(shape.createOutline(Size(400f, 72f), LayoutDirection.Ltr, density))
-    assertEquals(10f, atRow.roundRect.topLeftCornerRadius.x, 0.01f)
+    assertEquals(rowRadius.value, atRow.roundRect.topLeftCornerRadius.x, 0.01f)
 
-    val atMid = assertIs<Outline.Rounded>(shape.createOutline(Size(400f, 472f), LayoutDirection.Ltr, density))
-    assertEquals(5f, atMid.roundRect.topLeftCornerRadius.x, 0.01f)
+    val halfway = (72f + 872f) / 2
+    val atMid = assertIs<Outline.Rounded>(shape.createOutline(Size(400f, halfway), LayoutDirection.Ltr, density))
+    assertEquals(rowRadius.value / 2, atMid.roundRect.topLeftCornerRadius.x, 0.01f)
 
     assertIs<Outline.Rectangle>(shape.createOutline(Size(400f, 872f), LayoutDirection.Ltr, density))
 

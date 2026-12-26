@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -23,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryKindRows
 import dev.marzahn.gloriana.ui.folders.LibraryListContext
 import dev.marzahn.gloriana.ui.folders.LibraryListHost
 import dev.marzahn.gloriana.ui.folders.LibraryListRowCallbacks
@@ -35,6 +38,7 @@ import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
+import dev.marzahn.gloriana.ui.lists.ReorderableListScope
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
@@ -53,6 +57,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
@@ -74,7 +79,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
 @Composable
-fun PersonasLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
+fun PersonasLibrary(
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
+  listState: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: PersonasViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   val ids: IdFactory = koinInject()
@@ -94,6 +103,7 @@ fun PersonasLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier:
     )
     PersonasContent(
       host.listing, host.browse, host.searchResults, actions, shown, kindPicker, viewModel.moves, modifier, host.focus,
+      listState,
     )
     RowDeleteQuestions(host.listing.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
   }
@@ -117,6 +127,7 @@ internal fun PersonasContent(
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
+  listState: LazyListState = rememberLazyListState(),
 ) {
   val searchFocus = remember { FocusRequester() }
   val nothingPicked = EmptyBlock(
@@ -126,7 +137,7 @@ internal fun PersonasContent(
   )
   val personas = listing.loaded.orEmpty()
   val searching = browse.filters.isSearchingOrFiltering
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, listState, Uuid::toString)
   val canReorder = !searching && browse.filters.sort == PersonaSort.YourOrder
   val reorder = if (canReorder) list.control(stringResource(Res.string.library_kind_personas), personas.size) else null
   val hints = when {
@@ -136,9 +147,11 @@ internal fun PersonasContent(
   }
   val content = TopLevelContent.Items(
     nothingPicked,
-    create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_persona),
-    onNewFolder = actions.browse.onNewFolder.takeIf { !searching && !list.active },
-    reorder = reorder,
+    TitleControls(
+      create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_persona),
+      onNewFolder = actions.browse.onNewFolder.takeIf { !searching && !list.active },
+      reorder = reorder,
+    ),
     keyHints = hints,
     scroll = list.listState,
   ) {
@@ -169,16 +182,13 @@ private fun PersonaRows(
   val loadedListing = listing as? Listing.Loaded
   val defaultId = loadedListing?.defaultId
   val markedDefaultId = loadedListing?.items?.markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
-  ReorderableColumn(list, personas, StoredPersonas.identity, topLevelListPadding(inPane), listModifier) {
+  ReorderableColumn(list, personas, StoredPersonas.identity, topLevelListPadding(), listModifier) {
     val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier, showAddRow = !reordering)
-    libraryListBody(
-      listing = listing,
-      context = context,
-      callbacks = callbacks,
+    val rows = LibraryKindRows<ReorderableListScope<PersonaItem>, PersonaItem>(
       notes = { loaded ->
         rowWorkNotes(loaded.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
       },
-      browseItems = { loaded ->
+      browsed = { loaded ->
         reorderableRows { item, row ->
           PersonaRow(
             item,
@@ -190,7 +200,7 @@ private fun PersonaRows(
           )
         }
       },
-      searchRow = { item ->
+      found = { item ->
         val showDefault = item.id == (
           markedDefaultId ?: listOf(item).markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
         )
@@ -200,10 +210,11 @@ private fun PersonaRows(
           density = density,
           actions = actions,
           searchQuery = browse.filters.searchText,
-          modifier = listMotion(),
+          modifier = Modifier.listMotion(this),
         )
       },
     )
+    libraryListBody(listing, context, callbacks, rows)
   }
 }
 

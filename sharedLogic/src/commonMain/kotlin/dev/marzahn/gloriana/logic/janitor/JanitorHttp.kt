@@ -1,6 +1,10 @@
 package dev.marzahn.gloriana.logic.janitor
 
+import dev.marzahn.gloriana.logic.app.FallbackLog
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.connection.api.Scrubber
+import dev.marzahn.gloriana.logic.json.decodedOrNull
+import dev.marzahn.gloriana.logic.json.parsedObject
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -17,9 +21,10 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
-import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 private const val CONNECT_TIMEOUT_MS = 15_000L
 private const val SOCKET_TIMEOUT_MS = 30_000L
@@ -79,7 +84,7 @@ internal class JanitorHttp(
     if (!origins.isAllowedHost(url)) return JanitorHttpText.Failed(JanitorFailure.DisallowedHost)
     val sentToken = bearerToken?.takeIf { it.isNotBlank() && origins.isApiHost(url) }
     val response = send(method, url, sentToken, jsonBody)
-    val body = response?.let { runCatchingNonFatal { it.bodyAsText() } }
+    val body = response?.let { nullIfUnanswered { it.bodyAsText() } }
     return if (response == null || body == null) {
       JanitorHttpText.Failed(JanitorFailure.Offline)
     } else {
@@ -87,13 +92,13 @@ internal class JanitorHttp(
     }
   }
 
-  suspend fun <T> getJson(
+  suspend fun <T : Any> getJson(
     url: Url,
     token: String?,
     serializer: KSerializer<T>,
   ): JanitorOutcome<T> = text(HttpMethod.Get, url, token).decodeJson(serializer)
 
-  suspend fun <T> postJson(
+  suspend fun <T : Any> postJson(
     url: Url,
     token: String,
     jsonBody: String,
@@ -119,7 +124,7 @@ internal class JanitorHttp(
       is JanitorHttpText.Ok -> if (resp.isHtml) {
         JanitorOutcome.Failed(JanitorFailure.Unreadable)
       } else {
-        val parsed = runCatching { janitorJson.parseToJsonElement(resp.body) as? JsonObject }.getOrNull()
+        val parsed = parsedObject(resp.body)
         if (parsed != null) JanitorOutcome.Success(parsed) else JanitorOutcome.Failed(JanitorFailure.Unreadable)
       }
     }
@@ -138,7 +143,7 @@ internal class JanitorHttp(
     val origins = hosts.resolveOrigins()
     if (!origins.isAllowedHost(url)) return JanitorHttpBytes.Failed(JanitorFailure.DisallowedHost)
     val response = send(HttpMethod.Get, url, bearerToken = null, jsonBody = null)
-    val payload = response?.let { runCatchingNonFatal { it.bodyAsBytes() } }
+    val payload = response?.let { nullIfUnanswered { it.bodyAsBytes() } }
     return when {
       response == null || payload == null -> JanitorHttpBytes.Failed(JanitorFailure.Offline)
       response.status.value in HTTP_OK_START..HTTP_OK_END ->
@@ -157,7 +162,7 @@ internal class JanitorHttp(
     url: Url,
     bearerToken: String?,
     jsonBody: String?,
-  ): HttpResponse? = runCatchingNonFatal {
+  ): HttpResponse? = nullIfUnanswered {
     clients.forUrl(url).request(url) {
       this.method = method
       if (bearerToken != null) {
@@ -188,17 +193,23 @@ internal class JanitorHttp(
   }
 }
 
+internal suspend fun JanitorHttp.character(
+  apiBase: Url,
+  id: String,
+  token: String?,
+): JanitorOutcome<JanitorCharacterDto> =
+  getJson(apiUrl(apiBase, "hampter", "characters", id), token, serializer<JanitorCharacterDto>())
+
 internal fun apiUrl(apiBase: Url, vararg segments: String): Url =
   URLBuilder(apiBase).apply { appendPathSegments(*segments) }.build()
 
-private fun <T> JanitorHttpText.decodeJson(serializer: KSerializer<T>): JanitorOutcome<T> = when (this) {
+private fun <T : Any> JanitorHttpText.decodeJson(serializer: KSerializer<T>): JanitorOutcome<T> = when (this) {
   is JanitorHttpText.Failed -> JanitorOutcome.Failed(failure)
   is JanitorHttpText.Ok -> if (isHtml) {
     JanitorOutcome.Failed(JanitorFailure.Unreadable)
   } else {
-    runCatching { janitorJson.decodeFromString(serializer, body) }
-      .map(JanitorOutcome<T>::Success)
-      .getOrElse { JanitorOutcome.Failed(JanitorFailure.Unreadable) }
+    janitorJson.decodedOrNull(serializer, body)?.let { JanitorOutcome.Success(it) }
+      ?: JanitorOutcome.Failed(JanitorFailure.Unreadable)
   }
 }
 
@@ -225,11 +236,10 @@ private fun hasImageMagic(bytes: ByteArray): Boolean =
 private fun matchesAt(bytes: ByteArray, offset: Int, expected: ByteArray): Boolean =
   bytes.size >= offset + expected.size && expected.indices.all { i -> bytes[offset + i] == expected[i] }
 
-@Suppress("TooGenericExceptionCaught")
-private suspend inline fun <T> runCatchingNonFatal(block: suspend () -> T): T? = try {
-  block()
-} catch (cancelled: CancellationException) {
-  throw cancelled
-} catch (_: Exception) {
-  null
-}
+private suspend fun <T : Any> nullIfUnanswered(request: suspend () -> T): T? = failingAs(
+  failed = { cause: Exception ->
+    if (cause !is IOException) FallbackLog.record(cause)
+    null
+  },
+  work = request,
+)

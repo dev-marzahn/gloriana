@@ -22,13 +22,18 @@ import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotVariant
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.UnsupportedSnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.VariantSnapshots
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testTile
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -38,6 +43,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -146,9 +152,9 @@ class TileLayoutAndTilingTest {
     val environment = env(widthPx = 10)
     val tileBytes = 10L * 2_048L * SnapshotConstants.BYTES_PER_PIXEL
     val cache = SnapshotCache(maxBytes = tileBytes * 2)
-    val tile0 = SnapshotBitmap(ImageBitmap(10, 2_048), 10, 2_048, contentHeightPx = 6_144, offsetYPx = 0)
-    val tile1 = SnapshotBitmap(ImageBitmap(10, 2_048), 10, 2_048, contentHeightPx = 6_144, offsetYPx = 2_048)
-    val tile2 = SnapshotBitmap(ImageBitmap(10, 2_048), 10, 2_048, contentHeightPx = 6_144, offsetYPx = 4_096)
+    val tile0 = testTile(contentHeightPx = 6_144, offsetYPx = 0)
+    val tile1 = testTile(contentHeightPx = 6_144, offsetYPx = 2_048)
+    val tile2 = testTile(contentHeightPx = 6_144, offsetYPx = 4_096)
 
     val k0 = SnapshotKey("hash", 0xFF000000.toInt(), tileIndex = 0)
     val k1 = SnapshotKey("hash", 0xFF000000.toInt(), tileIndex = 1)
@@ -165,6 +171,27 @@ class TileLayoutAndTilingTest {
     assertNotNull(cache.get(k2, environment))
   }
 
+  @Test
+  fun `a cached picture of another slice is no tile, even under the slice's own key`() = runBlocking {
+    val environment = env(widthPx = 10)
+    val cache = SnapshotCache(maxBytes = 1_024L * 1_024L)
+    val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(tallMarkup))
+    val key = SnapshotKey("hash", 0xFF000000.toInt())
+    val headStyle = SnapshotDocument.headStyle(environment, key.textColorArgb)
+    val variant = SnapshotVariant(key, choices = emptyMap(), rendered.tree, headStyle)
+    val snapshots = VariantSnapshots(environment, UnsupportedSnapshotRenderer, cache)
+    val slice = TileSlice(index = 1, offsetYPx = 2_048, heightPx = 2_048)
+    suspend fun cachedAfter(picture: SnapshotBitmap): SnapshotBitmap? {
+      cache.put(key.copy(tileIndex = slice.index), environment, picture)
+      return snapshots.cachedTile(variant, slice)
+    }
+    val sameSlice = testTile(contentHeightPx = 6_144, offsetYPx = 2_048)
+
+    assertNull(cachedAfter(testTile(contentHeightPx = 6_144, offsetYPx = 0)))
+    assertNull(cachedAfter(testTile(contentHeightPx = 6_144, offsetYPx = 2_048, ImageBitmap(10, 1_000))))
+    assertSame(sameSlice, cachedAfter(sameSlice))
+  }
+
   @HeavyUi
   @Test
   fun `tall message renders tiles on demand as it scrolls into view`() = runComposeUiTest {
@@ -178,16 +205,8 @@ class TileLayoutAndTilingTest {
         } else {
           minOf(request.maxHeightPx, totalHeightPx - request.offsetYPx)
         }
-        val width = request.environment.widthPx
-        return SnapshotResult.Ready(
-          SnapshotBitmap(
-            image = ImageBitmap(width, height),
-            widthPx = width,
-            heightPx = height,
-            contentHeightPx = totalHeightPx,
-            offsetYPx = request.offsetYPx,
-          ),
-        )
+        val image = ImageBitmap(request.environment.widthPx, height)
+        return SnapshotResult.Ready(testTile(totalHeightPx, request.offsetYPx, image))
       }
     }
     val cache = SnapshotCache(maxBytes = 64L * 1_024L * 1_024L)

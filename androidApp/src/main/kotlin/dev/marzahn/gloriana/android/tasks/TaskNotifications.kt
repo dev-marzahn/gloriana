@@ -23,11 +23,11 @@ internal object NoticeTapExtra {
 
   fun of(intent: Intent): String? = intent.getStringExtra(NAME)
 
-  fun encoded(tap: NoticeTap): String = Json.encodeToString(NoticeTap.serializer(), tap)
+  fun encoded(tap: NoticeTap): String = Json.encodeToString(tap)
 
   fun decoded(extra: String?): NoticeTap? = extra?.let {
     try {
-      Json.decodeFromString(NoticeTap.serializer(), it)
+      Json.decodeFromString<NoticeTap>(it)
     } catch (_: IllegalArgumentException) {
       null
     }

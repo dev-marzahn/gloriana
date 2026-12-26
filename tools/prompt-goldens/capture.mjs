@@ -14,6 +14,10 @@ const STAGE_TIMEOUT_MS = 150_000;
 
 const caseName = process.env.ITEM;
 const fixture = JSON.parse(await readFile(`${CASES}/${caseName}/case.json`, 'utf8'));
+if (isGlorianaOnly(fixture)) {
+  console.log(`${caseName}: skipped, its summaryEntry or snippets are Gloriana-only and SillyTavern can't capture them`);
+  process.exit(0);
+}
 const presetFile = await readFile(`${CASES}/preset.json`);
 
 const generations = [];
@@ -46,6 +50,10 @@ await writeFile(`${CASES}/${caseName}/golden.json`, `${JSON.stringify(golden, nu
 console.log(`${caseName}: wrote ${golden.length} requests`);
 await browser.close();
 process.exit(0);
+
+function isGlorianaOnly({ summaryEntry, steps }) {
+  return summaryEntry !== undefined || steps.some(({ snippets }) => snippets !== undefined);
+}
 
 async function stage(name, run) {
   console.log(`${caseName}: ${name}`);

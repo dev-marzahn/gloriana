@@ -1,7 +1,8 @@
 package dev.marzahn.gloriana.ui.library
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,15 +14,14 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
-import dev.marzahn.gloriana.ui.folders.FilterByTagsPicker
-import dev.marzahn.gloriana.ui.folders.FolderDialog
-import dev.marzahn.gloriana.ui.folders.FolderDialogCallbacks
-import dev.marzahn.gloriana.ui.folders.FolderOverlays
 import dev.marzahn.gloriana.ui.folders.LibraryFilterController
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
 import dev.marzahn.gloriana.ui.folders.LibraryFolderCopy
+import dev.marzahn.gloriana.ui.folders.LibraryListOverlays
+import dev.marzahn.gloriana.ui.folders.LibraryOverlays
 import dev.marzahn.gloriana.ui.folders.NoMatchStrings
 import dev.marzahn.gloriana.ui.folders.SearchCountStrings
+import dev.marzahn.gloriana.ui.folders.rememberLibraryOverlays
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_characters_help
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_show_characters
@@ -41,9 +41,8 @@ import dev.marzahn.gloriana.ui.resources.search_no_match_folder_text_filters
 import dev.marzahn.gloriana.ui.resources.search_no_match_text
 import dev.marzahn.gloriana.ui.resources.search_no_match_text_filters
 import dev.marzahn.gloriana.ui.resources.sort_characters
+import dev.marzahn.gloriana.ui.state.rememberSavedUuid
 import kotlinx.coroutines.flow.Flow
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 internal val CharactersFolderCopy = LibraryFolderCopy(
@@ -71,11 +70,32 @@ internal val CharactersFolderCopy = LibraryFolderCopy(
   ),
 )
 
-internal class FolderOverlayCallbacks(
-  val onOpenDialog: (FolderDialog) -> Unit,
-  val onDismissDialog: () -> Unit,
-  val onDismissTags: () -> Unit,
-)
+internal class OpenLibrarySheets(
+  creating: MutableState<Boolean>,
+  previewing: MutableState<Uuid?>,
+  val browse: LibraryOverlays,
+) {
+  var creating by creating
+  var previewing by previewing
+    private set
+  val showsCharacterSheet: Boolean get() = creating || previewing != null
+
+  fun preview(id: Uuid) {
+    previewing = id
+  }
+
+  fun closePreview() {
+    previewing = null
+  }
+}
+
+@Composable
+internal fun rememberOpenLibrarySheets(): OpenLibrarySheets {
+  val creating = rememberSaveable { mutableStateOf(false) }
+  val previewing = rememberSavedUuid()
+  val browse = rememberLibraryOverlays()
+  return remember { OpenLibrarySheets(creating, previewing, browse) }
+}
 
 internal class CreateSheetCallbacks(
   val onDismiss: () -> Unit,
@@ -95,19 +115,15 @@ internal fun CharactersLibrarySheets(
   onAnswer: (AlreadyInLibraryAnswer) -> Unit,
   onAnswerBulk: (AlreadyInLibraryAnswer) -> Unit,
   shownState: LibraryState.Shown?,
-  creating: Boolean,
-  previewing: Uuid?,
+  sheets: OpenLibrarySheets,
   otherImportRunning: Boolean,
   anyImportRunning: Boolean,
-  folderDialog: FolderDialog?,
-  tagsPickerOpen: Boolean,
   deletePreviewOpen: Boolean,
   createCallbacks: CreateSheetCallbacks,
   onOpenPreview: (Uuid) -> Unit,
-  onDismissPreview: () -> Unit,
-  folderCallbacks: FolderOverlayCallbacks,
 ) {
-  if (creating) {
+  val browse = sheets.browse
+  if (sheets.creating) {
     CreateSheet(
       onImport = createCallbacks.onImport,
       onWrite = createCallbacks.onWrite,
@@ -119,32 +135,18 @@ internal fun CharactersLibrarySheets(
       bulkImportDisabled = anyImportRunning,
     )
   }
-  if (previewing != null) CharacterPreviewOverlay(previewing, previewOf, onOpenPreview, onDismissPreview)
-  FolderOverlays(
-    folders = folders,
-    dialog = folderDialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = { folder ->
-        folders.clearError()
-        folderCallbacks.onOpenDialog(FolderDialog.New(parent = null, thenMoveFolder = folder))
-      },
-      onDismiss = folderCallbacks.onDismissDialog,
-    ),
+  sheets.previewing?.let { CharacterPreviewOverlay(it, previewOf, onOpenPreview, sheets::closePreview) }
+  val tagsResultCount = shownState?.tagsResultCount ?: 0
+  LibraryListOverlays(
+    folders,
+    filters,
+    CharactersFolderCopy,
+    characterTags,
+    shownState?.filters,
+    tagsResultCount,
+    browse,
   )
-  if (tagsPickerOpen) {
-    val tagsCount = shownState?.tagsResultCount ?: 0
-    FilterByTagsPicker(
-      tags = characterTags,
-      includeIds = shownState?.filters?.includeTagIds.orEmpty(),
-      excludeIds = shownState?.filters?.excludeTagIds.orEmpty(),
-      helpText = stringResource(CharactersFolderCopy.tagsHelp),
-      showResultLabel = pluralStringResource(CharactersFolderCopy.tagsShowResult, tagsCount, tagsCount),
-      onCycleTag = filters::cycleTag,
-      onClear = filters::clearTagFilters,
-      onDismiss = folderCallbacks.onDismissTags,
-    )
-  }
-  val noSheetOpen = !creating && previewing == null && folderDialog == null && !deletePreviewOpen && !tagsPickerOpen
+  val noSheetOpen = !sheets.showsCharacterSheet && !browse.anyOpen && !deletePreviewOpen
   if (noSheetOpen && shownState != null) ImportQuestionOverlay(shownState, onAnswer, onAnswerBulk)
 }
 
@@ -160,7 +162,7 @@ private fun CharacterPreviewOverlay(
   val preview by remember(id) { previewOf(id) }.collectAsState(null)
   when (val read = preview) {
     null -> Unit
-    PreviewRead.Unreadable -> LaunchedEffect(id) { latestOpenPreview(id) }
+    PreviewRead.Unreadable -> SideEffect(id) { latestOpenPreview(id) }
     is PreviewRead.Shown -> {
       PreviewSheet(read.preview, { onOpenPreview(id) }, { enlarged = true }, onDismissPreview)
       val path = read.preview.avatarPath

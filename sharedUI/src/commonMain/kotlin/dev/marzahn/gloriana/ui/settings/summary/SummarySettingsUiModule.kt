@@ -10,5 +10,5 @@ import org.koin.plugin.module.dsl.viewModel
 val summarySettingsUiModule = module {
   single<SummarySettingsSessions>()
   viewModel<SummarySettingsViewModel>()
-  navigation<SummarySettingsRoute> { SummarySettingsScreen() }
+  navigation<SummarySettingsRoute> { route -> SummarySettingsScreen(route) }
 }

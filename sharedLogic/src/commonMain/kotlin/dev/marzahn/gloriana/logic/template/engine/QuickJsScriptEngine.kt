@@ -4,6 +4,7 @@ import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.QuickJsException
 import com.dokar.quickjs.QuickJsInterruptedException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -12,9 +13,12 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
-import kotlin.time.TimeSource
+import kotlin.time.TimedValue
+import kotlin.time.measureTimedValue
 
-internal open class QuickJsScriptEngine(private val jobDispatcher: CoroutineDispatcher) : ScriptEngine {
+internal open class QuickJsScriptEngine(
+  private val jobDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ScriptEngine {
   override fun open(limits: ScriptLimits): ScriptSession {
     val quickJs = QuickJs.create(jobDispatcher)
     runCatching { quickJs.memoryLimit = limits.memoryBytes }.onFailure { failure ->
@@ -33,8 +37,6 @@ private sealed interface CallBudget {
 
   class OwnLimit(val limit: Duration) : CallBudget
 }
-
-private class TimedCall<out T>(val result: ScriptResult<T>, val took: Duration)
 
 private class QuickJsSession(private val quickJs: QuickJs, private val limits: ScriptLimits) : ScriptSession {
   private val oneCallAtATime = Mutex()
@@ -77,38 +79,36 @@ private class QuickJsSession(private val quickJs: QuickJs, private val limits: S
   }
 
   private suspend fun <T> budgeted(budget: CallBudget, body: suspend () -> T): ScriptResult<T> = when (budget) {
-    CallBudget.ShareOfTask -> timed(minOf(limits.perCall, timeLeft), body).also { spent += it.took }.result
-    is CallBudget.OwnLimit -> timed(budget.limit, body).result
+    CallBudget.ShareOfTask -> timed(minOf(limits.perCall, timeLeft), body).also { spent += it.duration }.value
+    is CallBudget.OwnLimit -> timed(budget.limit, body).value
   }
 
   private suspend fun keptIntrinsics(): ScriptResult<Unit> =
     if (intrinsicsKept) {
       ScriptResult.Value(Unit)
     } else {
-      timed(limits.perCall) {
+      ran(timeoutMillis = NO_TIMEOUT) {
         quickJs.evaluate<Any?>(FIRST_MATCH_DEFINITION)
         intrinsicsKept = true
-      }.result
+      }
     }
 
-  private suspend fun <T> timed(allowed: Duration, body: suspend () -> T): TimedCall<T> {
-    val refused = when {
-      quickJs.isClosed -> ScriptResult.Failed(SESSION_CLOSED)
-      !allowed.isPositive() -> ScriptResult.OutOfTime
-      else -> null
-    }
-    if (refused != null) return TimedCall(refused, Duration.ZERO)
-    quickJs.evaluationTimeoutMillis = allowed.inWholeMilliseconds.coerceAtLeast(1)
-    val started = TimeSource.Monotonic.markNow()
-    val result = try {
+  private suspend fun <T> timed(allowed: Duration, body: suspend () -> T): TimedValue<ScriptResult<T>> {
+    if (!allowed.isPositive()) return TimedValue(ScriptResult.OutOfTime, Duration.ZERO)
+    val call = measureTimedValue { ran(allowed.inWholeMilliseconds.coerceAtLeast(1), body) }
+    return if (call.value == ScriptResult.OutOfTime) call.copy(duration = maxOf(allowed, call.duration)) else call
+  }
+
+  private suspend fun <T> ran(timeoutMillis: Long, body: suspend () -> T): ScriptResult<T> {
+    if (quickJs.isClosed) return ScriptResult.Failed(SESSION_CLOSED)
+    quickJs.evaluationTimeoutMillis = timeoutMillis
+    return try {
       ScriptResult.Value(body())
     } catch (failure: QuickJsException) {
       failure.toResult()
     } catch (cancelled: CancellationException) {
       closedDuringCall(cancelled)
     }
-    val took = started.elapsedNow()
-    return TimedCall(result, if (result == ScriptResult.OutOfTime) maxOf(allowed, took) else took)
   }
 
   private fun QuickJsException.toResult(): ScriptResult<Nothing> = when {
@@ -124,6 +124,8 @@ private class QuickJsSession(private val quickJs: QuickJs, private val limits: S
     return ScriptResult.Failed(SESSION_CLOSED)
   }
 }
+
+private const val NO_TIMEOUT = 0L
 
 private const val SESSION_CLOSED = "The script session is closed."
 

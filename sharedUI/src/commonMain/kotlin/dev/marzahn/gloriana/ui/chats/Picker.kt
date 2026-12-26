@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
-import dev.marzahn.gloriana.ui.picker.PickerMatch
 import dev.marzahn.gloriana.ui.picker.PickerRowFrame
 import dev.marzahn.gloriana.ui.picker.PickerText
 import dev.marzahn.gloriana.ui.picker.SearchablePickerList

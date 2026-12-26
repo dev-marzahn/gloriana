@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
+import dev.marzahn.gloriana.ui.rendering.TellOnceLaidOut
 import dev.marzahn.gloriana.ui.rendering.blocks.indexWebDetails
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveSections
 import dev.marzahn.gloriana.ui.resources.details_summary
@@ -96,7 +98,7 @@ private sealed interface SnapshotUiState {
     val bitmap: SnapshotBitmap,
     val height: HeightChange = HeightChange.Snaps,
   ) : SnapshotUiState {
-    val tiles = if (TileLayout.isTiled(bitmap.contentHeightPx)) SnapshotTiles(bitmap) else null
+    val tiles = if (TileLayout.isTiled(bitmap.content.px)) SnapshotTiles(bitmap) else null
 
     fun canShowImmediately(state: SnapshotUiState, variants: SnapshotVariants): Boolean {
       val current = state as? Ready
@@ -106,12 +108,10 @@ private sealed interface SnapshotUiState {
     suspend fun readyToReplace(
       previous: Ready?,
       visibleBand: VisibleBand?,
-      environment: SnapshotEnvironment,
-      renderer: SnapshotRenderer,
-      cache: SnapshotCache,
+      snapshots: VariantSnapshots,
     ): Boolean {
       if (tiles == null || previous == null || previous.variant.key == variant.key) return true
-      return tiles.prepare(previous.bitmap.contentHeightPx, visibleBand, variant, environment, renderer, cache)
+      return tiles.prepare(previous.bitmap.content.px, visibleBand, variant, snapshots)
     }
   }
 
@@ -136,6 +136,7 @@ fun Tier2SnapshotMessage(
   liveCoordinator: LiveWebCoordinator = koinInject(),
   liveHost: LiveWebViewHost = koinInject(),
   liveOwnerKey: LiveOwnerKey = LiveOwnerKey.Standalone,
+  onLaidOut: () -> Unit = {},
 ) {
   val density = LocalDensity.current
   val colors = GlorianaTheme.colors
@@ -177,6 +178,7 @@ fun Tier2SnapshotMessage(
       liveCoordinator = liveCoordinator,
       liveHost = liveHost,
       liveOwnerKey = liveOwnerKey,
+      onLaidOut = onLaidOut,
       contentModifier = contentModifier,
     )
   }
@@ -202,17 +204,12 @@ private class SnapshotPublication(initial: SnapshotUiState) {
     variant: SnapshotVariant,
     visibleBand: VisibleBand?,
     variants: SnapshotVariants,
-    environment: SnapshotEnvironment,
-    renderer: SnapshotRenderer,
-    cache: SnapshotCache,
   ): SnapshotUiState {
     val current = published
     if (current is SnapshotUiState.Loading && current.lastKnownHeightPx == null) {
-      published = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
+      published = SnapshotUiState.Loading(variants.snapshots.lastKnownHeightPx(variant))
     }
-    return loadSnapshotState(
-      cached, variant, published as? SnapshotUiState.Ready, visibleBand, variants, environment, renderer, cache,
-    )
+    return loadSnapshotState(cached, variant, published as? SnapshotUiState.Ready, visibleBand, variants)
   }
 
   suspend fun publish(ready: SnapshotUiState, ticket: RevealTicket?) {
@@ -221,8 +218,13 @@ private class SnapshotPublication(initial: SnapshotUiState) {
       return
     }
     try {
-      val outcome = ticket?.awaitOrCancel(ready is SnapshotUiState.Ready) ?: RevealOutcome.Publish
-      if (outcome != RevealOutcome.Superseded) published = ready
+      if (ticket == null) {
+        published = ready
+      } else {
+        ticket.awaitOrCancel(ready is SnapshotUiState.Ready) { outcome ->
+          if (outcome != RevealOutcome.Superseded) published = ready
+        }
+      }
     } finally {
       ticket?.cancel()
     }
@@ -239,14 +241,11 @@ private class SnapshotPublication(initial: SnapshotUiState) {
 @Composable
 private fun rememberSnapshotUiState(
   variant: SnapshotVariant,
-  environment: SnapshotEnvironment,
   variants: SnapshotVariants,
-  cache: SnapshotCache,
-  renderer: SnapshotRenderer,
   generation: SectionReveal.Generation?,
   visibleBand: VisibleBandHolder,
 ): SnapshotUiState {
-  val seen = remember(variant.key, variants) { cache.seenBeforeNow(variant.key, environment) }
+  val seen = remember(variant.key, variants) { variants.snapshots.seenBeforeNow(variant) }
   val cached = remember(variant, seen) { seen?.bitmap?.let { SnapshotUiState.Ready(variant, it) } }
   val pipeline = remember { SnapshotPublication(cached ?: SnapshotUiState.Loading(seen?.lastKnownHeightPx)) }
   val openGeneration = generation?.takeUnless { it.isCompleted }
@@ -254,7 +253,7 @@ private fun rememberSnapshotUiState(
   DisposableEffect(ticket) { onDispose { ticket?.cancel() } }
   var resolved by remember(variant.key, variants) { mutableStateOf<SnapshotUiState?>(null) }
   LaunchedEffect(variant.key, variants) {
-    resolved = pipeline.load(cached, variant, visibleBand.current, variants, environment, renderer, cache)
+    resolved = pipeline.load(cached, variant, visibleBand.current, variants)
   }
   LaunchedEffect(variant.key, variants, ticket, resolved) {
     resolved?.let { pipeline.publish(it, ticket) }
@@ -268,19 +267,16 @@ private suspend fun loadSnapshotState(
   previous: SnapshotUiState.Ready?,
   visibleBand: VisibleBand?,
   variants: SnapshotVariants,
-  environment: SnapshotEnvironment,
-  renderer: SnapshotRenderer,
-  cache: SnapshotCache,
 ): SnapshotUiState {
   val tapped = variants.takeTapped(variant)
-  val result = cached?.let { SnapshotResult.Ready(it.bitmap) } ?: variants.render(variant)
+  val result = cached?.let { SnapshotResult.Ready(it.bitmap) } ?: variants.snapshots.wholePage(variant)
   return when (result) {
     is SnapshotResult.Ready -> {
       val height = if (tapped && previous != null) HeightChange.FollowsTap else HeightChange.Snaps
       val next = SnapshotUiState.Ready(variant, result.bitmap, height)
-      if (next.readyToReplace(previous, visibleBand, environment, renderer, cache)) next else SnapshotUiState.Failed
+      if (next.readyToReplace(previous, visibleBand, variants.snapshots)) next else SnapshotUiState.Failed
     }
-    SnapshotResult.Failed -> SnapshotUiState.Failed
+    is SnapshotResult.Failed -> SnapshotUiState.Failed
     SnapshotResult.Unavailable -> SnapshotUiState.Unavailable
   }
 }
@@ -306,6 +302,7 @@ private fun SnapshotContent(
   liveCoordinator: LiveWebCoordinator,
   liveHost: LiveWebViewHost,
   liveOwnerKey: LiveOwnerKey,
+  onLaidOut: () -> Unit,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
 ) {
@@ -332,12 +329,12 @@ private fun SnapshotContent(
   val messageKey = SnapshotKey(rendered.htmlHash, textColorArgb, javaScriptRequested = jsRequested)
   val scope = rememberCoroutineScope()
   val variants = remember(rendered, details, messageKey, environment, renderer, cache) {
-    SnapshotVariants(rendered, details, messageKey, environment, renderer, cache, scope)
+    SnapshotVariants(rendered, details, messageKey, VariantSnapshots(environment, renderer, cache), scope)
   }
   val variant = remember(variants, snapshotChoices) { variants.variant(sections.choices) }
   val visibleBand = remember(messageKey, environment) { VisibleBandHolder() }
   val state = key(messageKey, environment) {
-    rememberSnapshotUiState(variant, environment, variants, cache, renderer, generation, visibleBand)
+    rememberSnapshotUiState(variant, variants, generation, visibleBand)
   }
   val liveWiring = LiveWebSessionWiring(token, liveCoordinator, liveHost)
   GoLiveOnceScriptsRun(liveWiring, state.activationStage(jsRequested, scriptStatus))
@@ -354,13 +351,14 @@ private fun SnapshotContent(
     when (state) {
       is SnapshotUiState.Loading -> SnapshotPlaceholder(state.lastKnownHeightPx, contentModifier)
       is SnapshotUiState.Ready -> ReadyWebMessage(
-        variant, state, spec, environment, renderer, cache, liveWiring, isLive, sections, liveReveal, variants,
+        variant, state, spec, liveWiring, isLive, sections, liveReveal, variants,
         contentModifier = contentModifier,
       )
       SnapshotUiState.Failed -> SnapshotFallback(rendered.rawText, style, color, contentModifier)
       SnapshotUiState.Unavailable ->
         Text(text = rendered.rawText, style = style, color = color, modifier = contentModifier)
     }
+    if (state !is SnapshotUiState.Loading) TellOnceLaidOut(onLaidOut)
   }
 }
 
@@ -369,9 +367,6 @@ private fun ReadyWebMessage(
   variant: SnapshotVariant,
   shown: SnapshotUiState.Ready,
   heightSpec: FiniteAnimationSpec<Int>?,
-  environment: SnapshotEnvironment,
-  renderer: SnapshotRenderer,
-  cache: SnapshotCache,
   live: LiveWebSessionWiring,
   isLive: Boolean,
   sections: LiveSections,
@@ -381,9 +376,11 @@ private fun ReadyWebMessage(
   contentModifier: Modifier = Modifier,
 ) {
   val key = variant.key
+  val snapshots = variants.snapshots
+  val environment = snapshots.environment
   val onLinkTap = LocalMessageLinkTap.current
   var liveState by remember(key, environment, isLive) { mutableStateOf<LiveWebState>(LiveWebState.Loading) }
-  LaunchedEffect(isLive, key.javaScriptRequested, liveState) {
+  SideEffect(isLive, key.javaScriptRequested, liveState) {
     if (isLive && !key.javaScriptRequested && (liveState as? LiveWebState.Active)?.javaScriptRunning == true) {
       live.coordinator.deactivate(live.token)
     }
@@ -404,12 +401,12 @@ private fun ReadyWebMessage(
   Box(modifier.fillMaxWidth().then(contentModifier).snapshotActivation(actions)) {
     if (!livePageShown) {
       if (reduced) {
-        SnapshotPicture(shown, environment, renderer, cache, actions)
+        SnapshotPicture(shown, snapshots, actions)
       } else {
         SnapshotCrossFade(shown, heightSpec) { picture, outgoing ->
           val pictureActions = actions.takeUnless { outgoing }
           val placement = if (outgoing) Modifier.clearAndSetSemantics {} else Modifier
-          SnapshotPicture(picture, environment, renderer, cache, pictureActions, placement)
+          SnapshotPicture(picture, snapshots, pictureActions, placement)
         }
       }
     }
@@ -421,7 +418,7 @@ private fun ReadyWebMessage(
       coordinator = live.coordinator,
       host = live.host,
       request = liveRequest,
-      initialHeightPx = shown.bitmap.contentHeightPx,
+      initialHeightPx = shown.bitmap.content.px,
       onStateChange = { liveState = it },
       onLinkTap = onLinkTap,
       liveState = liveState,
@@ -441,8 +438,8 @@ private fun SnapshotCrossFade(
     contentKey = { it.variant.key },
     contentAlignment = Alignment.TopStart,
     transitionSpec = {
-      val from = initialState.bitmap.contentHeightPx
-      val to = targetState.bitmap.contentHeightPx
+      val from = initialState.bitmap.content.px
+      val to = targetState.bitmap.content.px
       val snapSwap = heightSpec == null && to > from
       val enter = if (snapSwap) EnterTransition.None else motion.fadeInLayout()
       val exit = when {
@@ -466,28 +463,14 @@ private fun holdWhileHeightFollows(spec: FiniteAnimationSpec<Int>?, from: Int, t
 @Composable
 private fun SnapshotPicture(
   picture: SnapshotUiState.Ready,
-  environment: SnapshotEnvironment,
-  renderer: SnapshotRenderer,
-  cache: SnapshotCache,
+  snapshots: VariantSnapshots,
   actions: SnapshotActions?,
   modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
   val (variant, bitmap) = picture
-  val key = variant.key
   if (picture.tiles != null) {
-    TiledSnapshotColumn(
-      htmlHash = key.htmlHash,
-      textColorArgb = key.textColorArgb,
-      javaScriptRequested = key.javaScriptRequested,
-      environment = environment,
-      tiles = picture.tiles,
-      actions = actions,
-      buildPage = variant::page,
-      renderer = renderer,
-      cache = cache,
-      modifier = modifier,
-    )
+    TiledSnapshotColumn(variant, snapshots, picture.tiles, actions, modifier)
   } else {
     val heightDp = with(density) { bitmap.heightPx.toDp() }
     SnapshotTile(

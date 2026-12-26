@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.ui.components.AvatarError
+import dev.marzahn.gloriana.ui.state.HoldsUnsavedCopy
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
@@ -12,20 +13,18 @@ import kotlin.uuid.Uuid
 enum class CharacterSaveFailure { Storage, Gone, Other }
 
 data class CharacterSession(
-  val unsaved: UnsavedCopy<CharacterCopy>? = null,
+  override val unsaved: UnsavedCopy<CharacterCopy>? = null,
   val nameMissing: Boolean = false,
   val depthInvalid: Boolean = false,
   val notSaved: CharacterSaveFailure? = null,
   val avatarError: AvatarError? = null,
   val avatarPickToken: Long? = null,
   val created: Uuid? = null,
-) {
-  val isSaving: Boolean get() = unsaved?.isSaving == true
-
-  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
-
+) : HoldsUnsavedCopy {
   fun canSave(edited: EditedCharacter, partial: Boolean): Boolean =
     !partial && !isSaving && unsaved != null && (edited is EditedCharacter.New || unsaved.hasChanges)
+
+  fun currentCopy(stored: CharacterCopy?): CharacterCopy = unsaved?.draft ?: stored ?: CharacterCopy.New
 
   val holdsNothing: Boolean
     get() = unsaved?.holdsNothingBeyondTheStoredValue != false && !nameMissing && !depthInvalid &&

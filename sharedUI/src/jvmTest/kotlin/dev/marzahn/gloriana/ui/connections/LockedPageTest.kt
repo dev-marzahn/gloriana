@@ -50,7 +50,7 @@ class LockedPageTest {
     if (damaged) library.damagePassphraseKeyset()
     library.restart()
     library.needKeys()
-    val page = library.koin.get<ConnectionViewModel>()
+    val page = library.viewModel<ConnectionViewModel>()
     launch(Dispatchers.Main) { page.state.collect {} }
     page.show(ConnectionRoute.Saved(saved.id))
     return page
@@ -140,6 +140,24 @@ class LockedPageTest {
       assertEquals(FormField.HeaderName(row.id), assertIs<AfterUnlock.Edit>(page.unlocksWhenAsked()).edit.field)
 
       page.shown { it.activity == PageActivity.Idle && it.header().name == "X-Key" }
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aRenameIsRefusedForGoodWhenThePassphraseIsCancelled() = LiveLibrary.use(NoKeychain) { library ->
+    runBlocking {
+      val page = lockedPage(library)
+      val locked = page.shown { it.secrets is SecretsState.Locked }
+      val row = locked.header()
+      val rename: FormChange = { it.withHeaderChanged(row.id) { header -> header.copy(name = "X-Key") } }
+
+      page.on(PageIntent.Edit(FormField.HeaderName(row.id), rename))
+      page.shown { it.activity is PageActivity.Unlocking }
+      page.on(PageIntent.Passphrase(PassphraseIntent.Cancel))
+
+      val kept = page.shown { it.activity == PageActivity.Idle && it.refusedEdits > locked.refusedEdits }
+      assertEquals(HEADER, kept.header().name)
       coroutineContext.cancelChildren()
     }
   }

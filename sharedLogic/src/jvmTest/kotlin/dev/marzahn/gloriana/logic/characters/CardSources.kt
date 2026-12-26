@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.json.parsedObject
+import dev.marzahn.gloriana.logic.text.parsedOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -32,18 +34,20 @@ object CardSources {
 
   fun pngCard(png: ByteArray): JsonObject {
     val texts = pngTexts(png)
-    val text = listOf("ccv3", "chara").firstNotNullOf { keyword ->
-      texts[keyword]?.let { runCatching { String(Base64.getMimeDecoder().decode(it)) }.getOrNull() }
-        ?.takeIf { runCatching { Json.parseToJsonElement(it).jsonObject }.isSuccess }
+    return listOf("ccv3", "chara").firstNotNullOf { keyword ->
+      texts[keyword]
+        ?.let { parsedOrNull { Base64.getMimeDecoder().decode(it) } }
+        ?.let { parsedObject(it.decodeToString()) }
     }
-    return Json.parseToJsonElement(text).jsonObject
   }
 
   private fun cardText(bytes: ByteArray): String = when {
     bytes[0] == 0x89.toByte() -> Json.encodeToString(pngCard(bytes))
     bytes[0] == 'P'.code.toByte() -> ZipInputStream(bytes.inputStream()).use { zip ->
-      generateSequence { zip.nextEntry }.first { it.name == "card.json" }
-      zip.readBytes().decodeToString()
+      generateSequence { zip.nextEntry }
+        .filter { it.name == "card.json" }
+        .map { zip.readBytes().decodeToString() }
+        .first()
     }
     else -> bytes.decodeToString()
   }

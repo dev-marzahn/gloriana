@@ -12,13 +12,13 @@ import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
@@ -40,10 +40,10 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 private fun ownEntry(text: String) =
-  PresetEntry(Uuid.random(), "main", "Main", text, false, true, EntryRole.System, EntryPlacement.Relative)
+  PresetEntry(Uuid.random(), "main", "Main", text, false, true, PromptRole.System, EntryPlacement.Relative)
 
 private fun marker(identifier: String) =
-  PresetEntry(Uuid.random(), identifier, identifier, "", true, true, EntryRole.System, EntryPlacement.Relative)
+  PresetEntry(Uuid.random(), identifier, identifier, "", true, true, PromptRole.System, EntryPlacement.Relative)
 
 private fun lorebook(vararg entries: LorebookEntryFields) = AppliedLorebook(
   Lorebook(Uuid.random(), "Coast", true, entries.map { LorebookEntry(Uuid.random(), it) }),
@@ -52,32 +52,40 @@ private fun lorebook(vararg entries: LorebookEntryFields) = AppliedLorebook(
 
 private val Ada = CharacterFields(name = "Ada")
 
+private fun source(
+  entries: List<PresetEntry>,
+  character: CharacterFields = Ada,
+  lorebooks: List<AppliedLorebook> = emptyList(),
+  wrappers: WrapperPrompts = WrapperPrompts.Defaults,
+) = PromptSource(
+  character,
+  Pronouns.None,
+  PersonaInPrompt("Sam", "", Pronouns.None),
+  PresetContent(entries, wrappers, ContinuePostfix.Default),
+  lorebooks,
+  cast = ChatCast.Empty,
+)
+
+private fun PromptSource.assembled(
+  variables: Variables = Variables.None,
+  contextTokens: Int = Int.MAX_VALUE,
+  ejs: EjsRenderer = ejsInTests,
+): AssembledPrompt = runBlocking {
+  PromptAssembly(lengthCounter(), ejs).assemble(
+    this@assembled,
+    ChatInPrompt(Uuid.random(), emptyList(), variables),
+    PromptAsk.NextReply,
+    fixedMoment,
+    target(contextTokens),
+  )
+}
+
 private fun assembled(
   entries: List<PresetEntry>,
   character: CharacterFields = Ada,
   lorebooks: List<AppliedLorebook> = emptyList(),
   variables: Variables = Variables.None,
-  contextTokens: Int = Int.MAX_VALUE,
-  wrappers: WrapperPrompts = WrapperPrompts.Defaults,
-  ejs: EjsRenderer = ejsInTests,
-): AssembledPrompt = runBlocking {
-  PromptAssembly(lengthCounter(), ejs).assemble(
-    PromptSource(
-      character,
-      Pronouns.None,
-      PersonaInPrompt("Sam", "", Pronouns.None),
-      PresetContent(entries, wrappers, ContinuePostfix.Default),
-      lorebooks,
-      cast = ChatCast.Empty,
-    ),
-    emptyList(),
-    PromptAsk.NextReply,
-    fixedMoment,
-    Uuid.random(),
-    target(contextTokens),
-    variables,
-  )
-}
+): AssembledPrompt = source(entries, character, lorebooks).assembled(variables)
 
 private fun adaDescribedAs(description: String) = CharacterFields(name = "Ada", description = description)
 
@@ -125,7 +133,7 @@ private fun GoldenCase.sentHere(): String {
 
 private fun String.withTheCharMacroExpanded() = replace("{{char}}", "Ada")
 
-private fun AssembledPrompt.errors(): List<List<EjsError>> = sections.map { section ->
+private fun AssembledPrompt.errors(): List<List<EjsError>> = sent.sections.map { section ->
   when (section) {
     is CountedSection.Single -> section.ejsErrors
     is CountedSection.Merged -> section.parts.flatMap { it.ejsErrors }
@@ -187,11 +195,11 @@ class EjsInPromptTest {
 
   @Test
   fun aBrokenWrappedFieldIsSentInItsFrameWithoutItsMacrosExpandedOrWritten() {
-    val prompt = assembled(
+    val prompt = source(
       entries = listOf(marker("scenario")),
       character = Ada.copy(scenario = "<% if ( %>{{incvar::n}}"),
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.ScenarioFormat, "{{char}}'s scenario: {{scenario}}"),
-    )
+    ).assembled()
 
     assertEquals(listOf("Ada's scenario: <% if ( %>{{incvar::n}}"), prompt.texts())
     assertEquals(1, prompt.errors().single().size)
@@ -200,7 +208,7 @@ class EjsInPromptTest {
 
   @Test
   fun lorebookEntriesAtAMarkerArePartsNamingTheMarkerAndEntryBetweenTheWorldInfoFormatsParts() {
-    val prompt = assembled(
+    val prompt = source(
       entries = listOf(marker("worldInfoBefore")),
       lorebooks = listOf(
         lorebook(
@@ -209,10 +217,11 @@ class EjsInPromptTest {
         ),
       ),
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.WorldInfoFormat, "[Lore]\n{0}\n[End]"),
-    )
+    ).assembled()
 
-    val section = assertIs<CountedSection.Merged>(prompt.sections.single())
-    assertEquals("[Lore]\n<% throw new Error('a') %>A\nB\n[End]", section.section.text)
+    val section = assertIs<CountedSection.Merged>(prompt.sent.sections.single())
+    val lines = listOf("[Lore]", "<% throw new Error('a') %>A", "B", "[End]")
+    assertEquals(lines.joinToString("\n"), section.section.text)
     val marker = SectionOrigin.Entry("worldInfoBefore", FilledWith.LorebookEntries)
     assertEquals(
       listOf(
@@ -277,7 +286,7 @@ class EjsInPromptTest {
 
   @Test
   fun aLorebookEntryLeftOutForTheBudgetWritesNoVariables() {
-    val prompt = assembled(
+    val prompt = source(
       entries = listOf(marker("worldInfoBefore")),
       lorebooks = listOf(
         lorebook(
@@ -285,8 +294,7 @@ class EjsInPromptTest {
           LorebookEntryFields(content = "<% setvar('left', 'out') %>" + "x".repeat(200), constant = true, order = 1),
         ),
       ),
-      contextTokens = LORE_BUDGET_OF_75,
-    )
+    ).assembled(contextTokens = LORE_BUDGET_OF_75)
 
     assertEquals(listOf("Fits"), prompt.texts())
     assertEquals(VariableWrites(), prompt.writes.variables.appliedTo(Variables.None))
@@ -295,11 +303,11 @@ class EjsInPromptTest {
   @Test
   fun theNewExampleChatHeadingRendersOncePerGeneration() {
     val threeBlocks = listOf("One", "Two", "Three").joinToString("") { "<START>\n{{char}}: $it\n" }
-    val prompt = assembled(
+    val prompt = source(
       entries = listOf(marker("dialogueExamples")),
       character = Ada.copy(exampleMessages = threeBlocks),
       wrappers = headingCounting,
-    )
+    ).assembled()
 
     assertEquals(listOf("[Sample]", "One", "[Sample]", "Two", "[Sample]", "Three"), prompt.texts())
     assertEquals(
@@ -310,11 +318,8 @@ class EjsInPromptTest {
 
   @Test
   fun anEndlessLoopLeavesTheFieldAsWrittenAndRecordsThatItRanOutOfTime() {
-    val prompt = assembled(
-      listOf(marker("charDescription")),
-      adaDescribedAs("<% for (;;) {} %>Ada"),
-      ejs = timedEjs(perCall = 50.milliseconds, perTask = 500.milliseconds),
-    )
+    val prompt = source(listOf(marker("charDescription")), adaDescribedAs("<% for (;;) {} %>Ada"))
+      .assembled(ejs = timedEjs(perCall = 50.milliseconds, perTask = 500.milliseconds))
 
     assertEquals(listOf("<% for (;;) {} %>Ada"), prompt.texts())
     assertEquals(listOf(listOf<EjsError>(EjsError.FieldOutOfTime)), prompt.errors())

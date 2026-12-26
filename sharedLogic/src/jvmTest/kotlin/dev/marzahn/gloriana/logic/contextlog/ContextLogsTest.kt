@@ -14,21 +14,22 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
-import dev.marzahn.gloriana.logic.connection.api.PromptSection
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
+import dev.marzahn.gloriana.logic.lorebook.activation.Activation
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
-import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
+import dev.marzahn.gloriana.logic.prompt.SentSections
+import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -54,16 +55,18 @@ private fun sent(
   origin: SectionOrigin = SectionOrigin.Message(Uuid.random(), MessageRole.User),
 ): SentRequest {
   val section = CountedSection.Single(
-    TextSection(SectionRole.User, text),
+    TextSection(PromptRole.User, text),
     origin,
     TokenCount(1, CountKind.Exact),
     ejsErrors = emptyList(),
   )
   return SentRequest(
-    chatId,
+    RequestHeader(
+      chatId,
+      Instant.fromEpochMilliseconds(at),
+      ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
+    ),
     RequestKind.Reply,
-    Instant.fromEpochMilliseconds(at),
-    ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
     "Default",
     PromptSource(
       CharacterFields("Mira"),
@@ -75,14 +78,10 @@ private fun sent(
     ),
     greetingId = null,
     AssembledPrompt(
-      listOf(section),
-      emptyList(),
-      section.count,
-      AssemblyWrites.None,
-      lorebooks = emptyList(),
-      fired = emptyList(),
+      SentSections(listOf(section), dropped = emptyList(), section.count),
+      Activation(scanned = emptyList(), fired = emptyList(), TimedStateWrite.Unchanged, failedKeys = emptyList()),
+      variableChanges = emptyList(),
       seed = 7,
-      failedKeys = emptyList(),
     ),
   )
 }

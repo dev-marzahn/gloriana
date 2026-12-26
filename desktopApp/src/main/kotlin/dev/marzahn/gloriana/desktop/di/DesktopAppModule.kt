@@ -73,7 +73,7 @@ private val desktopPlatformModule = module {
   single<LiveWebViewHost> { DesktopLiveWebViewHost(get()) }
   single { DesktopJanitorSignInProcesses() }
   single<JanitorWebStorage> { DesktopJanitorWebStorage(get()) }
-  single<DesktopJanitorSignInRunner> { DesktopJanitorSignInProcessRunner(get()) }
+  single<DesktopJanitorSignInRunner> { DesktopJanitorSignInProcessRunner(get(), get()) }
   single<JanitorSignInWebViewHost> { DesktopJanitorSignInWebViewHost(get()) }
 }
 

@@ -72,7 +72,7 @@ class JanitorBrowseViewModel(
   private val client: JanitorClient,
   private val imports: JanitorImports,
   private val vault: KeyVault,
-  private val keys: KeysUnlock,
+  keys: KeysUnlock,
   private val coordinator: JanitorSessionCoordinator,
 ) : ViewModel() {
   private val mutableUi = MutableStateFlow(JanitorBrowseState())

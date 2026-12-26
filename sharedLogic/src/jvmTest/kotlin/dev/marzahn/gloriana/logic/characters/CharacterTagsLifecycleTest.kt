@@ -111,7 +111,7 @@ class CharacterTagsLifecycleTest {
     val onlyAId = library.tags.tags().first().first { it.name == "only-a" }.id
     val sharedId = library.tags.tags().first().first { it.name == "shared" }.id
 
-    assertEquals(DeleteResult.Deleted, library.repository.delete(charA.id, emptySet()))
+    assertEquals(DeleteResult.Deleted, library.deletes.delete(charA.id, ChatsOfDeletedCharacter.Keep))
 
     assertEquals(listOf("shared"), library.tags.tags().first().map { it.name })
     assertEquals(listOf("shared"), library.tags.currentTagsOf(LibraryItemKind.Character, charB.id).map { it.name })

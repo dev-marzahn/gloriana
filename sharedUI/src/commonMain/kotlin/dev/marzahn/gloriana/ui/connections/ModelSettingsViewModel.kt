@@ -102,7 +102,7 @@ class ModelSettingsViewModel(
   private val settings: GlobalModelSettings,
   private val messages: AppMessages,
   private val outlivingPage: ApplicationScope,
-  private val sessions: ModelSettingsSessions,
+  sessions: ModelSettingsSessions,
 ) : ViewModel() {
   private val page = sessions.pageOpened()
   private val session = page.session
@@ -120,6 +120,8 @@ class ModelSettingsViewModel(
   val focusRequests: Flow<Sampler> = focusChannel.receiveAsFlow()
 
   override fun onCleared() = page.close()
+
+  fun losesEditsOnLeave(): Boolean = session.value.page?.unsaved?.losesEditsOnLeave == true
 
   fun retry() = reads.retry()
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>RestatedDesignValue:CharacterTileSearchTest.kt:CharacterTileSearchTest$Color.Unspecified</ID>
+    <ID>RestatedDesignValue:ControlFrameTest.kt:ControlFrameTest$Color.Transparent</ID>
+    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFF0B5394)</ID>
+    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFF1F2937)</ID>
+    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFFF9FAFB)</ID>
+    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color(0xFFFF0000)</ID>
+    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color.Black</ID>
+    <ID>RestatedDesignValue:NativeTreeAndHighlightsTest.kt:NativeTreeAndHighlightsTest$Color.White</ID>
+    <ID>RestatedDesignValue:NavigationMotionTest.kt:NavigationMotionSpecTest$HeaderTile</ID>
+    <ID>RestatedDesignValue:Tier2SnapshotMessageTest.kt:Tier2SnapshotMessageTest$Color.Blue</ID>
+    <ID>RestatedDesignValue:Tier2SnapshotMessageTest.kt:Tier2SnapshotMessageTest$Color.Red</ID>
+  </CurrentIssues>
+</SmellBaseline>

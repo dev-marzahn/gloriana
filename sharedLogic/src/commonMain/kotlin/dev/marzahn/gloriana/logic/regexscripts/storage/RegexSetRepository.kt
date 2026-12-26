@@ -70,10 +70,7 @@ class RegexSetRepository internal constructor(
     val wantedSet = wantedOrder.toSet()
     val removed = existing.filterNot { it.setId in wantedSet }
     removed.forEach { dao.deleteAttachment(chatId, it.setId) }
-    tombstones.record(
-      ChatRegexSetsEntityType,
-      *removed.map { RowKey.JoinRow(chatId, it.setId) }.toTypedArray(),
-    )
+    tombstones.recordDetached(removed)
     val now = clock.now()
     var lastAttachedAt = Long.MIN_VALUE
     wantedOrder.forEach { setId ->
@@ -100,14 +97,11 @@ class RegexSetRepository internal constructor(
     val existing = dao.find(id) ?: return@writeTransaction false
     val attachments = dao.attachmentsOfSet(id)
     dao.deleteAttachmentsOfSet(id)
-    tombstones.record(
-      ChatRegexSetsEntityType,
-      *attachments.map { RowKey.JoinRow(it.chatId, it.setId) }.toTypedArray(),
-    )
+    tombstones.recordDetached(attachments)
     dao.deleteScriptsOf(id)
     tombstones.record(
       RegexSetScriptsEntityType,
-      *existing.scripts.map { RowKey.Row(it.script.id) }.toTypedArray(),
+      existing.scripts.map { RowKey.Row(it.script.id) },
     )
     dao.deleteSet(id)
     tombstones.record(RegexSetsEntityType, RowKey.Row(id))
@@ -119,7 +113,7 @@ class RegexSetRepository internal constructor(
     val removedIds = previous.map { it.script.id }.filterNot(keptIds::contains)
     removedIds.chunked(KEYS_PER_QUERY).forEach { chunk ->
       dao.deleteScripts(chunk)
-      tombstones.record(RegexSetScriptsEntityType, *chunk.map(RowKey::Row).toTypedArray())
+      tombstones.record(RegexSetScriptsEntityType, chunk.map(RowKey::Row))
     }
     val previousById = previous.associateBy { it.script.id }
     val changed = set.scripts.mapIndexedNotNull { index, script ->

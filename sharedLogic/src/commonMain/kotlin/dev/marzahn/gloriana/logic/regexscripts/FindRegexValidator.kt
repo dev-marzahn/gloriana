@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.template.engine.RegexMatchesOutcome
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
@@ -27,8 +28,9 @@ sealed interface FindRegexValidation {
 
 class FindRegexValidator(
   private val engine: ScriptEngine,
+  private val patternChecks: CoroutineDispatcher = Dispatchers.Default,
 ) {
-  suspend fun validate(findRegex: String): FindRegexValidation = withContext(Dispatchers.Default) {
+  suspend fun validate(findRegex: String): FindRegexValidation = withContext(patternChecks) {
     val parsed = FindRegexParser.parse(findRegex)
       ?: return@withContext FindRegexValidation.Invalid(FindRegexProblem.InvalidSyntax())
     engine.open(RegexScriptRunner.sessionLimits).use { session ->
@@ -36,7 +38,7 @@ class FindRegexValidator(
     }
   }
 
-  suspend fun invalidScriptIds(scripts: List<RegexScript>): Set<Uuid> = withContext(Dispatchers.Default) {
+  suspend fun invalidScriptIds(scripts: List<RegexScript>): Set<Uuid> = withContext(patternChecks) {
     val candidates = scripts.filter { it.findRegex.isNotBlank() }
     if (candidates.isEmpty()) return@withContext emptySet()
     val invalid = mutableSetOf<Uuid>()

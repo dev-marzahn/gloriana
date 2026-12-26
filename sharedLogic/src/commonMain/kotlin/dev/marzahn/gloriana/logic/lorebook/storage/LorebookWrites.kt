@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.lorebook.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
@@ -17,8 +17,7 @@ import kotlin.uuid.Uuid
 internal class LorebookWrites(
   private val database: GlorianaDatabase,
   private val dao: LorebookDao,
-  private val attachments: LorebookAttachmentDao,
-  private val timedStates: LorebookTimedStateDao,
+  private val links: LorebookLinkRemovals,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
   private val tags: TagLinkStore,
@@ -30,7 +29,7 @@ internal class LorebookWrites(
   ): LorebookSaveResult = database.writeTransaction {
     refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
       val now = clock.now()
-      val resolvedFolder = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Lorebook, it) }
+      val resolvedFolder = database.folderHolding(LibraryItemKind.Lorebook, folderId)
       dao.insert(
         lorebook.toEntity(
           createdAt = now,
@@ -69,13 +68,10 @@ internal class LorebookWrites(
   suspend fun delete(id: Uuid): Boolean = database.writeTransaction {
     if (dao.find(id) == null) return@writeTransaction false
     val now = clock.now()
-    timedStates.tombstoneOfLorebook(id, now)
-    timedStates.deleteOfLorebook(id)
+    links.removeTimedStatesOfLorebook(id, now)
     dao.tombstoneEntriesOf(id, now)
     dao.deleteEntriesOf(id)
-    attachments.cardLorebookNoneWhereItIs(id, now)
-    attachments.tombstoneAttachmentsOf(id, now)
-    attachments.deleteAttachmentsOf(id)
+    links.removeAttachmentsOf(id, now)
     tags.inDeleteOfItem(LibraryItemKind.Lorebook, id)
     faults.reached(LorebookWritePoint.DeleteChildrenRemoved)
     dao.tombstoneLorebook(id, now)
@@ -109,8 +105,7 @@ internal class LorebookWrites(
 
   private suspend fun removeEntries(ids: List<Uuid>, now: Long) {
     ids.chunked(KEYS_PER_QUERY).forEach { chunk ->
-      timedStates.tombstoneOfEntries(chunk, now)
-      timedStates.deleteOfEntries(chunk)
+      links.removeTimedStatesOfEntries(chunk, now)
       dao.tombstoneEntries(chunk, now)
       dao.deleteEntries(chunk)
     }

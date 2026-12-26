@@ -18,7 +18,10 @@ import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import dev.marzahn.gloriana.logic.app.fallingBackTo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import kotlin.coroutines.resume
 
@@ -95,13 +98,13 @@ object AndroidDeadProxy {
     deadProxy = Process,
     clearProxy = ::clearAndAwait,
     setAcceptCookies = { accepted ->
-      runCatching { CookieManager.getInstance().setAcceptCookie(accepted) }
+      fallingBackTo(Unit) { CookieManager.getInstance().setAcceptCookie(accepted) }
     },
   )
 
-  private suspend fun installAndAwait(proxyRule: String): Boolean {
-    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return false
-    return try {
+  private suspend fun installAndAwait(proxyRule: String): Boolean = withContext(Dispatchers.Main.immediate) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return@withContext false
+    try {
       suspendCancellableCoroutine { continuation ->
         val config = ProxyConfig.Builder()
           .addProxyRule(proxyRule)
@@ -118,9 +121,9 @@ object AndroidDeadProxy {
     }
   }
 
-  private suspend fun clearAndAwait(): Boolean {
-    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return true
-    return try {
+  private suspend fun clearAndAwait(): Boolean = withContext(Dispatchers.Main.immediate) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return@withContext true
+    try {
       suspendCancellableCoroutine { continuation ->
         ProxyController.getInstance().clearProxyOverride(Runnable::run) {
           if (continuation.isActive) continuation.resume(true)

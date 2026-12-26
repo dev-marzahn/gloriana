@@ -1,16 +1,24 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import dev.marzahn.gloriana.ui.rendering.blocks.DETAIL_KEY
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkUrl
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-internal class SnapshotTargets(
-  val links: List<SnapshotLinkRect>,
-  val summaries: List<SummaryRow>,
+class SnapshotTargets(
+  val links: List<SnapshotLinkRect> = emptyList(),
+  val summaries: List<SummaryRow> = emptyList(),
   val probeLimitReached: Boolean = false,
-)
+) {
+  fun linkAt(xPx: Float, yPx: Float): String? = links.firstOrNull { it.contains(xPx, yPx) }?.url
+
+  internal fun summaryAt(at: Offset): SummaryRow? = summaries.firstOrNull { at in it.bounds }
+}
 
 internal object SnapshotLinkRects {
+  val LINK_EVAL_TIMEOUT: Duration = 10.seconds
   private const val FIELD_COUNT = 5
 
   private const val PROBE_LIMIT = 16_384

@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -19,13 +20,14 @@ class TavoBackupImporter internal constructor(
   private val databaseOpener: TavoDatabaseOpener,
   private val characters: CharacterRepository,
   private val databaseImporter: TavoDatabaseImporter,
+  private val backupReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun import(
     file: PickedFile,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     onProgress: (TavoImportProgress) -> Unit = {},
   ): TavoBackupImportOutcome = when (
-    val opened = opener.openClosingOnCancel(file) { scanned ->
+    val opened = opener.openClosingOnCancel(file, backupReads) { scanned ->
       onProgress(
         TavoImportProgress(
           TaskProgress(done = 0, of = scanned),
@@ -46,7 +48,7 @@ class TavoBackupImporter internal constructor(
     archive: TavoBackupArchive,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     onProgress: (TavoImportProgress) -> Unit,
-  ): TavoBackupImportOutcome = when (val dbOpen = databaseOpener.openClosingOnCancel(archive)) {
+  ): TavoBackupImportOutcome = when (val dbOpen = databaseOpener.openClosingOnCancel(archive, backupReads)) {
     is TavoDatabaseOpenResult.Failed -> ImportOutcome.Failed(dbOpen.problem)
     TavoDatabaseOpenResult.Absent ->
       ImportOutcome.Completed(importCards(archive, alreadyInLibrary, onProgress))
@@ -145,21 +147,25 @@ internal class ArchivePickedFile(
 
 private suspend fun TavoBackupOpener.openClosingOnCancel(
   file: PickedFile,
+  backupReads: CoroutineDispatcher,
   onEntriesScanned: (Int) -> Unit,
 ): TavoBackupOpenResult {
   var opened: TavoBackupOpenResult? = null
   try {
-    return withContext(Dispatchers.IO) { open(file, onEntriesScanned).also { opened = it } }
+    return withContext(backupReads) { open(file, onEntriesScanned).also { opened = it } }
   } catch (cancelled: CancellationException) {
     (opened as? TavoBackupOpenResult.Opened)?.archive?.close()
     throw cancelled
   }
 }
 
-private suspend fun TavoDatabaseOpener.openClosingOnCancel(archive: TavoBackupArchive): TavoDatabaseOpenResult {
+private suspend fun TavoDatabaseOpener.openClosingOnCancel(
+  archive: TavoBackupArchive,
+  backupReads: CoroutineDispatcher,
+): TavoDatabaseOpenResult {
   var opened: TavoDatabaseOpenResult? = null
   try {
-    return withContext(Dispatchers.IO) { open(archive).also { opened = it } }
+    return withContext(backupReads) { open(archive).also { opened = it } }
   } catch (cancelled: CancellationException) {
     (opened as? TavoDatabaseOpenResult.Opened)?.database?.close()
     throw cancelled

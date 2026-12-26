@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.plusAssign
 
 sealed interface JanitorSignInOutcome {
   data object SignedIn : JanitorSignInOutcome
@@ -43,7 +44,7 @@ class JanitorSessionCoordinator(
   val signInVersion: StateFlow<Int> = mutableSignInVersion.asStateFlow()
 
   fun beginSignIn() {
-    activeSignIns.fetchAndAdd(1)
+    activeSignIns += 1
   }
 
   fun endSignIn() {

@@ -45,7 +45,7 @@ class AndroidTiledSnapshotDeviceTest {
       widthPx = TEST_WIDTH_PX,
       loadImages = false,
     )
-    val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
+    val page = WebDocument.build(rendered.tree, SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB))
 
     withLiveWebViewEnvironment { env ->
       val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
@@ -53,11 +53,11 @@ class AndroidTiledSnapshotDeviceTest {
         snapshotRenderer.render(SnapshotRequest(page = page, environment = environment)),
       ).bitmap
 
-      assertTrue(first.contentHeightPx > SnapshotConstants.MAX_SNAPSHOT_HEIGHT_PX)
+      assertTrue(first.content.px > SnapshotConstants.MAX_SNAPSHOT_HEIGHT_PX)
       assertEquals(SnapshotConstants.MAX_TILE_HEIGHT_PX, first.heightPx)
       assertDominantChannel(first.image.asAndroidBitmap(), expected = ColorChannel.RED)
 
-      val slices = TileLayout.slicesFor(first.contentHeightPx)
+      val slices = TileLayout.slicesFor(first.content.px)
       assertTrue(slices.size >= MIN_EXPECTED_TILES)
 
       val second = renderSlice(snapshotRenderer, page, environment, slices[1])
@@ -72,7 +72,7 @@ class AndroidTiledSnapshotDeviceTest {
         SnapshotRequest(
           page = page,
           environment = environment,
-          offsetYPx = first.contentHeightPx,
+          offsetYPx = first.content.px,
         ),
       )
       assertIs<SnapshotResult.Failed>(pastEnd)

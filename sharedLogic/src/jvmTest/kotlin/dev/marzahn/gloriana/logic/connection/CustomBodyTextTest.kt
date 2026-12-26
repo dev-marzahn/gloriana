@@ -25,7 +25,8 @@ class CustomBodyTextTest {
 
   @Test
   fun linesAndColumnsCountFromOne() {
-    assertEquals(notJson(3, 1, JsonFault.BraceMissing), CustomBodyText.parse("{\n  \"a\": 1\n"))
+    val unclosed = listOf("{", """  "a": 1""", "").joinToString("\n")
+    assertEquals(notJson(3, 1, JsonFault.BraceMissing), CustomBodyText.parse(unclosed))
   }
 
   @Test

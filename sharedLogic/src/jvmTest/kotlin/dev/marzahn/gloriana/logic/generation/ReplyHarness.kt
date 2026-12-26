@@ -2,21 +2,22 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
-import dev.marzahn.gloriana.logic.connection.ApiFormat
+import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
-import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.connection.RequestConnections
 import dev.marzahn.gloriana.logic.connection.draft
+import dev.marzahn.gloriana.logic.connection.withFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
-import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
@@ -26,10 +27,7 @@ import dev.marzahn.gloriana.logic.regexscripts.ChatMacroContexts
 import dev.marzahn.gloriana.logic.regexscripts.ChatRegexScripts
 import dev.marzahn.gloriana.logic.regexscripts.MessageRegexRewriter
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
-import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptSession
-import kotlinx.coroutines.Dispatchers
+import dev.marzahn.gloriana.logic.template.engine.generousEngine
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -37,12 +35,15 @@ import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.DueSummaries
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryJobRunner
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummarySetups
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.summary.SummarySourceTransform
+import dev.marzahn.gloriana.logic.summary.SummaryTranscripts
 import dev.marzahn.gloriana.logic.summary.SummaryWarnings
 import dev.marzahn.gloriana.logic.summary.WindowTokenCounter
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
@@ -153,8 +154,9 @@ internal class ReplyHarness(
   val tokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100)))
   val assembly = PromptAssembly(tokenCounter, ejsInTests)
   private val tasks = TaskRunner(scope, keepAlive)
-  private val replyStream = ReplyStream(api, library.replyRows, log, saveInterval)
-  private val requestRun = ChatRequestRun(library.repository, tokenFactors, library.contextLogs, log)
+  private val collector = ReplyCollector(api, tokenFactors, log)
+  private val replyStream = ReplyStream(collector, library.replyRows, log, saveInterval)
+  private val requestRun = ChatRequestRun(library.repository, library.contextLogs, log)
   private val taskLauncher = ChatTaskLauncher(tasks, live)
   private val summaryLibrarySettings = LibrarySettings(library.database, UpdatedAtClock(library.clock))
   val summarySettings = SummarySettingsStore(
@@ -163,18 +165,12 @@ internal class ReplyHarness(
     connections.lookup,
   )
   val writingSettings = connections.writingSettings
+  private val requestConnections = RequestConnections(connections.repository, tokenFactors, connections.vault)
   val writingImprover = WritingImprover(
     settings = writingSettings,
     chats = library.repository,
-    connections = connections.repository,
-    tokenFactors = tokenFactors,
-    secrets = SecretsCheck(connections.vault),
-    run = WritingRun(
-      runner = requestRun,
-      stream = replyStream,
-      tokens = tokenCounter,
-      clock = UpdatedAtClock(library.clock),
-    ),
+    connections = requestConnections,
+    run = WritingRun(requestRun, TextRequests(collector, tokenCounter, UpdatedAtClock(library.clock))),
     live = live,
     launcher = taskLauncher,
   )
@@ -185,7 +181,7 @@ internal class ReplyHarness(
     UpdatedAtClock(library.clock),
     ChatSummaryMessages(library.database.chatDao()),
   )
-  val windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter)
+  val windowTokens = WindowTokenCounter(requestConnections, summaryTokens ?: tokenCounter)
   val snippets = SnippetRepository(
     library.database,
     library.database.snippetDao(),
@@ -194,30 +190,34 @@ internal class ReplyHarness(
     summarySettings,
     windowTokens,
   )
+  private val macroContexts = ChatMacroContexts(
+    chats = library.repository,
+    characters = library.characters.lookup,
+    personas = library.personas.prompts,
+    moments = fixedMoments,
+    variables = library.variables,
+  )
+  val globalModel = GlobalModelSettings(connections.settings)
+  private val summarySetups = SummarySetups(library.repository, summarySettings, requestConnections, globalModel)
   val summaryScheduler = SummaryScheduler(
+    DueSummaries(library.repository, snippets, summarySettings, windowTokens),
     SummaryJobRunner(
       chats = library.repository,
       snippets = snippets,
       writes = snippetWrites,
-      settings = summarySettings,
+      setups = summarySetups,
+      transcripts = SummaryTranscripts(library.characters.lookup, library.personas.prompts),
       requester = SummaryRequester(
-        characters = library.characters.lookup,
-        personas = library.personas.prompts,
-        connections = connections.repository,
-        tokenFactors = tokenFactors,
-        api = api,
-        tokens = summaryTokens ?: tokenCounter,
-        windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter),
+        requests = TextRequests(collector, summaryTokens ?: tokenCounter, UpdatedAtClock()),
         contextLogs = library.contextLogs,
         transform = SummarySourceTransform.Identity,
-        moments = fixedMoments,
-        variables = library.variables,
+        macroContexts = macroContexts,
         problems = log,
-        clock = UpdatedAtClock(),
       ),
     ),
+    summarySetups,
     snippets,
-    SummaryWarnings(summaryLibrarySettings, log),
+    SummaryWarnings(library.database, summaryLibrarySettings, log),
     tasks,
     log,
   )
@@ -229,29 +229,10 @@ internal class ReplyHarness(
     Tombstones(library.database, UpdatedAtClock()),
   )
   private val chatRegexScripts = ChatRegexScripts(regexSetRepository)
-  private val regexEngine = ScriptEngine { limits ->
-    val generous = 5.seconds
-    val session = QuickJsScriptEngine(Dispatchers.Default).open(
-      limits.copy(perCall = maxOf(limits.perCall, generous), perTask = maxOf(limits.perTask, 30.seconds)),
-    )
-    object : ScriptSession by session {
-      override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regex(pattern, flags, text, maxOf(limit, generous))
-
-      override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regexMatches(pattern, flags, text, maxOf(limit, generous))
-    }
-  }
   internal val regexRewriter = MessageRegexRewriter(
-    engine = regexEngine,
+    engine = generousEngine,
     scripts = chatRegexScripts,
-    macroContexts = ChatMacroContexts(
-      chats = library.repository,
-      characters = library.characters.lookup,
-      personas = library.personas.prompts,
-      moments = fixedMoments,
-      variables = library.variables,
-    ),
+    macroContexts = macroContexts,
     log = log,
   ).also { rewriter ->
     library.editTransform = rewriter
@@ -262,24 +243,11 @@ internal class ReplyHarness(
     library.characters.lookup,
     library.personas.prompts,
     library.presets.repository,
-    connections.repository,
-    tokenFactors,
-    SecretsCheck(connections.vault),
-    lorebooks.repository,
-    lorebooks.timedStates,
-    chatRegexScripts,
-    library.characters.tags,
+    requestConnections,
+    ChatPromptSources(lorebooks.repository, lorebooks.timedStates, chatRegexScripts, library.characters.tags),
   )
-  val generations = GenerationRun(
-    requestRun,
-    assembly,
-    replyStream,
-    fixedMoments,
-    library.contextLogs,
-    library.variables,
-    snippets,
-    live,
-  )
+  private val prompts = GenerationPrompts(assembly, snippets, fixedMoments, library.variables)
+  val generations = GenerationRun(requestRun, prompts, replyStream, live)
   private val starts = GenerationStarts(preparation, taskLauncher)
   private val replyRun = ReplyRun(
     generations,
@@ -289,56 +257,55 @@ internal class ReplyHarness(
     summaryScheduler,
     library.contextLogs,
   )
-  val writer = ReplyWriter(
-    library.repository,
-    starts,
+  private val draftStarts = ReplyDraftStarts(
     library.replyRows,
     LeftoverDraftsAtStart(library.leftoverDrafts, DatabaseOpenedAtStart(library.database, scope), scope),
-    replyRun,
-    live,
-    fixedMoments,
-    library.variables,
-    summaryScheduler,
-    snippets,
+    prompts,
     regexRewriter,
+    live,
   )
+  val writer = ReplyWriter(library.repository, starts, draftStarts, replyRun, live, summaryScheduler)
   private val impersonationRun = ImpersonationRun(generations, live, library.assemblyWrites, log)
   val impersonations = ImpersonationWriter(starts, impersonationRun, live)
   val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =
-    CharacterDeletes(library.characters.repository, chats, live, scope, log)
+    CharacterDeletes(library.characters.removal, chats, live, scope, log)
 
   suspend fun chat(
     mode: String = "normal",
-    format: ApiFormat = ApiFormat.OpenAiChatCompletions,
-    streaming: Boolean = true,
-    key: KeyInput = KeyInput.Entered(TEST_KEY),
-    baseUrl: String = stub.host.baseUrl(mode),
     description: String = "",
-    headers: List<HeaderDraft> = emptyList(),
     greeting: String = "Hello, {{user}}. I am {{char}}.",
     exampleMessages: String = "",
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
-    val connectionId = connected(mode, format, streaming, key, baseUrl, headers, fields)
+    val connectionId = connected(mode, fields)
     val character =
       library.character(firstMessage = greeting, description = description, exampleMessages = exampleMessages)
-    return library.started(library.newChat(character).copy(connectionId = connectionId))
+    return started(character, connectionId)
   }
+
+  suspend fun chatOn(host: ConnectionDraft): Chat {
+    val connectionId = connections.created(host).id
+    return started(library.character(), connectionId)
+  }
+
+  private suspend fun started(character: Character, connectionId: Uuid): Chat =
+    library.started(library.newChat(character).copy(connectionId = connectionId))
+
+  suspend fun chatThatTimesOut(description: String = ""): Chat =
+    chat("delay-3000", description) { it.copy(streaming = false, timeoutSeconds = 1) }
 
   suspend fun connected(
     mode: String = "normal",
-    format: ApiFormat = ApiFormat.OpenAiChatCompletions,
-    streaming: Boolean = true,
-    key: KeyInput = KeyInput.Entered(TEST_KEY),
-    baseUrl: String = stub.host.baseUrl(mode),
-    headers: List<HeaderDraft> = emptyList(),
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Uuid {
-    val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
-    val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
-    return connections.created(made.copy(fields = fields)).id
+    val host = draft(
+      name = "Host ${Uuid.random()}",
+      baseUrl = stub.host.baseUrl(mode),
+      key = KeyInput.Entered(TEST_KEY),
+    )
+    return connections.created(host.withFields { fields(it.copy(streaming = true)) }).id
   }
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,7 +52,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ContextLogScreen(route: ContextLogRoute, modifier: Modifier = Modifier) {
   val viewModel: ContextLogViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val actions = ContextLogActions(
     onBack = { navigator.pop(Destination.Chats) },
@@ -137,7 +137,7 @@ private fun Header(log: ContextLog, times: ChatTimes) {
         MetaItem(summary.model, colors.textMuted),
         summary.failure?.let { MetaItem(stringResource(Res.string.log_failed), colors.dangerText) },
       )
-      separated(items.map { it.text }).zip(items) { text, item ->
+      separated(items.map { it.text }).zip(items).forEach { (text, item) ->
         Text(text, style = GlorianaTheme.type.material.bodyMedium, color = item.color)
       }
     },

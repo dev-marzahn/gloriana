@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,12 +17,12 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
-import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
@@ -71,7 +72,8 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
       filterCharacters = filterCharacters,
       knownTags = knownTags,
     ),
-    modifier,
+    entryNow = { viewModel.entryNow(route.entryId) },
+    modifier = modifier,
   )
 }
 
@@ -104,10 +106,16 @@ private fun LorebookEntrySkeleton(onLeave: () -> Unit, modifier: Modifier = Modi
 }
 
 @Composable
-internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, modifier: Modifier = Modifier) {
+internal fun LorebookEntryContent(
+  page: EntryPage,
+  actions: EntryPageActions,
+  entryNow: () -> LorebookEntry?,
+  modifier: Modifier = Modifier,
+) {
   val entry = page.entry
   val numbers = rememberEntryNumbers(entry.id, entry.fields, page.unsavedEdits)
-  val leave = { if (numbers.check(entry.fields)) actions.onLeave() }
+  val checkNumbers = { entryNow()?.let { numbers.check(it.fields) } ?: true }
+  val leave = { if (checkNumbers()) actions.onLeave() }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = numbers.anyBad(entry.fields),
@@ -126,7 +134,7 @@ internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, mo
       )
     },
     pinnedActions = PinnedActions(page.lorebookPage.session.notSaved) {
-      LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = { numbers.check(entry.fields) })
+      LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = checkNumbers)
     },
   ) { EntryPageBody(page, numbers, actions) }
 }
@@ -134,9 +142,11 @@ internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, mo
 @Composable
 private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: EntryPageActions) {
   val entry = page.entry
-  val input = EntryInput(entry.id, entry.fields, numbers) { actions.onIntent(LorebookIntent.Edit(it)) }
+  val input = EntryInput(entry.id, entry.fields, numbers, enabled = !page.lorebookPage.session.isSaving) { change ->
+    actions.onIntent(LorebookIntent.ChangeEntry(entry.id, change))
+  }
   var unfolded by rememberSaveable(entry.id) { mutableStateOf(false) }
-  LaunchedEffect(numbers.unfoldAsked) {
+  SideEffect(numbers.unfoldAsked) {
     if (numbers.unfoldAsked) {
       unfolded = true
       numbers.unfoldAsked = false

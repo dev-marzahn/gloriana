@@ -40,7 +40,7 @@ class RenderTreeTest {
 
     val scripted = treeOf("<div>hi</div><script>x()</script>")
     val handled = treeOf("<button onclick=\"x()\">Tap</button>")
-    val plain = treeOf("<div one=\"1\" only=\"yes\">Plain</div>")
+    val plain = treeOf("""<div one="1" only="yes">Plain</div>""")
 
     assertTrue(scripted.containsScript)
     assertTrue(handled.containsScript)

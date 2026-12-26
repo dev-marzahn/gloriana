@@ -31,9 +31,10 @@ class ModelListTest {
 
     assertEquals(HttpStatusCode.OK, response.status)
     val page = parseObject(response.bodyAsText())
-    assertEquals(stubModelIds, page.objects("data").map { it.text("id") })
-    assertEquals(listOf("Stub Model Large", "Stub Model Small"), page.objects("data").map { it.text("display_name") })
-    assertEquals(listOf("model"), page.objects("data").map { it.text("type") }.distinct())
+    val models = page.objects("data")
+    assertEquals(stubModelIds, models.map { model -> model.text("id") })
+    assertEquals(listOf("Stub Model Large", "Stub Model Small"), models.map { model -> model.text("display_name") })
+    assertEquals(listOf("model"), models.map { model -> model.text("type") }.distinct())
     assertEquals("false", page.textOrNull("has_more"))
   }
 
@@ -42,8 +43,8 @@ class ModelListTest {
     val list = parseObject(list("normal", anthropic = false).bodyAsText())
 
     assertEquals("list", list.text("object"))
-    assertEquals(stubModelIds, list.objects("data").map { it.text("id") })
-    assertEquals(listOf("model"), list.objects("data").map { it.text("object") }.distinct())
+    assertEquals(stubModelIds, list.objects("data").map { model -> model.text("id") })
+    assertEquals(listOf("model"), list.objects("data").map { model -> model.text("object") }.distinct())
   }
 
   @Test
@@ -68,6 +69,16 @@ class ModelListTest {
     val bearer =
       list("key-echo", anthropic = false, headers = mapOf(HttpHeaders.Authorization to "Bearer MARKER-LIST-2"))
     assertEquals("The key MARKER-LIST-2 is not valid.", parseObject(bearer.bodyAsText()).obj("error").text("message"))
+  }
+
+  @Test
+  fun `a custom anthropic-version beside an OpenAI key is echoed in the OpenAI shape`() = stubHostTest(folder) {
+    val sent = mapOf(HttpHeaders.Authorization to "Bearer MARKER-LIST-3", "anthropic-version" to "MARKER-VERSION")
+
+    val error = parseObject(list("key-echo", anthropic = false, headers = sent).bodyAsText()).obj("error")
+
+    assertEquals("invalid_api_key", error.text("code"))
+    assertEquals("The key MARKER-LIST-3 is not valid. Custom headers: MARKER-VERSION", error.text("message"))
   }
 
   @Test

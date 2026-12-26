@@ -29,14 +29,14 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.joinedInPairs
 import dev.marzahn.gloriana.ui.components.notSavedText
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.discard_model_settings
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.formats_two
 import dev.marzahn.gloriana.ui.resources.ic_tune_20
 import dev.marzahn.gloriana.ui.resources.model_settings
@@ -54,6 +54,13 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
+private class ModelSettingsActions(
+  val onBack: () -> Unit,
+  val onRetry: () -> Unit,
+  val onEdit: (Sampler, String) -> Unit,
+  val onSave: () -> Unit,
+)
+
 @Composable
 fun ModelSettingsScreen(modifier: Modifier = Modifier) {
   val viewModel: ModelSettingsViewModel = koinViewModel()
@@ -61,15 +68,8 @@ fun ModelSettingsScreen(modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val focus = remember { Sampler.entries.associateWith { FocusRequester() } }
   LaunchedEffect(viewModel) { viewModel.focusRequests.collect { focus.getValue(it).requestFocus() } }
-  val unsaved = (state as? ModelSettingsState.Shown)?.takeIf { it.unsaved.losesEditsOnLeave }?.let {
-    UnsavedPage(
-      stringResource(Res.string.discard_title),
-      stringResource(Res.string.discard_model_settings),
-      stringResource(Res.string.model_settings),
-      viewModel::discard,
-    )
-  }
-  GuardUnsavedChanges(ModelSettingsRoute, unsaved)
+  val leaveCopy = fixedLeaveCopy(Res.string.discard_model_settings, Res.string.model_settings)
+  GuardLeaving(ModelSettingsRoute, PageLeaving(leaveCopy, viewModel::losesEditsOnLeave, viewModel::discard))
   val actions = ModelSettingsActions(
     onBack = { navigator.pop(Destination.Settings) },
     onRetry = viewModel::retry,
@@ -80,7 +80,7 @@ fun ModelSettingsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ModelSettingsContent(
+private fun ModelSettingsContent(
   state: ModelSettingsState,
   actions: ModelSettingsActions,
   focus: Map<Sampler, FocusRequester>,

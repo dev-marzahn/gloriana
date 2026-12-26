@@ -1,6 +1,9 @@
 package dev.marzahn.gloriana.logic.presets
 
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRead
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
@@ -12,7 +15,16 @@ import dev.marzahn.gloriana.logic.connection.api.SentValue
 import dev.marzahn.gloriana.logic.connection.api.sentValue
 import dev.marzahn.gloriana.logic.connection.setValues
 import dev.marzahn.gloriana.logic.connection.with
+import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
+
+data class OfferChoice(val id: Uuid, val name: String, val format: ApiFormat, val isDefault: Boolean)
+
+sealed interface OfferChoices {
+  data class Read(val choices: List<OfferChoice>) : OfferChoices
+
+  data object Unreadable : OfferChoices
+}
 
 data class SamplerChange(val sampler: Sampler, val presetValue: Number, val sentNow: SentValue)
 
@@ -35,7 +47,17 @@ sealed interface DifferenceResult {
   data object Unreadable : DifferenceResult
 }
 
-class SamplerOffer(private val connections: ConnectionRepository, private val global: GlobalModelSettings) {
+class SamplerOffer(
+  private val connections: ConnectionRepository,
+  private val lookup: ConnectionLookup,
+  private val global: GlobalModelSettings,
+) {
+  suspend fun choices(): OfferChoices {
+    val stored = failingAs(null) { connections.connections().first() } ?: return OfferChoices.Unreadable
+    val default = failingAs(null) { lookup.default().first() }
+    return OfferChoices.Read(stored.map { OfferChoice(it.id, it.fields.name, it.fields.format, it.id == default) })
+  }
+
   suspend fun difference(samplers: PresetSamplers, connectionId: Uuid): DifferenceResult =
     when (val read = connections.read(connectionId)) {
       ConnectionRead.Gone -> DifferenceResult.ConnectionGone

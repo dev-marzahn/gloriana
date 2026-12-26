@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.personas
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachChanges
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
@@ -89,4 +88,4 @@ class PersonaRepository internal constructor(
 }
 
 private suspend fun saving(write: suspend () -> PersonaSaveResult): PersonaSaveResult =
-  failingAs({ if (it.isStorageFull()) PersonaSaveResult.StorageFull else PersonaSaveResult.Failed }, write)
+  failingAs(PersonaSaveResult.Failed, storageFull = PersonaSaveResult.StorageFull, write)

@@ -51,7 +51,7 @@ class HighlightedTest {
 
   private fun assertLook(shown: AnnotatedString, part: String, color: Color?, italic: Boolean) {
     val look = shown.lookOf(part)
-    assertEquals(color to italic, look.color to look.italic, "the look of \"$part\" in \"${shown.text}\"")
+    assertEquals(color to italic, look.color to look.italic, """the look of "$part" in "${shown.text}"""")
   }
 
   @Test

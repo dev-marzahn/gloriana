@@ -9,12 +9,8 @@ import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportState
 import dev.marzahn.gloriana.logic.bulkimport.BulkImports
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
-import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.importing.reportOrNull
@@ -63,8 +59,6 @@ class BulkImportCoordinator(
   private val imports: BulkImports,
   private val activeImports: ActiveImports,
   private val messages: AppMessages,
-  connections: ConnectionRepository,
-  connectionLookup: ConnectionLookup,
   samplerOffer: SamplerOffer,
   scope: ApplicationScope,
 ) {
@@ -78,7 +72,7 @@ class BulkImportCoordinator(
   private val mutableSillyTavernFinished = MutableStateFlow<BulkImportFinished?>(null)
   private val mutableSamplersOwner = MutableStateFlow<BulkImportFinished?>(null)
 
-  internal val samplerQueue = BulkSamplerOfferQueue(connections, connectionLookup, samplerOffer, messages, scope)
+  internal val samplerQueue = BulkSamplerOfferQueue(samplerOffer, messages, scope)
 
   val state: StateFlow<BulkImportState> get() = imports.state
 

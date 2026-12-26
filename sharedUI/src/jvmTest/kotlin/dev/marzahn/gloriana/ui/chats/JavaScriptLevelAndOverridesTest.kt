@@ -7,12 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -21,9 +20,9 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -54,11 +53,11 @@ import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
 import dev.marzahn.gloriana.ui.rendering.web.isAllowedOrFalse
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebScriptStatus
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_override_not_saved
 import dev.marzahn.gloriana.ui.resources.chat_scripts_not_saved
@@ -84,6 +83,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Files
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -97,13 +97,12 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 private const val JS_FIXTURE =
-  "<div id=\"js-panel\"><h3>Signal Counter</h3><p>Bells rung: <span id=\"bell-count\">0</span></p></div>" +
+  """<div id="js-panel"><h3>Signal Counter</h3><p>Bells rung: <span id="bell-count">0</span></p></div>""" +
     "<script>document.getElementById('bell-count').textContent='1';</script>"
 
 private const val NATIVE_FIXTURE = "The lantern glows steady."
 
-private fun jsonString(text: String): String =
-  "\"${text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+private fun jsonString(text: String): String = JsonPrimitive(text).toString()
 
 private enum class ScriptsLine { Hidden, Asks, Running }
 
@@ -114,7 +113,7 @@ private class RecordingSnapshotRenderer : SnapshotRenderer {
     requests += request
     val width = request.environment.widthPx
     val height = if (request.javaScriptRequested) 168 else 96
-    return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, height), width, height, height))
+    return SnapshotResult.Ready(testSnapshot(width, height))
   }
 }
 
@@ -427,9 +426,8 @@ class JavaScriptLevelAndOverridesTest {
   @Test
   fun chatSettingsPanelLeavesARegexSlotAndShowsDisplayOnDeletedCharacterChats() = runComposeUiTest {
     val activePage = testChatPage(
-      title = "Kept Chat",
+      chat = testChat(title = "Kept Chat", connectionId = null),
       characterName = "Mira",
-      connectionId = null,
       logs = KeptLogs.Unknown,
     )
     var subpage by mutableStateOf<PanelSubpage?>(null)
@@ -451,7 +449,7 @@ class JavaScriptLevelAndOverridesTest {
       }
     }
     var page by mutableStateOf(activePage)
-    val actions = testPanelActions(onShow = { subpage = it })
+    val actions = testPanelActions.copy(onShow = { subpage = it })
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Column {
@@ -467,10 +465,7 @@ class JavaScriptLevelAndOverridesTest {
 
     subpage = null
     page = testChatPage(
-      chatId = activePage.chat.id,
-      title = "Kept Chat",
-      connectionId = null,
-      speaker = ChatSpeaker.Deleted,
+      chat = activePage.chat.copy(characterIds = emptyList()),
       logs = KeptLogs.Unknown,
     )
     onNodeWithText(text(Res.string.chat_settings_display)).assertExists()

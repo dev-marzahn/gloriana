@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -10,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -20,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,7 +38,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -170,7 +168,7 @@ fun EntriesPanel(
   var rowsTop by remember { mutableFloatStateOf(0f) }
   val scope = rememberCoroutineScope()
   val drag = remember(scope) { RowDrag(scope) }
-  LaunchedEffect(drag, rows) { drag.keepHeightsOf(rows) }
+  SideEffect(drag, rows) { drag.keepHeightsOf(rows) }
   val draggedGroup = drag.dragging?.takeIf { id -> rows.any { it is PresetGroup && it.id == id } }
   val hiddenGroups = folded.map(Uuid::parse).toSet() + listOfNotNull(draggedGroup)
   val layout = PanelLayout(rows, hiddenRows(rows, hiddenGroups), drag.heights)
@@ -232,6 +230,11 @@ private fun ScrollPanelWhileDragging(
 private fun hiddenRows(rows: List<PresetRow>, hiddenGroups: Set<Uuid>): Set<Uuid> =
   hiddenGroups.flatMap { group -> rows.entriesUnder(group).map { it.id } }.toSet()
 
+internal fun List<PresetRow>.withOwners(): List<Pair<PresetRow, PresetGroup?>> {
+  val groupSoFar = runningFold<PresetRow, PresetGroup?>(null) { group, row -> row as? PresetGroup ?: group }
+  return zip(groupSoFar.drop(1))
+}
+
 @Composable
 private fun PanelBody(
   rows: List<PresetRow>,
@@ -249,10 +252,7 @@ private fun PanelBody(
           viewport.topOf(coordinates)?.toFloat()?.let(onRowsTop)
         },
       ) {
-        var group: PresetGroup? = null
-        rows.forEach { row ->
-          if (row is PresetGroup) group = row
-          val owner = group
+        rows.withOwners().forEach { (row, owner) ->
           key(row.id) {
             AnimatedRow(hidden = row.id in state.layout().hidden) { PanelRow(row, owner, state, actions) }
           }
@@ -286,7 +286,6 @@ private fun AnimatedRow(hidden: Boolean, content: @Composable () -> Unit) {
   ) { content() }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: PanelState, actions: EntriesActions) {
   val drag = state.drag
@@ -332,7 +331,8 @@ private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: 
   ) {
     HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
     when (row) {
-      is PresetEntry -> EntryRow(row, indented = owner != null, actions, handleModifier, movesModifier)
+      is PresetEntry ->
+        EntryRow(row, owner != null, actions, handleModifier = handleModifier, movesModifier = movesModifier)
       is PresetGroup -> GroupRow(
         row,
         state.layout().rows.entriesUnder(row.id),

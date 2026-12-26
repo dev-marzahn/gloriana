@@ -4,10 +4,9 @@ import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
-import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.recordDeleted
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import dev.marzahn.gloriana.logic.variables.VariableChange
 import dev.marzahn.gloriana.logic.variables.VariableWrite
@@ -70,8 +69,7 @@ internal class VariableRowWrites(
       if (writes.isEmpty()) return
       val previous = stored().associateBy { it.name }
       val removed = writes.filterValues { it == VariableWrite.Removed }.keys.mapNotNull { previous[it]?.id }
-      removed.chunked(KEYS_PER_QUERY).forEach { delete(it) }
-      tombstones.record(entityType, *removed.map(RowKey::Row).toTypedArray())
+      tombstones.recordDeleted(entityType, removed, delete)
       upsert(
         writes.mapNotNull { (name, write) ->
           val before = previous[name]

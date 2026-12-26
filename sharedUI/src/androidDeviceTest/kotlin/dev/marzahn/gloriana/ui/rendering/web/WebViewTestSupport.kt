@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -20,6 +21,7 @@ import dev.marzahn.gloriana.logic.storage.androidGlorianaDatabase
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
+import dev.marzahn.gloriana.ui.rendering.web.document.HeadStyle
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.Dispatchers
@@ -31,17 +33,20 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assume.assumeTrue
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.io.Closeable
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -51,6 +56,7 @@ private val LOAD_TIMEOUT: Duration = 15.seconds
 private val VISUAL_STATE_TIMEOUT: Duration = 5.seconds
 private const val VISUAL_STATE_REQUEST_ID = 1L
 private const val LOAD_PROGRESS_COMPLETE = 100
+private const val CARD_SCRIPTS_REQUIRED_API = 36
 private const val TRAP_BACKLOG = 8
 private const val TRAP_JOIN_TIMEOUT_MS = 1_000L
 
@@ -135,6 +141,17 @@ internal class LiveWebViewEnvironment(
   private val database: GlorianaDatabase,
   private val closeKoin: () -> Unit,
 ) {
+  suspend fun cardScriptsAllowed(): Boolean {
+    val allowed = gate.evaluate().isAllowed
+    if (Build.VERSION.SDK_INT >= CARD_SCRIPTS_REQUIRED_API) {
+      assertTrue(allowed, "The API $CARD_SCRIPTS_REQUIRED_API+ test target must run a card's scripts")
+    }
+    return allowed
+  }
+
+  suspend fun assumeCardScriptsAllowed() =
+    assumeTrue("Installed WebView did not pass the script gate", cardScriptsAllowed())
+
   suspend fun close() {
     pool.close()
     closeKoin()
@@ -185,6 +202,18 @@ internal suspend fun withLiveWebViewEnvironment(
   }
 }
 
+internal suspend fun withWebView(block: suspend (WebView) -> Unit) {
+  val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+  withContext(Dispatchers.Main.immediate) {
+    val webView = WebView(context)
+    try {
+      block(webView)
+    } finally {
+      webView.destroy()
+    }
+  }
+}
+
 internal fun fixtureGreeting(name: String): String {
   val fixture = RenderingFixtures.byName(name)
   val data = fixture.card["data"]?.jsonObject ?: error("Missing data object in fixture $name")
@@ -195,16 +224,18 @@ internal fun loadTestResource(path: String): String = checkNotNull(
   LiveWebViewEnvironment::class.java.getResourceAsStream(path),
 ) { "Missing test resource: $path" }.bufferedReader().use { it.readText() }
 
-internal fun buildWebPageFromMarkdown(markdown: String, headStyle: String = ""): WebPage {
+internal fun buildWebPageFromMarkdown(markdown: String, headStyle: HeadStyle? = null): WebPage {
   val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markdown))
   assertEquals(Tier.Web, rendered.tier)
   return WebDocument.build(rendered.tree, headStyle)
 }
 
 internal suspend fun WebView.evaluateJs(script: String): String? = withContext(Dispatchers.Main.immediate) {
-  suspendCancellableCoroutine { continuation ->
-    evaluateJavascript(script) { value ->
-      if (continuation.isActive) continuation.resume(value)
+  withTimeout(VISUAL_STATE_TIMEOUT) {
+    suspendCancellableCoroutine { continuation ->
+      evaluateJavascript(script) { value ->
+        if (continuation.isActive) continuation.resume(value)
+      }
     }
   }
 }
@@ -226,13 +257,13 @@ internal suspend fun WebView.awaitVisualState() {
   }
 }
 
+private val WebView.isDocumentLoaded: Boolean
+  get() = url == WebDocument.DOCUMENT_URL && progress == LOAD_PROGRESS_COMPLETE
+
 internal suspend fun WebView.awaitLoadSettled(jsEnabled: Boolean) {
   withTimeout(LOAD_TIMEOUT) {
     while (true) {
-      val loaded = withContext(Dispatchers.Main.immediate) {
-        url == WebDocument.DOCUMENT_URL && progress == LOAD_PROGRESS_COMPLETE
-      }
-      if (loaded) break
+      if (withContext(Dispatchers.Main.immediate) { isDocumentLoaded }) break
       delay(POLL_INTERVAL)
     }
     if (jsEnabled) {
@@ -271,12 +302,15 @@ internal fun decodeJsString(raw: String?): String? {
 internal class LoopbackConnectionTrap : Closeable {
   private val server = ServerSocket(0, TRAP_BACKLOG, InetAddress.getLoopbackAddress())
   private val accepted = AtomicInteger(0)
-  @Volatile private var running = true
   private val listener = thread(isDaemon = true, name = "loopback-trap") {
-    while (running) {
-      val socket = runCatching { server.accept() }.getOrNull() ?: break
-      accepted.incrementAndGet()
-      runCatching { socket.close() }
+    try {
+      while (true) {
+        val socket = server.accept()
+        accepted.incrementAndGet()
+        socket.close()
+      }
+    } catch (cause: SocketException) {
+      if (!server.isClosed) throw cause
     }
   }
 
@@ -284,8 +318,7 @@ internal class LoopbackConnectionTrap : Closeable {
   val connectionCount: Int get() = accepted.get()
 
   override fun close() {
-    running = false
-    runCatching { server.close() }
+    server.close()
     listener.join(TRAP_JOIN_TIMEOUT_MS)
   }
 }

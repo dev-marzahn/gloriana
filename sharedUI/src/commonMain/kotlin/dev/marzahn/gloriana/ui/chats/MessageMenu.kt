@@ -58,7 +58,7 @@ internal fun messageMenu(
     textGroup(message, context, notWhileWritten, changeBlocked),
     messageGroup(message, context, rendered, changeBlocked),
     fromHereGroup(message, context),
-    MenuGroup(listOf(deleteMenuItem { context.actions.on(MessageIntent.AskToDelete(message.id)) })),
+    MenuGroup(listOf(deleteMenuItem { context.actions.chat.on(MessageIntent.AskToDelete(message.id)) })),
   )
 }
 
@@ -69,13 +69,13 @@ private fun textGroup(
   notWhileWritten: String,
   changeBlocked: String?,
 ): MenuGroup {
-  val on = context.actions.on
+  val on = context.actions.chat.on
   val id = message.id
   val copyBlocked = notWhileWritten.takeUnless { message.copyable }
   val continueBlocked = stringResource(Res.string.message_not_while_reply).takeIf { context.page.generating }
   return MenuGroup(
     listOfNotNull(
-      menuItem(Res.string.message_copy, Res.drawable.ic_content_copy_20, copyBlocked) { context.copy(message) },
+      menuItem(Res.string.message_copy, Res.drawable.ic_content_copy_20, copyBlocked) { context.actions.copy(message) },
       menuItem(Res.string.edit, Res.drawable.ic_edit, changeBlocked) { on(MessageIntent.StartEdit(id)) },
       if (id == context.page.continuable) {
         menuItem(Res.string.message_continue, Res.drawable.ic_text_select_end_20, continueBlocked) {
@@ -95,7 +95,7 @@ private fun messageGroup(
   rendered: RenderedMessage?,
   changeBlocked: String?,
 ): MenuGroup {
-  val on = context.actions.on
+  val on = context.actions.chat.on
   val id = message.id
   val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
   return MenuGroup(
@@ -131,7 +131,7 @@ private fun runScriptsItem(message: ShownMessage, context: BubbleContext, render
   val coordinator = context.rendering.liveCoordinator
   val ownerKey = message.liveOwnerKey
   return menuItem(Res.string.run_scripts_in_chat, Res.drawable.ic_play_arrow_20) {
-    context.actions.onRunChatScripts(coordinator.goLiveOnceScriptsRun(ownerKey))
+    context.actions.chat.on(ChatIntent.RunChatScripts(coordinator.goLiveOnceScriptsRun(ownerKey)))
   }
 }
 
@@ -142,7 +142,7 @@ private fun RenderedMessage?.scriptWaitsUnder(streaming: Boolean, javaScript: Ja
 
 @Composable
 private fun fromHereGroup(message: ShownMessage, context: BubbleContext): MenuGroup {
-  val on = context.actions.on
+  val on = context.actions.chat.on
   val id = message.id
   val recallHelper = stringResource(
     if (message.byUser) Res.string.message_recall_user_helper else Res.string.message_recall_character_helper,

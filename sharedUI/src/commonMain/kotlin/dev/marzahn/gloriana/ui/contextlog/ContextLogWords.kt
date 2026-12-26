@@ -1,11 +1,11 @@
 package dev.marzahn.gloriana.ui.contextlog
 
 import androidx.compose.runtime.Composable
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -177,16 +177,16 @@ private val LogOrigin.Placed.namesItsRole: Boolean
 @Composable
 internal fun speaker(message: LoggedSection, characterName: String): String = when {
   message.origin is LogOrigin.Greeting -> stringResource(Res.string.log_speaker_greeting)
-  message.role == SectionRole.User -> stringResource(Res.string.log_speaker_you)
+  message.role == PromptRole.User -> stringResource(Res.string.log_speaker_you)
   else -> characterName
 }
 
 @Composable
-private fun roleName(role: SectionRole): String = stringResource(
+private fun roleName(role: PromptRole): String = stringResource(
   when (role) {
-    SectionRole.System -> Res.string.log_role_system
-    SectionRole.User -> Res.string.log_role_user
-    SectionRole.Assistant -> Res.string.log_role_assistant
+    PromptRole.System -> Res.string.log_role_system
+    PromptRole.User -> Res.string.log_role_user
+    PromptRole.Assistant -> Res.string.log_role_assistant
   },
 )
 

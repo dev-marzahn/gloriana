@@ -146,8 +146,14 @@ class EjsRendererTest {
   @Test
   fun getcharGivesTheCharacterCard() {
     assertEquals(
-      "<Ada>\nSystem: Stay in the lighthouse.\nname: Ada\n" +
-        "personality: Patient.\ndescription: Keeps a lighthouse.\n</Ada>",
+      """
+      <Ada>
+      System: Stay in the lighthouse.
+      name: Ada
+      personality: Patient.
+      description: Keeps a lighthouse.
+      </Ada>
+      """.trimIndent(),
       text("<%= getchar() %>"),
     )
     assertEquals(

@@ -22,13 +22,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
-import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.GlorianaRadioRow
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
+import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
@@ -165,7 +165,7 @@ internal fun DisplayGroup(page: ChatPage, actions: PanelActions) {
       RowDivider()
       ScriptsInChatRow(
         allowed = page.display.javaScript.chatScriptsAllowed,
-        onToggle = actions.onSetChatScriptsAllowed,
+        onToggle = { actions.chat.on(ChatIntent.SetChatScriptsAllowed(it)) },
       )
     }
   }
@@ -182,7 +182,7 @@ private fun ScriptsInChatRow(allowed: Boolean, onToggle: (Boolean) -> Unit) {
   val line = stringResource(
     if (allowed) Res.string.scripts_in_this_chat_running_line else Res.string.scripts_in_this_chat_ask_line,
   )
-  ChoiceRow(allowed, Role.Switch, { onToggle(!allowed) }, Modifier.fillMaxWidth()) { source ->
+  ToggleableRow(allowed, Role.Switch, onToggle, Modifier.fillMaxWidth()) { source ->
     Row(
       Modifier
         .fillMaxWidth()

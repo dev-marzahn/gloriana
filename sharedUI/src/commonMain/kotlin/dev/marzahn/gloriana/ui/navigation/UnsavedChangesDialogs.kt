@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import dev.marzahn.gloriana.ui.components.Confirmation
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
 import dev.marzahn.gloriana.ui.resources.Res
@@ -29,7 +29,7 @@ internal fun QuitQuestion(navigator: ShellNavigator, quitRequests: QuitRequests)
   val request = quitRequests.pending ?: return
   val pages = navigator.unsavedPages
   if (pages.isEmpty()) {
-    LaunchedEffect(request) { quitRequests.quit() }
+    SideEffect(request) { quitRequests.quit() }
     return
   }
   val names = pages.map { it.quittingName }

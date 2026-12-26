@@ -249,9 +249,7 @@ class ChatContainerTransformTest {
 
   private fun samplePage(chatId: Uuid) = testChatPage(
     messages = listOf(shownMessage(Uuid.random(), byUser = false, "Hello there.", MessageLook.Complete)),
-    chatId = chatId,
-    connectionId = null,
-    title = "Wren",
+    chat = testChat(id = chatId, title = "Wren", connectionId = null),
   )
 
   private fun sampleRow(chatId: Uuid) = ChatRow(
@@ -263,7 +261,7 @@ class ChatContainerTransformTest {
     activeAt = Instant.fromEpochMilliseconds(1_700_000_000_000),
   )
 
-  private fun chatActions(navigator: ShellNavigator) = testChatScreenActions(
+  private fun chatActions(navigator: ShellNavigator) = testChatScreenActions.copy(
     header = testHeaderActions(onBack = { navigator.pop(Destination.Chats) }),
   )
 
@@ -307,15 +305,7 @@ class ChatContainerTransformTest {
             }
             else -> ChatsContent(
               ChatsState.Loaded(listOf(row)),
-              ChatsActions(
-                onPickCharacter = {},
-                onOpen = navigator::pickChat,
-                onRetry = {},
-                onSearchChange = {},
-                onOpenCharacterFilter = {},
-                onSelectCharacter = {},
-                onRetrySearch = {},
-              ),
+              testChatsActions(onOpen = navigator::pickChat),
               selected = null,
               times = times,
             )

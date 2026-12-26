@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.folders.storage.FolderEntity
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -277,10 +278,14 @@ class CharacterImportTest {
       }
     })
 
-    val results = library.repository.import(listOf(ImporterCorpus.charx, ImporterCorpus.ccv1Json), { error("asked") })
+    RecordedFallbacks().use { fallbacks ->
+      val files = listOf(ImporterCorpus.charx, ImporterCorpus.ccv1Json)
+      val results = library.repository.import(files, { error("asked") })
 
-    assertEquals(FileImportResult.Failed(ImportFailure.CouldNotSave), results[0])
-    assertIs<FileImportResult.Imported>(results[1])
+      assertEquals(FileImportResult.Failed(ImportFailure.CouldNotSave), results[0])
+      assertIs<FileImportResult.Imported>(results[1])
+      assertEquals(1, library.problems.size + fallbacks.entries.size)
+    }
     assertEquals(listOf("Wren"), library.list().map { it.name })
   }
 
@@ -289,7 +294,10 @@ class CharacterImportTest {
     library.close()
     library = CharacterLibrary(directory, faults = { throw java.io.IOException("No space left on device") })
 
-    assertEquals(FileImportResult.Failed(ImportFailure.StorageFull), library.importOne(ImporterCorpus.charx))
+    RecordedFallbacks().use { fallbacks ->
+      assertEquals(FileImportResult.Failed(ImportFailure.StorageFull), library.importOne(ImporterCorpus.charx))
+      assertEquals(1, library.problems.size + fallbacks.entries.size)
+    }
     assertEquals(emptyList(), library.stagingFiles())
   }
 

@@ -64,7 +64,7 @@ class JanitorSupabaseSessionParserTest {
 
   @Test
   fun parsesScriptResultJsonStringAndRejectsNull() {
-    val raw = "\"{\\\"access_token\\\":\\\"tok-script\\\",\\\"expires_at\\\":1922222222}\""
+    val raw = """"{\"access_token\":\"tok-script\",\"expires_at\":1922222222}""""
     assertEquals(
       JanitorSession("tok-script", 1_922_222_222L),
       JanitorSupabaseSessionParser.parseFromScriptResult(raw),
@@ -72,6 +72,31 @@ class JanitorSupabaseSessionParserTest {
     assertNull(JanitorSupabaseSessionParser.parseFromScriptResult("null"))
     assertNull(JanitorSupabaseSessionParser.parseFromScriptResult("undefined"))
     assertNull(JanitorSupabaseSessionParser.parseFromScriptResult(""))
+  }
+
+  @Test
+  fun malformedSessionDataIsNoSession() {
+    val base = "https://janitorai.com"
+    listOf("""{"access_token":""", "base64-%%%", "base64-a*b", "%zz", "a.!.c", """["a.!.c"]""").forEach { malformed ->
+      assertNull(JanitorSupabaseSessionParser.parseFromScriptResult(malformed), malformed)
+      assertNull(JanitorSupabaseSessionParser.parseFromCookies(mapOf("sb-x-auth-token" to malformed)), malformed)
+      assertNull(
+        JanitorSupabaseSessionParser.parseFromUrlFragment("$base/login#access_token=$malformed", base),
+        malformed,
+      )
+    }
+    assertNull(JanitorSupabaseSessionParser.parseFromUrlFragment("https://[::1#access_token=a", base))
+    assertFalse(JanitorSupabaseSessionParser.isSettledSignedInUrl("https://janitorai.com:port/", base))
+  }
+
+  @Test
+  fun aBrokenPercentEscapeKeepsTheRestOfTheSessionReadable() {
+    assertEquals(
+      JanitorSession("tok%zz", 1_922_222_222L),
+      JanitorSupabaseSessionParser.parseFromCookies(
+        mapOf("sb-x-auth-token" to """{"access_token":"tok%zz","expires_at":1922222222}"""),
+      ),
+    )
   }
 
   @Test

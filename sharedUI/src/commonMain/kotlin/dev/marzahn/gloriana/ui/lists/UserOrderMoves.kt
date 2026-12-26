@@ -1,20 +1,20 @@
 package dev.marzahn.gloriana.ui.lists
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.logic.storage.Reordering
+import dev.marzahn.gloriana.ui.state.StoredValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -38,14 +38,6 @@ private class UnsavedOrder(
   fun endsAt(stored: List<Uuid>): Boolean = unsavedMoves == 0 && stored != storedWhenAllSaved
 }
 
-private sealed interface StoredRead<out T> {
-  data object Reading : StoredRead<Nothing>
-
-  data class Read<T>(val rows: List<T>) : StoredRead<T>
-
-  data class NotRead(val cause: Throwable) : StoredRead<Nothing>
-}
-
 class UserOrderMoves<T>(
   scope: CoroutineScope,
   private val reordering: Reordering,
@@ -55,7 +47,7 @@ class UserOrderMoves<T>(
   private val unsaved = MutableStateFlow<UnsavedOrder?>(null)
   private val waiting = Channel<WaitingMove>(Channel.UNLIMITED)
   private val readsStarted = MutableStateFlow(0)
-  private val storedRead = MutableStateFlow<StoredRead<T>>(StoredRead.Reading)
+  private val storedRows = MutableStateFlow<StoredValue<List<T>>>(StoredValue.Loading)
   private val notMovedState = MutableStateFlow<NotMoved?>(null)
   private val savedState = MutableStateFlow<SavedMove?>(null)
 
@@ -65,11 +57,10 @@ class UserOrderMoves<T>(
 
   val reads: StateFlow<Int> = readsStarted.asStateFlow()
 
-  val arranged: Flow<List<T>> = combine(storedRead, unsaved, ::Pair).transform { (read, wanted) ->
-    when (read) {
-      StoredRead.Reading -> Unit
-      is StoredRead.NotRead -> throw read.cause
-      is StoredRead.Read -> emit(read.rows.arrangedBy(wanted))
+  val arranged: Flow<StoredValue<List<T>>> = combine(storedRows, unsaved) { rows, wanted ->
+    when (rows) {
+      StoredValue.Loading, StoredValue.CouldNotLoad -> rows
+      is StoredValue.Found -> StoredValue.Found(rows.value.arrangedBy(wanted))
     }
   }
 
@@ -77,29 +68,29 @@ class UserOrderMoves<T>(
     scope.launch { for (move in waiting) save(move) }
     scope.launch { readsStarted.collectLatest { readStored() } }
     scope.launch {
-      storedRead.filterIsInstance<StoredRead.Read<T>>().collect { read ->
-        val ids = read.rows.map(id)
+      storedRows.filterIsInstance<StoredValue.Found<List<T>>>().collect { rows ->
+        val ids = rows.value.map(id)
         unsaved.update { it?.takeUnless { wanted -> wanted.endsAt(ids) } }
       }
     }
   }
 
   fun retry() {
-    storedRead.value = StoredRead.Reading
+    storedRows.value = StoredValue.Loading
     readsStarted.update { it + 1 }
   }
 
   private suspend fun readStored() {
     stored
-      .map<List<T>, StoredRead<T>> { StoredRead.Read(it) }
-      .catch { emit(StoredRead.NotRead(it)) }
-      .collect { storedRead.value = it }
+      .map<List<T>, StoredValue<List<T>>> { StoredValue.Found(it) }
+      .fallingBackTo(StoredValue.CouldNotLoad)
+      .collect { storedRows.value = it }
   }
 
   private fun List<T>.arrangedBy(wanted: UnsavedOrder?): List<T> =
     wanted?.takeUnless { it.endsAt(map(id)) }?.let { inOrder(it.order, id) } ?: this
 
-  private fun storedIds(): List<Uuid>? = (storedRead.value as? StoredRead.Read<T>)?.rows?.map(id)
+  private fun storedIds(): List<Uuid>? = (storedRows.value as? StoredValue.Found)?.value?.map(id)
 
   fun move(order: List<Uuid>, id: Uuid, name: String) {
     notMovedState.value = null

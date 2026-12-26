@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.navigation.fadeAndScale
 import dev.marzahn.gloriana.ui.resources.Res
@@ -243,9 +243,9 @@ private fun PassphrasePrompt(entry: UnlockEntry, actions: UnlockActions) {
 internal fun UnlockField(entry: UnlockEntry, actions: UnlockActions, modifier: Modifier = Modifier) {
   val focus = remember { FocusRequester() }
   val wrong = entry.step == UnlockStep.Wrong
-  LaunchedEffect(entry.checking) { if (!entry.checking) focus.requestFocus() }
+  val focusOnceEditable = modifier.onceLaidOut(entry.checking) { if (!entry.checking) focus.requestFocus() }
   val error = if (wrong) stringResource(Res.string.error_passphrase_wrong) else null
-  LabelledField(stringResource(Res.string.passphrase), modifier, error = error) {
+  LabelledField(stringResource(Res.string.passphrase), focusOnceEditable, error = error) {
     SecretField(
       entry.passphrase,
       actions.onType,

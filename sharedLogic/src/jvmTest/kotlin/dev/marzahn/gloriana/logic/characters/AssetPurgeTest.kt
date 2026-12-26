@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.debug.DebugSignal
 import dev.marzahn.gloriana.logic.debug.DebugSwitch
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -24,6 +25,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -144,7 +147,8 @@ class AssetPurgeTest {
 
   @Test
   fun anOldUnusedFilePickedAgainAsAnAvatarIsKeptByTheScheduledPurge() = runTest {
-    val avatar = CorpusFile("avatar.png", CardFixtures.image(90))
+    val image = CardFixtures.image(90)
+    val avatar = CorpusFile("avatar.png", image)
     val picked = assertIs<AvatarPick.Picked>(library.saves.pickAvatar(avatar)).avatar
     val twoDaysAgo = System.currentTimeMillis() - 2.days.inWholeMilliseconds
     Files.setLastModifiedTime(Path.of(library.assets.pathOf(picked)), FileTime.fromMillis(twoDaysAgo))
@@ -153,7 +157,8 @@ class AssetPurgeTest {
     library.clock.epochMillis = System.currentTimeMillis()
 
     assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Scheduled))
-    assertTrue(picked.hex in library.storedFiles())
+    assertEquals(listOf(picked.hex), library.storedFiles().toList())
+    assertContentEquals(image, Files.readAllBytes(Path.of(library.assets.pathOf(picked))))
   }
 
   @Test
@@ -187,5 +192,17 @@ class AssetPurgeTest {
     purge.run(PurgeRule.Scheduled)
 
     assertFalse(purge.isDue())
+  }
+
+  @Test
+  fun aPurgeIsDueAndTheFailureRecordedWhenTheLastRunCantBeRead() {
+    RecordedFallbacks().use { fallbacks ->
+      assertTrue(purge.isDue())
+      assertEquals(emptyList(), fallbacks.entries)
+
+      Files.createDirectories(directory.resolve("last-purge"))
+      assertTrue(purge.isDue())
+      assertContains(fallbacks.entries.single(), "java.io.IOException")
+    }
   }
 }

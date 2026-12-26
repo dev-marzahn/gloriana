@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.regexscripts
 
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptSession
@@ -44,36 +45,11 @@ class DisplayRegexRunner internal constructor(
     swipeIndex: Int,
     text: String,
     snapshot: DisplayChatSnapshot,
-    placement: RegexPlacement = snapshot.placements[messageId] ?: RegexPlacement.AiOutput,
-    depth: Int? = snapshot.depths[messageId],
-  ): RegexRunResult =
-    if (text.isEmpty()) {
-      RegexRunResult(text)
-    } else {
-      val applicable = snapshot.scripts.filter {
-        RegexScriptRunner.appliesTo(it, placement, RegexRunMode.Display, depth)
-      }
-      if (applicable.isEmpty()) {
-        RegexRunResult(text)
-      } else {
-        runOrCached(messageId, swipeIndex, text, placement, depth, applicable, snapshot.macros)
-      }
-    }
-
-  override fun close() {
-    reusableSession?.close()
-    reusableSession = null
-  }
-
-  private suspend fun runOrCached(
-    messageId: Uuid,
-    swipeIndex: Int,
-    text: String,
-    placement: RegexPlacement,
-    depth: Int?,
-    applicable: List<RegexScript>,
-    macros: ChatMacroSnapshot,
   ): RegexRunResult {
+    val placement = snapshot.placements[messageId] ?: RegexPlacement.AiOutput
+    val pass = RegexPass(placement, RegexRunMode.Display, snapshot.depths[messageId])
+    val applicable = snapshot.scripts.filter(pass::runs)
+    if (text.isEmpty() || applicable.isEmpty()) return RegexRunResult(text)
     val cacheKey = DisplayCacheKey(
       messageId = messageId,
       swipeIndex = swipeIndex,
@@ -81,31 +57,27 @@ class DisplayRegexRunner internal constructor(
       textHash = text.hashCode(),
       textLength = text.length,
       scriptsVersion = scriptsFingerprint(applicable),
-      macrosVersion = macros.fingerprint,
+      macrosVersion = snapshot.macros.fingerprint,
     )
+    return cachedOr(cacheKey) { runInSession(applicable, text, pass, snapshot.macros.context) }
+  }
+
+  override fun close() {
+    reusableSession?.close()
+    reusableSession = null
+  }
+
+  private suspend fun cachedOr(
+    cacheKey: DisplayCacheKey,
+    run: suspend () -> RegexRunResult,
+  ): RegexRunResult {
     cacheLock.withLock {
       cache.remove(cacheKey)?.let { cached ->
         cache[cacheKey] = cached
         return cached
       }
     }
-    val result = sessionLock.withLock {
-      val session = reusableSession ?: engine.open(RegexScriptRunner.sessionLimits).also { reusableSession = it }
-      val run = RegexScriptRunner.runAll(
-        scripts = applicable,
-        rawText = text,
-        placement = placement,
-        mode = RegexRunMode.Display,
-        macros = macros.context,
-        matcher = session::regexMatches,
-        depth = depth,
-      )
-      if (run.errors.any { it.reason !is RegexFailureReason.InvalidPattern }) {
-        reusableSession?.close()
-        reusableSession = null
-      }
-      run
-    }
+    val result = run()
     cacheLock.withLock {
       if (cache.size >= cacheCapacity && cacheKey !in cache) {
         cache.keys.firstOrNull()?.let(cache::remove)
@@ -113,6 +85,21 @@ class DisplayRegexRunner internal constructor(
       cache[cacheKey] = result
     }
     return result
+  }
+
+  private suspend fun runInSession(
+    scripts: List<RegexScript>,
+    text: String,
+    pass: RegexPass,
+    macros: MacroContext,
+  ): RegexRunResult = sessionLock.withLock {
+    val session = reusableSession ?: engine.open(RegexScriptRunner.sessionLimits).also { reusableSession = it }
+    val run = RegexScriptRunner.runAll(scripts, text, pass, macros, session::regexMatches)
+    if (run.errors.any { it.reason !is RegexFailureReason.InvalidPattern }) {
+      reusableSession?.close()
+      reusableSession = null
+    }
+    run
   }
 
   private fun scriptsFingerprint(scripts: List<RegexScript>): Int = scripts.map { script ->

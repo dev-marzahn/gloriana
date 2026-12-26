@@ -24,9 +24,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.DesktopExportDestination
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
@@ -45,6 +42,7 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SkeletonWait
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.files.RowExportActions
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemActivity
@@ -142,15 +140,9 @@ class LorebookScreensTest {
   private fun text(key: StringResource, vararg args: Any) = runBlocking { getString(key, *args) }
 
   private fun ComposeUiTest.showAlone(library: LiveLibrary, width: Dp = PHONE, content: @Composable () -> Unit) {
-    val freshPageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     setContent {
       library.Show {
-        CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides freshPageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides rememberShellNavigator(Destination.Library)) {
           Box(Modifier.size(width, 900.dp)) {
             GlorianaTheme(WidthClass.of(width), content = content)
           }
@@ -435,7 +427,8 @@ class LorebookScreensTest {
   fun `a failed export in the list offers Export again for its Lorebook`() = runComposeUiTest {
     LiveLibrary.use { library ->
       var exported: ListedLorebook? = null
-      val actions = LorebooksActions(onExport = { exported = it })
+      val rows = LorebookRowActions(export = RowExportActions(onExport = { exported = it }))
+      val actions = LorebooksActions(rows = rows)
       val listing = Listing.Loaded(listOf(listed(harbor)), null)
       showAlone(library) {
         LorebooksContent(

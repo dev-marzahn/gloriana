@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.lorebook
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
@@ -59,7 +58,7 @@ class LorebookRepository internal constructor(
   }
 
   private suspend fun saving(write: suspend () -> LorebookSaveResult): LorebookSaveResult =
-    failingAs({ if (it.isStorageFull()) LorebookSaveResult.StorageFull else LorebookSaveResult.Failed }, write)
+    failingAs(LorebookSaveResult.Failed, storageFull = LorebookSaveResult.StorageFull, write)
 }
 
 internal fun LorebookItemRow.toItem() = LorebookItem(id, name, global, entryCount)

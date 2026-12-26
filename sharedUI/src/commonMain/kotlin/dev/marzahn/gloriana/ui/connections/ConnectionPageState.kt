@@ -78,9 +78,9 @@ fun ModelApiError.refusal(probed: Probed): Refusal {
   return when (this) {
     ModelApiError.Unreachable -> host(HostProblem.Unreachable)
     ModelApiError.Timeout -> host(HostProblem.Timeout(probed.timeoutSeconds))
-    is ModelApiError.KeyRejected -> host(HostProblem.KeyRejected(status, hostMessage()))
-    is ModelApiError.RateLimited -> host(HostProblem.RateLimited(hostMessage()))
-    is ModelApiError.HostError -> host(HostProblem.HostError(status, hostMessage()))
+    is ModelApiError.KeyRejected -> host(HostProblem.KeyRejected(status, hostMessage))
+    is ModelApiError.RateLimited -> host(HostProblem.RateLimited(hostMessage))
+    is ModelApiError.HostError -> host(HostProblem.HostError(status, hostMessage))
     ModelApiError.PlainHttpToPublicHost -> host(HostProblem.PlainHttpToPublicHost)
     ModelApiError.LocalNetworkDenied -> host(HostProblem.LocalNetworkDenied)
     ModelApiError.BadAddress -> host(HostProblem.BadAddress)
@@ -168,6 +168,7 @@ sealed interface ConnectionPageState {
     val modelListNote: ModelListNote?,
     val isIdle: Boolean,
     val canEdit: Boolean,
+    val refusedEdits: Int,
   ) : ConnectionPageState {
     val form: ConnectionForm get() = unsaved.draft
 

@@ -4,6 +4,8 @@ import io.ktor.http.Headers
 
 internal sealed interface ApiFormat {
   val path: String
+  val keyHeader: String
+  val fixedHeaders: Set<String> get() = emptySet()
 
   fun key(headers: Headers): String?
 
@@ -20,7 +22,7 @@ internal sealed interface ApiFormat {
   fun modelList(models: List<StubModel>): String
 
   companion object {
-    val all: List<ApiFormat> = listOf(AnthropicMessages, ChatCompletions, OpenAiResponses)
-    val byPath: Map<String, ApiFormat> = all.associateBy(ApiFormat::path)
+    val all: List<ApiFormat> by lazy { listOf(AnthropicMessages, ChatCompletions, OpenAiResponses) }
+    val byPath: Map<String, ApiFormat> by lazy { all.associateBy(ApiFormat::path) }
   }
 }

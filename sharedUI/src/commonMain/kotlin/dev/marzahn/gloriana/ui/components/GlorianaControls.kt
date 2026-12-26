@@ -1,13 +1,11 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedIconButton
@@ -29,15 +27,12 @@ import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
 import dev.marzahn.gloriana.ui.theme.LookColors
-import dev.marzahn.gloriana.ui.theme.LookShadow
 import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabled
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.fillFor
 import dev.marzahn.gloriana.ui.theme.interactionState
-import dev.marzahn.gloriana.ui.theme.lookShadow
 import dev.marzahn.gloriana.ui.theme.pick
-import dev.marzahn.gloriana.ui.theme.pressedCorners
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -51,12 +46,8 @@ private const val TONAL_PRESS_OVERLAY_ALPHA = 0.14f
 internal fun iconButtonInset(desired: Dp): Dp = GlorianaTheme.widthClass.gapPast(IconButtonSize, desired)
 
 private class IconButtonLook(
-  val corners: CornerBasedShape,
-  val pressedRadius: Dp,
-  val container: Color,
+  val surface: ControlSurfaceSpec,
   val disabledContainer: Color,
-  val border: Color?,
-  val shadow: LookShadow?,
   val iconModifier: Modifier = Modifier,
 )
 
@@ -73,28 +64,30 @@ private fun iconButtonLook(kind: IconButtonKind, state: InteractionState, size: 
   val pressedCircleRadius = if (size < IconButtonSize) shapes.pressed.smallCircle else shapes.pressed.circle
   return when (kind) {
     IconButtonKind.Ghost -> IconButtonLook(
-      corners = shapes.control,
-      pressedRadius = shapes.pressed.control,
-      container = colors.fillFor(state),
+      surface = ControlSurfaceSpec(
+        corners = shapes.control,
+        pressedRadius = shapes.pressed.control,
+        container = colors.fillFor(state),
+      ),
       disabledContainer = Color.Transparent,
-      border = null,
-      shadow = null,
     )
     IconButtonKind.Outlined -> IconButtonLook(
-      corners = shapes.pill,
-      pressedRadius = pressedCircleRadius,
-      container = state.pick(colors.raised, colors.fillFor(state)),
+      surface = ControlSurfaceSpec(
+        corners = shapes.pill,
+        pressedRadius = pressedCircleRadius,
+        container = state.pick(colors.raised, colors.fillFor(state)),
+        border = colors.borderStrong,
+        shadow = GlorianaTheme.shadows.soft,
+      ),
       disabledContainer = colors.raised.disabled(),
-      border = colors.borderStrong,
-      shadow = GlorianaTheme.shadows.soft,
     )
     IconButtonKind.Tonal -> IconButtonLook(
-      corners = shapes.pill,
-      pressedRadius = pressedCircleRadius,
-      container = colors.tonalContainer(state),
+      surface = ControlSurfaceSpec(
+        corners = shapes.pill,
+        pressedRadius = pressedCircleRadius,
+        container = colors.tonalContainer(state),
+      ),
       disabledContainer = colors.surface3.disabled(),
-      border = null,
-      shadow = null,
       iconModifier = Modifier.size(TonalIconSize),
     )
   }
@@ -141,38 +134,40 @@ fun GlorianaIconButton(
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
   val look = iconButtonLook(kind, interactionSource.interactionState(), size)
-  val corners = interactionSource.pressedCorners(look.corners, look.pressedRadius)
-  val container by animateLookColor(look.container)
-  val shadow = if (enabled) look.shadow else null
-  val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
-  val faceColor = if (enabled) container else look.disabledContainer
+  val surface = rememberControlSurface(interactionSource, look.surface, enabled)
+  val faceColor = if (enabled) surface.container else look.disabledContainer
   val iconColor = colors.textMuted.disabledUnless(enabled)
-  val face = Modifier
-    .then(if (shadow != null) Modifier.lookShadow(shadow, corners.clipShape) else Modifier)
+  val face = surface.shadowModifier
     .size(size)
     .describingState(stateDescription)
   val glyph: @Composable () -> Unit = { Icon(icon, contentDescription, look.iconModifier) }
   if (targetPadding != null) {
     val target = modifier.paddedTarget(interactionSource, targetPadding, enabled, takesFocus, onClick)
-    ControlFrame(interactionSource, corners.drawShape, target) {
-      Surface(face, shape = corners.clipShape, color = faceColor, contentColor = iconColor, border = border) {
+    ControlFrame(interactionSource, surface.corners.drawShape, target) {
+      Surface(
+        face,
+        shape = surface.corners.clipShape,
+        color = faceColor,
+        contentColor = iconColor,
+        border = surface.border,
+      ) {
         Box(contentAlignment = Alignment.Center) { glyph() }
       }
     }
   } else {
-    ControlFrame(interactionSource, corners.drawShape, modifier) {
+    ControlFrame(interactionSource, surface.corners.drawShape, modifier) {
       OutlinedIconButton(
         onClick = onClick,
         modifier = face.unfocusableUnless(takesFocus),
         enabled = enabled,
-        shape = corners.clipShape,
+        shape = surface.corners.clipShape,
         colors = IconButtonDefaults.outlinedIconButtonColors(
           containerColor = faceColor,
           contentColor = iconColor,
           disabledContainerColor = faceColor,
           disabledContentColor = iconColor,
         ),
-        border = border,
+        border = surface.border,
         interactionSource = interactionSource,
         content = glyph,
       )

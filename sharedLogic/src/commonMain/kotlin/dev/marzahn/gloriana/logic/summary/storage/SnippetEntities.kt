@@ -9,6 +9,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import dev.marzahn.gloriana.logic.storage.BUMPED_UPDATED_AT
+import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.OR_RENEW_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 internal const val SNIPPETS_TABLE = "snippets"
+
+internal val SnippetsEntityType = EntityType(SNIPPETS_TABLE)
 
 private const val MARK_STALE = "staleCause = :cause, staleMarkedAt = $BUMPED_UPDATED_AT"
 

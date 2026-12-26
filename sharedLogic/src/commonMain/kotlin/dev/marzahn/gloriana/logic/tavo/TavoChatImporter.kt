@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.tavo
 
-import dev.marzahn.gloriana.logic.chat.ChatFingerprintMessage
 import dev.marzahn.gloriana.logic.chat.ChatImport
 import dev.marzahn.gloriana.logic.chat.ChatImportFingerprint
 import dev.marzahn.gloriana.logic.chat.ChatRepository
@@ -9,15 +8,19 @@ import dev.marzahn.gloriana.logic.chat.ImportedChat
 import dev.marzahn.gloriana.logic.chat.ImportedMessage
 import dev.marzahn.gloriana.logic.chat.ImportedSwipe
 import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.chat.chatFingerprint
+import dev.marzahn.gloriana.logic.chat.fingerprint
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 internal class TavoChatImporter(
   private val chats: ChatRepository,
   private val chatImport: ChatImport,
+  private val databaseReads: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun importAll(
     database: TavoDatabase,
@@ -59,27 +62,25 @@ internal class TavoChatImporter(
     state: TavoRunState,
   ) {
     val messages = try {
-      withContext(Dispatchers.IO) { readChatMessages(context.database, work, inputs.characterIds, state) }
+      withContext(databaseReads) { readChatMessages(context.database, work, inputs.characterIds, state) }
     } catch (_: CorruptObjectBoxException) {
       state.failed += TavoFailedItem(work.label, TavoItemKind.Chat, TavoItemFailure.Damaged)
       return
     }
-    val fingerprint = fingerprintFor(work.label, inputs.characterIds, messages)
-    if (fingerprint in context.existingFingerprints) {
-      state.skipped += TavoSkippedItem(work.label, TavoItemKind.Chat, TavoSkipReason.AlreadyInLibrary)
-      return
-    }
-    val lorebookIds = work.conv.overrideLorebookIds.mapNotNull { state.lorebookIds[it] }
-    val regexSetIds = work.conv.regexIds.mapNotNull { state.regexSetIds[it] }
     val imported = ImportedChat(
       title = work.label,
       characterIds = inputs.characterIds,
       personaId = inputs.personaId,
       presetId = inputs.presetId,
       messages = messages,
-      lorebookIds = lorebookIds,
-      regexSetIds = regexSetIds,
+      lorebookIds = work.conv.overrideLorebookIds.mapNotNull { state.lorebookIds[it] },
+      regexSetIds = work.conv.regexIds.mapNotNull { state.regexSetIds[it] },
     )
+    val fingerprint = imported.fingerprint()
+    if (fingerprint in context.existingFingerprints) {
+      state.skipped += TavoSkippedItem(work.label, TavoItemKind.Chat, TavoSkipReason.AlreadyInLibrary)
+      return
+    }
     when (val saved = chatImport.import(imported)) {
       is ImportChatResult.Imported -> {
         context.existingFingerprints += fingerprint
@@ -148,7 +149,7 @@ private fun missingCharName(conv: TavoConversationRow, state: TavoRunState): Str
     ?.trim()
     ?.takeIf { it.isNotEmpty() }
 
-private fun readChatMessages(
+private suspend fun readChatMessages(
   database: TavoDatabase,
   work: ChatWorkItem,
   chatCharacterIds: List<Uuid>,
@@ -156,6 +157,7 @@ private fun readChatMessages(
 ): List<ImportedMessage> {
   val chatCharacters = chatCharacterIds.toSet()
   return work.messageIds.mapNotNull { messageId ->
+    currentCoroutineContext().ensureActive()
     val msg = database.readMessage(messageId) ?: return@mapNotNull null
     val role = if (msg.characterId == 0L) MessageRole.User else MessageRole.Character
     val speaker = if (msg.characterId == 0L) {
@@ -164,7 +166,10 @@ private fun readChatMessages(
       state.characterIds[msg.characterId]?.takeIf { it in chatCharacters }
     }
     val variants = work.variantsByMessage[messageId].orEmpty()
-      .mapNotNull { database.readMessageVariant(it) }
+      .mapNotNull { variantId ->
+        currentCoroutineContext().ensureActive()
+        database.readMessageVariant(variantId)
+      }
       .sortedBy { it.position }
     val (swipes, shown) = if (variants.isNotEmpty()) {
       val selectedIndex = variants.indexOfFirst { it.selected }.takeIf { it >= 0 } ?: 0
@@ -181,16 +186,3 @@ private fun readChatMessages(
     )
   }
 }
-
-private fun fingerprintFor(
-  title: String,
-  characterIds: List<Uuid>,
-  messages: List<ImportedMessage>,
-): ChatImportFingerprint = chatFingerprint(
-  title = title,
-  characterIds = characterIds,
-  messages = messages.map { msg ->
-    val shown = msg.swipes[msg.shownSwipe]
-    ChatFingerprintMessage(msg.role, msg.speakingCharacterId, msg.hidden, shown.text, shown.reasoning)
-  },
-)

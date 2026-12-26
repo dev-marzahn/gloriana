@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.ui.characters.CardImporter
 import dev.marzahn.gloriana.ui.characters.CharacterExports
 import dev.marzahn.gloriana.ui.characters.CharacterEditing
 import dev.marzahn.gloriana.ui.characters.CharacterImports
+import dev.marzahn.gloriana.ui.characters.CharacterPageStates
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.CharacterScreen
 import dev.marzahn.gloriana.ui.characters.CharacterSessions
@@ -12,19 +13,39 @@ import dev.marzahn.gloriana.ui.characters.CharacterViewModel
 import dev.marzahn.gloriana.ui.characters.NewCharacterRoute
 import dev.marzahn.gloriana.ui.characters.RepositoryCardImporter
 import dev.marzahn.gloriana.ui.chats.ChatChoices
+import dev.marzahn.gloriana.ui.chats.ChatDeletion
+import dev.marzahn.gloriana.ui.chats.ChatDisplaySource
 import dev.marzahn.gloriana.ui.chats.ChatDrafts
 import dev.marzahn.gloriana.ui.chats.ChatExports
+import dev.marzahn.gloriana.ui.chats.ChatKeyUnlock
 import dev.marzahn.gloriana.ui.chats.ChatListSource
 import dev.marzahn.gloriana.ui.chats.ChatPageSource
 import dev.marzahn.gloriana.ui.chats.ChatPanelChoice
+import dev.marzahn.gloriana.ui.chats.ChatPicks
+import dev.marzahn.gloriana.ui.chats.ChatRenamer
 import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.chats.ChatScreen
+import dev.marzahn.gloriana.ui.chats.ChatSender
+import dev.marzahn.gloriana.ui.chats.ChatSettingsWork
+import dev.marzahn.gloriana.ui.chats.ChatSpeakers
+import dev.marzahn.gloriana.ui.chats.ChatSummaryStatus
 import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsScreen
 import dev.marzahn.gloriana.ui.chats.ChatsViewModel
+import dev.marzahn.gloriana.ui.chats.ComposerImpersonation
+import dev.marzahn.gloriana.ui.chats.ComposerImprovement
+import dev.marzahn.gloriana.ui.chats.ComposerWriting
+import dev.marzahn.gloriana.ui.chats.JavaScriptPolicySource
 import dev.marzahn.gloriana.ui.chats.LibraryChatList
+import dev.marzahn.gloriana.ui.chats.MessageChanges
+import dev.marzahn.gloriana.ui.chats.MessageEditing
+import dev.marzahn.gloriana.ui.chats.MessageRecalls
+import dev.marzahn.gloriana.ui.chats.MessageSaves
+import dev.marzahn.gloriana.ui.chats.MessageWork
 import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
+import dev.marzahn.gloriana.ui.chats.ShownChat
+import dev.marzahn.gloriana.ui.chats.ShownMessagesSource
 import dev.marzahn.gloriana.ui.chats.StartChatViewModel
 import dev.marzahn.gloriana.ui.chats.SummaryWarningDismissals
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
@@ -46,9 +67,11 @@ import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.files.PlatformFilePickerFactory
 import dev.marzahn.gloriana.ui.files.PlatformFolderPickerFactory
+import dev.marzahn.gloriana.ui.folders.LibraryOrganiser
 import dev.marzahn.gloriana.ui.janitor.signin.janitorSignInUiModule
 import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.janitor.janitorUiModule
+import dev.marzahn.gloriana.ui.library.CharacterLibraryReads
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryScreen
 import dev.marzahn.gloriana.ui.library.LibraryViewModel
@@ -79,12 +102,23 @@ import dev.marzahn.gloriana.ui.settings.SettingsViewModel
 import dev.marzahn.gloriana.ui.setup.setupUiModule
 import dev.marzahn.gloriana.ui.summary.summaryUiModule
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.core.KoinApplication
 import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.core.annotation.KoinViewModelScopeApi
+import org.koin.core.option.viewModelScopeFactory
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.dsl.navigation3.navigation
+import org.koin.plugin.module.dsl.factory
+import org.koin.plugin.module.dsl.scoped
 import org.koin.plugin.module.dsl.single
 import org.koin.plugin.module.dsl.viewModel
+
+@OptIn(KoinViewModelScopeApi::class)
+fun KoinApplication.scopePerViewModel() = options(viewModelScopeFactory())
 
 @OptIn(KoinExperimentalAPI::class)
 val uiModule = module {
@@ -119,6 +153,9 @@ val uiModule = module {
   single<CharacterExports>()
   single<CharacterSessions>()
   single<CharacterEditing>()
+  factory<CharacterPageStates>()
+  factory<CharacterLibraryReads>()
+  single<LibraryOrganiser>()
   single<NoticeTaps>()
   single<PersonaChoices>() bind PersonaPickerItems::class
   single<ChatChoices>()
@@ -128,7 +165,31 @@ val uiModule = module {
   single<ChatLorebookEdits>()
   single<ChatLorebookSource>()
   single<SummaryWarningDismissals>()
+  single<ChatSpeakers>()
+  single<ShownMessagesSource>()
+  single<ChatSummaryStatus>()
+  single<JavaScriptPolicySource>()
+  single<ChatDisplaySource>()
   single<ChatPageSource>()
+  single<MessageSaves>()
+  scope<ChatViewModel> {
+    scoped<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    scoped<ShownChat>()
+    scoped<ChatKeyUnlock>()
+    scoped<ChatPicks>()
+    scoped<ChatSender>()
+    scoped<ChatRenamer>()
+    scoped<ChatDeletion>()
+    scoped<ChatSettingsWork>()
+    scoped<MessageEditing>()
+    scoped<MessageRecalls>()
+    scoped<MessageChanges>()
+    scoped<ComposerImpersonation>()
+    scoped<ComposerImprovement>()
+    scoped<ComposerWriting>()
+    scoped<MessageWork>()
+    viewModel<ChatViewModel>()
+  }
   single<TierOverrides> { RepositoryTierOverrides(get()) }
   single<GreetingEjsCheck> {
     val checker: GreetingEjsChecker = get()
@@ -138,7 +199,6 @@ val uiModule = module {
   single<LibraryChatList>() bind ChatListSource::class
   single<LibraryDisplayRegex>() bind DisplayRegex::class
   viewModel<ChatsViewModel>()
-  viewModel<ChatViewModel>()
   viewModel<StartChatViewModel>()
   viewModel<LibraryViewModel>()
   viewModel<CharacterViewModel>()

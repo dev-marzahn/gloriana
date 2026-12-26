@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_gone
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,7 +56,7 @@ class ChatViewModelTest {
   fun reset() = Dispatchers.resetMain()
 
   private fun CoroutineScope.chatViewModel(library: LiveLibrary, saved: SavedStateHandle): ChatViewModel {
-    val chat = library.koin.get<ChatViewModel> { parametersOf(saved) }
+    val chat = library.viewModel<ChatViewModel> { parametersOf(saved) }
     launch(Dispatchers.Main) { chat.ui.collect {} }
     return chat
   }
@@ -75,6 +76,9 @@ class ChatViewModelTest {
 
   private suspend fun ChatViewModel.awaitUi(until: (ChatUi) -> Boolean): ChatUi =
     withTimeout(WAIT_MILLIS) { ui.first(until) }
+
+  private suspend fun ChatViewModel.awaitPromptClosedWithTitle(title: String) =
+    awaitUi { it.ask == null && it.state.page?.chat?.title == title }
 
   private suspend fun ChatViewModel.act(intent: ChatIntent) = withContext(Dispatchers.Main) { on(intent) }
 
@@ -127,7 +131,7 @@ class ChatViewModelTest {
     runBlocking {
       val id = library.failedReplyWithNoConnection()
       val created = library.created("Made", baseUrl = UNREACHABLE).id
-      val chat = library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+      val chat = library.viewModel<ChatViewModel> { parametersOf(SavedStateHandle()) }
       val shown = launch(Dispatchers.Main) { chat.ui.collect {} }
       chat.showOnMain(id)
       chat.awaitUi { it.state.page != null }
@@ -321,8 +325,7 @@ class ChatViewModelTest {
       chat.awaitUi { it.ask == ChatAsk.Rename() }
       chat.act(ChatIntent.Rename("  A walk\nwith Ada "))
 
-      val renamed = chat.awaitUi { it.state.page?.chat?.title == "A walk with Ada" }
-      assertNull(renamed.ask)
+      chat.awaitPromptClosedWithTitle("A walk with Ada")
       coroutineContext.cancelChildren()
     }
   }
@@ -335,10 +338,10 @@ class ChatViewModelTest {
       library.failingWrite = ChatWritePoint.TitleWritten
 
       chat.act(ChatIntent.AskToRename)
+      chat.awaitUi { it.ask == ChatAsk.Rename() }
       chat.act(ChatIntent.Rename(" Ada "))
 
-      assertNull(chat.ui.value.ask)
-      assertEquals("Ada", chat.ui.value.state.page?.chat?.title)
+      chat.awaitPromptClosedWithTitle("Ada")
       coroutineContext.cancelChildren()
     }
   }
@@ -348,13 +351,15 @@ class ChatViewModelTest {
     runBlocking {
       val id = library.startedChat()
       val chat = shownChat(library, id)
-      library.failingWrite = ChatWritePoint.TitleWritten
 
       chat.act(ChatIntent.AskToRename)
+      chat.awaitUi { it.ask == ChatAsk.Rename() }
       chat.act(ChatIntent.Rename(" \n "))
       chat.act(ChatIntent.Rename("a".repeat(101)))
 
-      assertEquals(ChatAsk.Rename(), chat.ui.value.ask)
+      val acceptedOnlyIfThePromptIsOpenAndIdle = "A walk with Ada"
+      chat.act(ChatIntent.Rename(acceptedOnlyIfThePromptIsOpenAndIdle))
+      chat.awaitPromptClosedWithTitle(acceptedOnlyIfThePromptIsOpenAndIdle)
       coroutineContext.cancelChildren()
     }
   }
@@ -385,24 +390,25 @@ class ChatViewModelTest {
     runBlocking {
       val id = library.startedChat()
       val chat = shownChat(library, id)
-      val replies = library.koin.get<ReplyWriter>()
+      library.refuseChangesTo("messages")
       library.writes.hold()
-      val sending = async(Dispatchers.IO) { replies.send(id, "Hi") }
+      val sending = asyncOnWorkerThread { library.koin.get<ReplyWriter>().send(id, "Hi") }
       try {
         library.writes.awaitCaught()
 
         chat.act(ChatIntent.AskToDelete)
         chat.act(ChatIntent.ConfirmDelete)
-        assertEquals(null, chat.awaitUi { it.note == ChatNote.NotDeleted }.ask)
+        chat.awaitUi { it.note == ChatNote.NotDeleted && it.ask == null }
 
         chat.act(ChatIntent.RetryDelete)
-        assertEquals(ChatNote.NotDeleted, chat.ui.value.note)
       } finally {
         library.writes.release()
-        sending.await()
-        withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] != null && it[id] !is LiveReply.Writing } }
-        coroutineContext.cancelChildren()
       }
+      assertEquals(ReplyStartResult.Failed, sending.await())
+
+      chat.act(ChatIntent.RetryDelete)
+      assertEquals(id, withTimeout(WAIT_MILLIS) { chat.closed.first { it != null } })
+      coroutineContext.cancelChildren()
     }
   }
 }

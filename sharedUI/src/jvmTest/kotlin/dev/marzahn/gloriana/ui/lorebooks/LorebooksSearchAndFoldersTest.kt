@@ -2,17 +2,21 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -38,6 +44,7 @@ import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.search.DEFAULT_SEARCH_PAGE_SIZE
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -50,6 +57,8 @@ import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.destination_chats
+import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.favourite
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_show_lorebooks
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_title
@@ -65,8 +74,11 @@ import dev.marzahn.gloriana.ui.resources.folder_more_for
 import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.folder_new
 import dev.marzahn.gloriana.ui.resources.more_for
+import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.search_count_lorebooks
 import dev.marzahn.gloriana.ui.resources.search_everywhere
+import dev.marzahn.gloriana.ui.resources.search_failed_headline
 import dev.marzahn.gloriana.ui.resources.search_no_match_lorebooks_text_filters
 import dev.marzahn.gloriana.ui.resources.sort_last_chatted
 import dev.marzahn.gloriana.ui.resources.sort_name
@@ -78,6 +90,9 @@ import dev.marzahn.gloriana.ui.testing.awaitNode
 import dev.marzahn.gloriana.ui.testing.awaitOnFrames
 import dev.marzahn.gloriana.ui.testing.awaitSignal
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
+import dev.marzahn.gloriana.ui.testing.waitFor
 import dev.marzahn.gloriana.ui.testing.withManualClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Delay
@@ -109,7 +124,7 @@ class LorebooksSearchAndFoldersTest {
       library.Show {
         Box(Modifier.size(1000.dp, 760.dp)) {
           val navigator = rememberShellNavigator(Destination.Library)
-          LaunchedEffect(navigator) { navigator.showLibraryKind(LibraryKind.Lorebooks) }
+          SideEffect(navigator) { navigator.showLibraryKind(LibraryKind.Lorebooks) }
           GlorianaApp(
             navigator = navigator,
             entryProvider = koinEntryProvider(),
@@ -241,9 +256,9 @@ class LorebooksSearchAndFoldersTest {
 
       val favourite = favourites.isFavourite(FavouriteKind.Lorebook, harborId)
       awaitSignal("Old Harbor saved as favourite", { favourite.first() }) { it }
-      val mark = onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true)
-      awaitOnFrames("Old Harbor favourite mark displayed") { mark.isDisplayed() }
-      mark.assertIsDisplayed()
+      val marks = onAllNodesWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true)
+      awaitOnFrames("Old Harbor favourite mark in the list") { marks.fetchSemanticsNodes().isNotEmpty() }
+      onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true).assertIsDisplayed()
     }
   }
 
@@ -257,7 +272,7 @@ class LorebooksSearchAndFoldersTest {
     Dispatchers.setMain(swingWithVirtualDebounce)
     try {
       LiveLibrary.use { library ->
-        runComposeUiTest(effectContext = clock) { block(library) }
+        runComposeUiTest(ComposeUiTestConfig(effectContext = clock)) { block(library) }
       }
     } finally {
       Dispatchers.resetMain()
@@ -379,6 +394,51 @@ class LorebooksSearchAndFoldersTest {
   }
 
   @Test
+  fun aSearchThatCantBeReadSaysSoAndRetryFindsAndCountsTheRows() {
+    runSearchTest { library ->
+      runBlocking { library.saveLorebook("Old Harbor") }
+      showLorebooksWorkbench(library)
+      waitUntilShown("Old Harbor")
+
+      library.hideColumnsOf("lorebooks_fts")
+      onNodeWithTag(SEARCH_FIELD_TEST_TAG).performTextInput("Harb")
+      waitUntilShown(getString(Res.string.search_failed_headline))
+
+      library.showColumnsAgain("lorebooks_fts")
+      onNodeWithText(getString(Res.string.retry)).performClick()
+      awaitNode(hasText("Old Harbor") and hasClickAction())
+      awaitNode(hasText(getPluralString(Res.plurals.search_count_lorebooks, 1, 1)))
+    }
+  }
+
+  @Test
+  fun aSearchWhoseNextPageCantBeReadSaysSoAfterItsRowsAndRetryFindsTheRest() {
+    runSearchTest { library ->
+      val matches = 3 * DEFAULT_SEARCH_PAGE_SIZE + 1
+      runBlocking { repeat(matches) { library.saveLorebook("Harbor $it") } }
+      showLorebooksWorkbench(library)
+      waitUntilShown("Harbor")
+      onNodeWithTag(SEARCH_FIELD_TEST_TAG).performTextInput("Harb")
+      awaitNode(hasText(getPluralString(Res.plurals.search_count_lorebooks, matches, matches)))
+      val rows = onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Harbor ", substring = true)))
+
+      library.hideColumnsOf("lorebooks_fts")
+      rows.performScrollToIndex(matches - 1)
+      val failure = getString(Res.string.search_failed_headline)
+      waitUntilShown(failure)
+
+      library.showColumnsAgain("lorebooks_fts")
+      onNodeWithText(getString(Res.string.retry)).performScrollTo().performClick()
+      val oldest = onAllNodes(hasText("Harbor 0") and hasClickAction())
+      awaitOnFrames("the row of the next page") {
+        rows.performScrollToIndex(matches - 1)
+        oldest.fetchSemanticsNodes().isNotEmpty()
+      }
+      onNodeWithText(failure, substring = true).assertDoesNotExist()
+    }
+  }
+
+  @Test
   fun folderDeleteConfirmationMovesLorebooksAndSubfoldersUp() = LiveLibrary.use { library ->
     runComposeUiTest {
       val folders = library.koin.get<FolderRepository>()
@@ -402,6 +462,47 @@ class LorebooksSearchAndFoldersTest {
       waitUntilShown("Islands")
       assertEquals(null, runBlocking { folders.folderOf(LibraryItemKind.Lorebook, harborId).first() })
       assertTrue(runBlocking { folders.folder(child.id).first()?.parentId == null })
+    }
+  }
+
+  @Test
+  fun aScrolledSearchIsWhereItWasLeftAfterAVisitToAnotherTab() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      runBlocking { repeat(40) { library.saveLorebook("Atlas ${it + 10}") } }
+      showLorebooksWorkbench(library)
+      waitFor(hasText("Atlas 49"))
+      onAllNodes(hasSetTextAction()).onFirst().performTextInput("Atlas")
+      waitFor(hasText(getPluralString(Res.plurals.search_count_lorebooks, 40, 40)))
+      onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Atlas ", substring = true)))
+        .performScrollToNode(hasText("Atlas 20"))
+      onNodeWithText("Atlas 20").assertIsDisplayed()
+
+      tapDestination(Res.string.destination_chats)
+      waitUntilGone("Atlas 20")
+      tapDestination(Res.string.destination_library)
+      waitFor(hasText("Atlas 20"))
+
+      onNodeWithText("Atlas 20").assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun retryAfterASearchThatDidNotRunShowsItsResultsAndCount() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      runBlocking { library.saveLorebook("Atlas") }
+      showLorebooksWorkbench(library)
+      waitFor(hasText("Atlas"))
+      library.makeUnreadable("lorebooks_fts")
+      onAllNodes(hasSetTextAction()).onFirst().performTextInput("Atl")
+      val searchFailed = hasText(getString(Res.string.search_failed_headline), substring = true)
+      waitFor(searchFailed)
+      library.makeReadableAgain("lorebooks_fts")
+
+      tap(hasText(getString(Res.string.retry)))
+
+      waitFor(hasText("Atlas"))
+      waitFor(hasText(getPluralString(Res.plurals.search_count_lorebooks, 1, 1)))
+      onNode(searchFailed).assertDoesNotExist()
     }
   }
 }

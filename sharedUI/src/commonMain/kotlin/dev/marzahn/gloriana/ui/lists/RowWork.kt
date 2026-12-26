@@ -72,7 +72,7 @@ private fun <T> LazyListScope.noteRows(
   note: @Composable (RowAtWork<T>, Modifier) -> Unit,
 ) {
   items(rows, key = { "work-${kind.identity.id(it.row)}" }) { atWork ->
-    note(atWork, listMotion().padding(bottom = GlorianaTheme.spacing.s8))
+    note(atWork, Modifier.listMotion(this).padding(bottom = GlorianaTheme.spacing.s8))
   }
 }
 

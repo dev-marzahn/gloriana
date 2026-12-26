@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -24,13 +23,13 @@ import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.characterMetaLine
-import dev.marzahn.gloriana.ui.components.ChoiceRow
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListRow
+import dev.marzahn.gloriana.ui.components.MutedLine
 import dev.marzahn.gloriana.ui.components.PanelFrame
-import dev.marzahn.gloriana.ui.components.RowLine
+import dev.marzahn.gloriana.ui.components.SelectableRow
 import dev.marzahn.gloriana.ui.files.FilePicker
 import dev.marzahn.gloriana.ui.library.ImportNoteCard
 import dev.marzahn.gloriana.ui.resources.Res
@@ -247,7 +246,7 @@ private fun CharacterRow(character: SetupCharacter, tile: DpSize = RowTileSize, 
     )
   }
   if (pick != null) {
-    ChoiceRow(pick.selected, Role.RadioButton, pick.onPick) { source -> row(source) }
+    SelectableRow(pick.selected, pick.onPick) { source -> row(source) }
   } else {
     row(null)
   }

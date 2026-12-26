@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.characters.files
 
 import dev.marzahn.gloriana.logic.files.ByteSink
 import dev.marzahn.gloriana.logic.files.ByteSource
+import dev.marzahn.gloriana.logic.files.ChunkedInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -18,11 +19,7 @@ internal fun InputStream.asByteSource(): ByteSource = object : ByteSource {
 
 internal fun OutputStream.asByteSink(): ByteSink = ByteSink { bytes, offset, length -> write(bytes, offset, length) }
 
-internal fun ByteSource.asSourceStream(): InputStream = object : InputStream() {
-  private val single = ByteArray(1)
-
-  override fun read(): Int = if (read(single, 0, 1) == -1) -1 else single[0].toUByte().toInt()
-
+internal fun ByteSource.asSourceStream(): InputStream = object : ChunkedInputStream() {
   override fun read(b: ByteArray, off: Int, len: Int): Int = try {
     this@asSourceStream.read(b, off, len)
   } catch (error: IOException) {
@@ -72,3 +69,11 @@ internal class LimitedInputStream(private val input: InputStream, private val li
 }
 
 internal fun InputStream.readUpTo(count: Int): ByteArray = LimitedInputStream(this, count.toLong()).readBytes()
+
+internal class NotClosingOutput(private val out: OutputStream) : OutputStream() {
+  override fun write(b: Int) = out.write(b)
+
+  override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+
+  override fun close() = Unit
+}

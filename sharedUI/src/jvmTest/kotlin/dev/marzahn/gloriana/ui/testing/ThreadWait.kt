@@ -1,17 +1,10 @@
 package dev.marzahn.gloriana.ui.testing
 
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
-
-fun awaitThreadState(
-  thread: Thread,
-  expected: Thread.State,
-  timeout: Duration = 5.seconds,
-): Thread.State {
-  val deadline = TimeSource.Monotonic.markNow() + timeout
-  while (thread.state != expected && thread.state != Thread.State.TERMINATED && !deadline.hasPassedNow()) {
-    Thread.yield()
+fun awaitStateOrEnd(thread: Thread, expected: Thread.State): Thread.State {
+  while (!Thread.interrupted()) {
+    val state = thread.state
+    if (state == expected || state == Thread.State.TERMINATED) return state
+    Thread.onSpinWait()
   }
-  return thread.state
+  throw InterruptedException("${thread.name} is ${thread.state}, not $expected")
 }

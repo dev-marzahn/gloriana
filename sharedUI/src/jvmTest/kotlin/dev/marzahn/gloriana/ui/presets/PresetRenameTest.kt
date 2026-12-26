@@ -260,7 +260,7 @@ class PresetRenameTest {
   @Test
   fun showingANewPresetWithoutSupplyingADefaultNameUsesTheLocalizedDefaultName() {
     LiveLibrary.use { library ->
-      val viewModel: PresetViewModel = library.koin.get()
+      val viewModel: PresetViewModel = library.viewModel()
       val route = NewPresetRoute(Opening(Uuid.random()))
 
       val shown = runBlocking(Dispatchers.Main) {

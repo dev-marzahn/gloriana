@@ -7,16 +7,15 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ApiFormat
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -40,7 +39,7 @@ private fun entry(identifier: String, text: String = "", filledByApp: Boolean = 
   text,
   filledByApp,
   true,
-  EntryRole.System,
+  PromptRole.System,
   EntryPlacement.Relative,
 )
 
@@ -51,7 +50,7 @@ private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Bo
     role,
     null,
     hidden,
-    Swipe(Uuid.random(), 0, "message-%02d".format(index), "", SwipeEnd.Complete),
+    Swipe(Uuid.random(), 0, "message-${index.toString().padStart(2, '0')}", "", SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )
@@ -75,17 +74,16 @@ private fun assembled(
   format: ApiFormat = ApiFormat.OpenAiChatCompletions,
   counter: TokenCounter = lengthCounter(),
   promptSource: PromptSource = source,
-): AssembledPrompt = runBlocking {
+): SentSections = runBlocking {
   val target = target(contextTokens, format)
-  PromptAssembly(counter, ejsInTests).assemble(
-    promptSource, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target, Variables.None,
-  )
+  val chat = ChatInPrompt(Uuid.random(), messages, Variables.None)
+  PromptAssembly(counter, ejsInTests).assemble(promptSource, chat, PromptAsk.NextReply, fixedMoment, target).sent
 }
 
-private val AssembledPrompt.messageIds: List<Uuid>
+private val SentSections.messageIds: List<Uuid>
   get() = sections.mapNotNull { it.message?.id }
 
-private val AssembledPrompt.droppedIds: List<Uuid>
+private val SentSections.droppedIds: List<Uuid>
   get() = dropped.map { assertNotNull(it.message).id }
 
 private val CountedSection.origin: SectionOrigin
@@ -155,7 +153,7 @@ class BudgetTest {
 
     val opening = prompt.sections.last()
     assertEquals(SectionOrigin.OpeningTurn, opening.origin)
-    assertEquals(SectionRole.User, opening.section.role)
+    assertEquals(PromptRole.User, opening.section.role)
     assertEquals(prompt.sections.sumOf { it.count.tokens }, prompt.total.tokens)
   }
 

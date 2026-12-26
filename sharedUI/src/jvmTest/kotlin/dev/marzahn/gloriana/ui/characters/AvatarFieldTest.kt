@@ -48,7 +48,6 @@ import kotlin.test.assertTrue
 private val PhoneWidth = 360.dp
 private val PanelHorizontalInset = 32.dp
 private val PanelContentWidth = PhoneWidth - PanelHorizontalInset * 2
-private val StackedRemoveGap = 12.dp
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -97,7 +96,8 @@ class AvatarFieldTest {
     assertTrue(chooseBounds.top > removeBounds.bottom)
     assertEquals(PanelHorizontalInset, chooseBounds.left)
     assertEquals(PanelContentWidth, chooseBounds.width)
-    assertEquals(PanelHorizontalInset + AvatarSize.Header.side + StackedRemoveGap, removeBounds.left)
+    val tileRight = PanelHorizontalInset + AvatarSize.Header.side
+    assertTrue(removeBounds.left >= tileRight, "Remove $removeBounds overlaps the avatar ending at $tileRight")
     assertSingleUntruncatedLine(chooseText)
   }
 

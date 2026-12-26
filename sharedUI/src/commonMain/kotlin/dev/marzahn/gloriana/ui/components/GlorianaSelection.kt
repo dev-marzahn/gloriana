@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,11 +15,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -49,35 +47,30 @@ private const val CHECK_END_X = 0.78f
 private const val CHECK_END_Y = 0.30f
 
 @Composable
-fun ChoiceRow(
+fun SelectableRow(
   selected: Boolean,
-  role: Role,
-  onClick: () -> Unit,
+  onSelect: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   content: @Composable (MutableInteractionSource) -> Unit,
 ) {
   val source = remember { MutableInteractionSource() }
-  val interaction = if (role == Role.RadioButton) {
-    Modifier.selectable(
-      selected = selected,
-      interactionSource = source,
-      indication = null,
-      enabled = enabled,
-      role = role,
-      onClick = onClick,
-    )
-  } else {
-    Modifier.toggleable(
-      value = selected,
-      interactionSource = source,
-      indication = null,
-      enabled = enabled,
-      role = role,
-      onValueChange = { onClick() },
-    )
+  Box(modifier.selectable(selected, source, null, enabled, Role.RadioButton, onSelect)) {
+    content(source)
   }
-  Box(modifier.then(interaction)) {
+}
+
+@Composable
+fun ToggleableRow(
+  checked: Boolean,
+  role: Role,
+  onChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  content: @Composable (MutableInteractionSource) -> Unit,
+) {
+  val source = remember { MutableInteractionSource() }
+  Box(modifier.toggleable(checked, source, null, enabled, role, onChange)) {
     content(source)
   }
 }
@@ -147,12 +140,8 @@ private fun CheckboxMark(state: ToggleableState, marked: Boolean, glyphColor: Co
   val strokeWidth = GlorianaTheme.sizes.iconStroke
   val markScale = animateFloatAsState(if (marked) 1f else 0f, spatialFastSpec(), label = "checkbox-scale")
   val markAlpha = animateControlAlpha(if (marked) 1f else 0f, label = "checkbox-alpha")
-  var shownGlyph by remember {
-    mutableStateOf(if (state == ToggleableState.Indeterminate) state else ToggleableState.On)
-  }
-  SideEffect {
-    if (marked) shownGlyph = state
-  }
+  val transition = updateTransition(state, label = "checkbox-mark")
+  val shownGlyph = if (marked) state else transition.segment.initialState
 
   Canvas(
     Modifier.fillMaxSize().graphicsLayer {

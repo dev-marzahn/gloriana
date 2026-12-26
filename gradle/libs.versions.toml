@@ -1,93 +1,36 @@
 [versions]
-agp = "9.5.1"
-android-compileSdk = "37"
-android-minSdk = "26"
-android-targetSdk = "37"
-androidx-activity = "1.13.0"
 androidx-paging = "3.5.3"
 androidx-room = "2.8.5"
 androidx-sqlite = "2.6.2"
 androidx-test-espresso = "3.7.0"
 androidx-test-orchestrator = "1.6.1"
 androidx-test-services = "1.6.0"
-androidx-test-ext-junit = "1.3.0"
-androidx-test-runner = "1.7.0"
 androidx-webkit = "1.18.0"
+asm = "9.11.1"
 bouncycastle = "1.87"
-coil = "3.6.3"
-compose-material3 = "1.12.0-alpha03"
-compose-multiplatform = "1.12.2"
-compose-rules = "0.6.8"
-detekt = "2.0.0-alpha.6"
-java-keyring = "1.0.4"
 jbr = "25.0.5.1-b635.117"
 jbr-sha512-linux-x64 = "b81ea9d7fbccb0c5ad538865cbe104bce4c1657dd8c3014fd4494cfc04f0ca39b1eba9c98367d8f24c8b6d84b558778eb285f64d2dfade7b7d3bdc3a858405ef"
 jbr-sha512-mac-arm64 = "1fa60ea7a717c34ea9d1e2ecf92d7d90e1165af6e366ed12457dca3bb52cc84171d9893f9920b6074ab5ac6bf9606c7043ae900af1d03b8514d98edb31241bcb"
 jbr-sha512-mac-x64 = "9905c323c23822b344b874b0a04dbd208368220f2e5f2d422a3a2fe444934a14d5dff81a8000886f3e71141d18f1f0abe1fc660743c047637412c973906d15a1"
 jbr-sha512-windows-x64 = "6af1b9f7ec04217c51c055fcbdbab9cc838b3e350d830c9083362d2f129ca36ff6ef9714002fe5218bf93b3018fb5aedec13ab47669196c5b9bbcb2ef88f57ee"
-jna = "5.13.0"
 jtokkit = "1.1.0"
-jetbrains-lifecycle = "2.11.0"
 jetbrains-markdown = "0.7.18"
-jetbrains-navigation3 = "1.2.0"
-junit = "5.14.4"
-koin = "4.2.2"
-koin-plugin = "1.2.3"
 konsist = "0.18.1"
 kotest = "6.2.7"
-kotlin = "2.4.20"
 kotlinx-benchmark = "0.5.0"
-kotlinx-coroutines = "1.11.0"
-kotlinx-serialization = "1.13.0"
 ksoup = "0.2.6"
 ksp = "2.3.14"
-ktor = "3.6.2"
+proguard = "7.10.0"
 quickjs-kt = "1.1.0"
 test-max-heap = "768m"
-tink = "1.24.0"
 
 [libraries]
-kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
-kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
-junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
-junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 kotlinx-benchmark-runtime = { module = "org.jetbrains.kotlinx:kotlinx-benchmark-runtime", version.ref = "kotlinx-benchmark" }
-kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
-kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
-kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
-kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
-coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 
-ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
-ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
-ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
-ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
-ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
-ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
-ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
-
-tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
-tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
-java-keyring = { module = "com.github.javakeyring:java-keyring", version.ref = "java-keyring" }
-jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 jtokkit = { module = "com.knuddels:jtokkit", version.ref = "jtokkit" }
 quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs-kt" }
 
-compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
-compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
-compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
-compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
-compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
-compose-ui-test-junit4 = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.ref = "compose-multiplatform" }
-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
-
-jetbrains-navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "jetbrains-navigation3" }
-jetbrains-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "jetbrains-lifecycle" }
-jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrains-lifecycle" }
-jetbrains-lifecycle-viewmodel-savedstate = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "jetbrains-lifecycle" }
-jetbrains-lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "jetbrains-lifecycle" }
 jetbrains-markdown = { module = "org.jetbrains:markdown", version.ref = "jetbrains-markdown" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 
@@ -99,39 +42,17 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "androidx-room" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "androidx-sqlite" }
 
-koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
-koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
-koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
-koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
-koin-compose-navigation3 = { module = "io.insert-koin:koin-compose-navigation3", version.ref = "koin" }
-koin-test = { module = "io.insert-koin:koin-test", version.ref = "koin" }
-
-androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "androidx-webkit" }
 androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "androidx-test-espresso" }
-androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-ext-junit" }
-androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.ref = "androidx-test-orchestrator" }
 androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidx-test-services" }
 
+asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
-
-detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
-detekt-test = { module = "dev.detekt:detekt-test", version.ref = "detekt" }
-compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "compose-rules" }
+proguard-gradle = { module = "com.guardsquare:proguard-gradle", version.ref = "proguard" }
 
 [plugins]
-android-application = { id = "com.android.application", version.ref = "agp" }
-android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
-kotlin-allopen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }
-kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlinx-benchmark = { id = "org.jetbrains.kotlinx.benchmark", version.ref = "kotlinx-benchmark" }
-koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-plugin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "androidx-room" }
-detekt = { id = "dev.detekt", version.ref = "detekt" }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -238,6 +239,7 @@ private fun ImageBlockView(image: NativeBlock.Image) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun roleStyle(role: TextBlockRole, base: TextStyle): TextStyle {
   val material = GlorianaTheme.type.material
   val display = GlorianaTheme.fonts.display

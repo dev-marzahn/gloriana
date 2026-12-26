@@ -19,13 +19,17 @@ import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.RegexOutcome
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
-import kotlinx.coroutines.Dispatchers
+import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 private fun entry(content: String, fields: LorebookEntryFields = LorebookEntryFields()) =
@@ -50,30 +54,40 @@ private fun message(role: MessageRole, hidden: Boolean = false) = ChatMessage(
   failedNewSwipe = null,
 )
 
-private val scripts = QuickJsScriptEngine(Dispatchers.Default)
+private val scripts = QuickJsScriptEngine()
+
+private val limitNoKeyReaches = 1.hours
+
+private const val ENDLESS_PATTERN = "(a+)+\$"
+private val TEXT_WITH_ENDLESS_MATCH = "a".repeat(40) + "!"
+
+private fun slowKeys(count: Int) = book("Slow", *Array(count) { keyed("Slow $it", "/slow$it/") })
+
+private fun untimedRegex(session: ScriptSession) =
+  KeyRegex { pattern, flags, text, _ -> session.regex(pattern, flags, text, limitNoKeyReaches) }
 
 private class Lore(
   val budget: Int = Int.MAX_VALUE,
   val expand: (String) -> String = { it },
-  val seed: Long = 0,
-  val timedState: List<LorebookTimedState> = emptyList(),
-  val regex: KeyRegex? = null,
-  val chatLength: Int = 1,
-  val generationType: GenerationType = GenerationType.Normal,
-  val cast: ChatCast = ChatCast.Empty,
-) {
-  val turn: LoreTurn
-    get() = LoreTurn(generationType, chatLength, seed, timedState, cast)
-}
+  val turn: LoreTurn = turn(),
+  val regexIn: (ScriptSession) -> KeyRegex = ::untimedRegex,
+  val clock: TimeSource = TimeSource.Monotonic,
+)
+
+private fun turn(
+  chatLength: Int = 1,
+  seed: Long = 0,
+  timedState: List<LorebookTimedState> = emptyList(),
+  cast: ChatCast = ChatCast.Empty,
+) = LoreTurn(GenerationType.Normal, chatLength, seed, timedState, cast)
 
 private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: Lore = Lore()): Activation =
   runBlocking {
     scripts.open(EjsRenderer.limits).use { session ->
-      val regex = lore.regex ?: KeyRegex { pattern, flags, text, limit -> session.regex(pattern, flags, text, limit) }
       val render = EntryRendering { content, fits ->
         RenderedText(lore.expand(content), emptyList(), placesSummary = false).takeIf { fits(it) }
       }
-      LorebookActivation(lore.expand, regex, render)
+      LorebookActivation(lore.expand, lore.regexIn(session), render, lore.clock)
         .activate(scan, lorebooks.toList(), LoreBudget(lore.budget) { it.length }, lore.turn)
     }
   }
@@ -97,7 +111,7 @@ private fun timedTurns(
 ): List<Pair<List<String>, List<LorebookTimedState>>> {
   var states = emptyList<LorebookTimedState>()
   return turns.map { (length, latest) ->
-    val activation = activation(scan(latest), lorebook, lore = Lore(timedState = states, chatLength = length))
+    val activation = activation(scan(latest), lorebook, lore = Lore(turn = turn(length, timedState = states)))
     states = activation.statesAfter(states)
     activation.fired.map { it.content } to states
   }
@@ -167,13 +181,88 @@ class LorebookActivationTest {
 
   @Test
   fun aRegexKeyOverItsTimeLimitDoesNotFireAndIsReported() {
-    val chat = scan("Sam: " + "a".repeat(22) + "!")
-    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/(a+)+\$/"), comment = "Slow one"))
+    val chat = scan("Sam: $TEXT_WITH_ENDLESS_MATCH")
+    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/$ENDLESS_PATTERN/"), comment = "Slow one"))
+    val onlySlowIsTimed = { session: ScriptSession ->
+      KeyRegex { pattern, flags, text, limit ->
+        session.regex(pattern, flags, text, if (pattern == ENDLESS_PATTERN) limit else limitNoKeyReaches)
+      }
+    }
 
-    val activation = activation(chat, book("Book", slow, keyed("Fast", "/a{3}/")))
+    val activation =
+      activation(chat, book("Book", slow, keyed("Fast", "/a{3}/")), lore = Lore(regexIn = onlySlowIsTimed))
 
     assertEquals(listOf("Fast"), activation.fired.map { it.content })
-    assertEquals(listOf(FailedKey("Slow one", "Book", "/(a+)+\$/", KeyFailure.OutOfTime)), activation.failedKeys)
+    assertEquals(
+      listOf(FailedKey("Slow one", "Book", "/$ENDLESS_PATTERN/", KeyFailure.OutOfTime)),
+      activation.failedKeys,
+    )
+  }
+
+  @Test
+  fun aRegexKeyPausedPastEveryLimitStillFiresAndSoDoTheKeysAfterIt() {
+    val clock = TestTimeSource()
+    var paused = false
+    val pausedDuringTheFirstKey = { session: ScriptSession ->
+      KeyRegex { pattern, flags, text, limit ->
+        if (paused) {
+          session.regex(pattern, flags, text, limitNoKeyReaches)
+        } else {
+          paused = true
+          clock += ALL_KEY_REGEXES_LIMIT * 2
+          session.regex(ENDLESS_PATTERN, "", TEXT_WITH_ENDLESS_MATCH, limit)
+        }
+      }
+    }
+    val entries = book("Book", keyed("Cat", "/c.t/"), keyed("Dog", "/d.g/"))
+
+    val activation =
+      activation(scan("Sam: a cat, a dog"), entries, lore = Lore(regexIn = pausedDuringTheFirstKey, clock = clock))
+
+    assertEquals(listOf("Cat", "Dog"), activation.fired.map { it.content })
+    assertEquals(emptyList(), activation.failedKeys)
+  }
+
+  @Test
+  fun manySlowRegexKeysStayWithinTheLimitOfOneReply() {
+    listOf(ScriptResult.OutOfTime, ScriptResult.Value(RegexOutcome.NoMatch)).forEach { result ->
+      val clock = TestTimeSource()
+      val started = clock.markNow()
+      val usingItsWholeLimit = KeyRegex { _, _, _, limit ->
+        clock += limit
+        result
+      }
+
+      val activation =
+        activation(scan("Sam: hello"), slowKeys(1_000), lore = Lore(regexIn = { usingItsWholeLimit }, clock = clock))
+
+      assertEquals(ALL_KEY_REGEXES_LIMIT, started.elapsedNow())
+      assertEquals(KeyFailure.OutOfTime, activation.failedKeys.last().failure)
+      assertEquals("/slow999/", activation.failedKeys.last().key)
+    }
+  }
+
+  @Test
+  fun retryingSlowRegexKeysLeavesTimeForAnOrdinaryKeyAfterThem() {
+    val clock = TestTimeSource()
+    val onlyOrdinaryFinishes = KeyRegex { pattern, _, _, limit ->
+      if (pattern == "ordinary") {
+        ScriptResult.Value(RegexOutcome.Match(0, listOf("ordinary")))
+      } else {
+        clock += limit
+        ScriptResult.OutOfTime
+      }
+    }
+    val ordinary = book("Last", keyed("Ordinary", "/ordinary/"))
+
+    val activation = activation(
+      scan("ordinary"),
+      slowKeys(60),
+      ordinary,
+      lore = Lore(regexIn = { onlyOrdinaryFinishes }, clock = clock),
+    )
+
+    assertEquals(listOf("Ordinary"), activation.fired.map { it.content })
   }
 
   @Test
@@ -181,7 +270,7 @@ class LorebookActivationTest {
     val throwing = KeyRegex { _, _, _, _ -> ScriptResult.Failed("InternalError: stack overflow\n    at <eval>") }
     val entries = book("Book", keyed("Thrown", "/x/", "/y/"))
 
-    val activation = activation(scan("Sam: x"), entries, lore = Lore(regex = throwing))
+    val activation = activation(scan("Sam: x"), entries, lore = Lore(regexIn = { throwing }))
 
     assertEquals(emptyList(), activation.fired)
     assertEquals(
@@ -265,7 +354,9 @@ class LorebookActivationTest {
     val even = book("Book", member("Left", 50), member("Right", 50))
     val heavy = book("Book", member("Never", 0), member("Always", 100))
     fun winners(lorebook: AppliedLorebook) =
-      (0L..40L).map { activation(scan("Sam: harbor"), lorebook, lore = Lore(seed = it)).fired.single().content }
+      (0L..40L).map { seed ->
+        activation(scan("Sam: harbor"), lorebook, lore = Lore(turn = turn(seed = seed))).fired.single().content
+      }
 
     assertEquals(winners(even), winners(even))
     assertEquals(setOf("Left", "Right"), winners(even).toSet())
@@ -286,7 +377,7 @@ class LorebookActivationTest {
       entry(name, LorebookEntryFields(keys = listOf("harbor"), probability = percent))
     val lorebook = book("Book", chance("Never", 0), chance("Always", 100), chance("Half", 50))
     fun firedWith(seed: Long) =
-      activation(scan("Sam: harbor"), lorebook, lore = Lore(seed = seed)).fired.map { it.content }
+      activation(scan("Sam: harbor"), lorebook, lore = Lore(turn = turn(seed = seed))).fired.map { it.content }
     val draws = (0L..40L).map(::firedWith)
 
     assertEquals(draws, (0L..40L).map(::firedWith))
@@ -348,7 +439,7 @@ class LorebookActivationTest {
     val stored = listOf(LorebookTimedState(sticky.id, TimedEffect.Sticky, 3, 5, protected = false))
 
     val rewound =
-      activation(scan("Sam: nothing"), book("Book", sticky), lore = Lore(timedState = stored, chatLength = 3))
+      activation(scan("Sam: nothing"), book("Book", sticky), lore = Lore(turn = turn(3, timedState = stored)))
 
     assertEquals(emptyList(), rewound.fired)
     assertEquals(TimedStateWrite.Replaced(emptyList()), rewound.timedWrites)
@@ -371,11 +462,7 @@ class LorebookActivationTest {
     val stored = TimedEffect.entries.map { LorebookTimedState(timed.id, it, 1, 4, protected = false) }
     val asked = listOf(message(MessageRole.User))
     fun turnAfter(history: List<ChatMessage>, type: GenerationType): Activation {
-      val lore = Lore(
-        timedState = stored,
-        chatLength = LoreTurn.of(history, type, 0, stored, ChatCast.Empty).chatLength,
-        generationType = type,
-      )
+      val lore = Lore(turn = LoreTurn.of(history, type, seed = 0, stored, ChatCast.Empty))
       return activation(scan("Sam: nothing"), book("Book", timed), lore = lore)
     }
 
@@ -391,7 +478,7 @@ class LorebookActivationTest {
   @Test
   fun aDelayedEntryWaitsUntilTheChatIsLongEnough() {
     val delayed = book("Book", entry("Delayed", LorebookEntryFields(keys = listOf("harbor"), delay = 3)))
-    fun firedAt(length: Int) = activation(scan("Sam: harbor"), delayed, lore = Lore(chatLength = length)).fired
+    fun firedAt(length: Int) = activation(scan("Sam: harbor"), delayed, lore = Lore(turn = turn(length))).fired
 
     assertEquals(emptyList(), firedAt(2))
     assertEquals(listOf("Delayed"), firedAt(3).map { it.content })
@@ -549,7 +636,11 @@ class LorebookActivationTest {
     val onSwipes = book("Book", entry("Lamp", swipeOnly))
 
     fun firedOn(type: GenerationType) =
-      activation(scan("Sam: hi"), onSwipes, lore = Lore(generationType = type)).fired.map { it.content }
+      activation(
+        scan("Sam: hi"),
+        onSwipes,
+        lore = Lore(turn = LoreTurn(type, chatLength = 1, seed = 0, timedState = emptyList(), ChatCast.Empty)),
+      ).fired.map { it.content }
 
     assertEquals(emptyList(), firedOn(GenerationType.Normal))
     assertEquals(listOf("Lamp"), firedOn(GenerationType.Swipe))
@@ -614,5 +705,5 @@ private fun firedWith(
 ): List<String> = activation(
   scan("Sam: hi"),
   lorebook,
-  lore = Lore(cast = ChatCast.of(chatCharacters, chatTags)),
+  lore = Lore(turn = turn(cast = ChatCast.of(chatCharacters, chatTags))),
 ).fired.map { it.content }

@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.characters.storage
 
 import dev.marzahn.gloriana.logic.characters.CardLorebookStore
 import dev.marzahn.gloriana.logic.characters.Character
-import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
 import dev.marzahn.gloriana.logic.characters.FileLorebook
@@ -11,14 +10,11 @@ import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.characters.card.CardJsonReader
 import dev.marzahn.gloriana.logic.characters.card.CardShape
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
-import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.logic.storage.LogsOfChats
-import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
 import dev.marzahn.gloriana.logic.storage.StoredJson
@@ -41,20 +37,13 @@ internal enum class CharacterEdit { Edited, Gone, Unreadable }
 
 internal class CharacterWrites(
   private val database: GlorianaDatabase,
-  characterChildren: CharacterChildDao,
+  private val children: CharacterChildRows,
+  private val keptLorebooks: KeptLorebookRows,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
-  private val tombstones: Tombstones,
-  private val chats: ChatsWithCharacter,
-  private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
-  private val logs: LogsOfChats,
-  private val cardLorebooks: CardLorebookStore,
-  private val tags: TagLinkStore,
 ) {
   private val characters = database.characterDao()
-  private val children = CharacterChildRows(characterChildren, ids, tombstones)
-  private val keptLorebooks = KeptLorebookRows(characters, clock, cardLorebooks)
 
   suspend fun insert(content: CharacterContent): Uuid = insertNew(ids.newId()) { content }
 
@@ -73,7 +62,7 @@ internal class CharacterWrites(
   ): CharacterEdit =
     database.writeTransaction {
       val previous = characters.rows(id)?.let { keptLorebooks.attaching(it) }
-      val stored = previous?.storedCard(tags.tagNamesOf(LibraryItemKind.Character, id))
+      val stored = previous?.storedCard(children.tagNames(id))
       when {
         previous == null -> CharacterEdit.Gone
         stored == null -> CharacterEdit.Unreadable
@@ -93,60 +82,31 @@ internal class CharacterWrites(
   ): CharacterWrite = database.writeTransaction {
     val match = characters.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))
     val previous = match?.let { characters.rows(it.id) }?.let { keptLorebooks.attaching(it) }
-    val stored = previous?.let { it.stored(tags.tagNamesOf(LibraryItemKind.Character, it.character.id)) }
+    val stored = previous?.let { it.stored(children.tagNames(it.character.id)) }
     when (stored) {
       is StoredCharacter.Readable -> replace(previous, replacement(stored.character))
       is StoredCharacter.Unreadable, null -> CharacterWrite.Inserted(insertAt(ids.newId(), clock.now()) { fresh() })
     }
   }
 
-  suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean {
-    val deletedChats = database.writeTransaction { characters.rows(id)?.let { chatsDeletedWith(it, chatsToDelete) } }
-    deletedChats?.let {
-      faults.reached(CharacterWritePoint.DeleteCommitted)
-      logs.removeOf(it)
-    }
-    return deletedChats != null
-  }
-
-  private suspend fun chatsDeletedWith(previous: CharacterRows, chatsToDelete: Set<Uuid>): Set<Uuid> {
-    val id = previous.character.id
-    val deletedChats = chats.delete(chatsToDelete)
-    chats.keepWithout(id)
-    lorebooks.inDeleteOfCharacter(id)
-    tags.inDeleteOfItem(LibraryItemKind.Character, id)
-    children.removeAll(previous)
-    faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
-    characters.delete(id)
-    faults.reached(CharacterWritePoint.DeleteRowRemoved)
-    tombstones.record(CharactersEntityType, RowKey.Row(id))
-    return deletedChats
-  }
-
   private suspend fun insertAt(id: Uuid, now: Long, content: (now: Long) -> CharacterContent): Uuid {
     val written = content(now)
-    val folderId = written.folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Character, it) }
+    val folderId = database.folderHolding(LibraryItemKind.Character, written.folderId)
     val importedAt = maxOf(now, (characters.latestImportedAt() ?: Long.MIN_VALUE) + 1)
     characters.insert(written.row.toEntity(RowStamp(id, importedAt, updatedAt = now, folderId = folderId)))
     faults.reached(CharacterWritePoint.InsertRowWritten)
-    children.insertGreetings(written.row.fields, id, now)
-    children.insertAssets(written.assets, id, now)
-    tags.replaceForItem(LibraryItemKind.Character, id, written.tags)
-    written.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
+    children.insertAll(written, id, now)
     return id
   }
 
   private suspend fun replace(previous: CharacterRows, content: CharacterContent): CharacterWrite {
     val id = previous.character.id
     val now = clock.now()
-    children.removeAll(previous)
+    children.removeGreetingsAndAssets(previous)
     faults.reached(CharacterWritePoint.UpdateChildrenRemoved)
     characters.update(content.row.toEntity(previous.character.restamped(now)))
     faults.reached(CharacterWritePoint.UpdateRowWritten)
-    children.insertGreetings(content.row.fields, id, now)
-    children.insertAssets(content.assets, id, now)
-    tags.replaceForItem(LibraryItemKind.Character, id, content.tags)
-    content.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
+    children.insertAll(content, id, now)
     return CharacterWrite.Replaced(id)
   }
 
@@ -171,7 +131,7 @@ internal class CharacterWrites(
     }
     when (val tagsEdit = edited.tags) {
       TagsEdit.Keep -> Unit
-      is TagsEdit.Replace -> tags.replaceForItem(LibraryItemKind.Character, id, tagsEdit.names)
+      is TagsEdit.Replace -> children.replaceTags(id, tagsEdit.names)
     }
   }
 
@@ -182,30 +142,45 @@ internal class CharacterWrites(
 private fun greetingsDiffer(before: CharacterFields, after: CharacterFields) =
   before.alternateGreetings != after.alternateGreetings || before.groupOnlyGreetings != after.groupOnlyGreetings
 
-private class CharacterChildRows(
+internal class CharacterChildRows(
   private val dao: CharacterChildDao,
   private val ids: IdFactory,
   private val tombstones: Tombstones,
+  private val tags: TagLinkStore,
+  private val cardLorebooks: CardLorebookStore,
 ) {
+  suspend fun tagNames(id: Uuid): List<String> = tags.tagNamesOf(LibraryItemKind.Character, id)
+
+  suspend fun insertAll(content: CharacterContent, id: Uuid, now: Long) {
+    insertGreetings(content.row.fields, id, now)
+    dao.insertAssets(content.assets.assetRows(id, updatedAt = now, ids::newId))
+    replaceTags(id, content.tags)
+    content.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
+  }
+
   suspend fun insertGreetings(fields: CharacterFields, id: Uuid, now: Long) =
     dao.insertGreetings(fields.greetingRows(id, updatedAt = now, ids::newId))
 
-  suspend fun insertAssets(assets: List<CharacterAsset>, id: Uuid, now: Long) =
-    dao.insertAssets(assets.assetRows(id, updatedAt = now, ids::newId))
+  suspend fun replaceTags(id: Uuid, names: List<String>) = tags.replaceForItem(LibraryItemKind.Character, id, names)
 
   suspend fun removeAll(previous: CharacterRows) {
+    tags.inDeleteOfItem(LibraryItemKind.Character, previous.character.id)
+    removeGreetingsAndAssets(previous)
+  }
+
+  suspend fun removeGreetingsAndAssets(previous: CharacterRows) {
     removeGreetings(previous)
     dao.deleteAssets(previous.character.id)
-    tombstones.record(CharacterAssetsEntityType, *previous.assets.map { RowKey.Row(it.id) }.toTypedArray())
+    tombstones.record(CharacterAssetsEntityType, previous.assets.map { RowKey.Row(it.id) })
   }
 
   suspend fun removeGreetings(previous: CharacterRows) {
     dao.deleteGreetings(previous.character.id)
-    tombstones.record(CharacterGreetingsEntityType, *previous.greetings.map { RowKey.Row(it.id) }.toTypedArray())
+    tombstones.record(CharacterGreetingsEntityType, previous.greetings.map { RowKey.Row(it.id) })
   }
 }
 
-private class KeptLorebookRows(
+internal class KeptLorebookRows(
   private val characters: CharacterDao,
   private val clock: UpdatedAtClock,
   private val cardLorebooks: CardLorebookStore,

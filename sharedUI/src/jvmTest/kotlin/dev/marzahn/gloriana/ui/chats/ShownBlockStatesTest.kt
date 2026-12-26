@@ -3,47 +3,55 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fleeksoft.ksoup.Ksoup
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.CompletableDeferred
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
-import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
-import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTargets
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SummaryRow
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.details_collapsed
+import dev.marzahn.gloriana.ui.resources.details_expanded
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+
+private const val WAIT_TIMEOUT_MS = 5_000L
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -110,7 +118,7 @@ class ShownBlockStatesTest {
     val section = reply("<details><summary>Status</summary>Ready</details>")
     var page by mutableStateOf(testChatPage(listOf(older, newer, section)))
     lateinit var save: ChatIntent.SetBlockOpen
-    val actions = BubbleActions({}, {}, {}, {}, {}, {}) { save = it }
+    val actions = testChatPageActions.copy(on = { save = it as ChatIntent.SetBlockOpen })
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         val rendering = remember { MessageRendering() }
@@ -138,20 +146,16 @@ class ShownBlockStatesTest {
     runComposeUiTest {
       val webOpenRequested = CompletableDeferred<Unit>()
       val releaseWebOpen = CompletableDeferred<Unit>()
-      var webOpenPublished = false
       val renderer = object : SnapshotRenderer {
         override suspend fun render(request: SnapshotRequest): SnapshotResult {
           val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
           if (isOpen) {
             webOpenRequested.complete(Unit)
             releaseWebOpen.await()
-            webOpenPublished = true
           }
           val w = request.environment.widthPx
-          val image = ImageBitmap(w, 120)
-          val color = if (isOpen) Color.Blue else Color.Red
-          Canvas(image).drawRect(0f, 0f, w.toFloat(), 120f, Paint().apply { this.color = color })
-          return SnapshotResult.Ready(SnapshotBitmap(image, w, 120, 120))
+          val summary = SummaryRow(sha256Hex("Status"), isOpen, Rect(0f, 0f, w.toFloat(), 48f), row = 0)
+          return SnapshotResult.Ready(testSnapshot(w, 120, SnapshotTargets(summaries = listOf(summary))))
         }
       }
       val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
@@ -172,7 +176,7 @@ class ShownBlockStatesTest {
         val webMessage = reply(webHtml)
         val nativeMessage = reply("<details><summary>Status</summary>NativeBody</details>")
         val page = testChatPage(listOf(webMessage, nativeMessage))
-        val actions = BubbleActions({}, {}, {}, {}, {}, {}) { it.onSaved(1L) }
+        val actions = testChatPageActions.copy(on = { (it as ChatIntent.SetBlockOpen).onSaved(1L) })
 
         setContent {
           CompositionLocalProvider(LocalDensity provides Density(1f)) {
@@ -182,27 +186,29 @@ class ShownBlockStatesTest {
             }
           }
         }
+        val collapsed = runBlocking { getString(Res.string.details_collapsed) }
+        val expanded = runBlocking { getString(Res.string.details_expanded) }
+        fun webPictureShows(state: String) =
+          onAllNodes(hasContentDescription("Status") and hasStateDescription(state)).fetchSemanticsNodes().isNotEmpty()
+        fun nativeIsOpen() = onAllNodes(hasText("NativeBody")).fetchSemanticsNodes().isNotEmpty()
+        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { webPictureShows(collapsed) }
         mainClock.autoAdvance = false
-        advanceFramesUntil {
-          onAllNodes(hasContentDescription("Status", substring = true), useUnmergedTree = true)
-            .fetchSemanticsNodes().isNotEmpty()
-        }
-        onNodeWithText("NativeBody").assertDoesNotExist()
+        assertFalse(nativeIsOpen())
 
         onNodeWithText("Status").performClick()
-        advanceFramesUntil { webOpenRequested.isCompleted }
-        onNodeWithText("NativeBody").assertDoesNotExist()
-
-        releaseWebOpen.complete(Unit)
-        var sawOpen = false
         repeat(10) {
           mainClock.advanceTimeByFrame()
-          if (onAllNodes(hasText("NativeBody")).fetchSemanticsNodes().isNotEmpty()) {
-            assertTrue(webOpenPublished)
-            sawOpen = true
-          }
+          assertFalse(nativeIsOpen())
         }
-        assertTrue(sawOpen)
+        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { webOpenRequested.isCompleted }
+        assertFalse(nativeIsOpen())
+
+        releaseWebOpen.complete(Unit)
+        repeat(10) {
+          mainClock.advanceTimeByFrame()
+          assertEquals(webPictureShows(expanded), nativeIsOpen())
+        }
+        assertTrue(nativeIsOpen())
       } finally {
         stopKoin()
       }

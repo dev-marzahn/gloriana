@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,12 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
@@ -37,11 +38,11 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
-import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.FavouriteHeaderToggle
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
@@ -92,7 +93,7 @@ private val NewLorebookLeaveCopy = NewItemLeaveCopy(
 internal fun rememberLorebookPage(route: LorebookPart): LorebookViewModel {
   val viewModel: LorebookViewModel = koinViewModel()
   val sessions: LorebookSessions = koinInject()
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? LorebookPageState.Shown
   val leavingCopy = shown?.let { leaveCopy(it.savedName, it.draft.name, NewLorebookLeaveCopy) }
@@ -102,7 +103,7 @@ internal fun rememberLorebookPage(route: LorebookPart): LorebookViewModel {
     shownRoute = shown?.route?.let(route::onPage),
     leaving = PageLeaving(
       copy = leavingCopy.takeIf { route is LorebookPageRoute },
-      losesEdits = viewModel::losesEditsOnLeave,
+      losesEdits = { sessions.current(route.edited).losesEditsOnLeave },
       discard = { sessions.discard(route.edited) },
     ),
     onClose = { sessions.closed(route.edited) },
@@ -155,7 +156,6 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
     },
     onAddEntry = { viewModel.addEntry()?.let { navigator.push(it, route.from.destination) } },
     onExport = { shown?.savedName?.let(saver::chooseFor) },
-    onToggleFavourite = { shown?.stored?.let { viewModel.toggleFavourite(it.id, it.name) } },
     onMoveToFolder = { movingToFolder = true },
   )
   LorebookPageContent(
@@ -165,7 +165,7 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
     modifier,
     route.from,
     route.folderName,
-    (knownTags as? KnownTags.Loaded)?.tags.orEmpty(),
+    knownTags,
     isFavourite,
     favouriteAnnouncement,
   )
@@ -191,7 +191,6 @@ class LorebookPageActions(
   val onOpenEntry: (Uuid) -> Unit = {},
   val onAddEntry: () -> Unit = {},
   val onExport: () -> Unit = {},
-  val onToggleFavourite: () -> Unit = {},
   val onMoveToFolder: () -> Unit = {},
 )
 
@@ -203,11 +202,10 @@ internal fun LorebookPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
   folderName: String? = null,
-  knownTags: List<TagWithCount> = emptyList(),
+  knownTags: KnownTags = KnownTags.Loading,
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
-  FocusOnceWhenNew(state.isNew, nameFocus)
   val back = if (from == LibraryPageFrom.Library && folderName != null) {
     PageBack(folderName, actions.onBack)
   } else {
@@ -216,12 +214,16 @@ internal fun LorebookPageContent(
   val shown = state as? LorebookPageState.Shown
   DetailPage(
     back = back,
-    modifier = modifier,
+    modifier = modifier.focusOnceWhenNew(state.isNew, nameFocus),
     header = shown?.let { page -> { Header(page) } },
     headerActions = shown?.let { page ->
       {
         if (page.stored != null) {
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          FavouriteHeaderToggle(
+            isFavourite,
+            favouriteAnnouncement,
+            { actions.onIntent(LorebookIntent.ToggleFavourite) },
+          )
           GlorianaMoreMenu(
             stringResource(Res.string.more_for, page.savedName.orEmpty()),
             listOf(

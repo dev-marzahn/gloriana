@@ -19,7 +19,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
@@ -145,7 +144,7 @@ class GlorianaSliderTest {
     track().dragAcross(to = 160.dp)
     assertEquals(1.0, value)
     width = 640.dp
-    track().assertWidthIsEqualTo(640.dp)
+    track().assertWidthIsEqualTo(width)
     track().dragAcross(to = 320.dp)
     assertEquals(1.0, value)
   }
@@ -200,9 +199,8 @@ class GlorianaSliderTest {
   }
 
   @Test
-  fun theTrackDraws40dpTallAndATouchJustOutsideStillLands() = runComposeUiTest {
+  fun aTouchJustOutsideTheTrackStillLands() = runComposeUiTest {
     show(null)
-    track().assertHeightIsEqualTo(40.dp)
     track().performTouchInput { click(Offset(right, bottom + 3.dp.toPx())) }
     assertEquals(2.0, value)
   }

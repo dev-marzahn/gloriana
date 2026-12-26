@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
 import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.HoldsUnsavedCopy
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
@@ -38,17 +39,15 @@ data class ImportNotes(
 enum class NameFocusRequest { Focus, SelectAll }
 
 data class PresetSession(
-  val unsaved: UnsavedCopy<Preset>? = null,
+  override val unsaved: UnsavedCopy<Preset>? = null,
   override val work: ItemWork = ItemWork(),
   val notSaved: SaveFailure? = null,
   val nameMissing: Boolean = false,
   val nameFocus: NameFocusRequest? = null,
   val importNotes: ImportNotes? = null,
   val savedPreset: Preset? = null,
-) : HoldsItemWork<PresetSession> {
+) : HoldsItemWork<PresetSession>, HoldsUnsavedCopy {
   val saved: Boolean get() = savedPreset != null
-
-  val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = work.isIdle && !isSaving
 

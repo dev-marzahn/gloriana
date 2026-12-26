@@ -27,11 +27,10 @@ import dev.marzahn.gloriana.ui.resources.preset_imported
 import dev.marzahn.gloriana.ui.resources.snack_imported_one
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -85,7 +84,7 @@ class LibraryPushTest {
     import: () -> Unit,
   ): String {
     val announced = CompletableDeferred<AppMessage>()
-    val listener = CoroutineScope(Dispatchers.Default).launch {
+    val listener = CoroutineScope(UnconfinedTestDispatcher()).launch {
       announced.complete(library.koin.get<AppMessages>().messages.first())
     }
     mainClock.autoAdvance = false
@@ -142,7 +141,7 @@ class LibraryPushTest {
       waitForIdle()
       val announced = CompletableDeferred<AppMessage>()
       val expected = getString(Res.string.snack_imported_one, "Mira")
-      val listener = CoroutineScope(Dispatchers.Default).launch {
+      val listener = CoroutineScope(UnconfinedTestDispatcher()).launch {
         announced.complete(library.koin.get<AppMessages>().messages.first { it.text == expected })
       }
 

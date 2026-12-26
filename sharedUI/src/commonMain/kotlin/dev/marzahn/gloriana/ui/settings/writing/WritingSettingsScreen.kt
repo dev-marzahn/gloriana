@@ -34,15 +34,15 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.notSavedText
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.connection_pick_missing_error
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.discard_writing_settings
 import dev.marzahn.gloriana.ui.resources.ic_auto_fix_high_20
 import dev.marzahn.gloriana.ui.resources.ic_restart_alt_20
@@ -84,15 +84,8 @@ fun WritingSettingsScreen(modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val focus = remember { WritingSettingsProblem.entries.associateWith { FocusRequester() } }
   LaunchedEffect(viewModel) { viewModel.focusRequests.collect { focus.getValue(it).requestFocus() } }
-  val unsaved = (state as? WritingSettingsState.Shown)?.takeIf { it.unsaved.losesEditsOnLeave }?.let {
-    UnsavedPage(
-      stringResource(Res.string.discard_title),
-      stringResource(Res.string.discard_writing_settings),
-      stringResource(Res.string.writing_settings),
-      viewModel::discard,
-    )
-  }
-  GuardUnsavedChanges(WritingSettingsRoute, unsaved)
+  val leaveCopy = fixedLeaveCopy(Res.string.discard_writing_settings, Res.string.writing_settings)
+  GuardLeaving(WritingSettingsRoute, PageLeaving(leaveCopy, viewModel::losesEditsOnLeave, viewModel::discard))
   val fromChat = navigator.current == Destination.Chats
   val actions = WritingSettingsActions(
     onBack = { navigator.pop(if (fromChat) Destination.Chats else Destination.Settings) },

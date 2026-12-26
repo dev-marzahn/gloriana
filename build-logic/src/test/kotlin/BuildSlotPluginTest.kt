@@ -15,8 +15,6 @@ class BuildSlotPluginTest {
 
   @BeforeAll
   fun setUpFixture(@TempDir tempDir: File) {
-    val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
-    val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
     val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
 
     projectDir = File(tempDir, "slot-fixture").apply { mkdirs() }
@@ -24,27 +22,13 @@ class BuildSlotPluginTest {
     File(projectDir, "gradle/libs.versions.toml").writeText(
       """
       [versions]
-      kotlin = "$kotlinVersion"
-      junit = "$junitVersion"
       test-max-heap = "$testMaxHeap"
-
-      [libraries]
-      kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
-      junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
-      junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
       """.trimIndent(),
     )
 
     File(projectDir, "settings.gradle.kts").writeText(
       """
       rootProject.name = "slot-fixture"
-
-      dependencyResolutionManagement {
-        repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
-        repositories {
-          mavenCentral()
-        }
-      }
       """.trimIndent(),
     )
 
@@ -53,7 +37,8 @@ class BuildSlotPluginTest {
       import org.gradle.api.tasks.testing.Test
 
       plugins {
-        id("gloriana.kotlin-jvm")
+        java
+        id("gloriana.test-jvm")
       }
 
       tasks.register("printSlotConfig") {

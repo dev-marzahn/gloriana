@@ -74,7 +74,7 @@ class MessageHighlightsTest {
 
   @Test
   fun `source line breaks inside a paragraph do not end dialogue`() {
-    val body = bodyOf("<p>\"one\n\ntwo\"</p>")
+    val body = bodyOf(listOf("""<p>"one""", "", """two"</p>""").joinToString("\n"))
 
     assertEquals(listOf("\"one two\""), body.texts("span.gl-dialogue"))
   }

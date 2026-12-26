@@ -16,9 +16,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 class StubHostReplyTest {
   @TempDir
@@ -140,6 +139,36 @@ class StubHostReplyTest {
   }
 
   @Test
+  fun everyCustomHeaderValueTheHostEchoesIsMaskedBesideTheKey() {
+    val custom = listOf(
+      header("X-Org", "org-MARKER-3"),
+      header("X-Mode", "on"),
+      header("X-Proxy-Auth", "Bearer proxy-MARKER-4"),
+    )
+    everyWay.forEach { (format, streams) ->
+      listOf("key-echo", "key-echo-429").forEach { mode ->
+        val connection = stub.connection(format, mode, headers = custom, fields = streaming(streams))
+
+        val way = "$format $mode streaming=$streams"
+        val error = assertIs<ModelApiError.WithBody>(stub.events(connection).failure(), way)
+        assertEquals("The key $MASK is not valid. Custom headers: $MASK, $MASK, $MASK", error.hostMessage, way)
+        assertFalse("MARKER" in error.body, way)
+      }
+    }
+  }
+
+  @Test
+  fun anOpenAiHostEchoesACustomHeaderNamedLikeAnthropicsFixedOne() {
+    listOf(ApiFormat.OpenAiChatCompletions, ApiFormat.OpenAiResponses).forEach { format ->
+      val custom = listOf(header("anthropic-version", "version-MARKER-5"))
+      val error = stub.events(stub.connection(format, "key-echo", headers = custom)).failure()
+
+      val said = assertIs<ModelApiError.WithBody>(error, "$format").hostMessage
+      assertEquals("The key $MASK is not valid. Custom headers: $MASK", said, "$format")
+    }
+  }
+
+  @Test
   fun aPaddedCustomKeyHeaderGoesOutTrimmedAndIsMasked() {
     val proxy = stub.connection(
       ApiFormat.OpenAiChatCompletions,
@@ -191,28 +220,31 @@ class StubHostReplyTest {
 
   @Test
   fun aStreamThatFallsSilentMidwayKeepsItsTextAndEndsInATimeout() {
-    ApiFormat.entries.forEach { format ->
-      val events = stub.events(stub.connection(format, "stall", fields = { it.copy(timeoutSeconds = 1) }))
+    StubHostReplies(directory, delay = Duration.INFINITE, oneTimeoutSecond = 100.milliseconds).use { silent ->
+      ApiFormat.entries.forEach { format ->
+        val timeout = ReadTimeoutAfterFirstText(PLAIN_REPLY.substringBefore(' '))
+        val connection = silent.connection(format, "stall", fields = { it.copy(timeoutSeconds = 1) })
 
-      val text = events.dropLast(1)
-      assertTrue(text.isNotEmpty() && text.all { it is ModelEvent.TextDelta }, "$format: $events")
-      assertTrue(PLAIN_REPLY.startsWith(events.text()), "$format")
-      assertEquals(ModelEvent.Failed(ModelApiError.Timeout), events.last(), "$format")
+        val events = silent.eventsThrough(timeout, connection, onEvent = timeout::received)
+
+        val text = events.dropLast(1)
+        assertTrue(text.isNotEmpty() && text.all { it is ModelEvent.TextDelta }, "$format: $events")
+        assertTrue(PLAIN_REPLY.startsWith(events.text()), "$format")
+        assertEquals(ModelEvent.Failed(ModelApiError.Timeout), events.last(), "$format")
+      }
     }
   }
 
   @Test
-  fun aHostThatHoldsTheConnectionAfterTheLastEventStillFinishesAtOnce() {
-    ApiFormat.entries.forEach { format ->
-      val connection = stub.connection(format, "linger", fields = { it.copy(timeoutSeconds = 100) })
-      val started = TimeSource.Monotonic.markNow()
+  fun aHostThatNeverClosesTheConnectionAfterTheLastEventStillFinishes() {
+    StubHostReplies(directory, delay = Duration.INFINITE).use { lingering ->
+      ApiFormat.entries.forEach { format ->
+        val events = lingering.eventsThrough(withoutSocketTimeouts, lingering.connection(format, "linger"))
 
-      val events = stub.events(connection)
-
-      assertEquals(PLAIN_REPLY, events.text(), "$format")
-      assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last(), "$format")
-      assertEquals(1, events.count { it is ModelEvent.Finish || it is ModelEvent.Failed }, "$format")
-      assertTrue(started.elapsedNow() < 2.seconds, "$format took ${started.elapsedNow()}, the host lingers 3 s")
+        assertEquals(PLAIN_REPLY, events.text(), "$format")
+        assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last(), "$format")
+        assertEquals(1, events.count { it is ModelEvent.Finish || it is ModelEvent.Failed }, "$format")
+      }
     }
   }
 
@@ -250,10 +282,10 @@ class StubHostReplyTest {
   }
 
   @Test
-  fun aStreamLongerThanTheTimeoutWithShortPausesCompletes() {
-    val slow = stub.connection(ApiFormat.AnthropicMessages, "slow-50", fields = { it.copy(timeoutSeconds = 3) })
+  fun theTimeoutDoesNotLimitTheWholeReply() {
+    val slow = stub.connection(ApiFormat.AnthropicMessages, "slow-50", fields = { it.copy(timeoutSeconds = 1) })
 
-    val events = stub.events(slow)
+    val events = stub.eventsThrough(withoutSocketTimeouts, slow)
 
     assertEquals(PLAIN_REPLY, events.text())
     assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last())

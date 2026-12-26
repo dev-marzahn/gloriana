@@ -191,7 +191,7 @@ private fun ChipTrailing(
       Box(Modifier.size(ChipIconSize), contentAlignment = Alignment.Center) {
         Box(
           Modifier
-            .requiredSize(currentTargetSize())
+            .requiredSize(GlorianaTheme.widthClass.controlTarget)
             .semantics { contentDescription = clear.description }
             .clickable(
               interactionSource = null,

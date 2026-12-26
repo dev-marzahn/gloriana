@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.connection
 
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.app.fallingBackTo
+import dev.marzahn.gloriana.logic.app.recordingCause
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionDao
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionWrites
@@ -12,14 +14,11 @@ import dev.marzahn.gloriana.logic.connection.storage.readableOrNull
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
-import dev.marzahn.gloriana.logic.storage.ChatSetting
-import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.Reordering
 import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -45,8 +44,8 @@ private sealed interface SaveTarget {
 private sealed interface Prepared {
   class Stop(val result: ConnectionSaveResult) : Prepared
 
-  class Ready(val target: SaveTarget, val fields: ConnectionFields, val plan: SecretsPlan) : Prepared {
-    val mayHaveMadeOrLeftADataKey: Boolean get() = plan.holdsAny || target.stored?.holdsSecrets == true
+  class Ready(val target: SaveTarget, val fields: ConnectionFields, val secrets: SecretSources) : Prepared {
+    val mayHaveMadeOrLeftADataKey: Boolean get() = secrets.holdsAny || target.stored?.holdsSecrets == true
   }
 }
 
@@ -54,12 +53,10 @@ class ConnectionRepository internal constructor(
   private val dao: ConnectionDao,
   private val writes: ConnectionWrites,
   private val default: DefaultConnection,
-  vault: KeyVault,
+  private val vault: KeyVault,
   private val ids: IdFactory,
-  private val chats: ChatsUsing,
   private val summaries: SummaryConnectionChoice,
 ) {
-  private val secrets = ConnectionSecrets(vault)
   private val erasure = DataKeyErasure(vault, dao)
   private val rowAndDataKeyWrites = Mutex()
 
@@ -74,11 +71,10 @@ class ConnectionRepository internal constructor(
     }
     return combine(summaries.observeChosen(), namedDefault) { chosen, named ->
       SummaryConnectionUse.Known(chosen, named) as SummaryConnectionUse
-    }.catch { emit(SummaryConnectionUse.Unknown) }.distinctUntilChanged()
+    }.fallingBackTo(SummaryConnectionUse.Unknown).distinctUntilChanged()
   }
 
-  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
-    default.chatsOnDelete(id) { chats.count(ChatSetting.Connection, id) }
+  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete = default.chatsOnDelete(id)
 
   suspend fun create(draft: ConnectionDraft): ConnectionSaveResult =
     save { writes.ready(SaveTarget.New(ids.newId()), draft) }
@@ -99,7 +95,7 @@ class ConnectionRepository internal constructor(
 
   suspend fun updateSamplers(id: Uuid, change: (ConnectionFields) -> Samplers): SamplersUpdateResult =
     rowAndDataKeyWrites.withLock {
-      failingAs({ if (it.isStorageFull()) SamplersUpdateResult.StorageFull else SamplersUpdateResult.Failed }) {
+      failingAs(SamplersUpdateResult.Failed, storageFull = SamplersUpdateResult.StorageFull) {
         writes.updateSamplers(id, change)
       }
     }
@@ -119,35 +115,27 @@ class ConnectionRepository internal constructor(
   }
 
   private suspend fun save(prepare: suspend () -> Prepared): ConnectionSaveResult = rowAndDataKeyWrites.withLock {
-    when (val prepared = failingAs({ Prepared.Stop(saveFailure(it)) }) { prepare() }) {
+    when (val prepared = failingAs(recordingCause { Prepared.Stop(saveFailure(it)) }) { prepare() }) {
       is Prepared.Stop -> prepared.result
-      is Prepared.Ready -> failingAs(::saveFailure) { writes.sealAndWrite(secrets, prepared) }.also {
+      is Prepared.Ready -> failingAs(recordingCause(::saveFailure)) { writes.sealAndWrite(vault, prepared) }.also {
         if (prepared.mayHaveMadeOrLeftADataKey) erasure.eraseUnlessStoredValuesNeedIt(prepared.target.id)
       }
     }
   }
 }
 
-private suspend fun ConnectionWrites.sealAndWrite(
-  secrets: ConnectionSecrets,
-  ready: Prepared.Ready,
-): ConnectionSaveResult =
-  when (val sealing = secrets.seal(ready.plan)) {
-    Sealing.NeedsPassphrase -> ConnectionSaveResult.NeedsPassphrase
-    is Sealing.Blocked -> ConnectionSaveResult.Blocked(sealing.why)
-    is Sealing.Refused -> ConnectionSaveResult.Refused(sealing.problems)
-    is Sealing.Sealed -> Connection(ready.target.id, ready.fields, sealing.key, sealing.headers).let { connection ->
-      when (ready.target) {
-        is SaveTarget.New -> insert(connection)
-        is SaveTarget.Existing -> replace(connection)
-      }
-    }
+private suspend fun ConnectionWrites.sealAndWrite(vault: KeyVault, ready: Prepared.Ready): ConnectionSaveResult {
+  val connection = vault.sealConnection(ready.target.id, ready.fields, ready.secrets) { refusal -> return refusal }
+  return when (ready.target) {
+    is SaveTarget.New -> insert(connection)
+    is SaveTarget.Existing -> replace(connection)
   }
+}
 
 private suspend fun ConnectionWrites.ready(target: SaveTarget, draft: ConnectionDraft): Prepared {
   val nameTaken = nameTakenByAnother(target.id, draft.fields.normalised().name)
   return when (val check = draft.check(target.stored, setOfNotNull(ConnectionProblem.NameTaken.takeIf { nameTaken }))) {
-    is DraftCheck.Ready -> Prepared.Ready(target, check.fields, secretsPlan(target.id, check.sources))
+    is DraftCheck.Ready -> Prepared.Ready(target, check.fields, check.sources)
     is DraftCheck.Refused -> Prepared.Stop(ConnectionSaveResult.Refused(check.problems))
   }
 }

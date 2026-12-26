@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.logic.settings
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
-internal val AppearanceSetting = LibrarySetting("appearance", Appearance.serializer())
+internal val AppearanceSetting = LibrarySetting("appearance", serializer<Appearance>())
 
 @Serializable
 enum class Appearance {
@@ -41,7 +41,7 @@ class Appearances(private val settings: LibrarySettings) {
     failingAs(Appearance.Default) { settings.read(AppearanceSetting) ?: Appearance.Default }
 
   suspend fun choose(choice: Appearance): AppearanceFailure? =
-    failingAs({ if (it.isStorageFull()) AppearanceFailure.NoStorage else AppearanceFailure.NotChanged }) {
+    failingAs(AppearanceFailure.NotChanged, storageFull = AppearanceFailure.NoStorage) {
       settings.write(AppearanceSetting, choice)
       null
     }

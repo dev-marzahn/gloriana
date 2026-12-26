@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,27 +12,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,7 +36,6 @@ import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.iconButtonInset
-import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -52,32 +44,21 @@ import dev.marzahn.gloriana.ui.resources.chat_no_greeting
 import dev.marzahn.gloriana.ui.resources.chat_no_greeting_hint
 import dev.marzahn.gloriana.ui.resources.ic_arrow_downward_20
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
-import dev.marzahn.gloriana.ui.resources.message_image
-import dev.marzahn.gloriana.ui.resources.message_speaker_you
-import dev.marzahn.gloriana.ui.resources.message_spoken
-import dev.marzahn.gloriana.ui.resources.reply_writing
-import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private const val BUBBLE_WIDTH_SHARE = 0.85f
-private val PartGap = 4.dp
 private val SkeletonBubbleHeight = 56.dp
 
 private fun bubbleMaxWidth(listWidth: Dp, gutter: Dp): Dp = (listWidth - gutter * 2) * BUBBLE_WIDTH_SHARE
 
-class BubbleActions(
-  val onRetry: () -> Unit,
-  val onOpenConnection: (Uuid) -> Unit,
-  val on: (MessageIntent) -> Unit,
-  val onOpenLog: (Uuid) -> Unit,
-  val onOpenSummary: () -> Unit,
-  val onRunChatScripts: (onComplete: (Boolean) -> Unit) -> Unit,
-  val onSetBlockOpen: (ChatIntent.SetBlockOpen) -> Unit,
+internal class BubbleActions(
+  val chat: ChatPageActions,
+  val copy: (ShownMessage) -> Unit,
+  val onTextLaidOut: (Uuid) -> Unit,
 )
 
 internal class MessageRendering(
@@ -86,115 +67,129 @@ internal class MessageRendering(
 )
 
 internal class BubbleContext(
-  val speakerName: String,
   val page: ChatPage,
   val work: MessageWorkUi,
   val maxWidth: Dp,
-  val latestCharacterMessageId: Uuid?,
   val actions: BubbleActions,
-  val copy: (ShownMessage) -> Unit,
-  val rendering: MessageRendering = MessageRendering(),
-  val blockStates: BlockStates = BlockStates(page.display.blockStates) { kind, open ->
-    actions.onSetBlockOpen(ChatIntent.SetBlockOpen(kind, open))
-  },
-  val webBlockStates: BlockStates = blockStates,
-)
+  val rendering: MessageRendering,
+  val blocks: ShownBlockStates,
+) {
+  val latestCharacterMessageId: Uuid? = page.messages.lastOrNull { !it.byUser }?.id
+}
 
+@OptIn(ExperimentalFoundationApi::class)
+internal val OneScreenEitherWay = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChatMessages(
   page: ChatPage,
   work: MessageWorkUi,
-  actions: BubbleActions,
+  actions: ChatPageActions,
   list: LazyListState,
   modifier: Modifier = Modifier,
   rendering: MessageRendering = MessageRendering(),
 ) {
-  val atLatest by remember(list) { derivedStateOf { !list.canScrollBackward } }
-  val newestFirst = page.messages.asReversed()
-  PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
+  val atLatest by remember(list) { derivedStateOf { list.atLatest } }
+  val rows = remember(page.messages, page.summary) { page.rowsNewestFirst() }
+  PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = page.messages.lastOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
   val reducedMotion = GlorianaTheme.reducedMotion
   val look = GlorianaTheme.motion.takeUnless { reducedMotion }
   val moves = rememberSectionMoves(list, reducedMotion)
-  val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { moves.inProgress })
-  val gutter = GlorianaTheme.gutter
-  val blockStates = rememberShownBlockStates(page.chat.id, page.display, moves.reveal, actions.onSetBlockOpen)
-  val generation = blockStates.generation
-  LaunchedEffect(generation) {
-    if (generation != null) moves.reveal.seal(generation)
+  val readingPlace = rememberReadingPlace(moves, rows)
+  val messageActions = remember(actions, readingPlace) {
+    actions.beforeEveryMessageChange(readingPlace::stopReturning)
   }
+  val rowsHeldInPlace = moves.inProgress || readingPlace.returning
+  val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { rowsHeldInPlace })
+  val gutter = GlorianaTheme.gutter
+  val blocks = rememberShownBlockStates(page.chat.id, page.display, moves.reveal, actions.on)
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
-      speakerName = page.speakerName(),
       page = page,
       work = work,
       maxWidth = bubbleMaxWidth(maxWidth, gutter),
-      latestCharacterMessageId = newestFirst.firstOrNull { !it.byUser }?.id,
-      actions = actions,
-      copy = { copier(listOf(it), CopiedText.OneMessage) },
+      actions = BubbleActions(
+        chat = messageActions,
+        copy = { copier(listOf(it), CopiedText.OneMessage) },
+        onTextLaidOut = { readingPlace.textLaidOut(it.toString()) },
+      ),
       rendering = rendering,
-      blockStates = blockStates.visible,
-      webBlockStates = blockStates.staged,
+      blocks = blocks,
     )
-    val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(
-      Modifier.fillMaxSize().sealAfterMeasure(moves.reveal, generation),
+      Modifier
+        .fillMaxSize()
+        .sealAfterMeasure(moves.reveal, blocks.generation)
+        .onGloballyPositioned { readingPlace.keepAfterLayout() },
       state = list,
       contentPadding = PaddingValues(start = gutter, end = gutter, top = spacing.s16, bottom = spacing.s6),
       reverseLayout = true,
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
+      cacheWindow = OneScreenEitherWay,
     ) {
-      if (lastCovered == null) {
-        if (newestFirst.isNotEmpty()) {
-          latestMessageRow(newestFirst.first(), context, motion, moves)
-          messageRows(newestFirst.drop(1), context, motion, moves)
+      items(rows, key = MessageListRow::key) { row ->
+        val animated = Modifier.animatedItem(this, motion)
+        when (row) {
+          is MessageListRow.Message -> KeepHeaderWhileSectionsMove(moves, row.key) {
+            MessageRow(row.message, context, animated)
+          }
+          MessageListRow.Divider ->
+            SummaryDivider(page.summary.countdown, { actions.open(ChatTarget.Summary) }, animated)
+          MessageListRow.NoGreeting -> NoGreeting(page.speakerName())
         }
-      } else {
-        val (verbatim, covered) = newestFirst.partition { it.position == null || it.position > lastCovered }
-        if (verbatim.isNotEmpty()) {
-          latestMessageRow(verbatim.first(), context, motion, moves)
-          messageRows(verbatim.drop(1), context, motion, moves)
-        }
-        item(key = "summary-divider") {
-          SummaryDivider(page.summary.countdown, actions.onOpenSummary, animatedItem(motion))
-        }
-        messageRows(covered, context, motion, moves)
       }
-      if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
     if (!atLatest) JumpToLatestOverlay(list, gutter)
   }
 }
 
-private fun LazyListScope.messageRows(
-  messages: List<ShownMessage>,
-  context: BubbleContext,
-  motion: RowMotion,
-  moves: SectionMoves,
-) {
-  items(messages, key = { it.id.toString() }) { message ->
-    KeepHeaderWhileSectionsMove(moves, rowKey = message.id.toString()) {
-      MessageRow(message, context, animatedItem(motion))
-    }
+internal sealed interface MessageListRow {
+  val key: String
+
+  class Message(val message: ShownMessage) : MessageListRow {
+    override val key = message.id.toString()
+  }
+
+  data object Divider : MessageListRow {
+    override val key = "summary-divider"
+  }
+
+  data object NoGreeting : MessageListRow {
+    override val key = "no-greeting"
   }
 }
 
-internal fun LazyItemScope.animatedItem(motion: RowMotion): Modifier = Modifier.animateItem(
-  fadeInSpec = motion.fade?.spec(),
-  placementSpec = motion.placement?.spec(),
-  fadeOutSpec = motion.fade?.spec(),
-)
+private fun ChatPage.rowsNewestFirst(): List<MessageListRow> {
+  val lastCovered = summary.lastCoveredPosition.takeIf { summary.hasDivider }
+  val (verbatim, covered) = messages.asReversed().partition {
+    lastCovered == null || it.position == null || it.position > lastCovered
+  }
+  return buildList {
+    verbatim.mapTo(this, MessageListRow::Message)
+    if (lastCovered != null) add(MessageListRow.Divider)
+    covered.mapTo(this, MessageListRow::Message)
+    if (messages.isEmpty()) add(MessageListRow.NoGreeting)
+  }
+}
+
+internal fun Modifier.animatedItem(scope: LazyItemScope, motion: RowMotion): Modifier = with(scope) {
+  animateItem(
+    fadeInSpec = motion.fade?.spec(),
+    placementSpec = motion.placement?.spec(),
+    fadeOutSpec = motion.fade?.spec(),
+  )
+}
 
 @Composable
 private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLatest: Boolean, newestKey: Uuid?) {
   DisposableEffect(newestKey) {
-    if (atLatest) list.requestScrollToItem(0)
+    if (atLatest) list.showLatestMessage()
     onDispose {}
   }
 }
-
-internal fun LazyListState.showLatestMessage() = requestScrollToItem(0)
 
 @Composable
 private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
@@ -221,7 +216,7 @@ private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
 }
 
 @Composable
-private fun ChatPage.speakerName(): String = when (speaker) {
+internal fun ChatPage.speakerName(): String = when (speaker) {
   is ChatSpeaker.Of -> speaker.name
   ChatSpeaker.Deleted -> stringResource(Res.string.chat_deleted_character_name)
 }
@@ -238,7 +233,6 @@ private fun NoGreeting(name: String) {
       .forEach { line -> Text(line, style = style, color = colors.textMuted, textAlign = TextAlign.Center) }
   }
 }
-
 
 @Composable
 internal fun MessageSkeletons(modifier: Modifier = Modifier) {

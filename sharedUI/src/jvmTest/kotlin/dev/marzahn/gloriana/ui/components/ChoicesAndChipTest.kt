@@ -27,7 +27,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.ic_person_filled
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -253,6 +251,34 @@ class ChoicesAndChipTest {
       assertTrue(disabledPixels.hasPixelCloseTo(colors.raised))
       box.performClick()
       assertEquals(0, clicks)
+    }
+
+  @Test
+  fun aMixedCheckboxTurnedOffFadesOutAsItsDash() =
+    runSkikoComposeUiTest(Size(120f, 120f), Density(1f)) {
+      var boxState by mutableStateOf(ToggleableState.On)
+      setContent {
+        GlorianaTheme(WidthClass.Compact, reducedMotion = false) {
+          Box(Modifier.testTag(BOX_TAG).background(GlorianaTheme.colors.canvas).padding(16.dp)) {
+            GlorianaCheckbox(state = boxState, onClick = {})
+          }
+        }
+      }
+      fun markHeight(): Int =
+        onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxMarkRows(6).distinct().size
+      waitForIdle()
+      val tickHeight = markHeight()
+
+      boxState = ToggleableState.Indeterminate
+      waitForIdle()
+      mainClock.autoAdvance = false
+      boxState = ToggleableState.Off
+      mainClock.advanceTimeBy(MARK_MID_MILLIS)
+      val fadingHeight = markHeight()
+      assertTrue(
+        fadingHeight in 1..tickHeight / 2,
+        "Expected a flat dash mid-fade, got a mark $fadingHeight px high beside a tick of $tickHeight px",
+      )
     }
 
   @Test
@@ -564,17 +590,15 @@ class ChoicesAndChipTest {
     return count
   }
 
-  private fun PixelMap.centerBoxMarkCount(halfSize: Int): Int {
+  private fun PixelMap.centerBoxMarkCount(halfSize: Int): Int = centerBoxMarkRows(halfSize).size
+
+  private fun PixelMap.centerBoxMarkRows(halfSize: Int): List<Int> {
     val cx = width / 2
     val cy = height / 2
     val fill = this[cx, cy - halfSize]
-    var count = 0
-    for (y in (cy - halfSize)..(cy + halfSize)) {
-      for (x in (cx - halfSize)..(cx + halfSize)) {
-        if (!this[x, y].isCloseTo(fill, tolerance = 0.12f)) count++
-      }
+    return ((cy - halfSize)..(cy + halfSize)).flatMap { y ->
+      ((cx - halfSize)..(cx + halfSize)).filter { x -> !this[x, y].isCloseTo(fill, tolerance = 0.12f) }.map { y }
     }
-    return count
   }
 
   private fun PixelMap.centerBoxAccentCount(target: Color, halfSize: Int): Int {
@@ -613,10 +637,4 @@ class ChoicesAndChipTest {
     assertTrue(count > 0, "Expected matching pixels in rect $xs x $ys")
     return sumY / count
   }
-
-  private fun Color.isCloseTo(other: Color, tolerance: Float = 0.04f): Boolean =
-    abs(red - other.red) < tolerance &&
-      abs(green - other.green) < tolerance &&
-      abs(blue - other.blue) < tolerance &&
-      abs(alpha - other.alpha) < tolerance
 }

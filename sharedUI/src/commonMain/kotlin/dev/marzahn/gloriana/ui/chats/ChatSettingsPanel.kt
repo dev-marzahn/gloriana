@@ -3,18 +3,12 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,10 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
-import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.GroupLabel
-import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.tappable
@@ -39,6 +30,7 @@ import dev.marzahn.gloriana.ui.lorebooks.attach.AttachLorebookPicker
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksActions
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksPage
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksShown
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -55,7 +47,6 @@ import dev.marzahn.gloriana.ui.resources.context_logs_count
 import dev.marzahn.gloriana.ui.resources.delete_chat
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.export_chat_line
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
@@ -66,43 +57,24 @@ import dev.marzahn.gloriana.ui.resources.not_while_writing
 import dev.marzahn.gloriana.ui.resources.open_character_page
 import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
 import dev.marzahn.gloriana.ui.resources.rename_chat
-import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
-private val RowIconSize = 20.dp
-private val ChevronSize = 20.dp
-private val PencilSize = 32.dp
-private val RowMinHeight = 52.dp
-private val ValueRowMinHeight = 64.dp
 private val PanelAvatarSize = 72.dp
 
-internal enum class RowTone { Normal, Danger }
-
-internal class RowEdit(val name: String, val onClick: () -> Unit)
-
-class PanelActions(
+data class PanelActions(
   val onOpen: () -> Unit,
   val onClose: () -> Unit,
   val onShow: (PanelSubpage?) -> Unit,
-  val onPick: (PickerKind, Uuid) -> Unit,
-  val onAttachLorebook: (Uuid) -> Unit,
-  val onDetachLorebook: (Uuid) -> Unit,
-  val onRename: () -> Unit,
-  val onOpenContextLogs: () -> Unit,
-  val onExport: () -> Unit,
-  val onDelete: () -> Unit,
-  val onOpenCharacter: (Uuid) -> Unit,
-  val onOpenSummary: () -> Unit,
-  val onSetChatTierOverride: (RenderingTier?) -> Unit,
-  val onSetChatScriptsAllowed: (Boolean) -> Unit,
-  val onOpenItem: (PickerKind, Uuid) -> Unit,
-  val onOpenLorebook: (Uuid) -> Unit,
-)
+  val chat: ChatPageActions,
+) {
+  fun closeThenOpen(target: ChatTarget) {
+    onClose()
+    chat.open(target)
+  }
+}
 
 @Composable
 internal fun ColumnScope.ChatSettingsPanel(
@@ -119,15 +91,15 @@ internal fun ColumnScope.ChatSettingsPanel(
       ChatLorebooksActions(
         onBack = { actions.onShow(null) },
         onAttach = { actions.onShow(PanelSubpage.AttachingLorebook) },
-        onDetach = actions.onDetachLorebook,
-        onEdit = actions.onOpenLorebook,
+        onDetach = { id -> actions.chat.on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+        onEdit = { id -> actions.chat.open(ChatTarget.Lorebook(id)) },
       ),
     )
     PanelSubpage.AttachingLorebook -> AttachLorebookPicker(
       page.lorebooks.choices(page.chat.title),
       PickerExit.Back,
       onAttach = { id ->
-        actions.onAttachLorebook(id)
+        actions.chat.on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach))
         actions.onShow(PanelSubpage.Lorebooks)
       },
       onExit = { actions.onShow(PanelSubpage.Lorebooks) },
@@ -135,7 +107,7 @@ internal fun ColumnScope.ChatSettingsPanel(
     PanelSubpage.DrawMessages -> DrawMessagesPicker(
       current = page.display.chatOverride,
       onPick = { tier ->
-        actions.onSetChatTierOverride(tier)
+        actions.chat.on(ChatIntent.SetChatTierOverride(tier))
         actions.onShow(null)
       },
       onExit = { actions.onShow(null) },
@@ -167,7 +139,7 @@ private fun ColumnScope.PanelPicker(page: ChatPage, kind: PickerKind, actions: P
     choices,
     PickerExit.Back,
     onPick = { id ->
-      actions.onPick(kind, id)
+      actions.chat.on(ChatIntent.Change(kind, id))
       actions.onShow(null)
     },
     onExit = { actions.onShow(null) },
@@ -191,7 +163,7 @@ private fun ColumnScope.PanelMain(
   ) {
     PanelHeading(stringResource(Res.string.chat_settings), Modifier.fillMaxWidth().height(spacing.s16))
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      CharacterBlock(page, times, actions.onOpenCharacter)
+      CharacterBlock(page, times, onOpenCharacter = { id -> actions.closeThenOpen(ChatTarget.Character(id)) })
       if (page.canGoOn) ThisChatGroup(page, actions, regexSlot)
       DisplayGroup(page, actions)
       ChatGroup(page, actions)
@@ -270,7 +242,9 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: Chat
         stringResource(kind.title),
         value = picked?.name ?: stringResource(Res.string.chat_settings_not_set),
         onClick = { actions.onShow(PanelSubpage.Picking(kind)) },
-        edit = picked?.let { RowEdit(it.name) { actions.onOpenItem(kind, it.id) } },
+        end = picked?.let { choice ->
+          RowEnd.PencilAndChevron(choice.name) { actions.chat.open(ChatTarget.Choice(kind, choice.id)) }
+        } ?: RowEnd.Chevron,
       )
     }
     RowDivider()
@@ -297,15 +271,16 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
       Res.drawable.ic_edit,
       stringResource(Res.string.rename_chat),
       value = page.chat.title,
-      onClick = actions.onRename,
-      opens = false,
+      onClick = { actions.chat.on(ChatIntent.AskToRename) },
+      end = RowEnd.Bare,
     )
     RowDivider()
     PanelRow(
       Res.drawable.ic_summarize_20,
       stringResource(Res.string.summary_title),
       value = summaryRowValue(page.summary),
-      onClick = actions.onOpenSummary,
+      onClick = { actions.chat.open(ChatTarget.Summary) },
+      valueMaxLines = Int.MAX_VALUE,
     )
     RowDivider()
     PanelRow(
@@ -315,25 +290,25 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
         is KeptLogs.Known -> pluralStringResource(Res.plurals.context_logs_count, logs.ids.size, logs.ids.size)
         KeptLogs.Unknown -> null
       },
-      onClick = actions.onOpenContextLogs,
+      onClick = { actions.chat.open(ChatTarget.Logs) },
     )
     RowDivider()
     PanelRow(
       Res.drawable.ic_file_save_20,
       stringResource(Res.string.export_chat),
       value = stringResource(Res.string.export_chat_line),
-      onClick = actions.onExport,
+      onClick = { actions.chat.open(ChatTarget.ExportFile) },
       enabled = enabled,
-      opens = false,
+      end = RowEnd.Bare,
     )
     RowDivider()
     PanelRow(
       Res.drawable.ic_delete,
       stringResource(Res.string.delete_chat),
       value = null,
-      onClick = actions.onDelete,
+      onClick = { actions.chat.on(ChatIntent.AskToDelete) },
       enabled = enabled,
-      opens = false,
+      end = RowEnd.Bare,
       tone = RowTone.Danger,
     )
   }
@@ -348,73 +323,4 @@ private fun PanelLine(text: String) {
     style = GlorianaTheme.type.material.bodySmall,
     color = GlorianaTheme.colors.textSubtle,
   )
-}
-
-@Composable
-internal fun PanelRow(
-  icon: DrawableResource,
-  label: String,
-  value: String?,
-  onClick: () -> Unit,
-  enabled: Boolean = true,
-  opens: Boolean = true,
-  tone: RowTone = RowTone.Normal,
-  edit: RowEdit? = null,
-) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val alpha = if (enabled) 1f else DISABLED_ALPHA
-  val tint = when (tone) {
-    RowTone.Normal -> colors.text
-    RowTone.Danger -> colors.dangerText
-  }
-  val iconTint = when (tone) {
-    RowTone.Normal -> colors.textMuted
-    RowTone.Danger -> colors.dangerText
-  }
-  val hasValue = !value.isNullOrEmpty()
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .heightIn(min = if (hasValue) ValueRowMinHeight else RowMinHeight)
-      .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onClick)
-      .padding(horizontal = spacing.s16),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(painterResource(icon), null, Modifier.size(RowIconSize), tint = iconTint.copy(alpha = alpha))
-    Spacer(Modifier.width(spacing.s12))
-    Column(Modifier.weight(1f).padding(vertical = spacing.s10)) {
-      Text(label, style = GlorianaTheme.type.material.bodyLarge, color = tint.copy(alpha = alpha))
-      if (hasValue) {
-        Text(
-          value,
-          Modifier.fillMaxWidth(),
-          style = GlorianaTheme.type.material.bodyMedium,
-          color = colors.textMuted.copy(alpha = alpha),
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-    }
-    PanelRowTrailing(opens, edit)
-  }
-}
-
-@Composable
-private fun RowScope.PanelRowTrailing(opens: Boolean, edit: RowEdit?) {
-  val spacing = GlorianaTheme.spacing
-  val editGap = GlorianaTheme.widthClass.gapPast(PencilSize, spacing.s12)
-  if (edit != null) {
-    Spacer(Modifier.width(editGap))
-    EditPencil(edit.name, edit.onClick, size = PencilSize, kind = IconButtonKind.Tonal)
-  }
-  if (opens) {
-    Spacer(Modifier.width(if (edit != null) editGap else spacing.s12))
-    Icon(
-      painterResource(Res.drawable.ic_chevron_right),
-      null,
-      Modifier.size(ChevronSize),
-      tint = GlorianaTheme.colors.textMuted,
-    )
-  }
 }

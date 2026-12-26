@@ -14,13 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -40,8 +35,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import dev.marzahn.gloriana.ui.components.TextDecorationKind
+import dev.marzahn.gloriana.ui.components.TextDecorationSpan
+import dev.marzahn.gloriana.ui.components.contrastRatio
+import dev.marzahn.gloriana.ui.components.drawTextDecorations
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_open_in_new_20
 import dev.marzahn.gloriana.ui.resources.image_not_loaded
@@ -59,19 +57,10 @@ private const val SCRIPT_SHIFT = 0.33f
 private const val CODE = 0.9f
 private const val RUBY_ANNOTATION = 0.5f
 private const val MIN_CONTRAST = 3f
-private const val CONTRAST_OFFSET = 0.05f
 private const val LINK_ICON = "link-icon"
 private const val RUBY_PREFIX = "ruby-"
 private const val LINK_ICON_EM = 0.875f
 private const val EM_SAMPLE = "M"
-private val CodeRadius = 4.dp
-private val KeyboardEdge = 2.dp
-private val Underline = 1.dp
-private val CodePadding = 2.dp
-
-private enum class DecorationKind { Code, Keyboard, Link }
-
-private class Decoration(val kind: DecorationKind, val start: Int, val end: Int)
 
 private class FieldTextBuilder(
   private val colors: LookColors,
@@ -81,7 +70,7 @@ private class FieldTextBuilder(
   private val words: ImageWords,
   private val mono: FontFamily,
 ) {
-  val decorations = mutableListOf<Decoration>()
+  val decorations = mutableListOf<TextDecorationSpan>()
   val rubies = mutableListOf<Inline.Ruby>()
   val builder = AnnotatedString.Builder()
 
@@ -97,8 +86,8 @@ private class FieldTextBuilder(
       is Inline.Link -> link(inline)
       is Inline.Colored -> colored(inline)
       is Inline.Quoted -> quoted(inline)
-      is Inline.Code -> decorated(DecorationKind.Code, inline.text)
-      is Inline.Keyboard -> decorated(DecorationKind.Keyboard, inline.text)
+      is Inline.Code -> decorated(TextDecorationKind.Code, inline.text)
+      is Inline.Keyboard -> decorated(TextDecorationKind.Keyboard, inline.text)
       is Inline.Ruby -> ruby(inline)
       is Inline.AsWritten -> builder.withStyle(SpanStyle(color = colors.textMuted)) { append(inline.text) }
       is Inline.Image -> builder.withStyle(SpanStyle(color = colors.textSubtle)) { append(words.text(inline.alt)) }
@@ -122,14 +111,14 @@ private class FieldTextBuilder(
     val start = builder.length
     val plain = TextLinkStyles(SpanStyle(color = colors.text))
     builder.withLink(LinkAnnotation.Url(link.url, plain)) { link.children.forEach(::append) }
-    decorations += Decoration(DecorationKind.Link, start, builder.length)
+    decorations += TextDecorationSpan(TextDecorationKind.Link, start, builder.length)
     builder.append(" ")
     builder.appendInlineContent(LINK_ICON, words.opensInBrowser)
   }
 
   private fun colored(colored: Inline.Colored) {
     val color = Color(colored.argb.toInt())
-    if (contrast(color, panel) >= MIN_CONTRAST) {
+    if (contrastRatio(color, panel) >= MIN_CONTRAST) {
       builder.withStyle(SpanStyle(color = color)) { colored.children.forEach(::append) }
     } else {
       colored.children.forEach(::append)
@@ -142,12 +131,12 @@ private class FieldTextBuilder(
     builder.append('”')
   }
 
-  private fun decorated(kind: DecorationKind, text: String) {
+  private fun decorated(kind: TextDecorationKind, text: String) {
     val start = builder.length
     builder.withStyle(SpanStyle(fontFamily = mono, fontSize = CODE.em)) {
       append(" $text ")
     }
-    decorations += Decoration(kind, start, builder.length)
+    decorations += TextDecorationSpan(kind, start, builder.length)
   }
 
   private fun ruby(ruby: Inline.Ruby) {
@@ -178,12 +167,6 @@ private class ImageWords(val loaded: String, val withAltSlot: String, val opensI
   fun text(alt: String): String = if (alt.isBlank()) loaded else withAltSlot.replace(ALT_SLOT, alt)
 }
 
-private fun contrast(foreground: Color, background: Color): Float {
-  val lighter = maxOf(foreground.luminance(), background.luminance())
-  val darker = minOf(foreground.luminance(), background.luminance())
-  return (lighter + CONTRAST_OFFSET) / (darker + CONTRAST_OFFSET)
-}
-
 @Composable
 fun FieldText(inlines: List<Inline>, style: TextStyle, panel: Color, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
@@ -205,7 +188,7 @@ fun FieldText(inlines: List<Inline>, style: TextStyle, panel: Color, modifier: M
   }
   Text(
     text,
-    modifier.drawBehind { layout?.let { drawDecorations(it, decorations, colors) } },
+    modifier.drawBehind { layout?.let { drawTextDecorations(it, decorations, colors) } },
     style = style.copy(color = colors.text),
     inlineContent = rubies + (LINK_ICON to linkIcon),
     onTextLayout = { layout = it },
@@ -214,49 +197,7 @@ fun FieldText(inlines: List<Inline>, style: TextStyle, panel: Color, modifier: M
 
 private const val ALT_SLOT = ""
 
-private class LineBox(val left: Float, val right: Float, val top: Float, val bottom: Float, val baseline: Float)
-
 private fun TextMeasurer.sizer(density: Density): (AnnotatedString, TextStyle) -> Size = { text, style ->
   val result = measure(text, style, density = density)
   Size(result.size.width.toFloat(), result.size.height.toFloat())
-}
-
-private fun DrawScope.drawDecorations(layout: TextLayoutResult, decorations: List<Decoration>, colors: LookColors) {
-  decorations.forEach { decoration ->
-    val end = decoration.end.coerceAtMost(layout.layoutInput.text.length)
-    if (decoration.start >= end) return@forEach
-    val firstLine = layout.getLineForOffset(decoration.start)
-    val lastLine = layout.getLineForOffset(end - 1)
-    for (line in firstLine..lastLine) {
-      val starts = line == firstLine
-      val ends = line == lastLine
-      val box = LineBox(
-        left = if (starts) layout.getHorizontalPosition(decoration.start, true) else layout.getLineLeft(line),
-        right = if (ends) layout.getHorizontalPosition(end, true) else layout.getLineRight(line),
-        top = layout.getLineTop(line),
-        bottom = layout.getLineBottom(line),
-        baseline = layout.getLineBaseline(line),
-      )
-      drawDecoration(decoration.kind, box, colors)
-    }
-  }
-}
-
-private fun DrawScope.drawDecoration(kind: DecorationKind, box: LineBox, colors: LookColors) {
-  if (kind == DecorationKind.Link) {
-    val y = box.baseline + Underline.toPx() * 2
-    drawLine(colors.textSubtle, Offset(box.left, y), Offset(box.right, y), strokeWidth = Underline.toPx())
-    return
-  }
-  val inset = CodePadding.toPx()
-  val topLeft = Offset(box.left, box.top + inset)
-  val size = Size(box.right - box.left, box.bottom - box.top - inset * 2)
-  val radius = CornerRadius(CodeRadius.toPx())
-  drawRoundRect(colors.surface2, topLeft, size, radius)
-  drawRoundRect(colors.borderSubtle, topLeft, size, radius, style = Stroke(Underline.toPx()))
-  if (kind == DecorationKind.Keyboard) {
-    val y = topLeft.y + size.height
-    val edge = KeyboardEdge.toPx()
-    drawLine(colors.borderStrong, Offset(box.left + radius.x, y), Offset(box.right - radius.x, y), strokeWidth = edge)
-  }
 }

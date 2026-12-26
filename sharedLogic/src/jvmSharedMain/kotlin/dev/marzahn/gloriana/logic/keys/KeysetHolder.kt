@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.keys
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,7 +10,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-internal class KeysetHolder(private val keyring: Keyring) {
+internal class KeysetHolder(
+  private val keyring: Keyring,
+  private val keyFiles: CoroutineDispatcher = Dispatchers.IO,
+) {
   private val mutex = Mutex()
   private val mutableState = MutableStateFlow(VaultState.Closed)
 
@@ -34,7 +38,7 @@ internal class KeysetHolder(private val keyring: Keyring) {
 
   private fun shownState(): VaultState = if (readsAsLocked) VaultState.Locked else keyset.state
 
-  suspend fun <T> withFiles(action: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { action() } }
+  suspend fun <T> withFiles(action: () -> T): T = withContext(keyFiles) { mutex.withLock { action() } }
 
   suspend fun <T> withKeyset(action: (Keyset) -> T): T = withFiles {
     if (keyset.isRetried()) keyset = keyring.open()
@@ -52,7 +56,7 @@ internal class KeysetHolder(private val keyring: Keyring) {
   }
 
   suspend fun stateOpening(kinds: Set<StoredKind>): VaultState =
-    when (val kind = withFiles { keyring.storedKind() }) {
+    when (withFiles { keyring.storedKind() }) {
       StoredKind.Unreadable -> VaultState.Unavailable
       in kinds -> withKeyset { it.state }
       else -> state.value

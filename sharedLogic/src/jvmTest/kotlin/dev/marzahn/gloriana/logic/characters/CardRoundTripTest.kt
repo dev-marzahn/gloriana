@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.files.PlaceholderAvatar
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -88,7 +89,7 @@ class CardRoundTripTest {
         creatorNotes = "Tested with long chats.",
         systemPrompt = "Stay in role. {{original}}",
         postHistoryInstructions = "{{original}} Keep it short.",
-        characterNote = CharacterNote("Brannoc limps.", depth = 4, role = NoteRole.System),
+        characterNote = CharacterNote("Brannoc limps.", depth = 4, role = PromptRole.System),
       ),
       brannoc.fields,
     )
@@ -97,7 +98,7 @@ class CardRoundTripTest {
 
   @Test
   fun aNoteRoleOutsideTheThreeIsReadAsSystemAndExportedAsItWasWritten() = runTest {
-    listOf("narrator" to NoteRole.System, "User" to NoteRole.User).forEach { (written, read) ->
+    listOf("narrator" to PromptRole.System, "User" to PromptRole.User).forEach { (written, read) ->
       val card = """{"spec": "chara_card_v3", "data": {"name": "Ren",
         "extensions": {"depth_prompt": {"prompt": "Note.", "depth": 2, "role": "$written"}}}}"""
       val character = library.importedCharacter(CorpusFile("$written.json", card.toByteArray()))

@@ -3,9 +3,9 @@ package dev.marzahn.gloriana.logic.connection.api
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.SecretSource
 import dev.marzahn.gloriana.logic.connection.SecretSources
+import dev.marzahn.gloriana.logic.connection.valueOf
 import dev.marzahn.gloriana.logic.keys.HeaderName
 import dev.marzahn.gloriana.logic.keys.KeyVault
-import dev.marzahn.gloriana.logic.keys.OpenResult
 
 internal sealed interface SecretsOpening {
   class Opened(val key: String?, val headers: List<HostHeader>) : SecretsOpening
@@ -28,14 +28,11 @@ private suspend inline fun KeyVault.open(
   source: SecretSource,
   sources: SecretSources,
   refuse: (ModelApiError) -> Nothing,
-): String = when (source) {
-  is SecretSource.Typed -> source.value
-  is SecretSource.Stored -> when (val result = open(source.slot, source.secret)) {
-    is OpenResult.Opened -> result.value
-    OpenResult.Missing -> refuse(ModelApiError.KeysMissing(sources.storedHeld()))
-    is OpenResult.Blocked -> refuse(ModelApiError.KeysNotOpened(result.why, sources.storedHeld()))
-  }
-}
+): String = valueOf(
+  source,
+  missing = { refuse(ModelApiError.KeysMissing(sources.storedHeld())) },
+  blocked = { why -> refuse(ModelApiError.KeysNotOpened(why, sources.storedHeld())) },
+)
 
 private fun SecretSources.storedHeld(): HeldSecrets {
   val keyStored = key is SecretSource.Stored

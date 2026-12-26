@@ -1,14 +1,16 @@
 package dev.marzahn.gloriana.logic.bulkimport
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.StorageFullException
 import dev.marzahn.gloriana.logic.assets.StoreIoException
 import dev.marzahn.gloriana.logic.assets.storeIo
-import dev.marzahn.gloriana.logic.characters.files.CardLimits
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
+import dev.marzahn.gloriana.logic.characters.files.SourceReadException
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.characters.files.asSourceStream
 import dev.marzahn.gloriana.logic.files.ByteSource
 import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
+import dev.marzahn.gloriana.logic.files.JudgedZipEntry
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -16,8 +18,9 @@ import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.files.ZipArchive
 import dev.marzahn.gloriana.logic.files.ZipEntryInfo
-import dev.marzahn.gloriana.logic.files.ZipPath
-import dev.marzahn.gloriana.logic.files.expandsTooMuch
+import dev.marzahn.gloriana.logic.files.ZipEntryPolicy
+import dev.marzahn.gloriana.logic.files.ZipEntryVerdict
+import dev.marzahn.gloriana.logic.files.deleteQuietly
 import org.koin.dsl.module
 import java.io.IOException
 import java.nio.file.Files
@@ -33,6 +36,8 @@ internal actual fun bulkImportWorkerCount(): Int =
   Runtime.getRuntime().availableProcessors().coerceIn(1, MAX_WORKERS)
 
 internal class JvmBulkZipOpener : BulkZipOpener {
+  private val policy = ZipEntryPolicy()
+
   override fun open(file: PickedFile): BulkZipOpenResult = openArchive(file)
 
   private fun openArchive(file: PickedFile): BulkZipOpenResult = when (file) {
@@ -44,21 +49,10 @@ internal class JvmBulkZipOpener : BulkZipOpener {
     else -> openViaTemporaryCopy(file)
   }
 
-  private fun openFromSeekable(source: SeekableByteSource): BulkZipOpenResult = try {
-    validateAndWrap(ZipArchive(source), tempFile = null)
-  } catch (_: DamagedFile) {
-    runCatching { source.close() }
-    BulkZipOpenResult.Failed(BulkImportProblem.Damaged)
-  } catch (_: StorageFullException) {
-    runCatching { source.close() }
-    BulkZipOpenResult.Failed(BulkImportProblem.StorageFull)
-  } catch (_: StoreIoException) {
-    runCatching { source.close() }
-    BulkZipOpenResult.Failed(BulkImportProblem.CantBeOpened)
-  } catch (_: IOException) {
-    runCatching { source.close() }
-    BulkZipOpenResult.Failed(BulkImportProblem.CantBeOpened)
-  }
+  private fun openFromSeekable(source: SeekableByteSource): BulkZipOpenResult =
+    openedOr(discard = { fallingBackTo(Unit, source::close) }) {
+      validateAndWrap(ZipArchive(source), tempFile = null)
+    }
 
   private fun openViaTemporaryCopy(file: PickedFile): BulkZipOpenResult {
     val opened = file.open()
@@ -71,21 +65,9 @@ internal class JvmBulkZipOpener : BulkZipOpener {
 
   private fun copyAndOpen(source: ByteSource): BulkZipOpenResult {
     var tempFile: Path? = null
-    return try {
+    return openedOr(discard = { tempFile?.let(::deleteQuietly) }) {
       val created = createTempZip(source).also { tempFile = it }
       validateAndWrap(ZipArchive.open(created), created)
-    } catch (_: DamagedFile) {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
-      BulkZipOpenResult.Failed(BulkImportProblem.Damaged)
-    } catch (_: StorageFullException) {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
-      BulkZipOpenResult.Failed(BulkImportProblem.StorageFull)
-    } catch (_: StoreIoException) {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
-      BulkZipOpenResult.Failed(BulkImportProblem.CantBeOpened)
-    } catch (_: IOException) {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
-      BulkZipOpenResult.Failed(BulkImportProblem.CantBeOpened)
     }
   }
 
@@ -99,46 +81,59 @@ internal class JvmBulkZipOpener : BulkZipOpener {
       completed = true
       return path
     } finally {
-      if (!completed) runCatching { Files.deleteIfExists(path) }
+      if (!completed) deleteQuietly(path)
     }
   }
 
   private fun validateAndWrap(archive: ZipArchive, tempFile: Path?): BulkZipOpenResult {
-    val problem = checkCentralDirectory(archive.entries)
-    val fileEntries = if (problem == null) buildEntries(archive) else emptyList()
-    val resolvedProblem = problem ?: if (fileEntries.isEmpty()) BulkImportProblem.Empty else null
-    return if (resolvedProblem != null) {
+    val judged = policy.judgeUnlessAnyIsUnsafe(archive.entries)
+    val files = judged.orEmpty().filter { !it.entry.isDirectory }
+    val problem = when {
+      judged == null -> BulkImportProblem.Unsafe
+      policy.hasTooManyEntries(judged.size) -> BulkImportProblem.TooManyEntries
+      files.isEmpty() -> BulkImportProblem.Empty
+      else -> null
+    }
+    return if (problem != null) {
       closeArchive(archive, tempFile)
-      BulkZipOpenResult.Failed(resolvedProblem)
+      BulkZipOpenResult.Failed(problem)
     } else {
-      BulkZipOpenResult.Opened(OpenedZipEntries(archive, tempFile, fileEntries))
+      val sourceEntries = files.map { sourceEntry(archive, it) }.sortedBy { it.relativePath }
+      BulkZipOpenResult.Opened(OpenedZipEntries(archive, tempFile, sourceEntries))
     }
   }
 
-  private fun buildEntries(archive: ZipArchive): List<BulkSourceEntry> = archive.entries
-    .filter { !it.isDirectory }
-    .map { entry ->
-      val safePath = ZipPath.of(entry.name) ?: entry.name
-      val displayName = safePath.substringAfterLast('/')
-      BulkSourceEntry(
-        relativePath = safePath,
-        file = ZipEntryPickedFile(displayName, entry, archive),
-        oversizedEntry = entry.size > CardLimits.ZIP_ENTRY_BYTES,
-      )
-    }
-    .sortedBy { it.relativePath }
-
-  private fun checkCentralDirectory(entries: List<ZipEntryInfo>): BulkImportProblem? = when {
-    entries.any { ZipPath.of(it.name) == null } -> BulkImportProblem.Unsafe
-    entries.any { !it.isDirectory && expandsTooMuch(it.size, it.compressedSize) } -> BulkImportProblem.Unsafe
-    entries.size > CardLimits.ZIP_ENTRIES -> BulkImportProblem.TooManyEntries
-    else -> null
+  private fun sourceEntry(archive: ZipArchive, file: JudgedZipEntry<ZipEntryVerdict.Contained>): BulkSourceEntry {
+    val path = file.verdict.path
+    return BulkSourceEntry(
+      relativePath = path,
+      file = ZipEntryPickedFile(path.substringAfterLast('/'), file.entry, archive),
+      oversizedEntry = file.verdict.exceedsCap,
+    )
   }
 }
 
+private inline fun openedOr(discard: () -> Unit, open: () -> BulkZipOpenResult): BulkZipOpenResult {
+  val problem = try {
+    return open()
+  } catch (_: DamagedFile) {
+    BulkImportProblem.Damaged
+  } catch (_: SourceReadException) {
+    BulkImportProblem.CantBeOpened
+  } catch (_: StorageFullException) {
+    BulkImportProblem.StorageFull
+  } catch (_: StoreIoException) {
+    BulkImportProblem.CantBeOpened
+  } catch (_: IOException) {
+    BulkImportProblem.CantBeOpened
+  }
+  discard()
+  return BulkZipOpenResult.Failed(problem)
+}
+
 private fun closeArchive(archive: ZipArchive, tempFile: Path?) {
-  runCatching { archive.close() }
-  tempFile?.let { runCatching { Files.deleteIfExists(it) } }
+  fallingBackTo(Unit, archive::close)
+  tempFile?.let(::deleteQuietly)
 }
 
 private class OpenedZipEntries(

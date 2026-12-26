@@ -26,10 +26,13 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
@@ -48,6 +51,7 @@ private val MarkToFirstItem = 14.dp
 private val RailItemGap = 6.dp
 
 @Composable
+@ReadOnlyComposable
 private fun Modifier.railBesideSafeArea(): Modifier = windowInsetsPadding(ShellInsets.rail).width(RailWidth)
 
 @Composable
@@ -110,6 +114,18 @@ internal fun GlorianaNavigationBar(
       }
     }
   }
+}
+
+@Composable
+internal fun NavigationBarSpace(modifier: Modifier = Modifier) {
+  GlorianaNavigationBar(
+    current = Destination.Home,
+    onSelect = {},
+    modifier = modifier.clearAndSetSemantics {}.layout { bar, constraints ->
+      val measured = bar.measure(constraints)
+      layout(measured.width, measured.height) {}
+    },
+  )
 }
 
 @Composable

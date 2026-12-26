@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.settings.tavo
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -13,12 +13,10 @@ import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.tavo.TavoItemFailure
 import dev.marzahn.gloriana.logic.tavo.TavoItemKind
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
-import dev.marzahn.gloriana.ui.importing.ImportKindRow
 import dev.marzahn.gloriana.ui.importing.RunningImportCopy
-import dev.marzahn.gloriana.ui.importing.RunningImportPage
+import dev.marzahn.gloriana.ui.importing.RunningImportView
 import dev.marzahn.gloriana.ui.importing.WholeFailureImportPage
 import dev.marzahn.gloriana.ui.importing.interruption
-import dev.marzahn.gloriana.ui.library.AlreadyInLibrarySheet
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -64,7 +62,7 @@ internal fun TavoImportContent(
 ) {
   val latestOnBack by rememberUpdatedState(onBack)
   when (val importState = state.importState) {
-    ImportTaskState.Idle -> LaunchedEffect(Unit) { latestOnBack() }
+    ImportTaskState.Idle -> SideEffect(Unit) { latestOnBack() }
     is ImportTaskState.Running -> RunningTavoImport(importState, state.backgroundRefused, onBack, onAnswer, modifier)
     is ImportTaskState.Finished -> when (val outcome = importState.outcome) {
       is ImportOutcome.WithReport -> {
@@ -120,16 +118,14 @@ private fun RunningTavoImport(
     panelIcon = Res.drawable.ic_move_to_inbox_20,
     panelTitle = stringResource(Res.string.tavo_import_panel_title),
   )
-  val kinds = running.kinds.map { kind ->
-    ImportKindRow(
-      icon = kind.kind.icon,
-      label = stringResource(kind.kind.label),
-      done = kind.done,
-      total = kind.total,
-      active = kind.active,
-      waitingForAnswer = kind.active && running.question != null,
-    )
-  }
-  RunningImportPage(copy, backgroundRefused, running.reading, done, total, kinds, onBack, modifier)
-  running.question?.let { question -> AlreadyInLibrarySheet(question, onAnswer) }
+  RunningImportView(
+    running = running,
+    copy = copy,
+    backgroundRefused = backgroundRefused,
+    kindIcon = TavoItemKind::icon,
+    kindLabel = TavoItemKind::label,
+    onBack = onBack,
+    onAnswer = onAnswer,
+    modifier = modifier,
+  )
 }

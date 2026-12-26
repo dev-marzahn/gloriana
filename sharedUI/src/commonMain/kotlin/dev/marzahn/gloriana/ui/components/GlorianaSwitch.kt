@@ -18,6 +18,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,7 +29,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_20
@@ -141,19 +141,16 @@ internal enum class ChoiceKind {
 }
 
 @Composable
+@ReadOnlyComposable
 internal fun <T> spatialFastSpec(): AnimationSpec<T> =
   if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.spatial.fast.spec()
-
-@Composable
-internal fun currentTargetSize(): Dp =
-  if (GlorianaTheme.widthClass.pointerDense) ElizabethTokens.targetDense else ElizabethTokens.targetTouch
 
 @Composable
 internal fun ChoiceHalo(source: MutableInteractionSource, color: Color) {
   CompositionLocalProvider(LocalContentColor provides color) {
     Box(
       Modifier
-        .requiredSize(currentTargetSize())
+        .requiredSize(GlorianaTheme.widthClass.controlTarget)
         .indication(source, GlorianaIndication(GlorianaTheme.shapes.pill, GlorianaIndication.Feedback.LayerOnly)),
     )
   }

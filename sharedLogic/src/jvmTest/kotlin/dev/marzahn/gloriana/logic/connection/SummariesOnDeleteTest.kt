@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.connection
 
-import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import kotlinx.coroutines.flow.first
@@ -44,7 +43,7 @@ class SummariesOnDeleteTest {
 
       assertEquals(SummariesOnDelete.MoveToCurrentChat, library.onDelete(first.id))
 
-      library.default.leaving(first.id)
+      library.default.moveChatsOffDeleted(first.id)
       library.choose(ConnectionPick.Chosen(second.id))
       assertEquals(SummariesOnDelete.MoveToCurrentChat, library.onDelete(second.id))
 

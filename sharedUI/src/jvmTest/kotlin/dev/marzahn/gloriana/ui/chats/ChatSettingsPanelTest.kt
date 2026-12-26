@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,14 +22,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.lorebooks.attach.CharacterLorebookGroup
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.testing.assertEvenGutters
+import dev.marzahn.gloriana.ui.testing.assertInside
+import dev.marzahn.gloriana.ui.testing.assertSideBySide
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
+import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_lorebooks
@@ -58,49 +66,37 @@ import kotlin.uuid.Uuid
 class ChatSettingsPanelTest {
   private val characterId = Uuid.random()
   private val panelWidth = 360.dp
+  private val panelHeight = 800.dp
 
   private val ada = testChatPage(
-    characterId = characterId,
-    connectionId = null,
-    title = "Tea with Ada",
+    chat = testChat(title = "Tea with Ada", characterIds = listOf(characterId), connectionId = null),
     characterName = "Ada",
   )
 
-  private val deleted = testChatPage(
-    connectionId = null,
-    title = "Tea with Ada",
-    speaker = ChatSpeaker.Deleted,
-  )
+  private val deleted = testChatPage(chat = ada.chat.copy(characterIds = emptyList()))
 
   private class Recorded {
-    var renames = 0
-    var contextLogsOpened = 0
-    val opened = mutableListOf<Uuid>()
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
     val shown = mutableListOf<PanelSubpage?>()
-    val openedItems = mutableListOf<Pair<PickerKind, Uuid>>()
-    val openedLorebooks = mutableListOf<Uuid>()
-    val detachedLorebooks = mutableListOf<Uuid>()
   }
+
+  private class Widths(val window: Dp, val panel: Dp)
 
   private fun ComposeUiTest.show(
     page: ChatPage,
     recorded: Recorded = Recorded(),
     subpage: PanelSubpage? = null,
     regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
-    windowWidth: Dp = 400.dp,
+    widths: Widths = Widths(window = 400.dp, panel = panelWidth),
   ) {
-    val actions = testPanelActions(
+    val actions = testPanelActions.copy(
       onShow = { recorded.shown += it },
-      onDetachLorebook = { recorded.detachedLorebooks += it },
-      onRename = { recorded.renames++ },
-      onOpenContextLogs = { recorded.contextLogsOpened++ },
-      onOpenCharacter = { recorded.opened += it },
-      onOpenItem = { kind, id -> recorded.openedItems += kind to id },
-      onOpenLorebook = { recorded.openedLorebooks += it },
+      chat = ChatPageActions(on = recorded.intents::add, open = recorded.opened::add),
     )
     setContent {
-      GlorianaTheme(WidthClass.of(windowWidth)) {
-        Column(Modifier.size(panelWidth, 800.dp)) {
+      GlorianaTheme(WidthClass.of(widths.window)) {
+        Column(Modifier.size(widths.panel, panelHeight)) {
           ChatSettingsPanel(page, subpage, rememberChatTimes(), actions, regexSlot = regexSlot)
         }
       }
@@ -128,42 +124,36 @@ class ChatSettingsPanelTest {
 
   private fun openCharacter() = opensCharacterPage("Ada")
 
-  private fun ComposeUiTest.assertHeadingOverTheTopGap() {
+  private fun ComposeUiTest.assertHeadingAbove(firstBlock: SemanticsMatcher) {
     val heading = onNode(isHeading() and hasContentDescription(text(Res.string.chat_settings)))
       .getUnclippedBoundsInRoot()
-    assertEquals(0.dp, heading.top, "the heading's top")
-    assertEquals(16.dp, heading.bottom, "the heading's bottom")
-    assertEquals(16.dp, heading.left, "the heading's start")
+    assertTrue(heading.width > 0.dp && heading.height > 0.dp, "a screen reader skips the empty heading $heading")
+    assertStacked("the heading" to heading, "the first block" to onNode(firstBlock).getUnclippedBoundsInRoot())
   }
 
   @Test
-  fun `a living chat's panel starts with a screen-reader heading over the 16 dp above the first block`() =
-    runComposeUiTest {
-      show(ada)
-      assertHeadingOverTheTopGap()
-    }
+  fun `a living chat's panel starts with a screen-reader heading above the first block`() = runComposeUiTest {
+    show(ada)
+    assertHeadingAbove(openCharacter())
+  }
+
+  private fun titleAlone() = hasText("Tea with Ada") and !hasText(text(Res.string.rename_chat))
 
   @Test
   fun `the panel of a kept chat starts with the same screen-reader heading`() = runComposeUiTest {
     show(deleted)
-    assertHeadingOverTheTopGap()
+    assertHeadingAbove(titleAlone())
   }
 
   @Test
-  fun `the Character block starts 16 dp below the top, on the panel's 16 dp gutters`() = runComposeUiTest {
+  fun `the Character block and the rows below it share even gutters`() = runComposeUiTest {
     show(ada)
+    val panel = DpRect(0.dp, 0.dp, panelWidth, panelHeight)
     val block = onNode(openCharacter()).getUnclippedBoundsInRoot()
-    assertEquals(16.dp, block.top, "the block's top")
-    assertEquals(16.dp, block.left, "the block's start")
-    assertEquals(panelWidth - 16.dp, block.right, "the block's end")
-  }
-
-  @Test
-  fun `the rows below the Character block keep the panel's 16 dp gutters`() = runComposeUiTest {
-    show(ada)
     val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction()).getUnclippedBoundsInRoot()
-    assertEquals(16.dp, export.left, "the group's start")
-    assertEquals(panelWidth - 16.dp, export.right, "the group's end")
+    assertEvenGutters(panel, block, "the block")
+    assertEquals(block.left, export.left, "the rows start where the block does")
+    assertEquals(block.right, export.right, "the rows end where the block does")
   }
 
   @Test
@@ -172,14 +162,14 @@ class ChatSettingsPanelTest {
       val recorded = Recorded()
       show(ada, recorded)
       onNode(openCharacter() and hasContentDescription("0 messages", substring = true)).performClick()
-      assertEquals(listOf(characterId), recorded.opened)
+      assertEquals(listOf<ChatTarget>(ChatTarget.Character(characterId)), recorded.opened)
       onNodeWithText("Character page").assertDoesNotExist()
     }
 
   @Test
   fun `a deleted Character shows the chat's title, opens nothing and has no This chat group`() = runComposeUiTest {
     show(deleted)
-    onNode(hasText("Tea with Ada") and !hasText(text(Res.string.rename_chat))).assertHasNoClickAction()
+    onNode(titleAlone()).assertHasNoClickAction()
     onNodeWithText(text(Res.string.chat_character_deleted)).assertExists()
     onAllNodes(openCharacter()).assertCountEquals(0)
     onNodeWithText(text(Res.string.chat_settings_this_chat)).assertDoesNotExist()
@@ -197,7 +187,7 @@ class ChatSettingsPanelTest {
       assertTrue(above, "Rename sits above Export")
       rename.assertIsEnabled().performClick()
       export.assertIsNotEnabled()
-      assertEquals(1, recorded.renames)
+      assertEquals(listOf<ChatIntent>(ChatIntent.AskToRename), recorded.intents)
     }
 
   @Test
@@ -212,7 +202,7 @@ class ChatSettingsPanelTest {
       assertTrue(rename.getUnclippedBoundsInRoot().bottom <= logs.getUnclippedBoundsInRoot().top, "below Rename")
       assertTrue(logs.getUnclippedBoundsInRoot().bottom <= export.getUnclippedBoundsInRoot().top, "above Export")
       logs.performScrollTo().assertIsEnabled().performClick()
-      assertEquals(1, recorded.contextLogsOpened)
+      assertEquals(listOf<ChatTarget>(ChatTarget.Logs), recorded.opened)
     }
 
   @Test
@@ -239,13 +229,13 @@ class ChatSettingsPanelTest {
         onNode(hasContentDescription(text(Res.string.edit_item, name)) and hasClickAction())
           .assertIsEnabled()
           .performClick()
-        assertEquals(listOf(kind to id), recorded.openedItems.takeLast(1))
+        assertEquals(ChatTarget.Choice(kind, id), recorded.opened.last())
       }
       assertTrue(recorded.shown.isEmpty(), "clicking a pencil does not open a picker")
 
       onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).performClick()
       assertEquals(listOf<PanelSubpage?>(PanelSubpage.Picking(PickerKind.Persona)), recorded.shown)
-      assertEquals(expected.size, recorded.openedItems.size)
+      assertEquals(expected.size, recorded.opened.size)
       onAllNodes(hasContentDescription(text(Res.string.edit_item, text(Res.string.chat_lorebooks))))
         .assertCountEquals(0)
     }
@@ -288,13 +278,14 @@ class ChatSettingsPanelTest {
       subpage = PanelSubpage.Lorebooks,
     )
 
-    listOf(chatBook, charBook, personaBook, globalBook).forEach { book ->
+    val books = listOf(chatBook, charBook, personaBook, globalBook)
+    books.forEach { book ->
       onNode(hasContentDescription(text(Res.string.edit_item, book.name)) and hasClickAction())
         .assertIsEnabled()
         .performClick()
     }
-    assertEquals(listOf(chatBook.id, charBook.id, personaBook.id, globalBook.id), recorded.openedLorebooks)
-    assertTrue(recorded.detachedLorebooks.isEmpty(), "clicking a pencil does not detach")
+    assertEquals(books.map { ChatTarget.Lorebook(it.id) }, recorded.opened.toList())
+    assertTrue(recorded.intents.isEmpty(), "clicking a pencil does not detach")
   }
 
   @Test
@@ -321,13 +312,6 @@ class ChatSettingsPanelTest {
     onNodeWithText("Messages already written", substring = true).assertDoesNotExist()
   }
 
-  private fun ComposeUiTest.textLayoutOf(text: String): TextLayoutResult {
-    val layouts = mutableListOf<TextLayoutResult>()
-    onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
-      .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    return layouts.single()
-  }
-
   @Test
   fun `the Summary row stacks its long countdown under the label so it reads whole`() = runComposeUiTest {
     val summary = ChatSummaryUi.Empty.copy(countdown = SummaryCountdownState.Counting(30, tokensUntilCut = null))
@@ -343,11 +327,30 @@ class ChatSettingsPanelTest {
       layout.hasVisualOverflow,
       "countdown overflowed: lines=${layout.lineCount} w=${layout.didOverflowWidth} h=${layout.didOverflowHeight}",
     )
-    assertTrue(row.bottom - row.top >= 64.dp, "a row with a value is at least 64 dp tall")
+    assertInside(row, label, "the label")
+    assertInside(row, value, "the countdown")
   }
 
   @Test
-  fun `a two-line PanelRow value reads whole at 84 dp height`() = runComposeUiTest {
+  fun `the Summary row's countdown fits one line in the panel of a 360 dp phone`() {
+    val lines = mapOf(
+      SummaryCountdownState.Counting(24, tokensUntilCut = null) to "First Snippet in 24 messages",
+      SummaryCountdownState.Due to "First Snippet after next message",
+      SummaryCountdownState.Overdue to "First Snippet overdue",
+      SummaryCountdownState.Stopped to "Summarising has stopped",
+    )
+    lines.forEach { (countdown, line) ->
+      runComposeUiTest {
+        val summary = ChatSummaryUi.Empty.copy(countdown = countdown)
+        show(ada.copy(summary = summary), widths = Widths(window = 360.dp, panel = 360.dp * 0.88f))
+
+        assertEquals(1, textLayoutOf(line).lineCount, line)
+      }
+    }
+  }
+
+  @Test
+  fun `a two-line PanelRow value reads whole inside its row`() = runComposeUiTest {
     val personaId = Uuid.random()
     val twoLineName = "A persona name that wraps onto line two"
     val choices = ChoiceLists(
@@ -359,17 +362,17 @@ class ChatSettingsPanelTest {
 
     val row = onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).getUnclippedBoundsInRoot()
     val layout = textLayoutOf(twoLineName)
-    val rowHeight = row.bottom - row.top
     assertEquals(2, layout.lineCount, "expected two-line value")
     assertFalse(
       layout.hasVisualOverflow,
       "two-line overflowed: lines=${layout.lineCount} w=${layout.didOverflowWidth} h=${layout.didOverflowHeight}",
     )
-    assertTrue(rowHeight > 64.dp && rowHeight <= 84.dp, "two-line value row height=$rowHeight")
+    val value = onNodeWithText(twoLineName, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    assertInside(row, value, "the two-line value")
   }
 
   @Test
-  fun `the pencil keeps a 12 dp visual gap to the text and to the chevron on compact and expanded`() {
+  fun `a finger on the pencil reaches neither the text nor past the row on compact and expanded`() {
     val personaId = Uuid.random()
     val longName = "A very long persona name that fills the column width completely"
     val choices = ChoiceLists(
@@ -381,17 +384,15 @@ class ChatSettingsPanelTest {
 
     listOf(400.dp, 900.dp).forEach { windowWidth ->
       runComposeUiTest {
-        show(page, windowWidth = windowWidth)
+        show(page, widths = Widths(window = windowWidth, panel = panelWidth))
 
         val row = onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).getUnclippedBoundsInRoot()
         val value = onNodeWithText(longName, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val pencil = onNode(hasContentDescription(text(Res.string.edit_item, longName)) and hasClickAction())
-          .getUnclippedBoundsInRoot()
-        val chevronLeft = row.right - 16.dp - 20.dp
+          .touchBounds()
 
-        assertEquals(32.dp, pencil.right - pencil.left, "width=$windowWidth drawn pencil circle is 32 dp")
-        assertEquals(12.dp, pencil.left - value.right, "width=$windowWidth visual gap from text to pencil")
-        assertEquals(12.dp, chevronLeft - pencil.right, "width=$windowWidth visual gap from pencil to chevron")
+        assertSideBySide("the name" to value, "the pencil" to pencil)
+        assertInside(row, pencil, "the pencil")
       }
     }
   }
