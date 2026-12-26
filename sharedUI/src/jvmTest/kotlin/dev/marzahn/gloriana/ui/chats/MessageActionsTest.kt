@@ -63,6 +63,7 @@ import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
@@ -269,7 +270,7 @@ class MessageActionsTest {
       val more = onAllNodesWithContentDescription(text(Res.string.message_more)).fetchSemanticsNodes()
         .map { it.boundsInRoot }
         .single { it.top > bubble.bottom }
-      val touchInset = with(density) { ((PlatformMinimumTouchTarget - RowButtonSize) / 2).toPx() }
+      val touchInset = with(density) { ((PlatformMinimumTouchTarget - ButtonSize.XS.minHeight) / 2).toPx() }
       assertEquals(unreached, button)
       assertEquals(button.right, more.left - touchInset)
       assertEquals(bubble.right, more.right + touchInset)
@@ -346,7 +347,7 @@ class MessageActionsTest {
       .map { with(density) { it.boundsInRoot.bottom.toDp() } }
       .filter { it <= errorTop }
       .max()
-    val rowBottom = moreBottom + (PlatformMinimumTouchTarget - RowButtonSize) / 2
+    val rowBottom = moreBottom + (PlatformMinimumTouchTarget - ButtonSize.XS.minHeight) / 2
     assertTrue(errorTop >= rowBottom, "the error at $errorTop reaches into the action row ending at $rowBottom")
   }
 

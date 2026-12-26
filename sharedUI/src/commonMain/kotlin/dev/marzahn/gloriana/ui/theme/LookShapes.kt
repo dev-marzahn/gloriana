@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.Dp
 import dev.marzahn.elizabeth.ElizabethTokens
 
 @Immutable
-class LookShapes(base: Dp, val pressed: PressedRadii) {
+class LookShapes(base: Dp) {
   val panelRadius: Dp = base
   val controlRadius: Dp = base * CONTROL_SHARE
   val tagRadius: Dp = base * TAG_SHARE

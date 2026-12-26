@@ -18,10 +18,8 @@ class LookTokensTest {
 
   private fun checkSet(set: LookSet, scheme: ElizabethScheme) {
     with(set.colors) {
-      assertEquals(scheme.successSoft, successSoft)
       assertEquals(scheme.warningSoft, warningSoft)
       assertEquals(scheme.infoSoft, infoSoft)
-      assertEquals(scheme.pausedSoft, pausedSoft)
       assertEquals(scheme.danger, danger)
       assertEquals(scheme.onDanger, onDanger)
       assertEquals(scheme.dangerContainer, dangerContainer)
