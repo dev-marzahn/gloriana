@@ -14,8 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -38,8 +38,8 @@ import dev.marzahn.gloriana.ui.resources.create_import
 import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_draft
-import dev.marzahn.gloriana.ui.resources.ic_edit
-import dev.marzahn.gloriana.ui.resources.ic_file_open
+import dev.marzahn.gloriana.ui.resources.ic_edit_20
+import dev.marzahn.gloriana.ui.resources.ic_file_open_20
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.ic_warning
 import dev.marzahn.gloriana.ui.resources.import_background_refused
@@ -64,10 +64,10 @@ import dev.marzahn.gloriana.ui.resources.setup_start_chat
 import dev.marzahn.gloriana.ui.resources.setup_write_character
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlin.uuid.Uuid
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private val RowTileSize = DpSize(36.dp, 48.dp)
 private val SingleTileSize = DpSize(48.dp, 64.dp)
@@ -78,6 +78,9 @@ class CharacterStepActions(
   val onDismissNote: () -> Unit,
   val onWriteCharacter: () -> Unit,
 )
+
+private fun writeCharacterButton(onWrite: () -> Unit) =
+  SetupPrimary.Button(Res.string.setup_write_character, Res.drawable.ic_edit_20, onClick = onWrite)
 
 @Composable
 internal fun CharacterStep(
@@ -91,7 +94,7 @@ internal fun CharacterStep(
   val primary = if (characters.isEmpty()) {
     SetupPrimary.Button(
       Res.string.create_import,
-      Res.drawable.ic_file_open,
+      Res.drawable.ic_file_open_20,
       enabled = running.isEmpty(),
       onClick = importing.picker::pick,
     )
@@ -99,7 +102,7 @@ internal fun CharacterStep(
     nextButton({ onIntent(SetupIntent.Next) })
   }
   val secondary = if (characters.isEmpty()) {
-    SetupPrimary.Button(Res.string.setup_write_character, Res.drawable.ic_edit, onClick = importing.onWriteCharacter)
+    writeCharacterButton(importing.onWriteCharacter)
   } else {
     null
   }
@@ -139,11 +142,7 @@ internal fun FirstChatStep(
   val primary = when {
     picked != null -> SetupPrimary.StartChat(picked.id, onChatOpen)
     running.isNotEmpty() -> SetupPrimary.Button(Res.string.start_chat, Res.drawable.ic_add_comment_20, false) {}
-    else -> SetupPrimary.Button(
-      Res.string.setup_write_character,
-      Res.drawable.ic_edit,
-      onClick = onWriteCharacter,
-    )
+    else -> writeCharacterButton(onWriteCharacter)
   }
   val secondary = if (noCharacter) {
     SetupPrimary.Button(

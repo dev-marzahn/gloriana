@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,12 +54,12 @@ import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.close
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val MAX_ZOOM = 4f
@@ -230,7 +230,7 @@ private fun TopBar(name: String, onClose: () -> Unit, modifier: Modifier = Modif
   ) {
     val shape = GlorianaTheme.shapes.control
     Box(Modifier.size(CloseSize).tappable(shape, onClick = onClose), contentAlignment = Alignment.Center) {
-      Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.close), tint = onImage)
+      Icon(painterResource(Res.drawable.ic_close_20), stringResource(Res.string.close), tint = onImage)
     }
     Text(name, style = GlorianaTheme.type.material.titleMedium, color = onImage, maxLines = 1)
   }

@@ -16,7 +16,7 @@ import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.components.MenuGroup
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_more_horiz
+import dev.marzahn.gloriana.ui.resources.ic_more_horiz_20
 import dev.marzahn.gloriana.ui.resources.message_more
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,7 +62,7 @@ internal fun ReplyFooter(moves: SwipeMoves?, menu: RowMenu, showMore: Boolean) {
 internal fun MoreButton(menu: RowMenu) {
   Box {
     GlorianaIconButton(
-      Res.drawable.ic_more_horiz,
+      Res.drawable.ic_more_horiz_20,
       stringResource(Res.string.message_more),
       { menu.moveTo(MenuPlace.More) },
       size = RowButtonSize,

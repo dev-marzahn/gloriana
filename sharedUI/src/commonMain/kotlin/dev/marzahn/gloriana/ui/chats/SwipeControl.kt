@@ -12,8 +12,8 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
-import dev.marzahn.gloriana.ui.resources.ic_chevron_left
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_chevron_left_20
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.swipe_count
 import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
@@ -67,7 +67,7 @@ internal fun SwipeControlItems(moves: SwipeMoves) {
   val swipe = moves.swipe
   val spoken = stringResource(Res.string.swipe_count_spoken, swipe.number, swipe.count)
   GlorianaIconButton(
-    Res.drawable.ic_chevron_left,
+    Res.drawable.ic_chevron_left_20,
     stringResource(Res.string.swipe_previous),
     { moves.take(SwipeStep.Previous) },
     enabled = moves.can(SwipeStep.Previous),
@@ -88,7 +88,7 @@ internal fun SwipeControlItems(moves: SwipeMoves) {
 @Composable
 private fun NextButton(moves: SwipeMoves) {
   val label = stringResource(if (moves.makesNew) Res.string.swipe_new else Res.string.swipe_next)
-  val icon = if (moves.makesNew) Res.drawable.ic_add_20 else Res.drawable.ic_chevron_right
+  val icon = if (moves.makesNew) Res.drawable.ic_add_20 else Res.drawable.ic_chevron_right_20
   val tooltip = if (moves.makesNew && !moves.can(SwipeStep.Next)) {
     stringResource(Res.string.message_not_while_reply)
   } else {

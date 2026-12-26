@@ -51,7 +51,6 @@ import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.fadeWhenDisabled
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
-import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.lists.ReorderHandle
 import dev.marzahn.gloriana.ui.lists.ReorderNews
 import dev.marzahn.gloriana.ui.lists.RowLift
@@ -61,13 +60,14 @@ import dev.marzahn.gloriana.ui.lists.ScrollWhileDragging
 import dev.marzahn.gloriana.ui.lists.Step
 import dev.marzahn.gloriana.ui.lists.shown
 import dev.marzahn.gloriana.ui.lists.stepped
+import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_format_list_numbered
 import dev.marzahn.gloriana.ui.resources.ic_tune
-import dev.marzahn.gloriana.ui.resources.ic_upload_file
+import dev.marzahn.gloriana.ui.resources.ic_upload_file_20
 import dev.marzahn.gloriana.ui.resources.ic_warning
 import dev.marzahn.gloriana.ui.resources.regex_add_from_json
 import dev.marzahn.gloriana.ui.resources.regex_add_replacement
@@ -87,10 +87,10 @@ import dev.marzahn.gloriana.ui.resources.regex_set_panel
 import dev.marzahn.gloriana.ui.resources.regex_summaries_only_line
 import dev.marzahn.gloriana.ui.text.movedToPlace
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlin.uuid.Uuid
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private val HintIconSize = 16.dp
 private val ErrorIconSize = 16.dp
@@ -270,7 +270,7 @@ private fun ReplacementsPanel(page: RegexSetPageState.Shown, editing: RegexSetEd
         AddRowSize.S,
         Modifier.padding(horizontal = spacing.s8, vertical = spacing.s6),
         enabled = enabled,
-        icon = Res.drawable.ic_upload_file,
+        icon = Res.drawable.ic_upload_file_20,
       )
     }
   }

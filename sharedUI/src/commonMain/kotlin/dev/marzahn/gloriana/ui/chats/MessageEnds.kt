@@ -25,7 +25,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_error_20
 import dev.marzahn.gloriana.ui.resources.ic_pending
-import dev.marzahn.gloriana.ui.resources.ic_receipt_long
+import dev.marzahn.gloriana.ui.resources.ic_receipt_long_20
 import dev.marzahn.gloriana.ui.resources.ic_refresh_20
 import dev.marzahn.gloriana.ui.resources.open_connection
 import dev.marzahn.gloriana.ui.resources.reply_to_message
@@ -36,10 +36,10 @@ import dev.marzahn.gloriana.ui.resources.unfinished_closed
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.resources.unfinished_stream_ended
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlin.uuid.Uuid
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private val UnfinishedIconSize = 16.dp
 private val FailedIconSize = 20.dp
@@ -164,7 +164,7 @@ internal fun FailureActions(
         stringResource(Res.string.see_the_log),
         { targets.open(ChatTarget.Log(log)) },
         kind = ButtonKind.Ghost,
-        icon = Res.drawable.ic_receipt_long,
+        icon = Res.drawable.ic_receipt_long_20,
         size = ButtonSize.XS,
       )
     }

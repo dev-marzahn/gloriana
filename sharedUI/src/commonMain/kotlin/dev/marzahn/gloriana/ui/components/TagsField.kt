@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_add
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.resources.tags_field_add_new
 import dev.marzahn.gloriana.ui.resources.tags_field_hint
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
@@ -233,7 +233,7 @@ private fun TagChip(name: String, highlighted: Boolean, subtle: Boolean, enabled
       contentAlignment = Alignment.Center,
     ) {
       Icon(
-        painterResource(Res.drawable.ic_close),
+        painterResource(Res.drawable.ic_close_20),
         contentDescription = null,
         modifier = Modifier.size(TagChipRemoveIconSize),
         tint = textColor,
@@ -295,7 +295,12 @@ private fun TagSuggestionsMenu(
           )
         },
         leadingIcon = {
-          Icon(painterResource(Res.drawable.ic_add), null, Modifier.size(SuggestionIconSize), tint = colors.accentText)
+          Icon(
+            painterResource(Res.drawable.ic_add_20),
+            null,
+            Modifier.size(SuggestionIconSize),
+            tint = colors.accentText,
+          )
         },
         onClick = { onPick(addIndex) },
         modifier = if (addIndex == highlightedIndex) Modifier.background(colors.accentSoft) else Modifier,

@@ -59,13 +59,14 @@ import dev.marzahn.gloriana.ui.resources.chats_search_no_match_character
 import dev.marzahn.gloriana.ui.resources.chats_search_no_match_with
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.ic_person
+import dev.marzahn.gloriana.ui.resources.ic_person_20
 import dev.marzahn.gloriana.ui.resources.ic_person_filled
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private const val SLOW_SEARCH_MS = 300L
 private val FilterRowMinHeight = 60.dp
@@ -207,7 +208,7 @@ internal fun ChatSearchNoMatch(
         label = stringResource(Res.string.chats_filter_any_character),
         onClick = onClearCharacter,
         kind = ButtonKind.Ghost,
-        icon = Res.drawable.ic_person,
+        icon = Res.drawable.ic_person_20,
       )
     }
   }

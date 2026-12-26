@@ -13,7 +13,7 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -29,9 +29,9 @@ class IconButtonIconSizeTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         Row {
-          GlorianaIconButton(Res.drawable.ic_close, "20 dp file", {}, size = buttonSize.minHeight)
+          GlorianaIconButton(Res.drawable.ic_close_20, "20 dp file", {}, size = buttonSize.minHeight)
           GlorianaIconButton(Res.drawable.ic_add, "24 dp file", {}, size = buttonSize.minHeight)
-          GlorianaIconToggle(Res.drawable.ic_close, "toggle", false, {}, size = buttonSize.minHeight)
+          GlorianaIconToggle(Res.drawable.ic_close_20, "toggle", false, {}, size = buttonSize.minHeight)
           GlorianaIconButton(Res.drawable.ic_arrow_back_tight, "cropped file", {}, size = buttonSize.minHeight)
         }
       }

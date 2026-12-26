@@ -48,12 +48,12 @@ import dev.marzahn.gloriana.ui.resources.filter_tags
 import dev.marzahn.gloriana.ui.resources.filter_tags_count
 import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
-import dev.marzahn.gloriana.ui.resources.ic_filter_alt_off
+import dev.marzahn.gloriana.ui.resources.ic_filter_alt_off_20
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_menu_book_filled
 import dev.marzahn.gloriana.ui.resources.ic_radio_button_checked
 import dev.marzahn.gloriana.ui.resources.ic_radio_button_unchecked
-import dev.marzahn.gloriana.ui.resources.ic_search
+import dev.marzahn.gloriana.ui.resources.ic_search_20
 import dev.marzahn.gloriana.ui.resources.ic_sell
 import dev.marzahn.gloriana.ui.resources.ic_sell_filled
 import dev.marzahn.gloriana.ui.resources.ic_sort
@@ -163,7 +163,7 @@ private fun ClearFiltersButton(onClick: () -> Unit, modifier: Modifier = Modifie
     onClick = onClick,
     modifier = modifier,
     kind = ButtonKind.Ghost,
-    icon = Res.drawable.ic_filter_alt_off,
+    icon = Res.drawable.ic_filter_alt_off_20,
   )
 }
 
@@ -252,7 +252,7 @@ fun SearchNoMatchBlock(
           label = stringResource(Res.string.search_everywhere),
           onClick = onSearchEverywhere,
           kind = ButtonKind.Ghost,
-          icon = Res.drawable.ic_search,
+          icon = Res.drawable.ic_search_20,
         )
       }
     }

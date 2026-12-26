@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back
 import dev.marzahn.gloriana.ui.resources.back_to
-import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
+import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight_20
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.animateLookColor
@@ -99,7 +99,7 @@ private fun BackButtonFace(
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(painterResource(Res.drawable.ic_arrow_back_tight), contentDescription = null, tint = contentColor)
+      Icon(painterResource(Res.drawable.ic_arrow_back_tight_20), contentDescription = null, tint = contentColor)
       if (label != null) {
         Text(
           label,

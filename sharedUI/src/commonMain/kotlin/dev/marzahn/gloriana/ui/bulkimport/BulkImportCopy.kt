@@ -74,8 +74,10 @@ import dev.marzahn.gloriana.ui.resources.bulk_whole_unsafe_headline
 import dev.marzahn.gloriana.ui.resources.ic_badge_20
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_drive_folder_upload
+import dev.marzahn.gloriana.ui.resources.ic_drive_folder_upload_20
 import dev.marzahn.gloriana.ui.resources.ic_find_replace
 import dev.marzahn.gloriana.ui.resources.ic_folder_zip
+import dev.marzahn.gloriana.ui.resources.ic_folder_zip_20
 import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_key_off_20
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
@@ -138,12 +140,17 @@ internal val BulkItemKind.label: StringResource
     BulkItemKind.Other -> Res.string.bulk_kind_other_files
   }
 
-internal val BulkSourceKind.icon: DrawableResource
+internal enum class BulkSourceIcon(val regular: DrawableResource, val inButton: DrawableResource) {
+  Folder(Res.drawable.ic_drive_folder_upload, Res.drawable.ic_drive_folder_upload_20),
+  Zip(Res.drawable.ic_folder_zip, Res.drawable.ic_folder_zip_20),
+}
+
+internal val BulkSourceKind.icon: BulkSourceIcon
   get() = when (this) {
+    BulkSourceKind.Zip -> BulkSourceIcon.Zip
     BulkSourceKind.Folder,
     BulkSourceKind.SillyTavernDataFolder,
-    -> Res.drawable.ic_drive_folder_upload
-    BulkSourceKind.Zip -> Res.drawable.ic_folder_zip
+    -> BulkSourceIcon.Folder
   }
 
 internal val BulkSourceKind.runningTitle: StringResource

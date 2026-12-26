@@ -151,7 +151,7 @@ private fun RunningBulkImport(
     sourceName = running.sourceName,
     readingText = stringResource(Res.string.bulk_import_reading, running.sourceName),
     progressText = pluralStringResource(Res.plurals.bulk_import_files_progress, total, done, total),
-    panelIcon = sourceKind.icon,
+    panelIcon = sourceKind.icon.regular,
     panelTitle = stringResource(sourceKind.panelTitle),
   )
   RunningImportView(
@@ -271,7 +271,7 @@ private fun BulkImportResultContent(
     interruption = interruption,
     importAnother = ImportAnotherAction(
       label = stringResource(sourceKind.importAnotherLabel),
-      icon = sourceKind.icon,
+      icon = sourceKind.icon.inButton,
       onClick = onPickAnother,
     ),
     otherImportRunning = otherImportRunning,
