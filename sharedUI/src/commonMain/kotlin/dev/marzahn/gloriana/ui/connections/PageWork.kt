@@ -1,12 +1,8 @@
 package dev.marzahn.gloriana.ui.connections
 
-import dev.marzahn.gloriana.logic.chat.ChatChangeResult
-import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionSaveResult
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.connection.SecretsState
@@ -66,7 +62,6 @@ internal data class PageSession(
 internal class PageContext(
   val whole: StateCell<ConnectionSession>,
   val scope: CoroutineScope,
-  val outlivingPage: CoroutineScope,
   val events: Channel<PageEvent>,
   private val state: StateFlow<ConnectionPageState>,
 ) {
@@ -127,27 +122,10 @@ private class PageUnlockSlot(private val session: StateCell<PageSession>) : Unlo
   }
 }
 
-private class SaveInFlight(val form: ConnectionForm, val draft: ConnectionDraft)
-
 private sealed interface OpeningCreated {
   class OnThePage(val edits: List<DraftEdit<ConnectionForm>>) : OpeningCreated
 
   data object NoPageLeft : OpeningCreated
-}
-
-private suspend fun ChatRepository.afterCreating(
-  afterSave: AfterSave,
-  created: ConnectionRoute.Saved,
-  name: String,
-  commands: ConnectionCommands,
-): PageEvent = when (afterSave) {
-  AfterSave.OpenIt -> PageEvent.Saved(created).also { commands.saved(name) }
-  is AfterSave.UseInChat -> when (change(afterSave.chatId, ChatSettingChange.Connection(created.id))) {
-    ChatChangeResult.Changed -> PageEvent.UsedInChat.also { commands.saved(name) }
-    ChatChangeResult.ChatGone -> PageEvent.Saved(created).also { commands.saved(name) }
-    ChatChangeResult.PickedGone, ChatChangeResult.Failed ->
-      PageEvent.Saved(created).also { commands.savedButNotSetOnChat(name) }
-  }
 }
 
 private class PageSubject(private val context: PageContext, private val commands: ConnectionCommands) {
@@ -165,12 +143,10 @@ private class PageSubject(private val context: PageContext, private val commands
 
 internal class PageWork(
   private val context: PageContext,
-  private val repository: ConnectionRepository,
   probe: ConnectionProbe,
   vault: KeyVault,
   keys: KeysUnlock,
   private val commands: ConnectionCommands,
-  private val chats: ChatRepository,
 ) {
   private val session = context.session
   private val passphrase =
@@ -248,18 +224,14 @@ internal class PageWork(
       ready = { current, unsaved -> current.isIdle && unsaved.draft === form },
       started = { it.copy(page = it.page.copy(note = null, test = null)) },
     )
-    if (started != null) context.outlivingPage.launch { finishSave(route, SaveInFlight(form, draft)) }
+    if (started != null) commands.saveOutlivingThePage(route, draft) { result -> finishSave(route, form, result) }
   }
 
-  private suspend fun finishSave(route: ConnectionRoute, start: SaveInFlight) {
-    val result = when (route) {
-      is ConnectionRoute.Saved -> repository.update(route.id, start.draft)
-      is ConnectionRoute.New -> repository.create(start.draft)
-    }
+  private suspend fun finishSave(route: ConnectionRoute, submitted: ConnectionForm, result: ConnectionSaveResult) {
     when (result) {
-      is ConnectionSaveResult.Saved -> saved(route, start, result.connection)
+      is ConnectionSaveResult.Saved -> saved(route, submitted, result.connection)
       is ConnectionSaveResult.Refused ->
-        saves.refused(start, result.problems)?.let { context.events.trySend(PageEvent.Focus(it)) }
+        saves.refused(submitted, result.problems)?.let { context.events.trySend(PageEvent.Focus(it)) }
       ConnectionSaveResult.NeedsPassphrase -> saves.notSaved {
         it.promptOrNote(
           PageActivity.SettingPassphrase(NewPassphraseEntry()),
@@ -282,13 +254,13 @@ internal class PageWork(
     KeysBlocked.Unreadable -> saves.notSaved { it.noted(PageNote.KeysBlockedSave(KeysProblem.Unreadable)) }
   }
 
-  private suspend fun saved(route: ConnectionRoute, start: SaveInFlight, written: Connection) {
+  private suspend fun saved(route: ConnectionRoute, submitted: ConnectionForm, written: Connection) {
     when (route) {
       is ConnectionRoute.Saved -> {
-        saves.saved(ConnectionForm.of(written).withHeaderIdsOf(start.form)) {
+        saves.saved(ConnectionForm.of(written).withHeaderIdsOf(submitted)) {
           it.copy(page = it.page.copy(errors = FormErrors.None))
         }
-        commands.saved(written.fields.name)
+        commands.announceSaved(written.fields.name)
       }
       is ConnectionRoute.New -> {
         val opening = context.whole.claim { current ->
@@ -301,24 +273,23 @@ internal class PageWork(
         val name = written.fields.name
         when (opening) {
           is OpeningCreated.OnThePage -> context.events.send(
-            chats.afterCreating(route.afterSave, ConnectionRoute.Saved(written.id, opening.edits), name, commands),
+            commands.finishCreating(route.afterSave, ConnectionRoute.Saved(written.id, opening.edits), name),
           )
           OpeningCreated.NoPageLeft ->
-            chats.afterCreating(route.afterSave, ConnectionRoute.Saved(written.id), name, commands)
+            commands.finishCreating(route.afterSave, ConnectionRoute.Saved(written.id), name)
         }
       }
     }
   }
-
 }
 
 private class RefusedFocus(val field: FormField?)
 
 private fun UnsavedSaves<ConnectionSession, ConnectionForm>.refused(
-  start: SaveInFlight,
+  submitted: ConnectionForm,
   problems: Set<ConnectionProblem>,
 ): FormField? = notSavedReturning { current ->
-  val form = current.page.unsaved?.draft ?: start.form
+  val form = current.page.unsaved?.draft ?: submitted
   val errors = form.errorsOf(problems)
   val shown = current.copy(page = current.page.copy(activity = PageActivity.Idle, errors = errors))
   shown to RefusedFocus(errors.firstIn(form.fieldOrder())?.takeIf { current.isShown })
