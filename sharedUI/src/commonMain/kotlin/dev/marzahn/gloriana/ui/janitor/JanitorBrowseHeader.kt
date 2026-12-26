@@ -58,10 +58,10 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.SearchField
-import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.ic_login_20
