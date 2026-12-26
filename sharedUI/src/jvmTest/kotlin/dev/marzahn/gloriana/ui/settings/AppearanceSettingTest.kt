@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.resources.appearance_system_line
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.settings_group_look
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.testing.tap
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
@@ -40,13 +41,11 @@ import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
-private const val COLOR_TOLERANCE = 0.03f
 private const val PROBE_INSET_PX = 4
 
 @OptIn(ExperimentalTestApi::class)
@@ -70,17 +69,12 @@ class AppearanceSettingTest {
     val expected = if (dark) DarkLookColors.canvas else LightLookColors.canvas
     waitUntil(timeoutMillis = WAIT_MILLIS) {
       val pixels = onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
-      pixels[pixels.width - PROBE_INSET_PX, PROBE_INSET_PX].isCloseTo(expected)
+      pixels[pixels.width - PROBE_INSET_PX, PROBE_INSET_PX].near(expected)
     }
     val pixels = onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
     val actual = pixels[pixels.width - PROBE_INSET_PX, PROBE_INSET_PX]
-    assertTrue(actual.isCloseTo(expected), "Expected rendered canvas $expected (dark=$dark), got $actual")
+    assertTrue(actual.near(expected), "Expected rendered canvas $expected (dark=$dark), got $actual")
   }
-
-  private fun Color.isCloseTo(other: Color): Boolean =
-    abs(red - other.red) <= COLOR_TOLERANCE &&
-      abs(green - other.green) <= COLOR_TOLERANCE &&
-      abs(blue - other.blue) <= COLOR_TOLERANCE
 
   private fun ComposeUiTest.openSettingsToAppearance(
     library: LiveLibrary,

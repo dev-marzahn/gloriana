@@ -31,7 +31,8 @@ import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.tappable
-import kotlin.math.abs
+import dev.marzahn.gloriana.ui.testing.assertColorNear
+import dev.marzahn.gloriana.ui.testing.channelDistance
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -39,21 +40,7 @@ import kotlin.test.assertTrue
 private const val BOX_TAG = "state-box"
 private const val FRAME_MILLIS = 16L
 private const val SETTLE_MILLIS = 1_000L
-private const val COLOR_TOLERANCE = 0.03f
 private const val MID_EPSILON = 0.005f
-private val RingCenterOffset = ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2
-
-private fun assertColorNear(expected: Color, actual: Color, label: String = "") {
-  assertTrue(
-    abs(expected.red - actual.red) <= COLOR_TOLERANCE &&
-      abs(expected.green - actual.green) <= COLOR_TOLERANCE &&
-      abs(expected.blue - actual.blue) <= COLOR_TOLERANCE,
-    "$label expected=$expected actual=$actual",
-  )
-}
-
-private fun channelDistance(a: Color, b: Color): Float =
-  maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
 
 @OptIn(ExperimentalTestApi::class)
 class GlorianaIndicationTest {
@@ -205,7 +192,7 @@ class GlorianaIndicationTest {
       }
       mainClock.advanceTimeBy(FRAME_MILLIS)
       val bounds = onNodeWithTag(BOX_TAG).fetchSemanticsNode().boundsInRoot
-      val ringOffsetPx = with(density) { RingCenterOffset.toPx() }
+      val ringOffsetPx = with(density) { FocusRingCenterOffset.toPx() }
       val ringX = ((bounds.left + bounds.right) / 2).toInt()
       val ringY = (bounds.top - ringOffsetPx).toInt()
 
@@ -248,7 +235,7 @@ class GlorianaIndicationTest {
     }
     val bounds = onNodeWithTag(BOX_TAG).fetchSemanticsNode().boundsInRoot
     val ringX = ((bounds.left + bounds.right) / 2).toInt()
-    val ringY = (bounds.top - with(density) { RingCenterOffset.toPx() }).toInt()
+    val ringY = (bounds.top - with(density) { FocusRingCenterOffset.toPx() }).toInt()
 
     source.tryEmit(FocusInteraction.Focus())
     waitForIdle()
@@ -284,7 +271,7 @@ class GlorianaIndicationTest {
         val bounds = onNodeWithTag(BOX_TAG).fetchSemanticsNode().boundsInRoot
         val cx = ((bounds.left + bounds.right) / 2).toInt()
         val cy = ((bounds.top + bounds.bottom) / 2).toInt()
-        val ringY = (bounds.top - with(density) { RingCenterOffset.toPx() }).toInt()
+        val ringY = (bounds.top - with(density) { FocusRingCenterOffset.toPx() }).toInt()
 
         val hover = HoverInteraction.Enter()
         source.tryEmit(hover)
