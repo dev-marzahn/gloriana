@@ -64,6 +64,7 @@ import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SkeletonWait
 import dev.marzahn.gloriana.ui.library.CharacterTile
+import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryKindPicker
 import dev.marzahn.gloriana.ui.library.LibraryState
@@ -74,6 +75,7 @@ import dev.marzahn.gloriana.logic.search.LorebookSort
 import dev.marzahn.gloriana.logic.search.PersonaSort
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksContent
 import dev.marzahn.gloriana.ui.personas.PersonaItem
 import dev.marzahn.gloriana.ui.personas.PersonasActions
@@ -333,6 +335,7 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       LibraryContent(
         state = LibraryState.Shown(tiles, ImportState(), otherImportRunning = false),
+        actions = LibraryActions(testLibraryBrowseActions()),
         kindPicker = { TaggedKindPicker(LibraryKind.Characters, it) },
       )
     }
@@ -374,7 +377,7 @@ class TopLevelScreenTest {
         listing = Listing.Loaded(personas, defaultId = personas.first().id),
         browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = personas.size),
         searchResults = null,
-        actions = PersonasActions(),
+        actions = PersonasActions(testLibraryBrowseActions()),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Personas, it) },
         moves = rememberUnstoredMoves(),
@@ -421,7 +424,7 @@ class TopLevelScreenTest {
         listing = Listing.Loaded(lorebooks, defaultId = null),
         browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst), totalItems = lorebooks.size),
         searchResults = null,
-        actions = LorebooksActions(),
+        actions = LorebooksActions(testLibraryBrowseActions()),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
       )
@@ -612,7 +615,7 @@ class TopLevelScreenTest {
         listing = Listing.Loading,
         browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst)),
         searchResults = null,
-        actions = LorebooksActions(),
+        actions = LorebooksActions(testLibraryBrowseActions()),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
       )
@@ -632,7 +635,11 @@ class TopLevelScreenTest {
   @Test
   fun loadingCharactersStartTheirSkeletonsUnderTheTabs() = runComposeUiTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
-      LibraryContent(LibraryState.Loading, kindPicker = { TaggedKindPicker(LibraryKind.Characters, it) })
+      LibraryContent(
+        state = LibraryState.Loading,
+        actions = LibraryActions(testLibraryBrowseActions()),
+        kindPicker = { TaggedKindPicker(LibraryKind.Characters, it) },
+      )
     }
 
     val picker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
@@ -648,7 +655,7 @@ class TopLevelScreenTest {
         listing = Listing.Loaded(emptyList(), defaultId = null),
         browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst)),
         searchResults = null,
-        actions = LorebooksActions(),
+        actions = LorebooksActions(testLibraryBrowseActions()),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
       )

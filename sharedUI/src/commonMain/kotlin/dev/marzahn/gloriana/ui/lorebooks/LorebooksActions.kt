@@ -8,10 +8,10 @@ import dev.marzahn.gloriana.ui.lists.RowAction
 import kotlin.uuid.Uuid
 
 class LorebooksActions(
+  val browse: LibraryBrowseActions<LorebookSort>,
   val onCreate: () -> Unit = {},
   val onRetry: () -> Unit = {},
   val rows: LorebookRowActions = LorebookRowActions(),
-  val browse: LibraryBrowseActions<LorebookSort> = LibraryBrowseActions(),
 )
 
 class LorebookRowActions(

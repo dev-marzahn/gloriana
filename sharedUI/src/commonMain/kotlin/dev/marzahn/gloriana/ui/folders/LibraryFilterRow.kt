@@ -30,19 +30,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.FilterChipPicker
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaFilterChip
 import dev.marzahn.gloriana.ui.components.GlorianaMenu
+import dev.marzahn.gloriana.ui.components.GlorianaPickerChip
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.MenuItemTone
 import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.ScrollsFocusClearOfEdges
+import dev.marzahn.gloriana.ui.components.TouchesReachIntoGaps
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_clear
 import dev.marzahn.gloriana.ui.resources.filter_favourites
 import dev.marzahn.gloriana.ui.resources.filter_has_lorebook
 import dev.marzahn.gloriana.ui.resources.filter_tags
 import dev.marzahn.gloriana.ui.resources.filter_tags_count
-import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.ic_filter_alt_off
@@ -78,9 +81,9 @@ class FilterRowState<S>(
 }
 
 class FilterRowActions<S>(
+  val tagsPicker: FilterChipPicker,
   val onSort: (S) -> Unit = {},
   val onToggleFavourites: () -> Unit = {},
-  val onOpenTags: () -> Unit = {},
   val onToggleHasLorebook: (() -> Unit)? = null,
   val onClearFilters: () -> Unit = {},
 )
@@ -93,45 +96,56 @@ fun <S> LibraryFilterRow(
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
-  Row(
-    modifier
-      .fillMaxWidth()
-      .horizontalScroll(rememberScrollState())
-      .height(IntrinsicSize.Min)
-      .padding(contentPadding),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-  ) {
-    SortFilterChip(state.sortHeader, state.currentSort, state.sortOptions, actions.onSort)
-    GlorianaFilterChip(
-      label = stringResource(Res.string.filter_favourites),
-      selected = state.favouritesOnly,
-      onClick = actions.onToggleFavourites,
-      leadingIcon = if (state.favouritesOnly) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite,
-    )
-    val tagsActive = state.tagFilterCount > 0
-    GlorianaFilterChip(
-      label = if (tagsActive) {
-        stringResource(Res.string.filter_tags_count, state.tagFilterCount)
-      } else {
-        stringResource(Res.string.filter_tags)
-      },
-      selected = tagsActive,
-      onClick = actions.onOpenTags,
-      leadingIcon = if (tagsActive) Res.drawable.ic_sell_filled else Res.drawable.ic_sell,
-      trailingIcon = Res.drawable.ic_arrow_drop_down,
-    )
-    if (state.hasLorebook != null && actions.onToggleHasLorebook != null) {
-      GlorianaFilterChip(
-        label = stringResource(Res.string.filter_has_lorebook),
-        selected = state.hasLorebook,
-        onClick = actions.onToggleHasLorebook,
-        leadingIcon = if (state.hasLorebook) Res.drawable.ic_menu_book_filled else Res.drawable.ic_menu_book,
-      )
+  ScrollsFocusClearOfEdges {
+    TouchesReachIntoGaps(modifier.fillMaxWidth()) {
+      Row(
+        Modifier
+          .fillMaxWidth()
+          .horizontalScroll(rememberScrollState())
+          .height(IntrinsicSize.Min)
+          .padding(contentPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+      ) {
+        SortFilterChip(state.sortHeader, state.currentSort, state.sortOptions, actions.onSort)
+        FilterChips(state, actions)
+        if (state.hasAnyFilter) {
+          ClearFiltersButton(actions.onClearFilters, Modifier.then(LeavesRowHeightToSiblings).fillMaxHeight())
+        }
+      }
     }
-    if (state.hasAnyFilter) {
-      ClearFiltersButton(actions.onClearFilters, Modifier.then(LeavesRowHeightToSiblings).fillMaxHeight())
-    }
+  }
+}
+
+@Composable
+private fun FilterChips(state: FilterRowState<*>, actions: FilterRowActions<*>) {
+  GlorianaFilterChip(
+    label = stringResource(Res.string.filter_favourites),
+    selected = state.favouritesOnly,
+    onClick = actions.onToggleFavourites,
+    leadingIcon = Res.drawable.ic_favorite,
+    selectedLeadingIcon = Res.drawable.ic_favorite_filled,
+  )
+  val tagsActive = state.tagFilterCount > 0
+  GlorianaPickerChip(
+    label = if (tagsActive) {
+      stringResource(Res.string.filter_tags_count, state.tagFilterCount)
+    } else {
+      stringResource(Res.string.filter_tags)
+    },
+    selected = tagsActive,
+    picker = actions.tagsPicker,
+    leadingIcon = Res.drawable.ic_sell,
+    selectedLeadingIcon = Res.drawable.ic_sell_filled,
+  )
+  if (state.hasLorebook != null && actions.onToggleHasLorebook != null) {
+    GlorianaFilterChip(
+      label = stringResource(Res.string.filter_has_lorebook),
+      selected = state.hasLorebook,
+      onClick = actions.onToggleHasLorebook,
+      leadingIcon = Res.drawable.ic_menu_book,
+      selectedLeadingIcon = Res.drawable.ic_menu_book_filled,
+    )
   }
 }
 
@@ -163,12 +177,11 @@ private fun <S> SortFilterChip(
   var sortOpen by rememberSaveable { mutableStateOf(false) }
   val currentSortLabel = sortOptions.firstOrNull { it.value == currentSort }?.label.orEmpty()
   Box {
-    GlorianaFilterChip(
+    GlorianaPickerChip(
       label = currentSortLabel,
       selected = false,
-      onClick = { sortOpen = true },
+      picker = FilterChipPicker(sortOpen) { sortOpen = true },
       leadingIcon = Res.drawable.ic_sort,
-      trailingIcon = Res.drawable.ic_arrow_drop_down,
     )
     GlorianaMenu(
       expanded = sortOpen,

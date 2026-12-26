@@ -35,8 +35,8 @@ import org.jetbrains.compose.resources.stringResource
 private const val LIST_HEADER_KEY = "list-header"
 
 class LibraryHeaderActions<Sort>(
+  val filterRow: FilterRowActions<Sort>,
   val onSearchChange: (String) -> Unit = {},
-  val filterRow: FilterRowActions<Sort> = FilterRowActions(),
   val folders: FolderNavigationActions = FolderNavigationActions(),
 )
 
