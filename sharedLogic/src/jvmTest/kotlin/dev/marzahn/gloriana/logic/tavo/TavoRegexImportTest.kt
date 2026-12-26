@@ -40,7 +40,7 @@ class TavoRegexImportTest {
   @Test
   fun importsActiveRegexSetsInOrderWithAllFieldsAndChatAttachmentsLeavingRecycledOut() = runTest {
     val db = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addRegex(11L, "Prompt Rules", PROMPT_RULES_ENTRIES, recycledAt = 0L)
       addRegex(12L, "Recycled Set", FORMATTING_ENTRIES, recycledAt = 999L)
@@ -171,7 +171,7 @@ class TavoRegexImportTest {
   @Test
   fun failedRegexSetAttachmentRollsBackChatAndContinuesRemainingChats() = runTest {
     val db = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addConversation(
         TavoConversationRow(100L, "Broken Attachment Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()),
@@ -186,7 +186,7 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
     )
     val failingOpener = object : TavoDatabaseOpener {
-      override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult =
+      override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult =
         when (val opened = harness.databaseOpener.open(archive)) {
           is TavoDatabaseOpenResult.Opened -> TavoDatabaseOpenResult.Opened(
             object : TavoDatabase by opened.database {
@@ -220,7 +220,7 @@ class TavoRegexImportTest {
   @Test
   fun reimportingBackupWithNewChatAndExistingRegexSetAttachesExistingSetToNewChat() = runTest {
     val firstDb = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addConversation(TavoConversationRow(100L, "First Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(1001L, 100L, 1L, "Hello", "", hidden = false))
@@ -236,7 +236,7 @@ class TavoRegexImportTest {
     val existingSetId = firstReport.imported.first { it.kind == TavoItemKind.RegexSet }.id
 
     val secondDb = SyntheticObjectBoxBuilder().apply {
-      addCharacter(simpleCharacter(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addRegex(10L, "Formatting", FORMATTING_ENTRIES, recycledAt = 0L)
       addConversation(TavoConversationRow(101L, "Brand New Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(1002L, 101L, 1L, "Fresh story", "", hidden = false))
@@ -335,28 +335,3 @@ private fun backupInfo(): ByteArray = """
   database_format: 2
   minimum_restore_version: 1.15.0
 """.trimIndent().encodeToByteArray()
-
-private fun simpleCharacter(id: Long, name: String) = TavoCharacterRow(
-  id = id,
-  name = name,
-  personality = "",
-  scenario = "",
-  firstMessage = "",
-  exampleMessages = "",
-  avatar = "",
-  description = "",
-  creatorNotes = "",
-  systemPrompt = "",
-  postHistoryInstructions = "",
-  alternateGreetings = emptyList(),
-  tags = emptyList(),
-  creator = "",
-  characterVersion = "",
-  extensionsJson = "",
-  nickname = "",
-  source = emptyList(),
-  groupOnlyGreetings = emptyList(),
-  creationDate = null,
-  modificationDate = null,
-  creatorNotesMultilingualJson = "",
-)

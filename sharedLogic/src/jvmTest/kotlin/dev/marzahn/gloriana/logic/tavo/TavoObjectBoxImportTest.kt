@@ -590,9 +590,14 @@ class TavoObjectBoxImportTest {
 
 private fun buildRoundTripDb(longOverflowText: String): ByteArray =
   SyntheticObjectBoxBuilder(pageSize = 4096, meta0TxnId = 5L, meta1TxnId = 9L).apply {
-    addCharacter(characterRow(1L, "Aria", "Edited in Tavo", "charaCard/aria.png", "Author"))
-    addCharacter(characterRow(2L, "Bram", "Plain PNG avatar", "charaCard/imported/u1/bram.png"))
-    addCharacter(characterRow(3L, "Cora", "No avatar", ""))
+    addCharacter(
+      characterRow(1L, "Aria")
+        .copy(description = "Edited in Tavo", avatar = "charaCard/aria.png", creator = "Author"),
+    )
+    addCharacter(
+      characterRow(2L, "Bram").copy(description = "Plain PNG avatar", avatar = "charaCard/imported/u1/bram.png"),
+    )
+    addCharacter(characterRow(3L, "Cora").copy(description = "No avatar"))
     addCharacter(characterRow(4L, "DeletedChar"), recycledAt = 12345L)
     addConversation(TavoConversationRow(10L, "Aria Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
     addConversation(
@@ -713,37 +718,6 @@ private fun buildFullKindsDb(): ByteArray = SyntheticObjectBoxBuilder().apply {
   addConversation(TavoConversationRow(60L, "Quest", 10L, 30L, listOf(1L), listOf(20L), emptyList()))
   addMessage(TavoMessageRow(601L, 60L, 1L, "Welcome!", "", hidden = false))
 }.build()
-
-private fun characterRow(
-  id: Long,
-  name: String,
-  description: String = "",
-  avatar: String = "",
-  creator: String = "",
-) = TavoCharacterRow(
-  id = id,
-  name = name,
-  personality = "",
-  scenario = "",
-  firstMessage = "",
-  exampleMessages = "",
-  avatar = avatar,
-  description = description,
-  creatorNotes = "",
-  systemPrompt = "",
-  postHistoryInstructions = "",
-  alternateGreetings = emptyList(),
-  tags = emptyList(),
-  creator = creator,
-  characterVersion = "",
-  extensionsJson = "",
-  nickname = "",
-  source = emptyList(),
-  groupOnlyGreetings = emptyList(),
-  creationDate = null,
-  modificationDate = null,
-  creatorNotesMultilingualJson = "",
-)
 
 private fun backupInfo(): ByteArray = """
   app_version: 1.15.0
