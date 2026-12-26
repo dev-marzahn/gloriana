@@ -27,9 +27,7 @@ import dev.marzahn.gloriana.logic.regexscripts.ChatMacroContexts
 import dev.marzahn.gloriana.logic.regexscripts.ChatRegexScripts
 import dev.marzahn.gloriana.logic.regexscripts.MessageRegexRewriter
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
-import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptSession
+import dev.marzahn.gloriana.logic.template.engine.generousEngine
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -231,21 +229,8 @@ internal class ReplyHarness(
     Tombstones(library.database, UpdatedAtClock()),
   )
   private val chatRegexScripts = ChatRegexScripts(regexSetRepository)
-  private val regexEngine = ScriptEngine { limits ->
-    val generous = 5.seconds
-    val session = QuickJsScriptEngine().open(
-      limits.copy(perCall = maxOf(limits.perCall, generous), perTask = maxOf(limits.perTask, 30.seconds)),
-    )
-    object : ScriptSession by session {
-      override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regex(pattern, flags, text, maxOf(limit, generous))
-
-      override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regexMatches(pattern, flags, text, maxOf(limit, generous))
-    }
-  }
   internal val regexRewriter = MessageRegexRewriter(
-    engine = regexEngine,
+    engine = generousEngine,
     scripts = chatRegexScripts,
     macroContexts = macroContexts,
     log = log,

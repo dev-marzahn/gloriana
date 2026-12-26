@@ -69,7 +69,7 @@ class AndroidSnapshotLinksDeviceTest {
   @Test
   fun linkReadTimeoutReturnsFailed(): Unit = runBlocking {
     val result = renderResult("<a href='https://example.org'>Link</a>") { pool ->
-      AndroidSnapshotRenderer(pool, linkEvalTimeout = Duration.ZERO) { true }
+      AndroidSnapshotRenderer(pool, linkEvalTimeout = Duration.ZERO) { _, onReached -> onReached() }
     }
     assertEquals(SnapshotResult.Failed("Link extraction failed"), result)
   }

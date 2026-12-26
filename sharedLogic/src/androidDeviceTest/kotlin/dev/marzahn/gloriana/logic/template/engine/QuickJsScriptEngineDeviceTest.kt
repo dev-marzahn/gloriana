@@ -20,24 +20,25 @@ import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class QuickJsScriptEngineDeviceTest {
-  private val limits = ScriptLimits(perCall = 50.milliseconds, perTask = 20.seconds, memoryBytes = 32L * MIB)
+  private val shortLimits = ScriptLimits(perCall = 50.milliseconds, perTask = 20.seconds, memoryBytes = 32L * MIB)
+  private val generousLimits = shortLimits.copy(perCall = 10.seconds)
 
   @Test
-  fun theNativeLibraryLoadsAndEvaluates() = withSession(limits) { session ->
+  fun theNativeLibraryLoadsAndEvaluates() = withSession(generousLimits) { session ->
     assertEquals(ScriptResult.Value("3"), session.evaluate("1 + 2"))
     assertEquals(
       ScriptResult.Value(RegexOutcome.Match(index = 3, groups = listOf("Bob@", "Bob"))),
-      session.regex("(\\w+)@", "i", "hi Bob@ y", limit = 20.milliseconds),
+      session.regex("(\\w+)@", "i", "hi Bob@ y", limit = generousLimits.perCall),
     )
   }
 
   @Test
-  fun aLoopStopsAtItsTimeLimit() = withSession(limits) { session ->
+  fun aLoopStopsAtItsTimeLimit() = withSession(shortLimits) { session ->
     assertEquals(ScriptResult.OutOfTime, session.evaluate("for (;;) {}"))
   }
 
   @Test
-  fun anAllocationStopsAtTheMemoryLimit() = withSession(limits.copy(perCall = 10.seconds)) { session ->
+  fun anAllocationStopsAtTheMemoryLimit() = withSession(generousLimits) { session ->
     assertEquals(
       ScriptResult.OutOfMemory,
       session.evaluate("const kept = []; for (;;) kept.push('x'.repeat(1024) + kept.length)"),
@@ -46,7 +47,7 @@ class QuickJsScriptEngineDeviceTest {
   }
 
   @Test
-  fun aRegexStopsAtItsTimeout() = withSession(limits) { session ->
+  fun aRegexStopsAtItsTimeout() = withSession(shortLimits) { session ->
     assertEquals(ScriptResult.OutOfTime, session.regex("(a+)+$", "", CATASTROPHIC_TEXT, limit = 20.milliseconds))
   }
 
@@ -58,7 +59,7 @@ class QuickJsScriptEngineDeviceTest {
         quickJs.defineBinding("signalRunning", FunctionBinding { started.complete(Unit) })
       }
     }
-    val session = signalingEngine.open(limits.copy(perCall = 10.seconds))
+    val session = signalingEngine.open(generousLimits)
     val running = asyncOnAnotherThread { session.evaluate("signalRunning(); for (;;) {}") }
     withTimeout(5.seconds) { started.await() }
 

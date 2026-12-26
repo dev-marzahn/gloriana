@@ -59,9 +59,7 @@ import dev.marzahn.gloriana.logic.summary.SummarySetup
 import dev.marzahn.gloriana.logic.summary.SummaryTranscripts
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ResourceEjsLibrary
-import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptSession
+import dev.marzahn.gloriana.logic.template.engine.generousEngine
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -73,25 +71,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 class RegexScriptIntegrationTest {
-  private val generousEngine = ScriptEngine { limits ->
-    val session = QuickJsScriptEngine().open(
-      limits.copy(perCall = maxOf(limits.perCall, GENEROUS_LIMIT), perTask = maxOf(limits.perTask, 30.seconds)),
-    )
-    object : ScriptSession by session {
-      override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regex(pattern, flags, text, maxOf(limit, GENEROUS_LIMIT))
-
-      override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regexMatches(pattern, flags, text, maxOf(limit, GENEROUS_LIMIT))
-    }
-  }
-
   private val generousEjs = EjsRenderer(generousEngine, ResourceEjsLibrary)
 
   private fun basicPreset() = PresetContent(
@@ -431,9 +414,5 @@ class RegexScriptIntegrationTest {
       assertTrue(entry.startsWith("A summarisation regex script failed: Invalid regular expression\n"), entry)
       assertFalse("marker-" in entry || "SyntaxError" in entry, entry)
     }
-  }
-
-  private companion object {
-    val GENEROUS_LIMIT = 5.seconds
   }
 }
