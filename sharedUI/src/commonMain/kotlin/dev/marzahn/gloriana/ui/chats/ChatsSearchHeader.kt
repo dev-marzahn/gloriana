@@ -29,7 +29,6 @@ import dev.marzahn.gloriana.ui.components.GlorianaFilterChip
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SearchField
-import dev.marzahn.gloriana.ui.components.TouchesReachIntoGaps
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.folders.SearchCountLine
 import dev.marzahn.gloriana.ui.folders.SearchFailedNote
@@ -58,7 +57,6 @@ import dev.marzahn.gloriana.ui.resources.chats_search_no_match_with
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_person
-import dev.marzahn.gloriana.ui.resources.ic_person_filled
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
@@ -117,14 +115,12 @@ private fun ColumnScope.ChatSearchParts(
     density = density,
     onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.clearCharacter() } },
   )
-  TouchesReachIntoGaps {
-    CharacterFilterChip(
-      selected = state.filterCharacter,
-      onOpen = actions.onOpenCharacterFilter,
-      onClear = actions::clearCharacter,
-      modifier = Modifier.padding(horizontal = gutter),
-    )
-  }
+  CharacterFilterChip(
+    selected = state.filterCharacter,
+    onOpen = actions.onOpenCharacterFilter,
+    onClear = actions::clearCharacter,
+    modifier = Modifier.padding(horizontal = gutter),
+  )
 }
 
 @Composable
@@ -141,10 +137,8 @@ private fun CharacterFilterChip(
     onClick = onOpen,
     modifier = modifier,
     leadingIcon = Res.drawable.ic_person,
-    selectedLeadingIcon = Res.drawable.ic_person_filled,
     trailingIcon = Res.drawable.ic_arrow_drop_down.takeIf { selected == null },
     clear = if (selected != null) FilterChipClear(clearDescription, onClear) else null,
-    picker = true,
   )
 }
 

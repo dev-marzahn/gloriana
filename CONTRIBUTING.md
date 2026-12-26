@@ -393,14 +393,6 @@ how `ui/theme/` maps it.
     (`ui/components/ChoiceSheet.kt`), which supplies the group and its `GlorianaRadioRow`s.
   - If clicking the row does something else, such as open the item, don't use `ToggleableRow`. Give `GlorianaSwitch`
     its own `onCheckedChange`, and a `label` for screen readers.
-- **Filter chips.** Use `GlorianaFilterChip` (`ui/components/GlorianaFilterChip.kt`), with `selected` true while its
-  filter is on. It swaps `leadingIcon` for `selectedLeadingIcon` when selected, so pass the filled icon there.
-  - For a chip that turns a filter on or off, leave `picker` false. Screen readers get a checkbox. `onClick` gets no
-    value, so flip the filter there.
-  - For a chip that opens a menu or sheet, set `picker = true`. Screen readers get a button that is expanded or
-    collapsed. Set `expanded` while the menu or sheet is open, which also turns the `trailingIcon` arrow over.
-  - To let the user clear the filter from the chip, pass a `FilterChipClear` as `clear`. Its button takes the
-    place of `trailingIcon`, and its `description` is what screen readers read.
 - **Text fields.** For search, use `SearchField`. For long text that needs a preview or the macro row and picker, use
   `LongTextField` (`ui/characters/fields/LongTextField.kt`) inside a `LabelledField`, which holds its preview button. On
   a `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out. For

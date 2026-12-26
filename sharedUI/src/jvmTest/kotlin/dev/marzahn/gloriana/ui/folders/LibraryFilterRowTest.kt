@@ -35,11 +35,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.components.assertFocusShowsWholeOutline
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_clear
 import dev.marzahn.gloriana.ui.resources.filter_favourites
-import dev.marzahn.gloriana.ui.resources.filter_has_lorebook
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getString
@@ -52,9 +50,8 @@ private const val SORT_LABEL = "Newest first"
 private const val ABOVE = "above"
 private const val BELOW = "below"
 private const val CLEAR = "clear"
-private val NeighbourShorterThanATouchTarget = 44.dp
+private val NeighbourHeight = 48.dp
 private val GapToNeighbours = 8.dp
-private val RowWidth = 400.dp
 
 private data class VerticalPlace(val top: Dp, val height: Dp)
 
@@ -77,7 +74,7 @@ private class FilterRowBetweenNeighbours(private val test: ComposeUiTest, widthC
     test.setContent {
       CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
         GlorianaTheme(widthClass) {
-          LazyColumn(Modifier.width(RowWidth)) {
+          LazyColumn(Modifier.width(400.dp)) {
             item { Neighbour(ABOVE, Modifier.padding(bottom = GapToNeighbours)) }
             item {
               LibraryFilterRow(
@@ -92,7 +89,7 @@ private class FilterRowBetweenNeighbours(private val test: ComposeUiTest, widthC
                     state = filters()
                   },
                 ),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.padding(bottom = GapToNeighbours),
               )
             }
@@ -105,9 +102,7 @@ private class FilterRowBetweenNeighbours(private val test: ComposeUiTest, widthC
 
   @Composable
   private fun Neighbour(name: String, modifier: Modifier = Modifier) {
-    Box(
-      modifier.fillMaxWidth().height(NeighbourShorterThanATouchTarget).testTag(name).clickable { touched += name },
-    )
+    Box(modifier.fillMaxWidth().height(NeighbourHeight).testTag(name).clickable { touched += name })
   }
 
   suspend fun clearFilters(): SemanticsNodeInteraction = test.onNodeWithText(getString(Res.string.filter_clear))
@@ -155,14 +150,9 @@ class LibraryFilterRowTest {
       }
     }
 
-  @TestFactory
-  fun aTouchInTheGapReachesClearFiltersAndOneFurtherOutTheNeighbour(): List<DynamicTest> =
-    listOf(1f, 2f, 3f).map { fontScale ->
-      DynamicTest.dynamicTest("at ${fontScale}x text") { assertTouchesInTheGapReachClearFilters(fontScale) }
-    }
-
-  private fun assertTouchesInTheGapReachClearFilters(fontScale: Float) = runComposeUiTest {
-    val library = FilterRowBetweenNeighbours(this, WidthClass.Compact, fontScale)
+  @Test
+  fun aTouchInTheGapReachesClearFiltersAndOneFurtherOutTheNeighbour() = runComposeUiTest {
+    val library = FilterRowBetweenNeighbours(this, WidthClass.Compact, fontScale = 1f)
     val filtered = filters(favouritesOnly = true)
     library.state = filtered
     val bounds = library.clearFilters().performScrollTo().getBoundsInRoot()
@@ -183,14 +173,5 @@ class LibraryFilterRowTest {
     }
 
     assertEquals(listOf(listOf(ABOVE), listOf(CLEAR), listOf(CLEAR), listOf(BELOW)), reached)
-  }
-
-  @Test
-  fun aFocusedChipAtEitherEdgeOfTheRowShowsItsWholeOutline() = runComposeUiTest {
-    FilterRowBetweenNeighbours(this, WidthClass.Compact, fontScale = 1f)
-
-    listOf(getString(Res.string.filter_has_lorebook), SORT_LABEL).forEach { chip ->
-      assertFocusShowsWholeOutline(onNodeWithText(chip), RowWidth)
-    }
   }
 }

@@ -36,8 +36,6 @@ import dev.marzahn.gloriana.ui.components.GlorianaMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.MenuItemTone
 import dev.marzahn.gloriana.ui.components.RetryNote
-import dev.marzahn.gloriana.ui.components.ScrollsFocusClearOfEdges
-import dev.marzahn.gloriana.ui.components.TouchesReachIntoGaps
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_clear
 import dev.marzahn.gloriana.ui.resources.filter_favourites
@@ -95,58 +93,45 @@ fun <S> LibraryFilterRow(
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
-  ScrollsFocusClearOfEdges {
-    TouchesReachIntoGaps(modifier.fillMaxWidth()) {
-      Row(
-        Modifier
-          .fillMaxWidth()
-          .horizontalScroll(rememberScrollState())
-          .height(IntrinsicSize.Min)
-          .padding(contentPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-      ) {
-        SortFilterChip(state.sortHeader, state.currentSort, state.sortOptions, actions.onSort)
-        FilterChips(state, actions)
-        if (state.hasAnyFilter) {
-          ClearFiltersButton(actions.onClearFilters, Modifier.then(LeavesRowHeightToSiblings).fillMaxHeight())
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun FilterChips(state: FilterRowState<*>, actions: FilterRowActions<*>) {
-  GlorianaFilterChip(
-    label = stringResource(Res.string.filter_favourites),
-    selected = state.favouritesOnly,
-    onClick = actions.onToggleFavourites,
-    leadingIcon = Res.drawable.ic_favorite,
-    selectedLeadingIcon = Res.drawable.ic_favorite_filled,
-  )
-  val tagsActive = state.tagFilterCount > 0
-  GlorianaFilterChip(
-    label = if (tagsActive) {
-      stringResource(Res.string.filter_tags_count, state.tagFilterCount)
-    } else {
-      stringResource(Res.string.filter_tags)
-    },
-    selected = tagsActive,
-    onClick = actions.onOpenTags,
-    leadingIcon = Res.drawable.ic_sell,
-    selectedLeadingIcon = Res.drawable.ic_sell_filled,
-    trailingIcon = Res.drawable.ic_arrow_drop_down,
-    picker = true,
-  )
-  if (state.hasLorebook != null && actions.onToggleHasLorebook != null) {
+  Row(
+    modifier
+      .fillMaxWidth()
+      .horizontalScroll(rememberScrollState())
+      .height(IntrinsicSize.Min)
+      .padding(contentPadding),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+  ) {
+    SortFilterChip(state.sortHeader, state.currentSort, state.sortOptions, actions.onSort)
     GlorianaFilterChip(
-      label = stringResource(Res.string.filter_has_lorebook),
-      selected = state.hasLorebook,
-      onClick = actions.onToggleHasLorebook,
-      leadingIcon = Res.drawable.ic_menu_book,
-      selectedLeadingIcon = Res.drawable.ic_menu_book_filled,
+      label = stringResource(Res.string.filter_favourites),
+      selected = state.favouritesOnly,
+      onClick = actions.onToggleFavourites,
+      leadingIcon = if (state.favouritesOnly) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite,
     )
+    val tagsActive = state.tagFilterCount > 0
+    GlorianaFilterChip(
+      label = if (tagsActive) {
+        stringResource(Res.string.filter_tags_count, state.tagFilterCount)
+      } else {
+        stringResource(Res.string.filter_tags)
+      },
+      selected = tagsActive,
+      onClick = actions.onOpenTags,
+      leadingIcon = if (tagsActive) Res.drawable.ic_sell_filled else Res.drawable.ic_sell,
+      trailingIcon = Res.drawable.ic_arrow_drop_down,
+    )
+    if (state.hasLorebook != null && actions.onToggleHasLorebook != null) {
+      GlorianaFilterChip(
+        label = stringResource(Res.string.filter_has_lorebook),
+        selected = state.hasLorebook,
+        onClick = actions.onToggleHasLorebook,
+        leadingIcon = if (state.hasLorebook) Res.drawable.ic_menu_book_filled else Res.drawable.ic_menu_book,
+      )
+    }
+    if (state.hasAnyFilter) {
+      ClearFiltersButton(actions.onClearFilters, Modifier.then(LeavesRowHeightToSiblings).fillMaxHeight())
+    }
   }
 }
 
@@ -184,8 +169,6 @@ private fun <S> SortFilterChip(
       onClick = { sortOpen = true },
       leadingIcon = Res.drawable.ic_sort,
       trailingIcon = Res.drawable.ic_arrow_drop_down,
-      picker = true,
-      expanded = sortOpen,
     )
     GlorianaMenu(
       expanded = sortOpen,
