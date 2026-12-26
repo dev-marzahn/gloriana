@@ -117,7 +117,18 @@ class GlorianaSliderTest {
   }
 
   @Test
-  fun aVerticalSwipeOverTheTrackLeavesTheValueUnchangedAndUnconsumed() = runComposeUiTest {
+  fun aVerticalSwipeOverTheTrackLeavesTheValueUnchangedAndUnconsumed() =
+    assertTheSliderIgnoresASwipe { touchSlop -> listOf(Offset(2f, 2f * touchSlop), Offset(2f, 2f * touchSlop)) }
+
+  @Test
+  fun aSteepDiagonalSwipeOverTheTrackLeavesTheValueUnchangedAndUnconsumed() =
+    assertTheSliderIgnoresASwipe { touchSlop -> listOf(Offset(1.2f * touchSlop, 4f * touchSlop)) }
+
+  @Test
+  fun aVerticalSwipeThatTurnsSidewaysStillLeavesTheValueUnchangedAndUnconsumed() =
+    assertTheSliderIgnoresASwipe { touchSlop -> listOf(Offset(0f, 2f * touchSlop), Offset(5f * touchSlop, 0f)) }
+
+  private fun assertTheSliderIgnoresASwipe(moves: (touchSlop: Float) -> List<Offset>) = runComposeUiTest {
     var touchSlop = 0f
     var sawUnconsumedVerticalMove = false
     var anyConsumed = false
@@ -156,11 +167,9 @@ class GlorianaSliderTest {
         }
       }
     }
-    val stepY = touchSlop * 2f
     track().performTouchInput {
       down(Offset(centerX, centerY))
-      moveBy(Offset(2f, stepY))
-      moveBy(Offset(2f, stepY))
+      moves(touchSlop).forEach { moveBy(it) }
       up()
     }
     waitForIdle()
