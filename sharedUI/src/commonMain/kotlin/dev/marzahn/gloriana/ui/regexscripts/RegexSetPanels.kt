@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
 import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.fadeWhenDisabled
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
 import dev.marzahn.gloriana.ui.lists.trackRow
@@ -335,6 +336,7 @@ private fun ReplacementRow(
     Column(
       Modifier
         .weight(1f)
+        .fadeWhenDisabled(enabled)
         .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onOpen)
         .padding(vertical = spacing.s6),
       verticalArrangement = Arrangement.spacedBy(spacing.s6),

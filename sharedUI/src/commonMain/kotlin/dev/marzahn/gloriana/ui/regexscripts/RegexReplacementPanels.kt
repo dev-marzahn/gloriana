@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +25,9 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
+import dev.marzahn.gloriana.ui.components.SettingLabel
 import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_find_replace
@@ -54,7 +54,6 @@ import dev.marzahn.gloriana.ui.resources.regex_runs_in_summaries
 import dev.marzahn.gloriana.ui.resources.regex_runs_on
 import dev.marzahn.gloriana.ui.resources.regex_summaries_only_hint
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -89,6 +88,7 @@ private fun OnSettingRow(script: RegexScript, enabled: Boolean, onUpdate: (Scrip
     stringResource(Res.string.regex_field_on),
     AnnotatedString(stringResource(Res.string.regex_field_on_hint)),
     error = null,
+    enabled = enabled,
   ) {
     GlorianaSwitch(!script.disabled, { on -> onUpdate { it.copy(disabled = !on) } }, enabled = enabled)
   }
@@ -250,27 +250,16 @@ private fun PlacementCheckbox(
   onUpdate: (ScriptChange) -> Unit,
 ) {
   val checked = placement.code in script.placement
-  val colors = GlorianaTheme.colors
-  val type = GlorianaTheme.type.material
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .toggleable(
-        value = checked,
-        enabled = enabled,
-        role = Role.Checkbox,
-        onValueChange = { next -> onUpdate { it.runningOn(placement, next) } },
-      )
-      .padding(vertical = GlorianaTheme.spacing.s6),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    GlorianaCheckbox(checked = checked, onCheckedChange = null, enabled = enabled)
-    Column(Modifier.weight(1f)) {
-      Text(stringResource(placement.label), style = type.bodyLarge, color = colors.text.disabledUnless(enabled))
-      placement.hint?.let { hintRes ->
-        Text(stringResource(hintRes), style = type.bodySmall, color = colors.textSubtle.disabledUnless(enabled))
-      }
+  val hint = placement.hint?.let { AnnotatedString(stringResource(it)) }
+  val onChange = { runs: Boolean -> onUpdate { it.runningOn(placement, runs) } }
+  ToggleableRow(checked, Role.Checkbox, onChange, Modifier.fillMaxWidth(), enabled = enabled) { source ->
+    Row(
+      Modifier.fillMaxWidth().padding(vertical = GlorianaTheme.spacing.s6),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+    ) {
+      GlorianaCheckbox(checked = checked, onCheckedChange = null, enabled = enabled, interactionSource = source)
+      SettingLabel(stringResource(placement.label), hint, Modifier.weight(1f), enabled = enabled)
     }
   }
 }

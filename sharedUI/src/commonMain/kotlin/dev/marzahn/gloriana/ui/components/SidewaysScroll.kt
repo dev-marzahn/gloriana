@@ -2,9 +2,7 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -31,7 +27,6 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -41,7 +36,6 @@ import kotlin.math.abs
 private val WheelStep = 64.dp
 internal val EdgeFadeWidth = 32.dp
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FadingSidewaysRow(
   modifier: Modifier = Modifier,
@@ -53,9 +47,7 @@ internal fun FadingSidewaysRow(
   val fadeSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.fade { fast }
   val startFade by animateFloatAsState(if (scroll.canScrollBackward) 1f else 0f, fadeSpec, label = "startFade")
   val endFade by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, fadeSpec, label = "endFade")
-  val fadeWidthPx = with(LocalDensity.current) { EdgeFadeWidth.toPx() }
-  val clearOfFades = remember(fadeWidthPx) { ClearOfEdges(fadeWidthPx) }
-  CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfFades) {
+  ScrollsFocusClearOfEdges(margin = EdgeFadeWidth) {
     Row(
       modifier
         .fadingEdges(EdgeFadeWidth, { startFade }, { endFade })

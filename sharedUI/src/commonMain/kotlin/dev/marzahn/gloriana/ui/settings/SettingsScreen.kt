@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
+import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportRoute
@@ -379,15 +379,16 @@ private fun ListScope.RouteDestinationRow(
 
 @Composable
 private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
-  ListRow(
-    name = stringResource(Res.string.load_images),
-    line = ExplanationCopy(Res.string.load_images_row, Res.string.load_images_row_short).line(density),
-    onClick = null,
-    modifier = Modifier.toggleable(loads, role = Role.Switch, onValueChange = onChange),
-    density = density,
-    trailing = { GlorianaSwitch(loads, onCheckedChange = null) },
-    avatar = { RowTile(Res.drawable.ic_image, density) },
-  )
+  ToggleableRow(loads, Role.Switch, onChange) { source ->
+    ListRow(
+      name = stringResource(Res.string.load_images),
+      line = ExplanationCopy(Res.string.load_images_row, Res.string.load_images_row_short).line(density),
+      onClick = null,
+      density = density,
+      trailing = { GlorianaSwitch(loads, onCheckedChange = null, interactionSource = source) },
+      avatar = { RowTile(Res.drawable.ic_image, density) },
+    )
+  }
 }
 
 @Composable
