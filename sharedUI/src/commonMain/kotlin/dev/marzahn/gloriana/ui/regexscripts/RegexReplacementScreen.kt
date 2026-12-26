@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexProblem
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
+import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
 import dev.marzahn.gloriana.logic.regexscripts.export.regexScriptExportName
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.ui.components.BackButtonShown
@@ -43,6 +44,7 @@ import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
 
 internal enum class ReplacementField { Name, Find, MinDepth, MaxDepth }
@@ -79,6 +81,7 @@ internal class ReplacementPage(
 @Composable
 internal fun RegexReplacementScreen(route: RegexReplacementRoute, modifier: Modifier = Modifier) {
   val viewModel = rememberRegexSetPage(route)
+  val validator: FindRegexValidator = koinInject()
   val navigator = LocalShellNavigator.current
   val destination = route.from.destination
   LaunchedEffect(viewModel, destination) {
@@ -98,7 +101,7 @@ internal fun RegexReplacementScreen(route: RegexReplacementRoute, modifier: Modi
     onLeave = { navigator.pop(destination) },
     onIntent = viewModel::on,
     scriptNow = { viewModel.scriptNow(route.scriptId) },
-    validateFind = viewModel::validateFind,
+    validateFind = validator::validate,
     onExport = {
       script?.let {
         val fileName = proposedFileName(regexScriptExportName(it.scriptName), SavedFileType.Json)

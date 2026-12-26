@@ -39,7 +39,7 @@ internal class RowOrder(
 
   val active: Boolean get() = list.active
 
-  val notMoved: NotMoved? get() = list.notMoved
+  val notMoved: NotMoved? get() = list.outcomes.notMoved
 
   fun keyOf(id: Uuid): Any = list.keyOf(id)
 
