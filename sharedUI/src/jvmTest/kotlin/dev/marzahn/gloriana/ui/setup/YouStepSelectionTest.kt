@@ -34,7 +34,7 @@ class YouStepSelectionTest {
     setContent {
       val state = SetupState.Shown(
         step = SetupStep.You,
-        library = SetupLibrary(connection = null, characters = emptyList(), personaName = "User"),
+        library = SetupLibrary(connection = null, characters = SetupCharacters.None, personaName = "User"),
         imports = ImportState(),
         resumed = false,
         name = NameEntry(typed = typed),

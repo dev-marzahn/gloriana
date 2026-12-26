@@ -147,12 +147,12 @@ internal fun SetupFrame(
 }
 
 @Composable
-internal fun SetupHeading(title: String, line: String?) {
+internal fun SetupHeading(title: String, line: String) {
   val type = GlorianaTheme.type.material
   val colors = GlorianaTheme.colors
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     Text(title, style = type.headlineLarge, color = colors.text)
-    if (line != null) Text(line, style = type.bodyLarge, color = colors.textMuted)
+    Text(line, style = type.bodyLarge, color = colors.textMuted)
   }
 }
 

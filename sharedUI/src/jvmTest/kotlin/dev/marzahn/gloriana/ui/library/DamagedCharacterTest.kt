@@ -17,11 +17,8 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
@@ -47,8 +44,6 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 private const val PAGE_ERROR = "This Character couldn't be loaded."
 private const val TAGS_UNREADABLE = "The tags couldn't be read, so this Character can't be saved yet."
-private const val UNREADABLE_AVATAR = "avatarHash = 'not a hash'"
-private const val UNREADABLE_KEPT_FIELDS = "keptFields = '{\"tags\": 5}'"
 private const val DELETE_THIS_CHARACTER = "Delete this Character"
 private const val ADA_NOT_DELETED = "Ada wasn't deleted."
 
@@ -71,20 +66,14 @@ class DamagedCharacterTest {
     return navigator
   }
 
-  private fun LiveLibrary.damagedCharacter(name: String, damage: String): Uuid =
-    runBlocking { importedCharacter(name) }.also { damage(it, damage) }
-
-  private fun LiveLibrary.damage(id: Uuid, damage: String) = runBlocking {
-    koin.get<GlorianaDatabase>().useWriterConnection {
-      it.execSQL("UPDATE characters SET $damage WHERE id = X'${id.toHexString()}'")
-    }
-  }
+  private fun LiveLibrary.damagedCharacter(name: String, damage: LiveLibrary.(Uuid) -> Unit): Uuid =
+    runBlocking { importedCharacter(name) }.also { damage(it) }
 
   private fun LiveLibrary.damagedCharacterWithAChat(): Pair<Uuid, Uuid> {
     val chats = koin.get<ChatRepository>()
     val chatId = runBlocking { startedChat() }
     val characterId = runBlocking { checkNotNull(chats.chat(chatId).first()).characterIds.single() }
-    damage(characterId, UNREADABLE_AVATAR)
+    makeCardUnreadable(characterId)
     return characterId to chatId
   }
 
@@ -172,7 +161,7 @@ class DamagedCharacterTest {
   @Test
   fun aPanelRetryOnAShownPageKeepsItsFailedDeleteNote() = runComposeUiTest {
     LiveLibrary.use { library ->
-      library.damagedCharacter("Ada", UNREADABLE_KEPT_FIELDS)
+      library.damagedCharacter("Ada", LiveLibrary::makeTagsUnreadable)
       library.makeUnreadable("chat_characters")
       showApp(library, 1400.dp)
       waitUntilAtLeastOneExists(hasText("Ada"), WAIT_MILLIS)
@@ -199,7 +188,7 @@ class DamagedCharacterTest {
 
   private fun ComposeUiTest.aDamagedCharacterOpensFromTheListAndShows(
     width: Dp,
-    damage: String,
+    damage: LiveLibrary.(Uuid) -> Unit,
     shown: String,
     opening: Opening = Opening.Tap,
   ) = LiveLibrary.use { library ->
@@ -219,28 +208,33 @@ class DamagedCharacterTest {
 
   @Test
   fun aCharacterThatCantBeReadOpensFromThePhoneListAndSaysItCouldntLoad() = runComposeUiTest {
-    aDamagedCharacterOpensFromTheListAndShows(400.dp, UNREADABLE_AVATAR, PAGE_ERROR)
+    aDamagedCharacterOpensFromTheListAndShows(400.dp, LiveLibrary::makeCardUnreadable, PAGE_ERROR)
   }
 
   @Test
   fun aCharacterThatCantBeReadOpensInTheWorkbenchAndSaysItCouldntLoad() = runComposeUiTest {
-    aDamagedCharacterOpensFromTheListAndShows(1400.dp, UNREADABLE_AVATAR, PAGE_ERROR)
+    aDamagedCharacterOpensFromTheListAndShows(1400.dp, LiveLibrary::makeCardUnreadable, PAGE_ERROR)
   }
 
   @Test
   fun damagedCardFieldsShowThePreviewOnThePhoneThenThePageWithTheTagsNote() = runComposeUiTest {
-    aDamagedCharacterOpensFromTheListAndShows(400.dp, UNREADABLE_KEPT_FIELDS, TAGS_UNREADABLE, Opening.FromPreview)
+    aDamagedCharacterOpensFromTheListAndShows(
+      400.dp,
+      LiveLibrary::makeTagsUnreadable,
+      TAGS_UNREADABLE,
+      Opening.FromPreview,
+    )
   }
 
   @Test
   fun damagedCardFieldsShowTheRestOfThePageInTheWorkbenchWithTheTagsNote() = runComposeUiTest {
-    aDamagedCharacterOpensFromTheListAndShows(1400.dp, UNREADABLE_KEPT_FIELDS, TAGS_UNREADABLE)
+    aDamagedCharacterOpensFromTheListAndShows(1400.dp, LiveLibrary::makeTagsUnreadable, TAGS_UNREADABLE)
   }
 
   @Test
   fun damagedCardFieldsRetryAndStillShowTheRestOfThePage() = runComposeUiTest {
     LiveLibrary.use { library ->
-      library.damagedCharacter("Ada", UNREADABLE_KEPT_FIELDS)
+      library.damagedCharacter("Ada", LiveLibrary::makeTagsUnreadable)
       showApp(library, 1400.dp)
 
       waitUntilAtLeastOneExists(hasText("Ada"), WAIT_MILLIS)

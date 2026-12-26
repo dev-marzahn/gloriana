@@ -42,6 +42,8 @@ import dev.marzahn.gloriana.ui.resources.setup_character_done_one
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character_info
 import dev.marzahn.gloriana.ui.resources.setup_chat_one
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_empty
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_unreadable
 import dev.marzahn.gloriana.ui.resources.setup_choose_name
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_continue
@@ -60,6 +62,7 @@ import dev.marzahn.gloriana.ui.resources.setup_write_character
 import dev.marzahn.gloriana.ui.resources.setup_you_title
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.resources.start_chat
+import dev.marzahn.gloriana.ui.resources.start_chat_character_unreadable
 import dev.marzahn.gloriana.ui.resources.start_chat_start
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
@@ -343,7 +346,7 @@ class SetupScreenTest {
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ada")
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 
-      awaitText(text(Res.string.setup_chat_one, "Ada"))
+      awaitText(text(Res.string.setup_chat_one_empty, "Ada"))
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Library).isEmpty() }
       onNodeWithText(text(Res.string.snack_saved, "Ada")).assertDoesNotExist()
       click(text(Res.string.start_chat))
@@ -396,6 +399,28 @@ class SetupScreenTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.koin.get<FirstSetup>().gate.value == SetupGate.Ended }
       waitForIdle()
       assertEquals(Destination.Chats, harness.navigator.current)
+    }
+  }
+
+  @Test
+  fun theLastStepSaysTheOnlyCharactersCardCantBeReadAndStartAChatAnswersEveryTap() = runComposeUiTest {
+    LiveLibrary.use(firstSetupShown = true) { library ->
+      library.created("Work")
+      library.makeCardUnreadable(runBlocking { library.importedCharacter("Ada") })
+      showApp(library)
+      awaitText(text(Res.string.setup_continue))
+      click(text(Res.string.setup_continue))
+      awaitText(text(Res.string.setup_you_title))
+      click(text(Res.string.setup_next))
+      awaitText(text(Res.string.setup_chat_one_unreadable, "Ada"))
+
+      val noChatStarted = text(Res.string.start_chat_character_unreadable, "Ada")
+      click(text(Res.string.start_chat))
+      awaitText(noChatStarted)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(noChatStarted)).fetchSemanticsNodes().isEmpty() }
+
+      click(text(Res.string.start_chat))
+      awaitText(noChatStarted)
     }
   }
 }

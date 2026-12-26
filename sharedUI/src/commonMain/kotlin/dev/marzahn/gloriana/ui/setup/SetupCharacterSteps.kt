@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.characterMetaLine
+import dev.marzahn.gloriana.ui.chats.GreetingCase
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.InfoCard
@@ -54,6 +55,9 @@ import dev.marzahn.gloriana.ui.resources.setup_chat_no_character
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character_info
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_connection
 import dev.marzahn.gloriana.ui.resources.setup_chat_one
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_empty
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_pick
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_unreadable
 import dev.marzahn.gloriana.ui.resources.setup_chat_several
 import dev.marzahn.gloriana.ui.resources.setup_go_into_app
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
@@ -82,8 +86,7 @@ internal fun CharacterStep(
   importing: CharacterStepActions,
   actions: SetupFrameActions,
 ) {
-  val library = state.library
-  val characters = library.characters
+  val characters = state.library.characters.all
   val running = state.imports.running
   val primary = if (characters.isEmpty()) {
     SetupPrimary.Button(
@@ -152,7 +155,7 @@ internal fun FirstChatStep(
     null
   }
   SetupFrame(SetupStep.FirstChat, actions, primary, secondary = secondary) {
-    SetupHeading(stringResource(Res.string.setup_start_chat), firstChatLine(library, running))
+    SetupHeading(stringResource(Res.string.setup_start_chat), firstChatLine(library.characters, running))
     val connection = library.connection
     if (noCharacter) {
       InfoCard(Res.drawable.ic_info_20) { MutedLine(stringResource(Res.string.setup_chat_no_character_info)) }
@@ -166,31 +169,39 @@ internal fun FirstChatStep(
 }
 
 @Composable
-private fun firstChatLine(library: SetupLibrary, running: List<RunningFile>): String {
-  val characters = library.characters
-  return when {
-    characters.size == 1 -> stringResource(Res.string.setup_chat_one, characters.single().name)
-    characters.size > 1 -> stringResource(Res.string.setup_chat_several)
-    running.isNotEmpty() -> stringResource(Res.string.setup_chat_importing)
-    else -> stringResource(Res.string.setup_chat_no_character)
+private fun firstChatLine(characters: SetupCharacters, running: List<RunningFile>): String = when (characters) {
+  is SetupCharacters.One -> when (val greeting = characters.greeting) {
+    is OnlyCharactersGreeting.Read -> greetingLine(characters.character.name, greeting.case)
+    OnlyCharactersGreeting.CardUnreadable ->
+      stringResource(Res.string.setup_chat_one_unreadable, characters.character.name)
   }
+  is SetupCharacters.Several -> stringResource(Res.string.setup_chat_several)
+  SetupCharacters.None ->
+    stringResource(if (running.isEmpty()) Res.string.setup_chat_no_character else Res.string.setup_chat_importing)
+}
+
+@Composable
+private fun greetingLine(name: String, case: GreetingCase): String = when (case) {
+  GreetingCase.PickOne -> stringResource(Res.string.setup_chat_one_pick)
+  GreetingCase.FirstOnly -> stringResource(Res.string.setup_chat_one, name)
+  GreetingCase.NoGreeting -> stringResource(Res.string.setup_chat_one_empty, name)
 }
 
 @Composable
 private fun FirstChatCharacters(
-  characters: List<SetupCharacter>,
+  characters: SetupCharacters,
   running: List<RunningFile>,
   picked: SetupCharacter?,
   onPick: (Uuid) -> Unit,
 ) {
-  when {
-    characters.size == 1 -> PanelFrame { CharacterRow(characters.single(), SingleTileSize) }
-    characters.size > 1 -> PanelFrame {
-      characters.forEach { character ->
+  when (characters) {
+    is SetupCharacters.One -> PanelFrame { CharacterRow(characters.character, SingleTileSize) }
+    is SetupCharacters.Several -> PanelFrame {
+      characters.all.forEach { character ->
         CharacterRow(character, pick = CharacterPick(character.id == picked?.id) { onPick(character.id) })
       }
     }
-    running.isNotEmpty() -> RunningPanel(running)
+    SetupCharacters.None -> if (running.isNotEmpty()) RunningPanel(running)
   }
 }
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import dev.marzahn.gloriana.ui.resources.start_note_picked_gone
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -76,9 +76,8 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
   val navigator = LocalShellNavigator.current
   val dismiss by rememberUpdatedState(onDismiss)
   val chatOpens by rememberUpdatedState(onChatOpen)
-  SideEffect(characterId) { viewModel.open(characterId) }
-  LaunchedEffect(viewModel) {
-    viewModel.outcome.collect { outcome ->
+  LaunchedEffect(viewModel, characterId) {
+    viewModel.outcome.onSubscription { viewModel.open(characterId) }.collect { outcome ->
       when (outcome) {
         is StartOutcome.Started -> {
           chatOpens()
@@ -155,7 +154,9 @@ internal fun ColumnScope.StartChatContent(ready: StartChatState.Ready, actions: 
   )
   ready.note?.let { StartNoteCard(it, Modifier.padding(top = spacing.s16)) }
   Column(Modifier.padding(top = spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-    if (character.hasAlternates) GreetingRow(character, ready.picks.greeting, ready.starting, actions)
+    if (character.greetingCase == GreetingCase.PickOne) {
+      GreetingRow(character, ready.picks.greeting, ready.starting, actions)
+    }
     PickerKind.entries.forEach { kind ->
       ChoiceRow(kind, ready.lists.picked(kind, ready.picks.ids), ready.starting, actions)
     }
@@ -181,10 +182,10 @@ internal fun ColumnScope.StartChatContent(ready: StartChatState.Ready, actions: 
 }
 
 @Composable
-private fun sheetLine(character: StartCharacter): String = when {
-  character.hasAlternates -> stringResource(Res.string.start_chat_line_alternates)
-  character.hasGreeting -> stringResource(Res.string.start_chat_line, character.name)
-  else -> stringResource(Res.string.start_chat_line_empty, character.name)
+private fun sheetLine(character: StartCharacter): String = when (character.greetingCase) {
+  GreetingCase.PickOne -> stringResource(Res.string.start_chat_line_alternates)
+  GreetingCase.FirstOnly -> stringResource(Res.string.start_chat_line, character.name)
+  GreetingCase.NoGreeting -> stringResource(Res.string.start_chat_line_empty, character.name)
 }
 
 @Composable
