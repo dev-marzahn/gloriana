@@ -580,6 +580,7 @@ fun SaveButton(saving: Boolean, enabled: Boolean, onSave: () -> Unit, modifier: 
     kind = ButtonKind.Primary,
     icon = Res.drawable.ic_check_20,
     enabled = enabled,
+    running = saving,
   )
 }
 
