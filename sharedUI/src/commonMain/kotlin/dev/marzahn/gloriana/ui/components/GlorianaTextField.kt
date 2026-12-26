@@ -184,7 +184,10 @@ private fun FieldInput(
   frame: TextFieldDecorator,
   modifier: Modifier = Modifier,
 ) {
-  val typing = modifier.reportingUndo(text, editable = enabled && !readOnly).noticingFocus(text)
+  val typing = modifier
+    .reportingUndo(text, editable = enabled && !readOnly)
+    .noticingFocus(text)
+    .keepingItsSurroundingsInView()
   if (hidden) {
     BasicSecureTextField(
       state = text.state,
@@ -277,7 +280,7 @@ fun LabelledField(
       }
     },
     note = { FieldNote(hint, error, enabled = end.fieldEnabled) },
-    modifier = modifier,
+    modifier = modifier.keptInViewWhileTypedIn(),
   )
 }
 

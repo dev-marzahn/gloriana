@@ -161,7 +161,7 @@ private fun PageEffects(
   closeAfterSave: Boolean,
 ) {
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(focusRequests) { focusRequests.collect { focus.of(it).show() } }
+  LaunchedEffect(focusRequests) { focusRequests.collect { focus.of(it).requestFocus() } }
   LaunchedEffect(closeRequests) {
     closeRequests.collect { navigator.closeWithoutAsking(route.from.destination, route) }
   }

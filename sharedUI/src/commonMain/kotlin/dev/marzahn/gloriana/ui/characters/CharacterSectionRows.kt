@@ -8,7 +8,6 @@ import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.characters.fields.FieldMacros
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
-import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.PronounFields
@@ -76,20 +75,18 @@ internal fun lorebookRows(input: PanelInput): List<PanelRow> = listOf {
 @Composable
 private fun NameRow(input: PanelInput) {
   val error = if (input.page.session.nameMissing) stringResource(Res.string.character_no_name) else null
-  KeptInViewWhileFocused(view = input.editing.focus.name.view) {
-    LabelledField(
-      stringResource(Res.string.field_name),
-      hint = textWithCode(Res.string.character_name_hint, NAME_MACRO),
+  LabelledField(
+    stringResource(Res.string.field_name),
+    hint = textWithCode(Res.string.character_name_hint, NAME_MACRO),
+    error = error,
+  ) {
+    GlorianaTextField(
+      input.copy.text(CharacterText.Name),
+      { input.edit(CharacterEdit.SetText(CharacterText.Name, it)) },
+      Modifier.fillMaxWidth().focusRequester(input.editing.focus.name),
+      enabled = input.enabled,
       error = error,
-    ) {
-      GlorianaTextField(
-        input.copy.text(CharacterText.Name),
-        { input.edit(CharacterEdit.SetText(CharacterText.Name, it)) },
-        Modifier.fillMaxWidth().focusRequester(input.editing.focus.name.focus),
-        enabled = input.enabled,
-        error = error,
-      )
-    }
+    )
   }
 }
 

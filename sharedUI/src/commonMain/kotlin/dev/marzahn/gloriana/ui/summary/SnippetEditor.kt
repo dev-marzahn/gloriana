@@ -24,13 +24,13 @@ import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
-import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
 import dev.marzahn.gloriana.ui.components.isCommandPressed
 import dev.marzahn.gloriana.ui.components.isPress
+import dev.marzahn.gloriana.ui.components.keptInViewWhileTypedIn
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
@@ -60,43 +60,42 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
     isBackEnabled = !edit.saving,
     onBackCompleted = { onIntent(SummaryIntent.CancelEdit) },
   )
-  KeptInViewWhileFocused(Modifier.fillMaxWidth()) {
-    Column(
-      Modifier
-        .fillMaxWidth()
-        .onceLaidOut(edit.snippetId) { field.requestFocus() }
-        .focusRequester(outside)
-        .focusable()
-        .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },
-      verticalArrangement = Arrangement.spacedBy(spacing.s8),
-      horizontalAlignment = Alignment.End,
-    ) {
-      val emptyError = stringResource(Res.string.summary_edit_empty).takeIf { edit.emptyError && edit.typed.isBlank() }
-      Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
-        SnippetEditField(edit, emptyError, field, outside, onIntent)
-        if (emptyError != null) FieldNote(hint = null, error = emptyError, modifier = Modifier.fillMaxWidth())
-      }
-      if (edit.gone) {
-        NoteCard {
-          NoteLine(
-            boldThenPlain(
-              stringResource(Res.string.summary_not_saved_gone),
-              stringResource(Res.string.summary_not_saved_gone_detail),
-            ),
-          )
-        }
-      } else {
-        edit.saveError?.let { SnippetNotSavedNote(it) }
-      }
-      SnippetEditButtons(edit.saving, canSave = edit.changed && !edit.gone, onIntent)
-      if (keyboardAndPointerFirst) {
-        val hintRes = if (commandKeyIsMeta) Res.string.edit_hint_save_meta else Res.string.edit_hint_save_ctrl
-        Text(
-          stringResource(hintRes),
-          style = GlorianaTheme.type.material.labelSmall,
-          color = GlorianaTheme.colors.textSubtle,
+  Column(
+    Modifier
+      .fillMaxWidth()
+      .keptInViewWhileTypedIn()
+      .onceLaidOut(edit.snippetId) { field.requestFocus() }
+      .focusRequester(outside)
+      .focusable()
+      .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },
+    verticalArrangement = Arrangement.spacedBy(spacing.s8),
+    horizontalAlignment = Alignment.End,
+  ) {
+    val emptyError = stringResource(Res.string.summary_edit_empty).takeIf { edit.emptyError && edit.typed.isBlank() }
+    Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
+      SnippetEditField(edit, emptyError, field, outside, onIntent)
+      if (emptyError != null) FieldNote(hint = null, error = emptyError, modifier = Modifier.fillMaxWidth())
+    }
+    if (edit.gone) {
+      NoteCard {
+        NoteLine(
+          boldThenPlain(
+            stringResource(Res.string.summary_not_saved_gone),
+            stringResource(Res.string.summary_not_saved_gone_detail),
+          ),
         )
       }
+    } else {
+      edit.saveError?.let { SnippetNotSavedNote(it) }
+    }
+    SnippetEditButtons(edit.saving, canSave = edit.changed && !edit.gone, onIntent)
+    if (keyboardAndPointerFirst) {
+      val hintRes = if (commandKeyIsMeta) Res.string.edit_hint_save_meta else Res.string.edit_hint_save_ctrl
+      Text(
+        stringResource(hintRes),
+        style = GlorianaTheme.type.material.labelSmall,
+        color = GlorianaTheme.colors.textSubtle,
+      )
     }
   }
 }
