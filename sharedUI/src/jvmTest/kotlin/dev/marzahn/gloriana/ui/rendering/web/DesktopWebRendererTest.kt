@@ -41,6 +41,7 @@ class DesktopWebRendererTest {
     val acquired = pool.acquire()
     acquired.captureSnapshot(
       DesktopViewport(logicalWidth = 100, logicalHeight = 100, density = 1f),
+      SnapshotPart(offsetYPx = 0, heightPx = 100),
       timeout = DEFAULT_DEVTOOLS_TIMEOUT,
     )
 
@@ -68,6 +69,7 @@ class DesktopWebRendererTest {
     try {
       renderer.captureSnapshot(
         DesktopViewport(logicalWidth = 100, logicalHeight = 100, density = 1f),
+        SnapshotPart(offsetYPx = 0, heightPx = 100),
         timeout = DEFAULT_DEVTOOLS_TIMEOUT,
       )
       val failure = assertFailsWith<IllegalStateException> {
