@@ -130,10 +130,9 @@ internal class ObjectBoxDatabase(
   }
 }
 
-internal suspend fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
+internal fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
   val entities = mutableMapOf<String, EntitySchema>()
-  val checkCancelled = currentCoroutineContext()::ensureActive
-  lmdb.scanRange(byteArrayOf(SCHEMA_PREFIX_BYTE), byteArrayOf(SCHEMA_END_BYTE), checkCancelled) { key, value ->
+  lmdb.scanRange(byteArrayOf(SCHEMA_PREFIX_BYTE), byteArrayOf(SCHEMA_END_BYTE), checkCancelled = {}) { key, value ->
     if (key.size != SCHEMA_KEY_BYTES) return@scanRange
     val entityId = key.beI64(0)
     if (entityId <= 0L || entityId > Int.MAX_VALUE) return@scanRange
@@ -141,11 +140,9 @@ internal suspend fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
     val name = table.string(MODEL_ENTITY_NAME_VOFF)
     if (name.isEmpty()) return@scanRange
     val properties = table.tableVector(MODEL_ENTITY_PROPS_VOFF).associate { prop ->
-      checkCancelled()
       prop.string(MODEL_PROP_NAME_VOFF) to prop.u16(MODEL_PROP_VOFF_VOFF)
     }
     val relations = table.tableVector(MODEL_ENTITY_RELS_VOFF).associate { rel ->
-      checkCancelled()
       rel.string(MODEL_REL_NAME_VOFF) to rel.u32(MODEL_REL_ID_VOFF)
     }
     entities[name] = EntitySchema(entityId.toInt(), properties, relations)

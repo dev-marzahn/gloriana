@@ -135,7 +135,7 @@ class TavoImportCapsTest {
   }
 
   @Test
-  fun unknownSizeEntrySizesFreeSpaceCheckByArchiveCap() = runTest {
+  fun unknownSizeEntrySizesFreeSpaceCheckByArchiveCap() {
     val cap = 128L * 1024L
     val expectedNeeded = requiredBytes(cap)
     val unknownSizeEntry = TavoArchiveEntry(
@@ -162,7 +162,7 @@ class TavoImportCapsTest {
   }
 
   @Test
-  fun freeSpaceIsReservedBeforeExtractionAndAllocationFailureStopsImport() = runTest {
+  fun freeSpaceIsReservedBeforeExtractionAndAllocationFailureStopsImport() {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
       addPersona(TavoPersonaRow(1L, "Reserved", "desc", avatar = ""))
     }.build()
@@ -223,7 +223,7 @@ class TavoImportCapsTest {
   }
 
   @Test
-  fun aBackupThatFailsWhileItsDatabaseIsReadLeavesOneEntry() = runTest {
+  fun aBackupThatFailsWhileItsDatabaseIsReadLeavesOneEntry() {
     val entry = TavoArchiveEntry(
       index = 0,
       path = OBJECTBOX_DATA_ENTRY,
@@ -248,7 +248,7 @@ class TavoImportCapsTest {
   }
 
   @Test
-  fun aSeekableBackupWithAnUnreadableMiddleLeavesOneEntry() = runTest {
+  fun aSeekableBackupWithAnUnreadableMiddleLeavesOneEntry() {
     val zip = buildZip("backup_info.txt" to backupInfo(), OBJECTBOX_DATA_ENTRY to incompressibleBytes())
     val file = UnreadableMiddleFile(writeBackup("bad-sector.tbk", zip))
 
@@ -258,7 +258,7 @@ class TavoImportCapsTest {
   }
 
   @Test
-  fun aDatabaseEntryWithAWrongChecksumIsDamagedAndLeavesNoEntry() = runTest {
+  fun aDatabaseEntryWithAWrongChecksumIsDamagedAndLeavesNoEntry() {
     val zip = buildZip("backup_info.txt" to backupInfo(), OBJECTBOX_DATA_ENTRY to incompressibleBytes())
     val middle = zip.size / 2
     zip[middle] = (zip[middle].toInt() xor 1).toByte()
@@ -269,7 +269,7 @@ class TavoImportCapsTest {
   }
 
   @Test
-  fun aBackupCutShortAfterItsScanCantBeOpenedAndLeavesNoEntry() = runTest {
+  fun aBackupCutShortAfterItsScanCantBeOpenedAndLeavesNoEntry() {
     val zip = buildZip("backup_info.txt" to backupInfo(), OBJECTBOX_DATA_ENTRY to incompressibleBytes())
 
     val entries = entriesLeftByFailedDatabase(
@@ -280,7 +280,7 @@ class TavoImportCapsTest {
     assertEquals(emptyList(), entries)
   }
 
-  private suspend fun entriesLeftByFailedDatabase(problem: TavoBackupProblem, file: PickedFile): List<String> =
+  private fun entriesLeftByFailedDatabase(problem: TavoBackupProblem, file: PickedFile): List<String> =
     RecordedFallbacks().use { fallbacks ->
       val opened = assertIs<TavoBackupOpenResult.Opened>(JvmTavoBackupOpener().open(file))
       opened.archive.use { archive ->
@@ -294,7 +294,7 @@ class TavoImportCapsTest {
     }
 
   @Test
-  fun sequentialArchiveEnforcesCapIfStreamGrowsAfterScan() = runTest {
+  fun sequentialArchiveEnforcesCapIfStreamGrowsAfterScan() {
     val cap = 32L * 1024L
     val limits = TavoArchiveLimits(maxDatabaseBytes = cap, maxEntryBytes = cap, maxArchiveBytes = cap * 4)
     val smallZip = buildZip(

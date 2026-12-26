@@ -4,7 +4,6 @@ import dev.marzahn.gloriana.logic.tavo.objectbox.compareUnsigned
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.IdentityHashMap
 
 private const val LMDB_MAGIC = 0xBEEFC0DE.toInt()
 private const val LMDB_VERSION = 1
@@ -185,12 +184,6 @@ internal class SyntheticObjectBoxBuilder(
     entries += entityKey(entityId, objectId) to rawValue
   }
 
-  fun addPersonasSharingOneValue(row: TavoPersonaRow, ids: List<Long>) {
-    addPersona(row)
-    val sharedValue = entries.removeLast().second
-    ids.forEach { addRawEntity(schemas.getValue("Persona").id, it, sharedValue) }
-  }
-
   fun build(): ByteArray {
     val allEntries = buildList {
       schemas.values.forEach { schema -> add(schemaKey(schema.id) to encodeModelEntity(schema)) }
@@ -198,8 +191,7 @@ internal class SyntheticObjectBoxBuilder(
     }.sortedWith { a, b -> compareUnsigned(a.first, b.first) }
 
     val pages = mutableListOf(ByteArray(pageSize), ByteArray(pageSize))
-    val overflowPages = IdentityHashMap<ByteArray, Long>()
-    val leafRecords = allEntries.map { (key, value) -> prepareLeafNode(key, value, pages, overflowPages) }
+    val leafRecords = allEntries.map { (key, value) -> prepareLeafNode(key, value, pages) }
     val leafPages = packLeafPages(leafRecords, pages)
     val rootPage = buildTreeRoot(leafPages, pages)
     val lastPage = (pages.size - 1).toLong()
@@ -211,19 +203,9 @@ internal class SyntheticObjectBoxBuilder(
     return out
   }
 
-  private fun prepareLeafNode(
-    key: ByteArray,
-    value: ByteArray,
-    pages: MutableList<ByteArray>,
-    overflowPages: MutableMap<ByteArray, Long>,
-  ): PreparedNode {
+  private fun prepareLeafNode(key: ByteArray, value: ByteArray, pages: MutableList<ByteArray>): PreparedNode {
     val maxInline = (pageSize - PAGE_HEADER_BYTES - 2 - NODE_HEADER_BYTES - key.size) / 2
     if (value.size <= maxInline) return PreparedNode(key, value.size, overflowPage = null, inlineValue = value)
-    val overflowPage = overflowPages.getOrPut(value) { writeOverflowPages(value, pages) }
-    return PreparedNode(key, value.size, overflowPage, inlineValue = null)
-  }
-
-  private fun writeOverflowPages(value: ByteArray, pages: MutableList<ByteArray>): Long {
     val ovPageNo = pages.size.toLong()
     val neededPages = (PAGE_HEADER_BYTES + value.size + pageSize - 1) / pageSize
     val ovBytes = ByteArray(neededPages * pageSize)
@@ -232,7 +214,7 @@ internal class SyntheticObjectBoxBuilder(
     for (i in 0 until neededPages) {
       pages += ovBytes.copyOfRange(i * pageSize, (i + 1) * pageSize)
     }
-    return ovPageNo
+    return PreparedNode(key, value.size, ovPageNo, inlineValue = null)
   }
 
   private fun packLeafPages(

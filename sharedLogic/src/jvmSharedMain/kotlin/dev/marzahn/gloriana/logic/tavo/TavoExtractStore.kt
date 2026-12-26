@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbOpenResult
 import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbReader
 import dev.marzahn.gloriana.logic.tavo.objectbox.ObjectBoxDatabase
 import dev.marzahn.gloriana.logic.tavo.objectbox.readObjectBoxSchema
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.EOFException
 import java.io.IOException
@@ -74,7 +73,7 @@ internal class JvmTavoDatabaseOpener(
   private val extracts: TavoExtractStore,
   private val usableSpace: () -> UsableSpace = usableSpaceFrom(extracts::allocatableBytes),
 ) : TavoDatabaseOpener {
-  override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
+  override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
     val entry = archive.entries.firstOrNull {
       !it.isDirectory && it.path == OBJECTBOX_DATA_ENTRY && !it.duplicate
     }
@@ -85,7 +84,7 @@ internal class JvmTavoDatabaseOpener(
     }
   }
 
-  private suspend fun openEntry(archive: TavoBackupArchive, entry: TavoArchiveEntry): TavoDatabaseOpenResult {
+  private fun openEntry(archive: TavoBackupArchive, entry: TavoArchiveEntry): TavoDatabaseOpenResult {
     extracts.sweepStale()
     val expectedBytes = expectedDatabaseBytes(entry.size, archive.maxDatabaseBytes)
     val needed = requiredBytes(expectedBytes)
@@ -118,7 +117,7 @@ internal class JvmTavoDatabaseOpener(
     Files.createDirectories(extracts.directory)
   }
 
-  private suspend fun extractAndOpen(
+  private fun extractAndOpen(
     archive: TavoBackupArchive,
     entry: TavoArchiveEntry,
     neededBytes: Long,
@@ -167,19 +166,16 @@ internal class JvmTavoDatabaseOpener(
     TavoBackupProblem.Damaged
   }
 
-  private suspend fun openObjectBox(file: Path): TavoDatabaseOpenResult = when (val lmdb = LmdbReader.open(file)) {
+  private fun openObjectBox(file: Path): TavoDatabaseOpenResult = when (val lmdb = LmdbReader.open(file)) {
     is LmdbOpenResult.UnsupportedPageSize ->
       TavoDatabaseOpenResult.Failed(TavoBackupProblem.UnsupportedPageSize(lmdb.pageSize))
     LmdbOpenResult.Unreadable -> TavoDatabaseOpenResult.Failed(TavoBackupProblem.Damaged)
     is LmdbOpenResult.Opened -> readSchemaOrClose(lmdb.reader, file)
   }
 
-  private suspend fun readSchemaOrClose(lmdb: LmdbReader, file: Path): TavoDatabaseOpenResult = try {
+  private fun readSchemaOrClose(lmdb: LmdbReader, file: Path): TavoDatabaseOpenResult = try {
     val schema = readObjectBoxSchema(lmdb)
     TavoDatabaseOpenResult.Opened(ObjectBoxDatabase(lmdb, schema) { deleteQuietly(file) })
-  } catch (cancelled: CancellationException) {
-    fallingBackTo(Unit, lmdb::close)
-    throw cancelled
   } catch (corrupt: CorruptObjectBoxException) {
     corrupt.cause?.let(FallbackLog::record)
     closedAsDamaged(lmdb)

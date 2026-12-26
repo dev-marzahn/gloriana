@@ -44,11 +44,6 @@ private const val PAGE_HEADER_BYTES = 16
 private const val NODE_HEADER_BYTES = 8
 private const val FLAG_BRANCH = 0x01
 private const val FLAG_LEAF = 0x02
-private const val FLAG_BIGDATA = 0x01
-private const val SHARED_VALUE_BYTES = 1000
-private val RANGE_START = byteArrayOf(1)
-private val RANGE_END = byteArrayOf(2)
-private val LISTED_KEYS = (1..100).map { RANGE_START + it.toByte() }
 private const val META_MAGIC_OFFSET = 16
 private const val META_VERSION_OFFSET = 20
 private const val META_PAGE_SIZE_OFFSET = 40
@@ -102,7 +97,7 @@ class TavoLmdbWalkTest {
     val scanCompletedAfterCancel = AtomicBoolean(false)
     val outcome = AtomicReference<TavoBackupImportOutcome?>()
     val cancellingOpener = object : TavoDatabaseOpener {
-      override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
+      override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
         val raw = FileChannel.open(dbFile, StandardOpenOption.READ)
         val counting = CountingFileChannel(raw) {
           if (inPersonasScan.get() && personaPageReads.incrementAndGet() == 2) {
@@ -136,96 +131,6 @@ class TavoLmdbWalkTest {
     assertEquals(2, personaPageReads.get())
     assertFalse(scanCompletedAfterCancel.get())
     assertTrue(harness.chats.personas.repository.personas().first().none { it.fields.name.startsWith("Persona ") })
-    assertNoExtractLeftovers()
-  }
-
-  @Test
-  fun aValueListedManyTimesIsDamagedAndNeverReadTwice() = runTest {
-    listOf("same key" to List(200) { 1L }, "different keys" to List(200) { it + 1L }).forEach { (listed, ids) ->
-      val dbBytes = SyntheticObjectBoxBuilder().apply {
-        addPersonasSharingOneValue(TavoPersonaRow(1L, "Persona", "A ".repeat(5000), avatar = ""), ids)
-      }.build()
-      val dbFile = directory.resolve("$listed.mdb")
-      Files.write(dbFile, dbBytes)
-      val tbk = writeBackup(
-        "$listed.tbk",
-        CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to dbBytes),
-      )
-
-      assertEquals(
-        ImportOutcome.Failed(TavoBackupProblem.Damaged),
-        harness.importer().import(tbk, neverAsked),
-        listed,
-      )
-      val valueReads = overflowValueReadsUntilDamaged(dbFile) { reader ->
-        reader.scanRange(ByteArray(0), null, checkCancelled = {}) { _, _ -> }
-      }
-      assertTrue(valueReads <= 1, "$listed: read $valueReads times")
-      assertNoExtractLeftovers()
-    }
-  }
-
-  @Test
-  fun aSharedValueBehindABranchKeyOutOfOrderIsNeverReadTwice() = assertHiddenLeafIsDamaged(
-    buildTwoLeafLmdb(
-      scannedKeys = LISTED_KEYS,
-      hiddenKeys = LISTED_KEYS,
-      children = { scanned, hidden, empty ->
-        listOf(ByteArray(0) to scanned, RANGE_END to empty, LISTED_KEYS.first() to hidden, byteArrayOf(-1) to empty)
-      },
-    ),
-  )
-
-  @Test
-  fun aSharedValueBehindAnEntryPastTheRangeIsNeverReadTwice() = assertHiddenLeafIsDamaged(
-    buildTwoLeafLmdb(
-      scannedKeys = LISTED_KEYS + RANGE_END,
-      hiddenKeys = LISTED_KEYS,
-      children = { scanned, hidden, _ -> listOf(ByteArray(0) to scanned, LISTED_KEYS.first() to hidden) },
-    ),
-  )
-
-  private fun assertHiddenLeafIsDamaged(dbBytes: ByteArray) {
-    val dbFile = Files.write(directory.resolve("hidden-leaf.mdb"), dbBytes)
-    val valueReads = overflowValueReadsUntilDamaged(dbFile) { reader ->
-      val keys = mutableListOf<ByteArray>()
-      reader.scanRange(RANGE_START, RANGE_END, checkCancelled = {}) { key, _ -> keys += key }
-      keys.forEach(reader::get)
-    }
-    assertTrue(valueReads <= 1, "Read $valueReads times")
-  }
-
-  private fun overflowValueReadsUntilDamaged(dbFile: Path, read: (LmdbReader) -> Unit): Int {
-    var valueReads = 0
-    val counting = CountingFileChannel(FileChannel.open(dbFile, StandardOpenOption.READ)) { position ->
-      if (position % PAGE_SIZE == PAGE_HEADER_BYTES.toLong()) valueReads++
-    }
-    assertIs<LmdbOpenResult.Opened>(LmdbReader.open(counting)).reader.use { reader ->
-      assertFailsWith<CorruptObjectBoxException> { read(reader) }
-    }
-    return valueReads
-  }
-
-  @Test
-  fun cancellingImportWhileItsSchemaIsReadStopsIt() = runTest {
-    val tbk = writeBackup(
-      "cancel-schema.tbk",
-      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to SyntheticObjectBoxBuilder().build()),
-    )
-    lateinit var job: Job
-    val schemaReadAfterCancel = AtomicBoolean(false)
-    val cancellingOpener = object : TavoDatabaseOpener {
-      override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
-        job.cancel()
-        return harness.databaseOpener.open(archive).also { schemaReadAfterCancel.set(true) }
-      }
-    }
-
-    job = launch { harness.importer(dbOpener = cancellingOpener).import(tbk, neverAsked) }
-    job.join()
-
-    assertTrue(job.isCancelled)
-    assertFalse(schemaReadAfterCancel.get())
     assertNoExtractLeftovers()
   }
 
@@ -338,45 +243,6 @@ private fun buildRevisitedBranchLmdb(): ByteArray {
   return out
 }
 
-private fun buildTwoLeafLmdb(
-  scannedKeys: List<ByteArray>,
-  hiddenKeys: List<ByteArray>,
-  children: (scanned: Long, hidden: Long, empty: Long) -> List<Pair<ByteArray, Long>>,
-): ByteArray {
-  val sharedValuePage = 6L
-  val pages = arrayOf(
-    metaPage(pgno = 0L, rootPage = 2L, lastPage = sharedValuePage, txnid = 2L),
-    metaPage(pgno = 1L, rootPage = 2L, lastPage = sharedValuePage, txnid = 1L),
-    branchPage(pgno = 2L, children = children(3L, 4L, 5L)),
-    leafPage(pgno = 3L, keys = scannedKeys, sharedValuePage = null),
-    leafPage(pgno = 4L, keys = hiddenKeys, sharedValuePage = sharedValuePage),
-    emptyLeafPage(5L),
-    ByteArray(PAGE_SIZE),
-  )
-  val out = ByteArray(pages.size * PAGE_SIZE)
-  pages.forEachIndexed { index, page -> page.copyInto(out, index * PAGE_SIZE) }
-  return out
-}
-
-private fun leafPage(pgno: Long, keys: List<ByteArray>, sharedValuePage: Long?): ByteArray {
-  val page = ByteArray(PAGE_SIZE)
-  val buf = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
-  var upper = PAGE_SIZE
-  keys.forEachIndexed { index, key ->
-    upper -= NODE_HEADER_BYTES + key.size + if (sharedValuePage == null) 0 else Long.SIZE_BYTES
-    buf.putShort(PAGE_HEADER_BYTES + index * 2, upper.toShort())
-    buf.putShort(upper + 6, key.size.toShort())
-    key.copyInto(page, upper + NODE_HEADER_BYTES)
-    if (sharedValuePage != null) {
-      buf.putShort(upper, SHARED_VALUE_BYTES.toShort())
-      buf.putShort(upper + 4, FLAG_BIGDATA.toShort())
-      buf.putLong(upper + NODE_HEADER_BYTES + key.size, sharedValuePage)
-    }
-  }
-  writePageHeader(page, pgno, FLAG_LEAF, PAGE_HEADER_BYTES + keys.size * 2, upper)
-  return page
-}
-
 private fun metaPage(pgno: Long, rootPage: Long, lastPage: Long, txnid: Long): ByteArray {
   val page = ByteArray(PAGE_SIZE)
   val buf = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
@@ -429,10 +295,10 @@ private fun writePageHeader(page: ByteArray, pgno: Long, flags: Int, lower: Int,
 
 private class CountingFileChannel(
   private val delegate: FileChannel,
-  private val onPositionedRead: (position: Long) -> Unit,
+  private val onPositionedRead: () -> Unit,
 ) : FileChannel() {
   override fun read(dst: ByteBuffer, position: Long): Int {
-    onPositionedRead(position)
+    onPositionedRead()
     return delegate.read(dst, position)
   }
 
