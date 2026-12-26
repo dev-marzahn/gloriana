@@ -82,6 +82,7 @@ import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.logic.search.PersonaSort
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -410,7 +411,7 @@ class PersonaScreensTest {
           Listing.Loading,
           LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder)),
           null,
-          PersonasActions(),
+          PersonasActions(testLibraryBrowseActions()),
           RowsShown.None,
           {},
           rememberUnstoredMoves(),

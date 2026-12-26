@@ -30,9 +30,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.FilterChipPicker
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaFilterChip
 import dev.marzahn.gloriana.ui.components.GlorianaMenu
+import dev.marzahn.gloriana.ui.components.GlorianaPickerChip
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.MenuItemTone
 import dev.marzahn.gloriana.ui.components.RetryNote
@@ -44,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.filter_favourites
 import dev.marzahn.gloriana.ui.resources.filter_has_lorebook
 import dev.marzahn.gloriana.ui.resources.filter_tags
 import dev.marzahn.gloriana.ui.resources.filter_tags_count
-import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.ic_filter_alt_off
@@ -80,9 +81,9 @@ class FilterRowState<S>(
 }
 
 class FilterRowActions<S>(
+  val tagsPicker: FilterChipPicker,
   val onSort: (S) -> Unit = {},
   val onToggleFavourites: () -> Unit = {},
-  val onOpenTags: () -> Unit = {},
   val onToggleHasLorebook: (() -> Unit)? = null,
   val onClearFilters: () -> Unit = {},
 )
@@ -126,18 +127,16 @@ private fun FilterChips(state: FilterRowState<*>, actions: FilterRowActions<*>) 
     selectedLeadingIcon = Res.drawable.ic_favorite_filled,
   )
   val tagsActive = state.tagFilterCount > 0
-  GlorianaFilterChip(
+  GlorianaPickerChip(
     label = if (tagsActive) {
       stringResource(Res.string.filter_tags_count, state.tagFilterCount)
     } else {
       stringResource(Res.string.filter_tags)
     },
     selected = tagsActive,
-    onClick = actions.onOpenTags,
+    picker = actions.tagsPicker,
     leadingIcon = Res.drawable.ic_sell,
     selectedLeadingIcon = Res.drawable.ic_sell_filled,
-    trailingIcon = Res.drawable.ic_arrow_drop_down,
-    picker = true,
   )
   if (state.hasLorebook != null && actions.onToggleHasLorebook != null) {
     GlorianaFilterChip(
@@ -178,14 +177,11 @@ private fun <S> SortFilterChip(
   var sortOpen by rememberSaveable { mutableStateOf(false) }
   val currentSortLabel = sortOptions.firstOrNull { it.value == currentSort }?.label.orEmpty()
   Box {
-    GlorianaFilterChip(
+    GlorianaPickerChip(
       label = currentSortLabel,
       selected = false,
-      onClick = { sortOpen = true },
+      picker = FilterChipPicker(sortOpen) { sortOpen = true },
       leadingIcon = Res.drawable.ic_sort,
-      trailingIcon = Res.drawable.ic_arrow_drop_down,
-      picker = true,
-      expanded = sortOpen,
     )
     GlorianaMenu(
       expanded = sortOpen,

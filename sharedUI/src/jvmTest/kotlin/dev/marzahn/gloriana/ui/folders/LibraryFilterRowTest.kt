@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.components.FilterChipPicker
 import dev.marzahn.gloriana.ui.components.assertFocusShowsWholeOutline
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_clear
@@ -83,9 +84,9 @@ private class FilterRowBetweenNeighbours(private val test: ComposeUiTest, widthC
               LibraryFilterRow(
                 state = state,
                 actions = FilterRowActions(
+                  tagsPicker = FilterChipPicker(open = false) {},
                   onSort = {},
                   onToggleFavourites = {},
-                  onOpenTags = {},
                   onToggleHasLorebook = {},
                   onClearFilters = {
                     touched += CLEAR

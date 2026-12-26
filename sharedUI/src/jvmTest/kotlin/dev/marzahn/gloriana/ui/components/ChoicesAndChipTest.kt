@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.ic_person
@@ -453,7 +452,7 @@ class ChoicesAndChipTest {
   @Test
   fun pickerFilterChipExposesButtonSemanticsRotatesArrowShowsFocusAndTouchClearTarget() =
     runSkikoComposeUiTest(Size(260f, 120f), Density(1f)) {
-      var expanded by mutableStateOf(false)
+      var open by mutableStateOf(false)
       var showClear by mutableStateOf(false)
       var clears = 0
       val source = MutableInteractionSource()
@@ -462,17 +461,14 @@ class ChoicesAndChipTest {
         GlorianaTheme(WidthClass.Compact, reducedMotion = true) {
           colors = GlorianaTheme.colors
           Box(Modifier.testTag(BOX_TAG).background(colors.canvas).padding(16.dp)) {
-            GlorianaFilterChip(
+            GlorianaPickerChip(
               label = "Alice",
               selected = showClear,
-              onClick = {},
+              picker = FilterChipPicker(open) {},
               leadingIcon = Res.drawable.ic_person,
               selectedLeadingIcon = Res.drawable.ic_person_filled,
-              trailingIcon = Res.drawable.ic_arrow_drop_down.takeIf { !showClear },
               clear = if (showClear) FilterChipClear("Clear character") { clears++ } else null,
               modifier = Modifier.testTag(CONTROL_TAG),
-              picker = true,
-              expanded = expanded,
               interactionSource = source,
             )
           }
@@ -491,7 +487,7 @@ class ChoicesAndChipTest {
         (collapsedPixels.height / 2 + ElizabethTokens.iconInline.value.roundToInt() / 2)
       val collapsedArrowY = collapsedPixels.meanYInRect(arrowXs, arrowYs, colors.textMuted)
 
-      expanded = true
+      open = true
       waitForIdle()
       chip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
       val expandedArrowY = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
@@ -534,14 +530,13 @@ class ChoicesAndChipTest {
         inputModeManager = LocalInputModeManager.current
         GlorianaTheme(widthClass, reducedMotion = true) {
           Box(Modifier.background(GlorianaTheme.colors.canvas).padding(24.dp)) {
-            GlorianaFilterChip(
+            GlorianaPickerChip(
               label = "Alice",
               selected = true,
-              onClick = {},
+              picker = FilterChipPicker(open = false) {},
               leadingIcon = Res.drawable.ic_person,
               clear = FilterChipClear("Clear character") {},
               modifier = Modifier.testTag(CONTROL_TAG),
-              picker = true,
             )
           }
         }

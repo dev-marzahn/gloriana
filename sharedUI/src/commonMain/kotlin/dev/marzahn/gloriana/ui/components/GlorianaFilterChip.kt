@@ -38,6 +38,7 @@ import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
+import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -56,6 +57,8 @@ private val ClearCircleInset = (ClearCircleSize - ChipIconSize) / 2
 private val WidthClass.chipHeight: Dp get() = if (pointerDense) ChipHeightDense else ChipHeightRegular
 
 class FilterChipClear(val description: String, val onClick: () -> Unit)
+
+class FilterChipPicker(val open: Boolean, val onOpen: () -> Unit)
 
 private data class ChipPalette(
   val container: Color,
@@ -91,36 +94,6 @@ private fun fadeFastSpec(): FiniteAnimationSpec<Float> =
   if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.fade { fast }
 
 @Composable
-private fun chipInteractionModifier(
-  picker: Boolean,
-  selected: Boolean,
-  enabled: Boolean,
-  expanded: Boolean,
-  source: MutableInteractionSource,
-  onClick: () -> Unit,
-): Modifier {
-  if (!picker) {
-    return Modifier
-      .toggleable(
-        value = selected,
-        interactionSource = source,
-        indication = null,
-        enabled = enabled,
-        role = Role.Checkbox,
-        onValueChange = { onClick() },
-      )
-      .semantics { this.selected = selected }
-  }
-  val expandedLabel = stringResource(if (expanded) Res.string.details_expanded else Res.string.details_collapsed)
-  return Modifier
-    .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-    .semantics {
-      this.selected = selected
-      stateDescription = expandedLabel
-    }
-}
-
-@Composable
 fun GlorianaFilterChip(
   label: String,
   selected: Boolean,
@@ -128,35 +101,95 @@ fun GlorianaFilterChip(
   leadingIcon: DrawableResource,
   modifier: Modifier = Modifier,
   selectedLeadingIcon: DrawableResource = leadingIcon,
-  trailingIcon: DrawableResource? = null,
-  clear: FilterChipClear? = null,
   enabled: Boolean = true,
-  picker: Boolean = false,
-  expanded: Boolean = false,
   interactionSource: MutableInteractionSource? = null,
 ) {
+  ChipFrame(
+    label = label,
+    selected = selected,
+    enabled = enabled,
+    leadingIcon = leadingIcon,
+    selectedLeadingIcon = selectedLeadingIcon,
+    interactionSource = interactionSource,
+    modifier = modifier,
+    click = { source ->
+      Modifier.toggleable(
+        value = selected,
+        interactionSource = source,
+        indication = null,
+        enabled = enabled,
+        role = Role.Checkbox,
+        onValueChange = { onClick() },
+      )
+    },
+  )
+}
+
+@Composable
+fun GlorianaPickerChip(
+  label: String,
+  selected: Boolean,
+  picker: FilterChipPicker,
+  leadingIcon: DrawableResource,
+  modifier: Modifier = Modifier,
+  selectedLeadingIcon: DrawableResource = leadingIcon,
+  clear: FilterChipClear? = null,
+  enabled: Boolean = true,
+  interactionSource: MutableInteractionSource? = null,
+) {
+  val openLabel = stringResource(if (picker.open) Res.string.details_expanded else Res.string.details_collapsed)
+  ChipFrame(
+    label = label,
+    selected = selected,
+    enabled = enabled,
+    leadingIcon = leadingIcon,
+    selectedLeadingIcon = selectedLeadingIcon,
+    interactionSource = interactionSource,
+    modifier = modifier,
+    click = { source ->
+      Modifier
+        .clickable(
+          interactionSource = source,
+          indication = null,
+          enabled = enabled,
+          role = Role.Button,
+          onClick = picker.onOpen,
+        )
+        .semantics { stateDescription = openLabel }
+    },
+  ) {
+    if (clear == null) ChipArrow(turned = picker.open) else ChipClearButton(clear, enabled)
+  }
+}
+
+@Composable
+private fun ChipFrame(
+  label: String,
+  selected: Boolean,
+  enabled: Boolean,
+  leadingIcon: DrawableResource,
+  selectedLeadingIcon: DrawableResource,
+  interactionSource: MutableInteractionSource?,
+  click: (MutableInteractionSource) -> Modifier,
+  modifier: Modifier = Modifier,
+  trailing: @Composable () -> Unit = {},
+) {
+  val source = interactionSource ?: remember { MutableInteractionSource() }
+  val icon = if (selected) selectedLeadingIcon else leadingIcon
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.control
   val height = GlorianaTheme.widthClass.chipHeight
   val horizontalPadding = if (GlorianaTheme.widthClass.pointerDense) spacing.s8 else spacing.s12
-  val source = interactionSource ?: remember { MutableInteractionSource() }
   val palette = chipPalette(selected, enabled)
   val containerColor by animateLookColor(palette.container, label = "chip-container")
   val borderColor by animateLookColor(palette.border, label = "chip-border")
   val contentColor by animateLookColor(palette.content, label = "chip-content")
-  val interaction = chipInteractionModifier(
-    picker = picker,
-    selected = selected,
-    enabled = enabled,
-    expanded = expanded,
-    source = source,
-    onClick = onClick,
-  )
 
   CompositionLocalProvider(LocalContentColor provides contentColor) {
     Row(
       modifier
-        .then(interaction)
+        .then(click(source))
+        .semantics { this.selected = selected }
         .indication(source, GlorianaIndication(shape))
         .heightIn(min = height)
         .background(containerColor, shape)
@@ -165,44 +198,31 @@ fun GlorianaFilterChip(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(spacing.s6),
     ) {
-      val activeIcon = if (selected) selectedLeadingIcon else leadingIcon
-      Crossfade(targetState = activeIcon, animationSpec = fadeFastSpec(), label = "chip-leading-icon") { icon ->
-        Icon(painterResource(icon), null, Modifier.size(ChipIconSize), tint = contentColor)
+      Crossfade(targetState = icon, animationSpec = fadeFastSpec(), label = "chip-leading-icon") { shown ->
+        Icon(painterResource(shown), null, Modifier.size(ChipIconSize), tint = contentColor)
       }
       Text(label, style = GlorianaTheme.type.material.labelLarge, color = contentColor, maxLines = 1)
-      ChipTrailing(clear, trailingIcon, enabled, expanded, contentColor)
+      trailing()
     }
   }
 }
 
 @Composable
-private fun ChipTrailing(
-  clear: FilterChipClear?,
-  trailingIcon: DrawableResource?,
-  enabled: Boolean,
-  expanded: Boolean,
-  contentColor: Color,
-) {
-  val arrowRotation = animateFloatAsState(
-    targetValue = if (expanded) 180f else 0f,
+private fun ChipArrow(turned: Boolean) {
+  val rotation = animateFloatAsState(
+    targetValue = if (turned) 180f else 0f,
     animationSpec = spatialFastSpec(),
     label = "chip-arrow",
   )
-  when {
-    clear != null -> ChipClearButton(clear, enabled, contentColor)
-    trailingIcon != null -> {
-      Icon(
-        painterResource(trailingIcon),
-        null,
-        Modifier.size(ChipIconSize).graphicsLayer { rotationZ = arrowRotation.value },
-        tint = contentColor,
-      )
-    }
-  }
+  Icon(
+    painterResource(Res.drawable.ic_arrow_drop_down),
+    null,
+    Modifier.size(ChipIconSize).graphicsLayer { rotationZ = rotation.value },
+  )
 }
 
 @Composable
-private fun ChipClearButton(clear: FilterChipClear, enabled: Boolean, contentColor: Color) {
+private fun ChipClearButton(clear: FilterChipClear, enabled: Boolean) {
   val source = remember { MutableInteractionSource() }
   Box(Modifier.size(ChipIconSize), contentAlignment = Alignment.Center) {
     Box(
@@ -225,7 +245,6 @@ private fun ChipClearButton(clear: FilterChipClear, enabled: Boolean, contentCol
           .indication(source, GlorianaIndication(GlorianaTheme.shapes.pill))
           .padding(ClearCircleInset)
           .size(ChipIconSize),
-        tint = contentColor,
       )
     }
   }

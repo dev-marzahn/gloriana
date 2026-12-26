@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.AddRowSize
+import dev.marzahn.gloriana.ui.components.FilterChipPicker
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
@@ -37,7 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 class LibraryBrowseActions<Sort>(
-  val header: LibraryHeaderActions<Sort> = LibraryHeaderActions(),
+  val header: LibraryHeaderActions<Sort>,
   val onSearchEverywhere: () -> Unit = {},
   val onRetrySearch: () -> Unit = {},
 ) {
@@ -138,7 +139,7 @@ internal fun <Sort> libraryBrowseActions(
     filterRow = FilterRowActions(
       onSort = filters::setSort,
       onToggleFavourites = filters::toggleFavourites,
-      onOpenTags = { overlays.tagsPickerOpen = true },
+      tagsPicker = FilterChipPicker(overlays.tagsPickerOpen) { overlays.tagsPickerOpen = true },
       onToggleHasLorebook = filters.lorebookFilter?.let { it::toggle },
       onClearFilters = filters::clearFilters,
     ),

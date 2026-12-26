@@ -58,8 +58,8 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.PanelAudience
 import dev.marzahn.gloriana.ui.files.ExportState
-import dev.marzahn.gloriana.ui.folders.LibraryBrowseActions
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
 import dev.marzahn.gloriana.ui.library.CharacterTile
 import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
@@ -173,7 +173,8 @@ class CharacterScreensTest {
   @Test
   fun `an empty library offers Create`() = runComposeUiTest {
     var created = false
-    show(phone) { LibraryContent(LibraryState.Empty, actions = LibraryActions(onCreate = { created = true })) }
+    val actions = LibraryActions(testLibraryBrowseActions(), onCreate = { created = true })
+    show(phone) { LibraryContent(LibraryState.Empty, actions) }
     onNodeWithText(getString(Res.string.library_empty)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.add)).performClick()
     assertTrue(created)
@@ -183,7 +184,8 @@ class CharacterScreensTest {
   @Test
   fun `a library that can't be read says so with Retry`() = runComposeUiTest {
     var retried = false
-    show(phone) { LibraryContent(LibraryState.CouldNotLoad, actions = LibraryActions(onRetry = { retried = true })) }
+    val actions = LibraryActions(testLibraryBrowseActions(), onRetry = { retried = true })
+    show(phone) { LibraryContent(LibraryState.CouldNotLoad, actions) }
     onNodeWithText(getString(Res.string.characters_error)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.retry)).performClick()
     assertTrue(retried)
@@ -198,7 +200,7 @@ class CharacterScreensTest {
     show(phone) {
       LibraryContent(
         LibraryState.Shown(tiles("Ada"), ImportState(), otherImportRunning = false, filters = searching),
-        actions = LibraryActions(browse = LibraryBrowseActions(onRetrySearch = onRetrySearch)),
+        actions = LibraryActions(testLibraryBrowseActions(onRetrySearch)),
         searchResults = found.collectAsLazyPagingItems(),
       )
     }
@@ -238,7 +240,10 @@ class CharacterScreensTest {
     listOf(phone, desktop).forEach { width ->
       runComposeUiTest {
         show(width) {
-          LibraryContent(LibraryState.Shown(tiles("Ada", "Bo", "Cy", "Di"), ImportState(), otherImportRunning = false))
+          LibraryContent(
+            LibraryState.Shown(tiles("Ada", "Bo", "Cy", "Di"), ImportState(), otherImportRunning = false),
+            LibraryActions(testLibraryBrowseActions()),
+          )
         }
         val first = onNodeWithText("Ada").getBoundsInRoot()
         val third = onNodeWithText("Cy").getBoundsInRoot()
@@ -254,7 +259,7 @@ class CharacterScreensTest {
   fun `a tap on a tile reports its character`() = runComposeUiTest {
     var tapped: kotlin.uuid.Uuid? = null
     show(phone) {
-      val actions = LibraryActions(onTile = { tapped = it })
+      val actions = LibraryActions(testLibraryBrowseActions(), onTile = { tapped = it })
       LibraryContent(LibraryState.Shown(tiles("Ada"), ImportState(), otherImportRunning = false), actions = actions)
     }
     onNodeWithText("Ada").performClick()
@@ -269,7 +274,10 @@ class CharacterScreensTest {
       RunningFile(2, "two.json", RunningStatus.Waiting, 2, 2),
     )
     show(phone) {
-      LibraryContent(LibraryState.Shown(emptyList(), ImportState(running = running), otherImportRunning = false))
+      LibraryContent(
+        LibraryState.Shown(emptyList(), ImportState(running = running), otherImportRunning = false),
+        LibraryActions(testLibraryBrowseActions()),
+      )
     }
     onNodeWithText("one.png").assertIsDisplayed()
     onNodeWithText(getString(Res.string.import_importing)).assertIsDisplayed()
@@ -284,6 +292,7 @@ class CharacterScreensTest {
     show(phone) {
       LibraryContent(
         LibraryState.Shown(emptyList(), ImportState(running), importRefused = true, otherImportRunning = false),
+        LibraryActions(testLibraryBrowseActions()),
       )
     }
     onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
@@ -319,7 +328,10 @@ class CharacterScreensTest {
       ),
     )
     show(phone) {
-      LibraryContent(LibraryState.Shown(tiles("Ada"), ImportState(note = note), otherImportRunning = false))
+      LibraryContent(
+        LibraryState.Shown(tiles("Ada"), ImportState(note = note), otherImportRunning = false),
+        LibraryActions(testLibraryBrowseActions()),
+      )
     }
     onNodeWithText(getPluralString(Res.plurals.import_failed_some, 2, 2, 3)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.reason_damaged_png, "broken.png")).assertIsDisplayed()
@@ -625,7 +637,7 @@ class CharacterScreensTest {
   @HeavyUi
   @Test
   fun emptyCharactersPrimaryReadsAdd() = runComposeUiTest {
-    show(phone) { LibraryContent(LibraryState.Empty) }
+    show(phone) { LibraryContent(LibraryState.Empty, LibraryActions(testLibraryBrowseActions())) }
     onNodeWithText(getString(Res.string.add)).assertIsDisplayed()
     onAllNodesWithText(getString(Res.string.create)).assertCountEquals(0)
   }

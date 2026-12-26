@@ -82,6 +82,7 @@ import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.logic.search.LorebookSort
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
+import dev.marzahn.gloriana.ui.folders.testLibraryBrowseActions
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -157,7 +158,7 @@ class LorebookScreensTest {
         LibraryFilterState(LorebookSort.NewestFirst),
         totalItems = (listing as? Listing.Loaded)?.items?.size ?: 0,
       )
-      LorebooksContent(listing, browse, null, LorebooksActions(), RowsShown.None, {})
+      LorebooksContent(listing, browse, null, LorebooksActions(testLibraryBrowseActions()), RowsShown.None, {})
     }
 
   private fun ComposeUiTest.showPage(
@@ -428,7 +429,7 @@ class LorebookScreensTest {
     LiveLibrary.use { library ->
       var exported: ListedLorebook? = null
       val rows = LorebookRowActions(export = RowExportActions(onExport = { exported = it }))
-      val actions = LorebooksActions(rows = rows)
+      val actions = LorebooksActions(testLibraryBrowseActions(), rows = rows)
       val listing = Listing.Loaded(listOf(listed(harbor)), null)
       showAlone(library) {
         LorebooksContent(

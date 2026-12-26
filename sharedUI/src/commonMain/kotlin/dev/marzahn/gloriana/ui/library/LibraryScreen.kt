@@ -97,8 +97,8 @@ private const val SKELETON_TILES = 6
 internal val CardFiles = FileChoice.byExtension(listOf("png", "json", "charx"), several = true)
 
 class LibraryActions(
+  val browse: LibraryBrowseActions<CharacterSort>,
   val onCreate: () -> Unit = {},
-  val browse: LibraryBrowseActions<CharacterSort> = LibraryBrowseActions(),
   val onTile: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val imports: LibraryImportActions = LibraryImportActions(),
@@ -208,7 +208,7 @@ private fun CharactersLibrary(
     ),
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
-  LibraryContent(state, modifier, actions, selected, kindPicker, searchResults, gridState)
+  LibraryContent(state, actions, modifier, selected, kindPicker, searchResults, gridState)
   val createCallbacks = CreateSheetCallbacks(
     onDismiss = { sheets.creating = false }, onImport = { sheets.creating = false; picker.pick() },
     onImportFolder = { sheets.creating = false; bulkPickers.folder.pick() },
@@ -279,8 +279,8 @@ private class BulkLibraryPickers(val folder: FolderPicker, val zip: FilePicker)
 @Composable
 internal fun LibraryContent(
   state: LibraryState,
+  actions: LibraryActions,
   modifier: Modifier = Modifier,
-  actions: LibraryActions = LibraryActions(),
   selected: Uuid? = null,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
   searchResults: LazyPagingItems<CharacterTile>? = null,

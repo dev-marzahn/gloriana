@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.ui.characters.showLibrary
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
+import dev.marzahn.gloriana.ui.components.FilterChipPicker
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.LineTone
 import dev.marzahn.gloriana.ui.components.ListDensity
@@ -102,7 +103,7 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
     onRetry = viewModel::retry,
     search = ChatSearchActions(
       onSearchChange = viewModel::setSearchText,
-      onOpenCharacterFilter = { characterPickerOpen = true },
+      characterPicker = FilterChipPicker(characterPickerOpen) { characterPickerOpen = true },
       onSelectCharacter = viewModel::setFilterCharacter,
       onRetrySearch = viewModel::retrySearch,
     ),
