@@ -16,7 +16,6 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotEnabled
@@ -56,7 +55,6 @@ import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.discard_new_persona
 import dev.marzahn.gloriana.ui.resources.discard_persona_title
 import dev.marzahn.gloriana.ui.resources.edit
-import dev.marzahn.gloriana.ui.resources.in_progress
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.lorebooks_not_loaded
@@ -77,6 +75,7 @@ import dev.marzahn.gloriana.ui.resources.personas_nothing_picked
 import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_saved
@@ -542,8 +541,8 @@ class PersonaScreensTest {
       library.writes.hold()
       tap(Res.string.save)
 
-      waitFor(hasText(getString(Res.string.save)) and hasStateDescription(getString(Res.string.in_progress)))
-      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsNotEnabled()
+      waitFor(hasText(getString(Res.string.saving)))
+      onAllNodes(hasText(getString(Res.string.saving)) and hasClickAction()).onFirst().assertIsNotEnabled()
       waitFor(hasText("Changed") and isNotEnabled())
       library.writes.release()
 

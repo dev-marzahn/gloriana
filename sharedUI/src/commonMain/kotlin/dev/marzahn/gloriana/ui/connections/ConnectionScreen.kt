@@ -66,6 +66,7 @@ import dev.marzahn.gloriana.ui.resources.quit_name_new_connection
 import dev.marzahn.gloriana.ui.resources.test
 import dev.marzahn.gloriana.ui.resources.test_failed
 import dev.marzahn.gloriana.ui.resources.test_passed
+import dev.marzahn.gloriana.ui.resources.testing
 import dev.marzahn.gloriana.ui.resources.this_connection
 import dev.marzahn.gloriana.ui.text.withOneDecimal
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -242,7 +243,7 @@ private fun ActionsRow(page: ConnectionPageState.Shown, onIntent: (PageIntent) -
   val testing = page.activity == PageActivity.Testing
   SaveButton(page.unsaved.isSaving, page.canSave, { onIntent(PageIntent.Save) })
   GlorianaButton(
-    stringResource(Res.string.test),
+    stringResource(if (testing) Res.string.testing else Res.string.test),
     { onIntent(PageIntent.Test) },
     icon = Res.drawable.ic_science_20,
     enabled = page.isIdle,

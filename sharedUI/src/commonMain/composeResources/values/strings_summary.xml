@@ -70,6 +70,7 @@
     <string name="summary_warning_no_connection_detail">Pick one in Summary settings.</string>
     <string name="summary_open_settings">Open Summary settings</string>
     <string name="summary_try_now">Try now</string>
+    <string name="summary_trying">Trying…</string>
     <string name="summary_warning_preset_left_out">%1$s leaves out the Summary.</string>
     <plurals name="summary_warning_preset_left_out_detail">
         <item quantity="one">It has no %1$s, so the model doesn't see this chat's %2$d Snippet.</item>

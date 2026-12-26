@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -47,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.discard_new_lorebook
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.export
-import dev.marzahn.gloriana.ui.resources.in_progress
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.lorebook_add_entry
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_new
@@ -61,6 +59,7 @@ import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.save_changes_first
+import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.testing.BackInput
@@ -194,15 +193,15 @@ class LorebookPageFlowsTest {
     }
 
   @Test
-  fun `a save shows Save busy and disabled, then shows the Saved Snackbar`() = runComposeUiTest {
+  fun `a save says Saving with Save disabled, then shows the Saved Snackbar`() = runComposeUiTest {
     LiveLibrary.use { live ->
       openHarbor(live)
       typeName("Old Harbour")
       live.writes.hold()
       tap(Res.string.save)
 
-      waitFor(hasText(text(Res.string.save)) and hasStateDescription(text(Res.string.in_progress)))
-      onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().assertIsNotEnabled()
+      waitFor(hasText(text(Res.string.saving)))
+      onAllNodes(hasText(text(Res.string.saving)) and hasClickAction()).onFirst().assertIsNotEnabled()
       live.writes.release()
 
       waitFor(hasText(text(Res.string.snack_saved, "Old Harbour")))

@@ -71,6 +71,7 @@ import dev.marzahn.gloriana.ui.resources.not_saved
 import dev.marzahn.gloriana.ui.resources.not_saved_storage
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
@@ -573,7 +574,7 @@ fun PageTitle(title: String, modifier: Modifier = Modifier, intro: String? = nul
 @Composable
 fun SaveButton(saving: Boolean, enabled: Boolean, onSave: () -> Unit, modifier: Modifier = Modifier) {
   GlorianaButton(
-    stringResource(Res.string.save),
+    stringResource(if (saving) Res.string.saving else Res.string.save),
     onSave,
     modifier,
     kind = ButtonKind.Primary,

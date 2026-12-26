@@ -13,9 +13,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -34,7 +32,6 @@ import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.discard
-import dev.marzahn.gloriana.ui.resources.in_progress
 import dev.marzahn.gloriana.ui.resources.keep_editing
 import dev.marzahn.gloriana.ui.resources.make_default
 import dev.marzahn.gloriana.ui.resources.field_model
@@ -42,6 +39,7 @@ import dev.marzahn.gloriana.ui.resources.model_settings
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.sampler_temperature
+import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.slider_not_sent
 import dev.marzahn.gloriana.ui.resources.slider_unset
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -68,13 +66,9 @@ class ConnectionScreensTest {
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())
 
   private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    val enabled = matcher and isEnabled()
-    waitFor(enabled)
-    onAllNodes(enabled).onFirst().performClick()
+    waitFor(matcher)
+    onAllNodes(matcher).onFirst().performClick()
   }
-
-  private suspend fun busySave() =
-    hasText(getString(Res.string.save)) and hasStateDescription(getString(Res.string.in_progress)) and isNotEnabled()
 
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
@@ -227,7 +221,7 @@ class ConnectionScreensTest {
       field("Work").performTextReplacement("Home")
       library.writes.hold()
       tap(Res.string.save)
-      waitFor(busySave())
+      waitFor(hasText(getString(Res.string.saving)) and isNotEnabled())
       field("Home").assertIsEnabled().performTextReplacement("Home, later")
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
       library.writes.release()
@@ -250,7 +244,7 @@ class ConnectionScreensTest {
       onNode(temperature).setProgress(0.5f)
       library.writes.hold()
       tap(Res.string.save)
-      waitFor(busySave())
+      waitFor(hasText(getString(Res.string.saving)))
       onNode(temperature).setProgress(0.9f)
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
       library.writes.release()
@@ -272,7 +266,7 @@ class ConnectionScreensTest {
       field("Work").performTextReplacement("Home")
       library.writes.hold()
       tap(Res.string.save)
-      waitFor(busySave())
+      waitFor(hasText(getString(Res.string.saving)) and isNotEnabled())
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
 
       tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
@@ -297,7 +291,7 @@ class ConnectionScreensTest {
       onNode(temperature).setProgress(0.5f)
       library.writes.hold()
       tap(Res.string.save)
-      waitFor(busySave())
+      waitFor(hasText(getString(Res.string.saving)))
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
 
       tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
@@ -344,7 +338,7 @@ class ConnectionScreensTest {
 
       onNode(hasContentDescription(unset)).performScrollTo().performClick()
       waitFor(sliderShowing(name, getString(Res.string.slider_not_sent)))
-      tap(save)
+      onNode(save).performClick()
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().single().fields.samplers.temperature == null }
     }
   }

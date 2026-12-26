@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.resources.edit_hint_save_ctrl
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_meta
 import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -89,7 +90,7 @@ private fun EditButtons(saving: Boolean, changed: Boolean, on: (MessageIntent) -
       enabled = !saving,
     )
     GlorianaButton(
-      stringResource(Res.string.save),
+      stringResource(if (saving) Res.string.saving else Res.string.save),
       { on(MessageIntent.SaveEdit) },
       kind = ButtonKind.Primary,
       icon = Res.drawable.ic_check_20,

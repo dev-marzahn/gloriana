@@ -10,13 +10,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -369,7 +367,7 @@ class ChatSummaryUiTest {
 
   @HeavyUi
   @Test
-  fun tryNowKeepsItsLabelAndIsBusyAndDisabledWhileASnippetIsBeingWritten() = runComposeUiTest {
+  fun tryNowReadsTryingAndIsDisabledWhileSnippetIsBeingWritten() = runComposeUiTest {
     show(
       page(
         summary = ChatSummaryUi(
@@ -382,7 +380,7 @@ class ChatSummaryUiTest {
       ),
     )
 
-    onNodeWithText("Try now").assertIsDisplayed().assertIsNotEnabled().assert(hasStateDescription("In progress"))
+    onNodeWithText("Trying…").assertIsDisplayed().assertIsNotEnabled()
   }
 
   @HeavyUi

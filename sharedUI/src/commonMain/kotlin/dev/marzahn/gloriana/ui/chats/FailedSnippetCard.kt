@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.summary_hide_warning
 import dev.marzahn.gloriana.ui.resources.summary_open_settings
 import dev.marzahn.gloriana.ui.resources.summary_try_now
+import dev.marzahn.gloriana.ui.resources.summary_trying
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_because
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
@@ -80,7 +81,7 @@ private fun FailedSnippetLine(failure: SummaryFailure, detail: StringResource) =
 
 @Composable
 private fun tryNow(running: Boolean, onTryNow: () -> Unit) = FailureRetryAction(
-  label = stringResource(Res.string.summary_try_now),
+  label = stringResource(if (running) Res.string.summary_trying else Res.string.summary_try_now),
   enabled = !running,
   running = running,
   onClick = onTryNow,
