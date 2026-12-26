@@ -376,6 +376,23 @@ how `ui/theme/` maps it.
   outlines and shared interaction states. For custom interactive controls, use the shared helpers in
   `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
   press, disabled and reduced-motion states match the rest of the app.
+- **Switches, checkboxes and radios with a label.** Wrap the label and its control in a row from
+  `ui/components/GlorianaSelection.kt`: `SelectableRow` for one of several options, `ToggleableRow` for on or off. The
+  row makes the label and control one click target and one item for screen readers. `SelectableRow` calls `onSelect` and
+  has the radio button role. `ToggleableRow` calls `onChange` with the new value and takes its `role`: `Role.Switch` or
+  `Role.Checkbox`.
+  - Inside the row, use `GlorianaRadioButton` with `onClick = null`, or `GlorianaSwitch` or `GlorianaCheckbox` with
+    `onCheckedChange = null`, so that only the row handles clicks.
+  - Pass the control the `MutableInteractionSource` that the row gives its content, as `interactionSource`. The control
+    then shows hover, focus and press for the whole row, and the row itself draws none.
+  - If the choice can be disabled, pass `enabled` to both the row and the control.
+  - For a radio with a title and a line of text under it, use `GlorianaRadioRow` (`ui/components/ChoiceSheet.kt`), a
+    ready-made `SelectableRow`. It can't be disabled.
+  - Put the `SelectableRow`s or `GlorianaRadioRow`s of one choice in a container with `Modifier.selectableGroup()`, so
+    that screen readers treat them as one group. For a sheet that picks one of several options, use `SingleChoiceSheet`
+    (`ui/components/ChoiceSheet.kt`), which supplies the group and its `GlorianaRadioRow`s.
+  - If clicking the row does something else, such as open the item, don't use `ToggleableRow`. Give `GlorianaSwitch`
+    its own `onCheckedChange`, and a `label` for screen readers.
 - **Text fields.** Pick the field by what the user enters:
   - **Text:** `GlorianaTextField`, with the page's `String`. If the page also needs the selection, pass the `FieldText`
     that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`.

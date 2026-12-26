@@ -15,13 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
@@ -30,6 +31,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.LocalInputModeManager
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication.Feedback
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -87,28 +89,43 @@ private val RingWidth = ElizabethTokens.focusWidth
 internal val FocusRingExtent = RingGap + RingWidth
 internal val FocusRingCenterOffset = RingGap + RingWidth / 2
 
-private class IndicationNode(
-  private val interactionSource: InteractionSource,
-  private val shape: Shape,
+internal fun Outline.grownBy(distance: Float): Outline = when (this) {
+  is Outline.Rounded -> {
+    val growth = CornerRadius(distance)
+    Outline.Rounded(
+      RoundRect(
+        rect = bounds.inflate(distance),
+        topLeft = roundRect.topLeftCornerRadius + growth,
+        topRight = roundRect.topRightCornerRadius + growth,
+        bottomRight = roundRect.bottomRightCornerRadius + growth,
+        bottomLeft = roundRect.bottomLeftCornerRadius + growth,
+      ),
+    )
+  }
+  is Outline.Rectangle, is Outline.Generic -> Outline.Rectangle(bounds.inflate(distance))
+}
+
+internal class InteractionAlphas(
   private val feedback: Feedback,
-  private val onInverse: Boolean,
-) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+  private val currentLook: () -> Look,
+  private val hasKeyboardFocus: () -> Boolean,
+) {
   private val hovers = mutableSetOf<HoverInteraction.Enter>()
   private val presses = mutableSetOf<PressInteraction.Press>()
   private val focuses = mutableSetOf<FocusInteraction.Focus>()
   private val layerAlpha = Animatable(0f)
   private val focusAlpha = Animatable(0f)
+  private var layerTarget = 0f
   private var layerJob: Job? = null
   private var focusJob: Job? = null
 
-  private val look: Look get() = currentValueOf(LocalLook)
-  private val keyboardFocus: Boolean
-    get() = currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard
+  val layer: Float get() = layerAlpha.value
+  val focusRing: Float get() = focusAlpha.value
 
-  override fun onAttach() {
-    coroutineScope.launch {
-      if (layerAlpha.value != 0f) layerAlpha.snapTo(0f)
-      if (focusAlpha.value != 0f) focusAlpha.snapTo(0f)
+  private val look: Look get() = currentLook()
+
+  fun followIn(scope: CoroutineScope, interactionSource: InteractionSource) {
+    scope.launch {
       interactionSource.interactions.collect { interaction ->
         record(interaction)
         val reduced = look.reducedMotion
@@ -125,24 +142,14 @@ private class IndicationNode(
         }
         if (feedback.drawsStateLayer) {
           val target = targetLayerAlpha()
-          if (reduced) {
+          if (target != layerTarget) {
+            layerTarget = target
             layerJob?.cancel()
-            layerAlpha.snapTo(target)
-          } else if (target != layerAlpha.targetValue) {
-            layerJob?.cancel()
-            layerJob = launch { layerAlpha.animateTo(target, spec) }
+            if (reduced) layerAlpha.snapTo(target) else layerJob = launch { layerAlpha.animateTo(target, spec) }
           }
         }
       }
     }
-  }
-
-  override fun onDetach() {
-    hovers.clear()
-    presses.clear()
-    focuses.clear()
-    layerJob = null
-    focusJob = null
   }
 
   private fun record(interaction: Interaction) {
@@ -152,7 +159,7 @@ private class IndicationNode(
       is PressInteraction.Press -> presses += interaction
       is PressInteraction.Release -> presses -= interaction.press
       is PressInteraction.Cancel -> presses -= interaction.press
-      is FocusInteraction.Focus -> if (keyboardFocus) focuses += interaction
+      is FocusInteraction.Focus -> if (hasKeyboardFocus()) focuses += interaction
       is FocusInteraction.Unfocus -> focuses -= interaction.focus
     }
   }
@@ -166,23 +173,38 @@ private class IndicationNode(
       else -> 0f
     }
   }
+}
+
+private class IndicationNode(
+  private val interactionSource: InteractionSource,
+  private val shape: Shape,
+  private val feedback: Feedback,
+  private val onInverse: Boolean,
+) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+  private lateinit var alphas: InteractionAlphas
+
+  override fun onAttach() {
+    alphas = InteractionAlphas(
+      feedback,
+      currentLook = { currentValueOf(LocalLook) },
+      hasKeyboardFocus = { currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard },
+    )
+    alphas.followIn(coroutineScope, interactionSource)
+  }
 
   override fun ContentDrawScope.draw() {
     drawContent()
-    val colors = look.set.colors
-    if (feedback.drawsStateLayer && layerAlpha.value > 0f) {
+    if (alphas.layer == 0f && alphas.focusRing == 0f) return
+    val outline = shape.createOutline(size, layoutDirection, this)
+    if (alphas.layer > 0f) {
       val tint = currentValueOf(LocalContentColor).copy(alpha = 1f)
-      val outline = shape.createOutline(size, layoutDirection, this)
-      drawOutline(outline, tint, alpha = layerAlpha.value)
+      drawOutline(outline, tint, alpha = alphas.layer)
     }
-    if (feedback.drawsFocusRing && focusAlpha.value > 0f) {
+    if (alphas.focusRing > 0f) {
+      val colors = currentValueOf(LocalLook).set.colors
       val ringColor = if (onInverse) colors.inverseAccent else colors.accent
-      val inset = FocusRingCenterOffset.toPx()
-      val ringSize = Size(size.width + inset * 2, size.height + inset * 2)
-      translate(-inset, -inset) {
-        val ring = shape.createOutline(ringSize, layoutDirection, this)
-        drawOutline(ring, ringColor, alpha = focusAlpha.value, style = Stroke(RingWidth.toPx()))
-      }
+      val ring = outline.grownBy(FocusRingCenterOffset.toPx())
+      drawOutline(ring, ringColor, alpha = alphas.focusRing, style = Stroke(RingWidth.toPx()))
     }
   }
 }

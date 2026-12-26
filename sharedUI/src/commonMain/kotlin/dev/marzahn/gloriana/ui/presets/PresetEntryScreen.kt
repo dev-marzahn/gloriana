@@ -40,10 +40,11 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PinnedActions
-import dev.marzahn.gloriana.ui.components.RadioButtonSize
 import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
+import dev.marzahn.gloriana.ui.components.SelectableRow
+import dev.marzahn.gloriana.ui.components.SettingLabel
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
@@ -52,7 +53,6 @@ import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.components.focusWhenAsked
 import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.components.rememberTypedField
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.depth
@@ -278,15 +278,14 @@ private fun HowItsSent(
 @Composable
 private fun PlacementChoice(title: String, hint: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
   val spacing = GlorianaTheme.spacing
-  Row(
-    Modifier.fillMaxWidth().tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onSelect),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-  ) {
-    GlorianaRadioButton(selected, null, enabled = enabled)
-    Column {
-      Text(title, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
-      FieldNote(AnnotatedString(hint), null)
+  SelectableRow(selected, onSelect, Modifier.fillMaxWidth(), enabled = enabled) { source ->
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+    ) {
+      GlorianaRadioButton(selected, null, enabled = enabled, interactionSource = source)
+      SettingLabel(title, AnnotatedString(hint), enabled = enabled)
     }
   }
 }
@@ -295,7 +294,7 @@ private fun PlacementChoice(title: String, hint: String, selected: Boolean, enab
 private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enabled: Boolean) {
   val spacing = GlorianaTheme.spacing
   val error = if (depth.showsError) stringResource(Res.string.depth_error) else null
-  val choiceTextIndent = GlorianaTheme.widthClass.targetBox(RadioButtonSize) + spacing.s8
+  val choiceTextIndent = GlorianaTheme.widthClass.controlTarget + spacing.s8
   Column(
     Modifier.padding(start = choiceTextIndent, top = spacing.s8),
     verticalArrangement = Arrangement.spacedBy(spacing.s6),

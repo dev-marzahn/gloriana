@@ -18,15 +18,20 @@ import androidx.compose.ui.layout.VerticalAlignmentLine
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.MotionSpring
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private val NeighbourPeek = 32.dp
+private val NeighbourPeek = ElizabethTokens.space32
 internal val ChosenStart = VerticalAlignmentLine(::minOf)
 internal val ChosenEnd = VerticalAlignmentLine(::maxOf)
 
@@ -55,6 +60,9 @@ private fun Rect.toSpan() = HorizontalSpan(left.roundToInt(), width.roundToInt()
 internal class PillSlide<T> {
   private val placed = MutableStateFlow<PlacedChoice<T, HorizontalSpan>?>(null)
   private var pill by mutableStateOf<Animatable<Rect, AnimationVector4D>?>(null)
+  private val travel = Animatable(0f)
+
+  val notchStretch: Float get() = 1f + sin(travel.value.coerceIn(0f, 1f) * PI.toFloat())
 
   fun spanOr(chosen: HorizontalSpan?): HorizontalSpan? = pill?.value?.toSpan() ?: chosen
 
@@ -63,11 +71,15 @@ internal class PillSlide<T> {
     if (chosen != null && span != null) placed.value = PlacedChoice(chosen.value, span)
   }
 
-  suspend fun follow(slide: AnimationSpec<Rect>?) = placed.collectMoves { span, chosenAnew ->
+  suspend fun follow(slide: MotionSpring?) = placed.collectMoves { span, chosenAnew ->
     val shown = pill
+    travel.snapTo(0f)
     when {
       shown == null -> pill = Animatable(span.toRect(), Rect.VectorConverter)
-      chosenAnew && slide != null -> shown.animateTo(span.toRect(), slide)
+      chosenAnew && slide != null -> coroutineScope {
+        launch { travel.animateTo(1f, slide.spec()) }
+        shown.animateTo(span.toRect(), slide.spec())
+      }
       else -> shown.snapTo(span.toRect())
     }
   }
@@ -78,7 +90,7 @@ internal fun <T> rememberPillSlide(): PillSlide<T> {
   val pill = remember { PillSlide<T>() }
   val spring = GlorianaTheme.motion.spatial.fast
   val reducedMotion = GlorianaTheme.reducedMotion
-  LaunchedEffect(pill, spring, reducedMotion) { pill.follow(slide = if (reducedMotion) null else spring.spec()) }
+  LaunchedEffect(pill, spring, reducedMotion) { pill.follow(slide = if (reducedMotion) null else spring) }
   return pill
 }
 
