@@ -10,6 +10,8 @@
 
 - Desktop: `./gradlew :desktopApp:run`. The run is the desktop's debuggable build: it sets the system property
   `gloriana.debuggable=true`; a packaged app never sets it.
+- Release app on a Mac: `./gradlew :desktopApp:createReleaseDistributable` builds `Gloriana.app` in
+  `desktopApp/build/compose/binaries/main-release/app/`.
 - Android: `./gradlew :androidApp:installDebug` with a device or emulator attached, then open Gloriana. The debug
   build installs as `dev.marzahn.gloriana.debug`, beside a release install of `dev.marzahn.gloriana`. If it fails with
   `INSTALL_FAILED_VERSION_DOWNGRADE`, the installed debug build has a higher [version code](#releases) than your local
@@ -217,8 +219,9 @@ one:
 - a wrong `get()` in a `single { … }` lambda, since it doesn't run them;
 - a parameter that `singleOf(::X)` can't fill, if it is one of those that pass without a definition.
 
-`CharactersAndChatsGraphTest` in `sharedLogic` catches all three in `charactersModule` and `chatsModule`: it builds
-every definition in them, with its own stand-ins for what the platform modules define.
+`CharactersAndChatsGraphTest` in `sharedLogic` catches all three in the definitions that `charactersModule` and
+`chatsModule` declare themselves: it builds each one, with its own stand-ins for what the platform modules define. It
+builds a definition of an included module, such as `cardFilesModule`, only if one of those needs it.
 
 Code that runs on `Dispatchers.IO`, `Dispatchers.Default` or `Dispatchers.Unconfined` takes it as the default value of a
 `CoroutineDispatcher` parameter named after the work it runs:
@@ -967,7 +970,7 @@ Canary, nightly and promotion build the packages with these Gradle tasks:
 | Package | Task |
 | --- | --- |
 | APKs | `:androidApp:assembleRelease` |
-| dmg, AppImage | `:desktopApp:createReleaseDistributable` builds the app, and the shared workflow packs it |
+| AppImage | `:desktopApp:createReleaseDistributable` builds the app, and the shared workflow packs it |
 | msi | `:desktopApp:packageReleaseLzxMsi`, which compresses better than Compose's `packageReleaseMsi`. Windows only |
 | deb | `:desktopApp:packageReleaseDeb`. Linux only |
 
@@ -980,7 +983,6 @@ the finished installers in a canary, a nightly and a promotion:
 
 - **Size:** each installer may have at most 300 MB (`max-installer-mb`).
 - **First screen:** the workflow starts the app from every installer, and the app has to draw its first screen.
-- **macOS signature:** `codesign` verifies the app in both dmgs. A broken signature fails.
 
 The conventions explain
 [what is checked in each installer](https://github.com/dev-marzahn/conventions/blob/108.1.0/docs/workflows.md#what-is-checked-in-each-installer),
