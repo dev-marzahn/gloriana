@@ -376,13 +376,33 @@ how `ui/theme/` maps it.
   outlines and shared interaction states. For custom interactive controls, use the shared helpers in
   `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
   press, disabled and reduced-motion states match the rest of the app.
-- **Text fields.** For search, use `SearchField`. For long text that needs a preview or the macro row and picker, use
-  `LongTextField` (`ui/characters/fields/LongTextField.kt`) inside a `LabelledField`, which holds its preview button. On
-  a `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out. For
-  other text on a page, use `GlorianaTextField` and pass it the page's `String`. If the page also needs the selection,
-  pass the `FieldText` that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`. For a key,
-  custom header value or passphrase, use `SecretField` (`ui/connections/PassphraseParts.kt`). It sets `hidden` until the
-  user shows the value; a hidden value can't be copied or cut, and screen readers get bullets.
+- **Text fields.** Pick the field by what the user enters:
+  - **Text:** `GlorianaTextField`, with the page's `String`. If the page also needs the selection, pass the `FieldText`
+    that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`.
+  - **Long text that needs a preview or the macro row and picker:** `LongTextField`
+    (`ui/characters/fields/LongTextField.kt`), always inside a `LabelledField`, which shows the preview button above the
+    field. `LongTextField` takes a `label` too, which names the field and its preview button for screen readers. On a
+    `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out.
+  - **A key, custom header value or passphrase:** `SecretField` (`ui/connections/PassphraseParts.kt`). It sets `hidden`
+    until the user shows the value; a hidden value can't be copied or cut, and screen readers get bullets.
+  - **One of a list of options:** `GlorianaDropdownField` (`ui/components/GlorianaMenus.kt`). Its `label` names an
+    option, not the field.
+  - **A search:** `SearchField`, whose `placeholder` says what it searches. Where the screen focuses it on `/`, pass
+    `shortcutHint = searchShortcutHint()`, which shows the key in the empty field on expanded windows. Elsewhere leave
+    `shortcutHint` out.
+  - **A number in a range:** `GlorianaSlider`. It takes its label as `name`, and its own `hint` (`null` for none) and
+    `error`, so it needs no `LabelledField`. `scale` sets the range and step, `rangeText` tells screen readers the
+    range, and `shown` formats a value. A `null` value is unset, and `onChange` gets `null` when the user clears it.
+- **Field labels.** Wrap a text field or select in `LabelledField` (`ui/components/GlorianaTextField.kt`) and pass the
+  label, hint and error there: `GlorianaTextField` and `GlorianaDropdownField` have no parameter for the field's label.
+  The `GlorianaTextField` inside, also when another field wraps it, picks the label up and draws it within its frame.
+  Pass the error to the field too, for its error colours. For an optional field, pass `optional = true`, which adds the
+  translated marker to the label, and leave the marker out of the label's own string. Around a control without a
+  `GlorianaTextField`, such as a segmented control, the label sits above. When you build a group of text fields, wrap
+  it in a `LabelledField` with `labelPlace = LabelPlace.Above`, or each field in it shows the group's label. `TagsField`
+  and `PronounFields` do this themselves, so don't wrap them in another one.
+- **Key hints.** Draw a keyboard key with `Kbd` (`ui/components/Kbd.kt`): `Kbd("/")` for a key that reads as written,
+  `Kbd(Kbd.Modifier(symbol, spokenName))` for a symbol that screen readers need a name for.
 - **Width classes.** Drive responsive layout, navigation chrome, sheets and desktop pointer density from
   `ui/theme/WidthClass.kt` rather than raw window-width checks.
 - **Screens and navigation.** Build top-level screens with `ui/navigation/TopLevelScreen.kt`, navigate through
