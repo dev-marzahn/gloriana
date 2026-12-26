@@ -3,41 +3,21 @@ package dev.marzahn.gloriana.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.fallingBackTo
-import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
-import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.countHolding
 import dev.marzahn.gloriana.logic.connection.secretChecks
 import dev.marzahn.gloriana.logic.connection.secretsState
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysOpening
 import dev.marzahn.gloriana.logic.keys.VaultState
-import dev.marzahn.gloriana.logic.settings.Appearance
-import dev.marzahn.gloriana.logic.settings.AppearanceFailure
-import dev.marzahn.gloriana.logic.settings.Appearances
-import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
-import dev.marzahn.gloriana.logic.settings.JavaScriptLevelFailure
-import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
-import dev.marzahn.gloriana.logic.settings.StartTab
-import dev.marzahn.gloriana.logic.settings.StartTabFailure
-import dev.marzahn.gloriana.logic.settings.StartTabs
-import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
-import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
-import dev.marzahn.gloriana.logic.importing.ImportTaskState
-import dev.marzahn.gloriana.logic.importing.reportOrNull
-import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
-import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
-import dev.marzahn.gloriana.ui.connections.ConnectionSessions
+import dev.marzahn.gloriana.ui.connections.ConnectionReads
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
@@ -49,26 +29,20 @@ import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
-import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
-import dev.marzahn.gloriana.ui.rendering.web.isAllowedOrFalse
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_keys_erased
-import dev.marzahn.gloriana.ui.settings.tavo.TavoImportCoordinator
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.updateAndClaim
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -114,41 +88,22 @@ sealed interface KeysNote {
 
 data class StartOverSheet(val holding: Int?, val erasing: Boolean)
 
-sealed interface ImportRowState {
-  data object Idle : ImportRowState
-
-  data object Disabled : ImportRowState
-
-  data object Reading : ImportRowState
-
-  data class Running(val done: Int, val of: Int) : ImportRowState
-
-  data class Finished(val imported: Int, val skipped: Int, val failed: Int) : ImportRowState
-
-  data object FinishedFailed : ImportRowState
-}
-
-data class SettingsState(
-  val connections: ConnectionsList = ConnectionsList.Loading,
+data class ShownKeys(
   val showsPassphrase: Boolean = false,
   val holding: Int? = null,
-  val keys: KeysNote = KeysNote.None,
+  val note: KeysNote = KeysNote.None,
   val locked: List<String> = emptyList(),
   val unlock: UnlockPrompt? = null,
   val startOver: StartOverSheet? = null,
+)
+
+data class SettingsState(
+  val connections: ConnectionsList = ConnectionsList.Loading,
   val rowWork: Map<Uuid, ItemWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
-  val loadsImages: Boolean = false,
-  val appearance: Appearance = Appearance.Default,
-  val appearanceChoice: ChoiceSheetState<AppearanceFailure>? = null,
-  val javaScriptLevel: JavaScriptLevel = JavaScriptLevel.Off,
-  val javaScriptGateBlocked: Boolean = false,
-  val javaScriptChoice: ChoiceSheetState<JavaScriptLevelFailure>? = null,
-  val shortcutButtons: Int? = null,
-  val startTab: StartTab = StartTab.Default,
-  val startTabChoice: ChoiceSheetState<StartTabFailure>? = null,
-  val sillyTavernImport: ImportRowState = ImportRowState.Idle,
-  val tavoImport: ImportRowState = ImportRowState.Idle,
+  val keys: ShownKeys = ShownKeys(),
+  val preferences: ShownPreferences = ShownPreferences(),
+  val imports: ImportRows = ImportRows(),
 )
 
 sealed interface ListFocus {
@@ -174,14 +129,6 @@ sealed interface SettingsIntent {
 
   data object Focused : SettingsIntent
 
-  data class LoadImages(val allowed: Boolean) : SettingsIntent
-
-  data class AppearanceSheet(val intent: ChoiceSheetIntent<Appearance>) : SettingsIntent
-
-  data class JavaScriptSheet(val intent: ChoiceSheetIntent<JavaScriptLevel>) : SettingsIntent
-
-  data class StartTabSheet(val intent: ChoiceSheetIntent<StartTab>) : SettingsIntent
-
   data class StartTavoImport(val file: PickedFile) : SettingsIntent
 }
 
@@ -189,51 +136,23 @@ private data class SettingsSession(
   val startOver: StartOverStep = StartOverStep.Idle,
   val unlock: UnlockPrompt? = null,
   val focusFirstRow: Boolean = false,
-  val javaScriptGateBlocked: Boolean = false,
 )
 
 class SettingsViewModel(
-  private val repository: ConnectionRepository,
-  lookup: ConnectionLookup,
+  private val reads: ConnectionReads,
   private val vault: KeyVault,
   private val commands: ConnectionCommands,
-  sessions: ConnectionSessions,
   private val messages: AppMessages,
-  private val images: ImageLoading,
-  appearances: Appearances,
-  javaScriptLevels: JavaScriptLevels,
-  private val javaScriptGate: JavaScriptGate,
-  startTabs: StartTabs,
-  shortcuts: ShortcutButtons,
-  private val tavoImport: TavoImportCoordinator,
-  private val bulkImport: BulkImportCoordinator,
+  private val preferences: SettingsPreferences,
+  private val imports: SettingsImports,
 ) : ViewModel() {
   private val session = MutableStateFlow(SettingsSession())
 
-  val moves = UserOrderMoves(viewModelScope, repository.order, repository.connections(), Connection::id)
+  val moves = commands.moves(viewModelScope)
 
-  private val source = DefaultedListing(moves, lookup.default(), sessions.storedWork.rowWork)
+  private val source = DefaultedListing(moves, reads.defaultId(), commands.rowWork)
 
-  private val appearanceController = SingleChoiceController(
-    scope = viewModelScope,
-    current = { state.value.appearance },
-    save = appearances::choose,
-  )
-
-  private val startTabController = SingleChoiceController(
-    scope = viewModelScope,
-    current = { state.value.startTab },
-    save = startTabs::choose,
-    onSaved = { choice -> messages.show(AppMessage(getString(choice.savedMessage))) },
-  )
-
-  private val javaScriptController = SingleChoiceController(
-    scope = viewModelScope,
-    current = { state.value.javaScriptLevel },
-    save = javaScriptLevels::choose,
-  )
-
-  private val listed = combine(source.listing, repository.summaryConnectionUse(), ::Pair)
+  private val listed = combine(source.listing, reads.summaryUse(), ::Pair)
 
   val state: StateFlow<SettingsState> =
     combine(listed, vault.state, vault.findings, session, commands.deletions.latest) { (loaded, summaryUse),
@@ -259,38 +178,19 @@ class SettingsViewModel(
           )
         }
       }
-      val holding = list.holding(findings)
       SettingsState(
         connections = list,
-        showsPassphrase = vaultState.hasPassphrase,
-        holding = holding,
-        keys = keysNote(holding, vaultState, current.startOver),
-        locked = list.lockedNames(),
-        unlock = current.unlock,
-        startOver = current.startOver.sheet(holding),
         rowWork = (loaded as? Listing.Loaded)?.work.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
-        javaScriptGateBlocked = current.javaScriptGateBlocked,
+        keys = current.shownKeys(list, vaultState, findings),
       )
-    }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
-      .combine(appearances.choice.fallingBackTo(Appearance.Default)) { shown, choice ->
-        shown.copy(appearance = choice)
-      }
-      .combine(appearanceController.sheet) { shown, sheet -> shown.copy(appearanceChoice = sheet) }
-      .combine(javaScriptLevels.level.fallingBackTo(JavaScriptLevel.Off)) { shown, level ->
-        shown.copy(javaScriptLevel = level)
-      }
-      .combine(javaScriptController.sheet) { shown, sheet -> shown.copy(javaScriptChoice = sheet) }
-      .combine(shortcuts.count()) { shown, count -> shown.copy(shortcutButtons = count) }
-      .combine(startTabs.choice.fallingBackTo(StartTab.Default)) { shown, choice -> shown.copy(startTab = choice) }
-      .combine(startTabController.sheet) { shown, sheet -> shown.copy(startTabChoice = sheet) }
-      .combine(tavoImport.rowState()) { shown, row -> shown.copy(tavoImport = row) }
-      .combine(bulkImport.sillyTavernRowState()) { shown, row -> shown.copy(sillyTavernImport = row) }
+    }.combine(preferences.shown) { shown, chosen -> shown.copy(preferences = chosen) }
+      .combine(imports.rows) { shown, rows -> shown.copy(imports = rows) }
       .stateIn(viewModelScope, WhileCollected, SettingsState())
 
   private val unlocking = UnlockFlow(
     vault,
-    { state.value.holding },
+    { state.value.keys.holding },
     viewModelScope,
     object : UnlockPromptSlot {
       override val prompt: UnlockPrompt? get() = session.value.unlock
@@ -302,13 +202,9 @@ class SettingsViewModel(
   init {
     viewModelScope.launch { vault.prepare(KeysOpening.IfStored) }
     viewModelScope.launch {
-      val allowed = javaScriptGate.isAllowedOrFalse()
-      session.update { it.copy(javaScriptGateBlocked = !allowed) }
-    }
-    viewModelScope.launch {
       state.collect { shown -> if (shown.connections !is ConnectionsList.Loaded) closeStartOverQuestion() }
     }
-    viewModelScope.launch { vault.secretChecks(repository.connections().fallingBackTo(emptyList())).collect() }
+    viewModelScope.launch { vault.secretChecks(reads.all().fallingBackTo(emptyList())).collect() }
   }
 
   fun on(intent: SettingsIntent) {
@@ -321,20 +217,14 @@ class SettingsViewModel(
       SettingsIntent.AskToUnlock -> askToUnlock()
       is SettingsIntent.Passphrase -> unlocking.on(intent.intent) {}
       SettingsIntent.Focused -> onFocused()
-      is SettingsIntent.LoadImages -> viewModelScope.launch { images.allow(intent.allowed) }
-      is SettingsIntent.AppearanceSheet -> appearanceController.on(intent.intent)
-      is SettingsIntent.JavaScriptSheet -> javaScriptController.on(intent.intent)
-      is SettingsIntent.StartTabSheet -> startTabController.on(intent.intent)
-      is SettingsIntent.StartTavoImport -> tavoImport.start(intent.file)
+      is PreferenceIntent -> viewModelScope.launch { preferences.on(intent, ::confirm) }
+      is SettingsIntent.StartTavoImport -> imports.startTavo(intent.file)
     }
   }
 
-  fun startSillyTavernImport(folder: PickedFolder): Boolean =
-    bulkImport.start(BulkImportSource.SillyTavernDataFolder(folder), BulkImportOrigin.Settings)
+  fun startSillyTavernImport(folder: PickedFolder): Boolean = imports.startSillyTavern(folder)
 
-  fun onSettingsShown(shown: Boolean) {
-    tavoImport.onSettingsShown(shown)
-  }
+  fun onSettingsShown(shown: Boolean) = imports.onSettingsShown(shown)
 
   private fun askToUnlock() = unlocking.open { prompt ->
     session.update { current -> if (current.unlock == null) current.copy(unlock = prompt) else current }
@@ -352,7 +242,7 @@ class SettingsViewModel(
   }
 
   private fun confirmStartOver() {
-    val holding = state.value.holding
+    val holding = state.value.keys.holding
     session.updateAndClaim { current ->
       if (current.startOver == StartOverStep.Confirming) {
         current.copy(startOver = StartOverStep.Erasing(holding)) to Unit
@@ -372,47 +262,23 @@ class SettingsViewModel(
 
   private suspend fun keysErased() {
     session.update { it.copy(startOver = StartOverStep.Idle, focusFirstRow = true) }
-    messages.show(AppMessage(getString(Res.string.snack_keys_erased)))
+    confirm(Res.string.snack_keys_erased)
   }
+
+  private suspend fun confirm(text: StringResource) = messages.show(AppMessage(getString(text)))
 }
 
-private fun ShortcutButtons.count(): Flow<Int?> =
-  buttons.map<List<ShortcutButton>, Int?> { it.size }.onStart { emit(null) }.fallingBackTo(null)
-
-private fun TavoImportCoordinator.rowState(): Flow<ImportRowState> =
-  combine(state, otherImportRunning) { current, otherRunning ->
-    when (current) {
-      ImportTaskState.Idle -> if (otherRunning) ImportRowState.Disabled else ImportRowState.Idle
-      is ImportTaskState.Running -> if (current.reading || current.progress.of == 0) {
-        ImportRowState.Reading
-      } else {
-        ImportRowState.Running(current.progress.done, current.progress.of)
-      }
-      is ImportTaskState.Finished -> when (val report = current.outcome.reportOrNull()) {
-        null -> ImportRowState.FinishedFailed
-        else -> ImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
-      }
-    }
-  }
-
-private fun BulkImportCoordinator.sillyTavernRowState(): Flow<ImportRowState> =
-  combine(state, sillyTavernFinished, otherImportRunning) { current, last, otherRunning ->
-    when {
-      current is ImportTaskState.Running && current.meta == BulkSourceKind.SillyTavernDataFolder -> {
-        if (current.reading || current.progress.of == 0) {
-          ImportRowState.Reading
-        } else {
-          ImportRowState.Running(current.progress.done, current.progress.of)
-        }
-      }
-      otherRunning || current is ImportTaskState.Running -> ImportRowState.Disabled
-      last != null -> when (val report = last.outcome.reportOrNull()) {
-        null -> ImportRowState.FinishedFailed
-        else -> ImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
-      }
-      else -> ImportRowState.Idle
-    }
-  }
+private fun SettingsSession.shownKeys(list: ConnectionsList, vault: VaultState, findings: KeyFindings): ShownKeys {
+  val holding = list.holding(findings)
+  return ShownKeys(
+    showsPassphrase = vault.hasPassphrase,
+    holding = holding,
+    note = keysNote(holding, vault, startOver),
+    locked = list.lockedNames(),
+    unlock = unlock,
+    startOver = startOver.sheet(holding),
+  )
+}
 
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {
   is ConnectionsList.Loaded -> findings.countHolding(rows.map { it.connection })

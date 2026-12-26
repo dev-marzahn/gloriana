@@ -14,12 +14,11 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.start_tab_row_click
 import dev.marzahn.gloriana.ui.state.updateAndClaim
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -34,38 +33,30 @@ sealed interface ChoiceSheetIntent<out T> {
   data object Close : ChoiceSheetIntent<Nothing>
 }
 
-internal class SingleChoiceController<T, F>(
-  private val scope: CoroutineScope,
-  private val current: () -> T,
-  private val save: suspend (T) -> F?,
-  private val onSaved: suspend (T) -> Unit = {},
-) {
-  private val state = MutableStateFlow<ChoiceSheetState<F>?>(null)
+data class ShownChoice<T, F>(val current: T, val sheet: ChoiceSheetState<F>? = null)
 
-  val sheet: StateFlow<ChoiceSheetState<F>?> = state.asStateFlow()
+internal class ChoiceSetting<T, F>(private val stored: Flow<T>, private val save: suspend (T) -> F?) {
+  private val sheet = MutableStateFlow<ChoiceSheetState<F>?>(null)
 
-  fun on(intent: ChoiceSheetIntent<T>) {
+  val shown: Flow<ShownChoice<T, F>> = combine(stored, sheet, ::ShownChoice)
+
+  suspend fun on(intent: ChoiceSheetIntent<T>, onSaved: suspend (T) -> Unit = {}) {
     when (intent) {
-      ChoiceSheetIntent.Open -> state.update { it ?: ChoiceSheetState() }
-      is ChoiceSheetIntent.Pick -> pick(intent.choice)
-      ChoiceSheetIntent.Close -> state.update { open -> if (open?.saving == true) open else null }
+      ChoiceSheetIntent.Open -> sheet.update { it ?: ChoiceSheetState() }
+      is ChoiceSheetIntent.Pick -> pick(intent.choice, onSaved)
+      ChoiceSheetIntent.Close -> sheet.update { open -> if (open?.saving == true) open else null }
     }
   }
 
-  private fun pick(choice: T) {
-    if (choice == current()) {
-      on(ChoiceSheetIntent.Close)
-      return
-    }
-    state.updateAndClaim { open ->
+  private suspend fun pick(choice: T, onSaved: suspend (T) -> Unit) {
+    sheet.updateAndClaim { open ->
       val ready = open?.takeUnless { it.saving }
       if (ready == null) open to null else ready.copy(saving = true) to Unit
     } ?: return
-    scope.launch {
-      val failure = save(choice)
-      state.update { failure?.let(::ChoiceSheetState) }
-      if (failure == null) onSaved(choice)
-    }
+    val isNew = choice != stored.first()
+    val failure = if (isNew) save(choice) else null
+    sheet.value = failure?.let(::ChoiceSheetState)
+    if (isNew && failure == null) onSaved(choice)
   }
 }
 

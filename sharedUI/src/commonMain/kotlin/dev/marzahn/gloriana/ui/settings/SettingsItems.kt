@@ -106,7 +106,7 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
     }
     add(SettingsItem.Group(Res.string.settings_group_every_connection))
     add(SettingsItem.Row.ModelSettings)
-    if (state.showsPassphrase) {
+    if (state.keys.showsPassphrase) {
       add(SettingsItem.Group(Res.string.settings_group_keys))
       add(SettingsItem.Row.Passphrase)
     }
