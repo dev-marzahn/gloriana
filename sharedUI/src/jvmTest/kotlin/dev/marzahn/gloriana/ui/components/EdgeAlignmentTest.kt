@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
-class EdgeIconButtonTest {
+class EdgeAlignmentTest {
   private val inset = 16.dp
 
   @Test
