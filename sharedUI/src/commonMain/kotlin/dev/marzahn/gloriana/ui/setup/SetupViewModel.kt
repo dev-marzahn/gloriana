@@ -3,27 +3,17 @@ package dev.marzahn.gloriana.ui.setup
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
-import dev.marzahn.gloriana.logic.characters.CharacterSummary
-import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.characters.CharacterImports
-import dev.marzahn.gloriana.ui.components.markedDefaultId
-import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.personas.DefaultPersonaName
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredValue
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -48,10 +38,7 @@ class SetupViewModel(
   private val firstSetup: FirstSetup,
   private val imports: CharacterImports,
   private val personaName: DefaultPersonaName,
-  connections: ConnectionRepository,
-  connectionLookup: ConnectionLookup,
-  characters: CharacterRepository,
-  assets: AssetFiles,
+  libraryReads: SetupLibraryReads,
   saved: SavedStateHandle,
 ) : ViewModel() {
   private val progress = MutableStateFlow(saved.setupProgress())
@@ -59,7 +46,7 @@ class SetupViewModel(
   private val reads = StoredReads.values<SetupLibrary>()
 
   private val reading: StateFlow<StoredValue<Loaded>> = reads
-    .follow(Unit) { setupLibrary(connections, connectionLookup, characters, assets, personaName.current) }
+    .follow(Unit, libraryReads::library)
     .runningFold<StoredValue<SetupLibrary>, StoredValue<Loaded>>(StoredValue.Loading) { before, read ->
       read.loadedAfter(before)
     }
@@ -173,36 +160,3 @@ private fun StoredValue<SetupLibrary>.loadedAfter(before: StoredValue<Loaded>): 
     StoredValue.Found(Loaded(value, resumed))
   }
 }
-
-private fun setupLibrary(
-  connections: ConnectionRepository,
-  connectionLookup: ConnectionLookup,
-  characters: CharacterRepository,
-  assets: AssetFiles,
-  personaName: Flow<String?>,
-): Flow<SetupLibrary> = combine(
-  defaultConnection(connections, connectionLookup),
-  setupCharacters(characters, assets),
-  personaName,
-  ::SetupLibrary,
-)
-
-private fun defaultConnection(repository: ConnectionRepository, lookup: ConnectionLookup): Flow<SetupConnection?> =
-  combine(repository.connections(), lookup.default()) { connections, defaultId ->
-    val markedDefaultId = connections.markedDefaultId(defaultId, Connection::id) { it.fields.name }
-    connections.firstOrNull { it.id == defaultId }?.toSetup(showDefaultMark = defaultId == markedDefaultId)
-  }
-
-private fun Connection.toSetup(showDefaultMark: Boolean) =
-  SetupConnection(fields.name, fields.model, hostOf(fields.baseUrl), showDefaultMark)
-
-private fun setupCharacters(repository: CharacterRepository, assets: AssetFiles): Flow<List<SetupCharacter>> =
-  repository.characters().map { summaries -> summaries.map { it.toSetup(assets) } }
-
-private fun CharacterSummary.toSetup(assets: AssetFiles) = SetupCharacter(
-  id = id,
-  name = name,
-  avatarPath = avatar?.let(assets::pathOf),
-  creator = creator,
-  version = characterVersion,
-)

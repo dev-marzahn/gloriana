@@ -50,14 +50,18 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_regex_set
+import dev.marzahn.gloriana.ui.resources.regex_max_depth
+import dev.marzahn.gloriana.ui.resources.regex_min_depth
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.heldTyping
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val PHONE = 400.dp
@@ -280,6 +284,14 @@ class RegexSetScreensTest {
     onNodeWithText(NAME_ERROR).performScrollTo().assertIsDisplayed()
     onNodeWithText(FIND_ERROR).performScrollTo().assertIsDisplayed()
     assertEquals(emptyList(), sent)
+  }
+
+  @Test
+  fun theDepthLabelsAreNotCutOnAPhone() = runComposeUiTest {
+    showReplacement(blankRegexScript(UuidV7IdFactory.newId())) {}
+    listOf(Res.string.regex_min_depth, Res.string.regex_max_depth).map { text(it) }.forEach { label ->
+      assertFalse(textLayoutOf(label).isLineEllipsized(0), "\"$label\" is cut")
+    }
   }
 
   @Test

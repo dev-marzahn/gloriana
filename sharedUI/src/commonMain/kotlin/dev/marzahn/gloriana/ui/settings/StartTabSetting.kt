@@ -27,16 +27,12 @@ import dev.marzahn.gloriana.ui.resources.start_tab_row_description
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val StartTabFailure.headline: StringResource
+private val StartTabFailure.copy: ChoiceFailureCopy
   get() = when (this) {
-    StartTabFailure.NotChanged -> Res.string.start_tab_not_changed
-    StartTabFailure.NoStorage -> Res.string.start_tab_not_changed_storage
-  }
-
-private val StartTabFailure.detail: StringResource
-  get() = when (this) {
-    StartTabFailure.NotChanged -> Res.string.start_tab_not_changed_detail
-    StartTabFailure.NoStorage -> Res.string.start_tab_not_changed_storage_detail
+    StartTabFailure.NotChanged ->
+      ChoiceFailureCopy(Res.string.start_tab_not_changed, Res.string.start_tab_not_changed_detail)
+    StartTabFailure.NoStorage ->
+      ChoiceFailureCopy(Res.string.start_tab_not_changed_storage, Res.string.start_tab_not_changed_storage_detail)
   }
 
 internal val StartTab.label: StringResource
@@ -81,8 +77,7 @@ private val StartTabChoiceCopy = SettingChoiceCopy<StartTab, StartTabFailure>(
   options = StartTab.choices,
   labelOf = { it.label },
   lineOf = { it.line },
-  failureHeadline = { it.headline },
-  failureDetail = { it.detail },
+  failureCopy = { it.copy },
 )
 
 @Composable

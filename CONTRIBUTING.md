@@ -376,13 +376,57 @@ how `ui/theme/` maps it.
   outlines and shared interaction states. For custom interactive controls, use the shared helpers in
   `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
   press, disabled and reduced-motion states match the rest of the app.
-- **Text fields.** For search, use `SearchField`. For long text that needs a preview or the macro row and picker, use
-  `LongTextField` (`ui/characters/fields/LongTextField.kt`) inside a `LabelledField`, which holds its preview button. On
-  a `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out. For
-  other text on a page, use `GlorianaTextField` and pass it the page's `String`. If the page also needs the selection,
-  pass the `FieldText` that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`. For a key,
-  custom header value or passphrase, use `SecretField` (`ui/connections/PassphraseParts.kt`). It sets `hidden` until the
-  user shows the value; a hidden value can't be copied or cut, and screen readers get bullets.
+- **Text fields.** Pick the field by what the user enters:
+  - **Text:** `GlorianaTextField`, with the page's `String`. If the page also needs the selection, pass the `FieldText`
+    that `rememberFieldText` (`ui/components/FieldText.kt`) makes from a `TextFieldValue`.
+  - **Long text that needs a preview or the macro row and picker:** `LongTextField`
+    (`ui/characters/fields/LongTextField.kt`), always inside a `LabelledField`, which shows the preview button above the
+    field. `LongTextField` takes a `label` too, which names the field and its preview button for screen readers. On a
+    `DetailPage` the macro row docks at the bottom while the field has focus; `FieldMacros.None` leaves it out.
+  - **A key, custom header value or passphrase:** `SecretField` (`ui/connections/PassphraseParts.kt`). It sets `hidden`
+    until the user shows the value; a hidden value can't be copied or cut, and screen readers get bullets.
+  - **One of a list of options:** `GlorianaDropdownField` (`ui/components/GlorianaMenus.kt`). Its `label` names an
+    option, not the field.
+  - **A search:** `SearchField`, whose `placeholder` says what it searches. Where the screen focuses it on `/`, pass
+    `shortcutHint = searchShortcutHint()`, which shows the key in the empty field on expanded windows. Elsewhere leave
+    `shortcutHint` out.
+  - **A number in a range:** `GlorianaSlider`. It takes its label as `name`, and its own `hint` (`null` for none) and
+    `error`, so it needs no `LabelledField`. `scale` sets the range and step, `rangeText` tells screen readers the
+    range, and `shown` formats a number for the ends of the track, the bubble over the handle and screen readers. The
+    user can move the handle or type the amount in the slider's own field; `amountModifier` applies to that field.
+    - **What you pass:** a `SliderAmount` (`ui/components/SliderAmount.kt`). `text` is what the field shows while it has
+      focus. Without focus, the field draws a negative number with a minus sign (`−1.5` for `-1.5`) and cuts text that
+      doesn't fit with an ellipsis. Both affect only the drawing: `text` stays as you passed it. `value` is the number
+      in `text`, also when it is outside the range, and `null` when there is none. With `SliderStep.Whole`, pass `null`
+      for a number with decimals (`1.5`) too: the slider checks only the range. `lastValid` is the last `value` within
+      the range: the handle stays there while `value` is `null`. Where the slider can be unset, pass `null` as
+      `lastValid` once `text` is empty, or the slider doesn't show as unset. `unit` is drawn after the amount.
+      `canUnset = false` is for an amount that must be set: it removes the Unset button, and `onChange` never gets
+      `null`.
+    - **When the user types:** `onType` gets the field's text on every edit, also when it is empty, no number or outside
+      the range. Store it unchanged and pass it back as `text`. When the user leaves the field after typing and
+      `value` is within the range, `onChange` gets `value`, so the page can tidy the text (`1.50` to `1.5`). It gets no
+      call when `value` is `null` or outside the range, or when `text` isn't what the user typed.
+    - **When the user moves or clears the slider:** `onChange` gets the new number, or `null` when they clear it with
+      the Unset button, Delete or Backspace on the track, or the screen reader action. Set `text` from it: the number
+      as text, or empty for `null`. The number is always a `Double`: with `SliderStep.Whole`, write it without decimals
+      (`50`, not `50.0`). A move to the number `value` already holds makes no call. Emptying the field by hand calls
+      `onType("")` instead.
+    - **`error`:** pass it whenever `text` is not acceptable. The slider hides it from the first edit until the user
+      leaves the field or moves or clears the slider.
+- **Field labels.** Wrap a text field or select in `LabelledField` (`ui/components/GlorianaTextField.kt`) and pass the
+  label, hint and error there: `GlorianaTextField` and `GlorianaDropdownField` have no parameter for the field's label.
+  The `GlorianaTextField` inside, also when another field wraps it, picks the label up and draws it within its frame.
+  Pass the error to the field too, for its error colours. For an optional field, pass `optional = true`, which adds the
+  translated marker to the label, and leave the marker out of the label's own string. Around a control without a
+  `GlorianaTextField`, such as a segmented control, the label sits above. Wrap a number field in a `LabelledField` with
+  `labelPlace = LabelPlace.Above`: number fields are narrow, and a label inside one is cut when it doesn't fit. A number
+  field in a `SettingRow` (`ui/components/SettingRows.kt`) needs no `LabelledField`: the row shows the label, hint and
+  error. When you build a group of text fields, wrap it in a `LabelledField` with `labelPlace = LabelPlace.Above` too,
+  or each field in it shows the group's label. `TagsField` and `PronounFields` do this themselves, so don't wrap them
+  in another one.
+- **Key hints.** Draw a keyboard key with `Kbd` (`ui/components/Kbd.kt`): `Kbd("/")` for a key that reads as written,
+  `Kbd(Kbd.Modifier(symbol, spokenName))` for a symbol that screen readers need a name for.
 - **Width classes.** Drive responsive layout, navigation chrome, sheets and desktop pointer density from
   `ui/theme/WidthClass.kt` rather than raw window-width checks.
 - **Screens and navigation.** Build top-level screens with `ui/navigation/TopLevelScreen.kt`, navigate through

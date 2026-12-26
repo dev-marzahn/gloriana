@@ -9,6 +9,9 @@ import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.with
 import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
+import dev.marzahn.gloriana.ui.components.toFiniteNumberOrNull
+import dev.marzahn.gloriana.ui.components.toParseableNumber
+import dev.marzahn.gloriana.ui.components.withMinusSign
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.error_sampler_no_format
 import dev.marzahn.gloriana.ui.resources.error_sampler_number
@@ -36,16 +39,21 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 private const val LARGEST_EXACT_WHOLE = 1e15
-private const val MINUS_SIGN = '−'
 
 sealed interface SamplerEntry {
   data object Unset : SamplerEntry
 
   data class Set(val value: Number) : SamplerEntry
 
-  data object NotANumber : SamplerEntry
+  data class Unreadable(val error: SamplerError) : SamplerEntry
+}
 
-  data object NotWhole : SamplerEntry
+private sealed interface RangedEntry {
+  class Valid(val value: Number?) : RangedEntry
+
+  class Outside(val value: Number) : RangedEntry
+
+  class Unreadable(val error: SamplerError) : RangedEntry
 }
 
 sealed interface SamplerError {
@@ -59,30 +67,58 @@ sealed interface SamplerError {
 }
 
 fun Sampler.entry(text: String): SamplerEntry {
-  val trimmed = text.trim()
-  if (trimmed.isEmpty()) return SamplerEntry.Unset
+  if (text.isBlank()) return SamplerEntry.Unset
   return when (kind) {
-    SamplerKind.Decimal -> trimmed.toDoubleOrNull()?.takeIf { it.isFinite() }?.let(SamplerEntry::Set)
-      ?: SamplerEntry.NotANumber
-    SamplerKind.Whole -> trimmed.toLongOrNull()?.let(SamplerEntry::Set)
-      ?: if (trimmed.toDoubleOrNull() != null) SamplerEntry.NotWhole else SamplerEntry.NotANumber
+    SamplerKind.Decimal -> text.toFiniteNumberOrNull()?.let(SamplerEntry::Set)
+      ?: SamplerEntry.Unreadable(SamplerError.NotANumber)
+    SamplerKind.Whole -> text.toParseableNumber().toLongOrNull()?.let(SamplerEntry::Set)
+      ?: SamplerEntry.Unreadable(
+        if (text.toFiniteNumberOrNull() != null) SamplerError.NotWhole else SamplerError.NotANumber,
+      )
   }
 }
 
-val SamplerEntry.error: SamplerError?
-  get() = when (this) {
-    SamplerEntry.NotANumber -> SamplerError.NotANumber
-    SamplerEntry.NotWhole -> SamplerError.NotWhole
-    SamplerEntry.Unset, is SamplerEntry.Set -> null
+private fun Sampler.entryWithin(range: SamplerRange, text: String): RangedEntry = when (val entry = entry(text)) {
+  SamplerEntry.Unset -> RangedEntry.Valid(null)
+  is SamplerEntry.Set ->
+    if (range.holds(entry.value)) RangedEntry.Valid(entry.value) else RangedEntry.Outside(entry.value)
+  is SamplerEntry.Unreadable -> RangedEntry.Unreadable(entry.error)
+}
+
+@Composable
+fun Sampler.rowError(
+  text: String,
+  range: SamplerRange,
+  refused: String?,
+  outside: (Number) -> SamplerError,
+): String? {
+  if (range.sliderScale() == null) return refused
+  return when (val entry = entryWithin(range, text)) {
+    is RangedEntry.Valid -> null
+    is RangedEntry.Outside -> outside(entry.value).text()
+    is RangedEntry.Unreadable -> entry.error.text()
   }
+}
 
-data class SamplerTexts(val texts: Map<Sampler, String>) {
-  operator fun get(sampler: Sampler): String = texts[sampler].orEmpty()
+data class TypedAmount(val text: String, val lastValid: Number?)
 
-  fun with(sampler: Sampler, text: String) = SamplerTexts(texts + (sampler to text))
+data class SamplerTexts(private val amounts: Map<Sampler, TypedAmount>) {
+  operator fun get(sampler: Sampler): String = amounts[sampler]?.text.orEmpty()
+
+  fun lastValid(sampler: Sampler): Number? = amounts[sampler]?.lastValid
+
+  fun typed(sampler: Sampler, text: String, range: SamplerRange): TypedAmount =
+    when (val entry = sampler.entryWithin(range, text)) {
+      is RangedEntry.Valid -> TypedAmount(text, entry.value)
+      is RangedEntry.Outside, is RangedEntry.Unreadable -> TypedAmount(text, lastValid(sampler))
+    }
+
+  fun with(sampler: Sampler, amount: TypedAmount) = SamplerTexts(amounts + (sampler to amount))
 
   fun entryErrors(only: Set<Sampler> = Sampler.entries.toSet()): Map<Sampler, SamplerError> =
-    only.mapNotNull { sampler -> sampler.entry(this[sampler]).error?.let { sampler to it } }.toMap()
+    only.mapNotNull { sampler ->
+      (sampler.entry(this[sampler]) as? SamplerEntry.Unreadable)?.let { sampler to it.error }
+    }.toMap()
 
   fun toSamplers(only: Set<Sampler> = Sampler.entries.toSet()): Samplers =
     only.fold(Samplers()) { samplers, sampler -> samplers.with(sampler, valueOf(sampler)) }
@@ -98,15 +134,30 @@ data class SamplerTexts(val texts: Map<Sampler, String>) {
   }
 
   companion object {
-    fun of(samplers: Samplers) =
-      SamplerTexts(Sampler.entries.associateWith { sampler -> sampler.valueIn(samplers)?.shown().orEmpty() })
+    fun of(samplers: Samplers) = SamplerTexts(
+      Sampler.entries.associateWith { sampler ->
+        val value = sampler.valueIn(samplers)
+        TypedAmount(value?.shown().orEmpty(), value)
+      },
+    )
   }
 }
 
 fun Number.shown(): String {
   if (this is Long) return toString()
   val value = toDouble()
-  return if (value == floor(value) && abs(value) < LARGEST_EXACT_WHOLE) value.toLong().toString() else value.toString()
+  return when {
+    value == floor(value) && abs(value) < LARGEST_EXACT_WHOLE -> value.toLong().toString()
+    abs(value) < 1 -> value.toString().withoutNegativeExponent()
+    else -> value.toString()
+  }
+}
+
+private fun String.withoutNegativeExponent(): String {
+  val zeros = substringAfter("E-", missingDelimiterValue = "").toIntOrNull() ?: return this
+  val sign = if (startsWith('-')) "-" else ""
+  val digits = substringBefore('E').filter(Char::isDigit).trimEnd('0')
+  return sign + "0." + "0".repeat(zeros - 1) + digits
 }
 
 val Sampler.label: StringResource
@@ -119,8 +170,7 @@ val Sampler.label: StringResource
     Sampler.Seed -> Res.string.sampler_seed
   }
 
-fun Sampler.widestRange(): SamplerRange? =
-  ApiFormat.entries.mapNotNull { it.samplerRanges[this] }.maxByOrNull { it.span }
+fun Sampler.widestRange(): SamplerRange = ApiFormat.entries.mapNotNull { it.samplerRanges[this] }.maxBy { it.span }
 
 private val SamplerRange.span: Double
   get() = when (this) {
@@ -146,7 +196,7 @@ private val SamplerRange.shape: RangeShape
     }
   }
 
-fun Number.signed(): String = shown().replace('-', MINUS_SIGN)
+fun Number.signed(): String = shown().withMinusSign()
 
 fun SamplerRange.sliderScale(): SliderScale? = when (this) {
   is SamplerRange.Decimal -> SliderScale(range, SliderStep.Hundredth)
@@ -185,5 +235,5 @@ fun SamplerError.text(): String = when (this) {
   SamplerError.NotWhole -> stringResource(Res.string.error_sampler_whole)
   is SamplerError.OutOfRange ->
     stringResource(Res.string.error_sampler_range, value.signed(), stringResource(format.label), rangeText(range))
-  is SamplerError.NoFormatTakes -> stringResource(Res.string.error_sampler_no_format, value.shown(), rangeText(widest))
+  is SamplerError.NoFormatTakes -> stringResource(Res.string.error_sampler_no_format, value.signed(), rangeText(widest))
 }

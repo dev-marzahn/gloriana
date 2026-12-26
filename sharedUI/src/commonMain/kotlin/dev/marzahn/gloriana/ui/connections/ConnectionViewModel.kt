@@ -2,12 +2,10 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
+import dev.marzahn.gloriana.logic.connection.Sampler
+import dev.marzahn.gloriana.logic.connection.SamplerRange
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
@@ -24,8 +22,6 @@ import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.alongside
 import dev.marzahn.gloriana.ui.state.asCell
-import dev.marzahn.gloriana.ui.state.defaultIdsOf
-import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import dev.marzahn.gloriana.ui.state.switchingCell
 import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +56,13 @@ sealed interface PageIntent {
 
   class Toggle(val change: FormChange) : FormEdit {
     override fun applied(to: ConnectionForm) = change(to)
+  }
+
+  data class TypeSampler(val sampler: Sampler, val text: String, val range: SamplerRange) : FormIntent {
+    fun editOn(form: ConnectionForm): Edit {
+      val amount = form.samplers.typed(sampler, text, range)
+      return Edit(FormField.SamplerField(sampler)) { it.copy(samplers = it.samplers.with(sampler, amount)) }
+    }
   }
 
   data object Discard : FormIntent
@@ -105,27 +108,17 @@ sealed interface PageEvent {
   data object UsedInChat : PageEvent
 }
 
-internal class ShownConnection(
-  val connection: Connection?,
-  val isDefault: Boolean,
-  val showDefaultMark: Boolean,
-  val summaries: SummariesOnDelete,
-)
-
 class ConnectionViewModel(
-  private val repository: ConnectionRepository,
-  private val lookup: ConnectionLookup,
+  private val reads: ConnectionReads,
   probe: ConnectionProbe,
   vault: KeyVault,
   keys: KeysUnlock,
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
-  chats: ChatRepository,
-  outlivingPage: ApplicationScope,
 ) : ViewModel() {
   private val opened = MutableStateFlow<OpenPage?>(null)
   private val noPage = MutableStateFlow(ConnectionSession(isShown = false)).asCell()
-  private val reads = StoredReads.rows<ShownConnection>()
+  private val shownReads = StoredReads.rows<ShownConnection>()
   private val eventChannel = Channel<PageEvent>(Channel.BUFFERED)
   val events: Flow<PageEvent> = eventChannel.receiveAsFlow()
 
@@ -180,13 +173,11 @@ class ConnectionViewModel(
       .stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)
 
   private val work = PageWork(
-    PageContext(routedCell, viewModelScope, outlivingPage, eventChannel, state),
-    repository,
+    PageContext(routedCell, viewModelScope, eventChannel, state),
     probe,
     vault,
     keys,
     commands,
-    chats,
   )
 
   fun show(route: ConnectionRoute) {
@@ -212,20 +203,13 @@ class ConnectionViewModel(
   fun on(intent: PageIntent) {
     val current = opened.value?.route ?: return
     when (intent) {
-      PageIntent.Retry -> reads.retry()
+      PageIntent.Retry -> shownReads.retry()
       is PageIntent.PageAction -> work.on(intent, current)
     }
   }
 
   private fun followed(route: ConnectionRoute.Saved, page: OpenPage): Flow<StoredRow<ShownConnection>> =
-    reads.follow(route.id) {
-      val summaries = repository.summaryConnectionUse()
-      val defaults = defaultIdsOf(repository.connections(), lookup.default(), Connection::id) { it.fields.name }
-      val marked = repository.connection(route.id).markedDefaultWhen(route.id, defaults)
-      combine(marked, summaries) { saved, use ->
-        saved?.let { ShownConnection(it.row, it.isDefault, it.showDefaultMark, use.onDelete(it.row.id)) }
-      }
-    }.onEach { side ->
+    shownReads.follow(route.id) { reads.shown(route.id) }.onEach { side ->
       if (opened.value == page) {
         sessions.page(route, page.key).update {
           it.copy(page = it.page.withStored(side, route.editsDuringItsFirstSave))
