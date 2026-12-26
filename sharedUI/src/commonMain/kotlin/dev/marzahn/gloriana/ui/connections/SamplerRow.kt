@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.connection.SamplerRange
 import dev.marzahn.gloriana.ui.components.GlorianaSlider
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.SliderAmount
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -27,6 +28,7 @@ fun SamplerRow(
   text: String,
   hint: String,
   errorText: String?,
+  lastValid: Number?,
   onChange: (String) -> Unit,
   modifier: Modifier = Modifier,
   controlModifier: Modifier = Modifier,
@@ -37,7 +39,7 @@ fun SamplerRow(
   val scale = range.sliderScale()
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     if (scale == null) {
-      SettingRow(name, AnnotatedString(hint), errorText) {
+      SettingRow(name, AnnotatedString(hint), errorText, enabled = enabled) {
         GlorianaTextField(
           value = text,
           onValueChange = onChange,
@@ -51,12 +53,17 @@ fun SamplerRow(
       GlorianaSlider(
         name = name,
         hint = hint,
-        value = (sampler.entry(text) as? SamplerEntry.Set)?.value?.toDouble(),
+        amount = SliderAmount(
+          text = text,
+          value = (sampler.entry(text) as? SamplerEntry.Set)?.value?.toDouble(),
+          lastValid = lastValid?.toDouble(),
+        ),
         scale = scale,
         rangeText = rangeText(range),
         shown = { it.signed() },
+        onType = onChange,
         onChange = { value -> onChange(value?.shown().orEmpty()) },
-        trackModifier = controlModifier,
+        amountModifier = controlModifier,
         error = errorText,
         enabled = enabled,
       )

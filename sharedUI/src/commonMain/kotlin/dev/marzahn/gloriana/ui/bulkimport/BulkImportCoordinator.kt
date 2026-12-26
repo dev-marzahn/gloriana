@@ -84,8 +84,6 @@ class BulkImportCoordinator(
 
   val libraryFinished: StateFlow<BulkImportFinished?> = mutableLibraryFinished.asStateFlow()
 
-  val sillyTavernFinished: StateFlow<BulkImportFinished?> = mutableSillyTavernFinished.asStateFlow()
-
   val backgroundRefused: Flow<Boolean> get() = imports.backgroundRefused
 
   val otherImportRunning: Flow<Boolean> = activeImports.otherRunning(RunningImport.Bulk)
@@ -142,7 +140,7 @@ class BulkImportCoordinator(
 
   suspend fun onResultShown(result: BulkImportFinished) {
     if (result !== state.value) return
-    val published = if (origin.value == BulkImportOrigin.Library) libraryFinished else sillyTavernFinished
+    val published = if (origin.value == BulkImportOrigin.Library) libraryFinished else mutableSillyTavernFinished
     published.first { it === result }
     samplerQueue.settled.first { it }
     if (result === state.value) clearReminders()

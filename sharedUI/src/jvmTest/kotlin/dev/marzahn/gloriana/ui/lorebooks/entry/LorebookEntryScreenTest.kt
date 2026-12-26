@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
@@ -23,12 +24,15 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.AnnotatedString
@@ -343,12 +347,34 @@ class LorebookEntryScreenTest {
 
       waitFor(sliderShowing("Chance", "$CHANCE%"))
       onNode(sliderNamed("Chance")).assert(hasContentDescription("Chance, 0 to 100%"))
-      onNode(hasText("$CHANCE%"), useUnmergedTree = true).assertExists()
+      onNode(hasSetTextAction() and hasContentDescription("Chance") and hasText("$CHANCE")).assertExists()
     }
   }
 
   @Test
-  fun removeTakesThePickedCharacterOff() = runComposeUiTest {
+  fun aBadChanceStaysEditableWhileItIsCorrectedWithTheChanceOff() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      showEntry(library, library.storedLorebook())
+      tapNth(hasText("More settings") and hasClickAction())
+      tapNth(toggle("Use the chance") and isOff())
+      waitFor(toggle("Use the chance") and isOn())
+      val amount = hasSetTextAction() and hasContentDescription("Chance")
+      onNode(amount).performScrollTo().performTextReplacement("40x")
+      waitFor(amount and hasText("40x"))
+      tapNth(toggle("Use the chance") and isOn())
+      waitFor(toggle("Use the chance") and isOff())
+
+      onNode(amount).performTextReplacement("6")
+      waitFor(amount and hasText("6"))
+      onNode(amount).assertIsEnabled().performTextInput("0")
+
+      waitFor(amount and hasText("60"))
+      onNode(amount).assertIsEnabled()
+    }
+  }
+
+  @Test
+  fun removeTakesThePickedCharacterOff()= runComposeUiTest {
     LiveLibrary.use { library ->
       runBlocking { library.importedCharacter("Mara") }
       val lorebook = library.storedLorebook()

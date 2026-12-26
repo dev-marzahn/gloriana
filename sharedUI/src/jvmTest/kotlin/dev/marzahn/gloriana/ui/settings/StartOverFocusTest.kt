@@ -22,7 +22,7 @@ import kotlin.test.Test
 class StartOverFocusTest {
   @Test
   fun `starting over takes focus only after it failed`() = runComposeUiTest {
-    var state by mutableStateOf(SettingsState(keys = KeysNote.Unreadable(holding = 1)))
+    var state by mutableStateOf(SettingsState(keys = ShownKeys(note = KeysNote.Unreadable(holding = 1))))
     lateinit var inputModeManager: InputModeManager
     setContent {
       inputModeManager = LocalInputModeManager.current
@@ -32,7 +32,9 @@ class StartOverFocusTest {
     val startOver = onNode(hasClickAction())
     startOver.assertIsNotFocused()
 
-    state = SettingsState(keys = KeysNote.StartOverFailed(WriteFailure.NothingChanged, holding = 1))
+    state = SettingsState(
+      keys = ShownKeys(note = KeysNote.StartOverFailed(WriteFailure.NothingChanged, holding = 1)),
+    )
     waitForIdle()
     startOver.assertIsFocused()
   }

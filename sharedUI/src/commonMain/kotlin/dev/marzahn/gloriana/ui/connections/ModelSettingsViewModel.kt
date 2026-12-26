@@ -33,8 +33,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
-data class SetSampler(val sampler: Sampler, val text: String) : DraftEdit<SamplerTexts> {
-  override fun applied(to: SamplerTexts) = to.with(sampler, text)
+data class SetSampler(val sampler: Sampler, val amount: TypedAmount) : DraftEdit<SamplerTexts> {
+  override fun applied(to: SamplerTexts) = to.with(sampler, amount)
 
   override fun replaces(earlier: DraftEdit<SamplerTexts>) = earlier is SetSampler && earlier.sampler == sampler
 }
@@ -50,6 +50,11 @@ sealed interface ModelSettingsState {
     val note: SaveFailure? = null,
   ) : ModelSettingsState {
     val canSave: Boolean get() = unsaved.canSave
+
+    fun typed(sampler: Sampler, text: String): Shown {
+      val amount = unsaved.draft.typed(sampler, text, sampler.widestRange())
+      return copy(unsaved = unsaved.edited(SetSampler(sampler, amount)), errors = errors - sampler, note = null)
+    }
   }
 }
 
@@ -125,9 +130,7 @@ class ModelSettingsViewModel(
 
   fun retry() = reads.retry()
 
-  fun edit(sampler: Sampler, text: String) = update { shown ->
-    shown.copy(unsaved = shown.unsaved.edited(SetSampler(sampler, text)), errors = shown.errors - sampler, note = null)
-  }
+  fun edit(sampler: Sampler, text: String) = update { it.typed(sampler, text) }
 
   fun discard() = update { it.copy(unsaved = it.unsaved.discarded(), errors = emptyMap(), note = null) }
 
@@ -173,6 +176,5 @@ class ModelSettingsViewModel(
 private fun outsideEveryFormat(result: GlobalSamplersSave.Refused, samplers: Samplers): Map<Sampler, SamplerError> =
   result.outsideEveryFormat.mapNotNull { sampler ->
     val value = sampler.valueIn(samplers) ?: return@mapNotNull null
-    val widest = sampler.widestRange() ?: return@mapNotNull null
-    sampler to SamplerError.NoFormatTakes(value, widest)
+    sampler to SamplerError.NoFormatTakes(value, sampler.widestRange())
   }.toMap()

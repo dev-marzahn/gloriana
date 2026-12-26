@@ -105,6 +105,7 @@ private fun LorebookPanel(page: LorebookPageState.Shown, editing: LorebookEditin
       stringResource(Res.string.lorebook_active_everywhere),
       AnnotatedString(stringResource(Res.string.lorebook_active_everywhere_hint)),
       error = null,
+      enabled = enabled,
     ) {
       GlorianaSwitch(
         lorebook.global,

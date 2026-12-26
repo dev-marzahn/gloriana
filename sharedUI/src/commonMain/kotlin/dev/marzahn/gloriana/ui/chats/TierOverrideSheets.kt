@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
+import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
@@ -182,21 +182,22 @@ private fun ScriptsInChatRow(allowed: Boolean, onToggle: (Boolean) -> Unit) {
   val line = stringResource(
     if (allowed) Res.string.scripts_in_this_chat_running_line else Res.string.scripts_in_this_chat_ask_line,
   )
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .heightIn(min = DisplayRowMinHeight)
-      .toggleable(allowed, role = Role.Switch, onValueChange = onToggle)
-      .padding(horizontal = spacing.s16, vertical = spacing.s12),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
-    Icon(painterResource(Res.drawable.ic_code_20), null, Modifier.size(DisplayRowIconSize), tint = colors.textMuted)
-    Column(Modifier.weight(1f)) {
-      Text(stringResource(Res.string.scripts_in_this_chat), style = type.bodyLarge, color = colors.text)
-      Text(status, style = type.bodyMedium, color = colors.textMuted)
-      Text(line, style = type.bodySmall, color = colors.textSubtle)
+  ToggleableRow(allowed, Role.Switch, onToggle, Modifier.fillMaxWidth()) { source ->
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .heightIn(min = DisplayRowMinHeight)
+        .padding(horizontal = spacing.s16, vertical = spacing.s12),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+    ) {
+      Icon(painterResource(Res.drawable.ic_code_20), null, Modifier.size(DisplayRowIconSize), tint = colors.textMuted)
+      Column(Modifier.weight(1f)) {
+        Text(stringResource(Res.string.scripts_in_this_chat), style = type.bodyLarge, color = colors.text)
+        Text(status, style = type.bodyMedium, color = colors.textMuted)
+        Text(line, style = type.bodySmall, color = colors.textSubtle)
+      }
+      GlorianaSwitch(allowed, onCheckedChange = null, interactionSource = source)
     }
-    GlorianaSwitch(allowed, onCheckedChange = null)
   }
 }

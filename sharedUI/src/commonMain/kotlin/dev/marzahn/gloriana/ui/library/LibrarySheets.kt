@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.files.ImportDisabledHint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.already_copy
@@ -230,19 +230,18 @@ private fun alreadyInLibraryText(question: AlreadyInLibrary): String {
 
 @Composable
 private fun RestOfImportRow(checked: Boolean, onChange: (Boolean) -> Unit) {
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
-      .padding(bottom = GlorianaTheme.spacing.s16),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    GlorianaCheckbox(checked, onCheckedChange = null)
-    Text(
-      stringResource(Res.string.already_rest),
-      style = GlorianaTheme.type.material.bodyLarge,
-      color = GlorianaTheme.colors.text,
-    )
+  ToggleableRow(checked, Role.Checkbox, onChange, Modifier.fillMaxWidth()) { source ->
+    Row(
+      Modifier.fillMaxWidth().padding(bottom = GlorianaTheme.spacing.s16),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      GlorianaCheckbox(checked, onCheckedChange = null, interactionSource = source)
+      Text(
+        stringResource(Res.string.already_rest),
+        style = GlorianaTheme.type.material.bodyLarge,
+        color = GlorianaTheme.colors.text,
+      )
+    }
   }
 }
 

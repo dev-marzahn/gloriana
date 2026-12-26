@@ -18,7 +18,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ConnectionFormTest {
-  private fun samplers(vararg texts: Pair<Sampler, String>) = SamplerTexts(texts.toMap())
+  private fun samplers(vararg texts: Pair<Sampler, String>) =
+    SamplerTexts(texts.toMap().mapValues { (_, text) -> TypedAmount(text, lastValid = null) })
 
   private fun typed(text: String) = KeyEdit.typing(SecretText(text))
 
@@ -185,6 +186,16 @@ class ConnectionFormTest {
 
     assertEquals(FieldError.Sampler(SamplerError.NotWhole), refused.errors[FormField.SamplerField(Sampler.Seed)])
     assertEquals(FieldError.Sampler(SamplerError.NotANumber), refused.errors[FormField.SamplerField(Sampler.TopP)])
+  }
+
+  @Test
+  fun aDecimalCommaFromTheNumberKeyboardReadsAsAPoint() {
+    val ready = assertIs<FormCheck.Ready>(
+      ConnectionForm.of(ConnectionTemplate.OpenAi).copy(model = "m", samplers = samplers(Sampler.TopP to "0,7"))
+        .check(setOf(ConnectionProblem.KeyMissing)),
+    )
+
+    assertEquals(0.7, ready.draft.fields.samplers.topP)
   }
 
   @Test

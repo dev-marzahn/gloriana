@@ -17,6 +17,7 @@ internal enum class AskToFix { KeepFocus, TakeFocus }
 @Stable
 internal class TypedField<V>(private val rule: FieldRule<V>, stored: V) {
   private var followed = stored
+  private val unanswered = mutableListOf<V>()
   var text by mutableStateOf(rule.show(stored))
     private set
   private var errorAsked by mutableStateOf(false)
@@ -30,18 +31,23 @@ internal class TypedField<V>(private val rule: FieldRule<V>, stored: V) {
 
   val isBad: Boolean get() = read == ReadField.Bad
 
+  val isEdited: Boolean get() = text != rule.show(followed)
+
   val showsError: Boolean get() = errorAsked && isBad
 
   fun typed(value: String): ReadField<V> {
     text = value
     errorAsked = false
-    return read
+    return read.also { if (it is ReadField.Value) unanswered += it.value }
   }
 
   fun follow(stored: V, edits: UnsavedEdits) {
-    val storedMoved = stored != followed
+    val answered = unanswered.indexOf(stored) + 1
+    val movedElsewhere = stored != followed && answered == 0
+    val replaced = movedElsewhere || edits == UnsavedEdits.Dropped
     followed = stored
-    if ((storedMoved || edits == UnsavedEdits.Dropped) && read != ReadField.Value(stored)) {
+    unanswered.subList(0, if (replaced) unanswered.size else answered).clear()
+    if (replaced && read != ReadField.Value(stored)) {
       text = rule.show(stored)
       errorAsked = false
     }

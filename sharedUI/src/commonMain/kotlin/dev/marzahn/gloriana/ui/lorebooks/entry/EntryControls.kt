@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.components.focusWhenAsked
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
@@ -33,7 +33,6 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_no
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_not_number
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_yes
 import dev.marzahn.gloriana.ui.lorebooks.EntryChange
-import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.stringResource
@@ -72,18 +71,11 @@ internal fun EntryTextField(
 
 @Composable
 internal fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  SettingRow(
-    title,
-    AnnotatedString(hint),
-    null,
-    Modifier.toggleable(
-      value = checked,
-      interactionSource = null,
-      indication = GlorianaIndication(GlorianaTheme.shapes.control),
-      role = Role.Switch,
-      onValueChange = onChange,
-    ),
-  ) { GlorianaSwitch(checked, onCheckedChange = null) }
+  ToggleableRow(checked, Role.Switch, onChange) { source ->
+    SettingRow(title, AnnotatedString(hint), null) {
+      GlorianaSwitch(checked, onCheckedChange = null, interactionSource = source)
+    }
+  }
 }
 
 internal enum class TriChoice(val value: Boolean?) {
@@ -168,18 +160,14 @@ internal fun <T> CheckboxRows(
 
 @Composable
 private fun CheckboxRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().toggleable(
-      value = checked,
-      interactionSource = null,
-      indication = GlorianaIndication(GlorianaTheme.shapes.control),
-      role = Role.Checkbox,
-      onValueChange = onChange,
-    ),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    GlorianaCheckbox(checked, null)
-    Text(label, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
+  ToggleableRow(checked, Role.Checkbox, onChange, Modifier.fillMaxWidth()) { source ->
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+    ) {
+      GlorianaCheckbox(checked, null, interactionSource = source)
+      Text(label, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
+    }
   }
 }

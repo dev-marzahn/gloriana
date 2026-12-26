@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,7 +20,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -31,7 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.components.ClearOfEdges
+import dev.marzahn.gloriana.ui.components.ScrollsFocusClearOfEdges
 import dev.marzahn.gloriana.ui.components.awaitFocus
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.picker.PickerDialog
@@ -39,7 +35,6 @@ import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.long_field_macro_spoken
 import dev.marzahn.gloriana.ui.resources.long_field_macros_title
-import dev.marzahn.gloriana.ui.theme.FocusRingExtent
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,7 +68,6 @@ private fun FocusFirstRow(rows: MacroRowsFocus) {
   }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MacroList(
   groups: List<MacroGroup>,
@@ -81,10 +75,8 @@ private fun MacroList(
   onInsert: (FieldMacro) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val spacing = GlorianaTheme.spacing
-  val ring = with(LocalDensity.current) { FocusRingExtent.toPx() }
-  val clearOfEdges = remember(ring) { ClearOfEdges(ring) }
-  CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfEdges) {
+  ScrollsFocusClearOfEdges {
+    val spacing = GlorianaTheme.spacing
     Column(
       modifier
         .fillMaxWidth()

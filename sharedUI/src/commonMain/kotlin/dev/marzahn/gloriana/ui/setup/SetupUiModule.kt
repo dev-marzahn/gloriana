@@ -6,5 +6,6 @@ import org.koin.plugin.module.dsl.viewModel
 
 val setupUiModule = module {
   single<FirstSetup>()
+  single<SetupLibraryReads>()
   viewModel<SetupViewModel>()
 }

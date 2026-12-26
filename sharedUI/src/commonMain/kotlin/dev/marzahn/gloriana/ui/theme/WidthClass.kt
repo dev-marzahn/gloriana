@@ -22,6 +22,8 @@ enum class WidthClass(
 
   val effectiveTouchTarget: Dp get() = if (pointerDense) 0.dp else TouchTarget
 
+  val controlTarget: Dp get() = targetBox(ElizabethTokens.targetDense)
+
   fun targetBox(min: Dp = 0.dp): Dp = maxOf(min, effectiveTouchTarget)
 
   fun gapPast(drawnControlSize: Dp, desiredVisualGap: Dp, minBoxSize: Dp = 0.dp): Dp {
