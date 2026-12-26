@@ -25,6 +25,7 @@ fun SettingRow(
   hint: AnnotatedString?,
   error: String?,
   modifier: Modifier = Modifier,
+  enabled: Boolean = true,
   control: @Composable () -> Unit,
 ) {
   Row(
@@ -32,11 +33,22 @@ fun SettingRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
   ) {
-    Column(Modifier.weight(1f)) {
-      Text(title, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
-      FieldNote(hint, error)
-    }
+    SettingLabel(title, hint, Modifier.weight(1f), error, enabled)
     control()
+  }
+}
+
+@Composable
+fun SettingLabel(
+  title: String,
+  hint: AnnotatedString?,
+  modifier: Modifier = Modifier,
+  error: String? = null,
+  enabled: Boolean = true,
+) {
+  Column(modifier.fadeWhenDisabled(enabled)) {
+    Text(title, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
+    FieldNote(hint, error)
   }
 }
 

@@ -53,7 +53,7 @@ private fun StreamingRows(editing: FormEditing) {
     verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s14),
   ) {
     val streamingHint = AnnotatedString(stringResource(Res.string.streaming_hint))
-    SettingRow(stringResource(Res.string.field_streaming), streamingHint, null) {
+    SettingRow(stringResource(Res.string.field_streaming), streamingHint, null, enabled = editing.enabled) {
       GlorianaSwitch(form.streaming, { on -> editing.toggle { it.copy(streaming = on) } }, enabled = editing.enabled)
     }
     if (form.streaming && form.format?.reportsUsageOnRequest == true) {
@@ -61,6 +61,7 @@ private fun StreamingRows(editing: FormEditing) {
         stringResource(Res.string.field_include_usage),
         textWithCode(Res.string.include_usage_hint, INCLUDE_USAGE_KEY),
         null,
+        enabled = editing.enabled,
       ) {
         GlorianaSwitch(
           form.includeUsage,

@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SelectableRow
+import dev.marzahn.gloriana.ui.components.SettingLabel
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
@@ -284,10 +285,7 @@ private fun PlacementChoice(title: String, hint: String, selected: Boolean, enab
       horizontalArrangement = Arrangement.spacedBy(spacing.s8),
     ) {
       GlorianaRadioButton(selected, null, enabled = enabled, interactionSource = source)
-      Column {
-        Text(title, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
-        FieldNote(AnnotatedString(hint), null)
-      }
+      SettingLabel(title, AnnotatedString(hint), enabled = enabled)
     }
   }
 }

@@ -37,7 +37,7 @@ fun SamplerRow(
   val scale = range.sliderScale()
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     if (scale == null) {
-      SettingRow(name, AnnotatedString(hint), errorText) {
+      SettingRow(name, AnnotatedString(hint), errorText, enabled = enabled) {
         GlorianaTextField(
           value = text,
           onValueChange = onChange,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -144,7 +145,7 @@ private fun CheckboxMark(state: ToggleableState, marked: Boolean, glyphColor: Co
   val shownGlyph = if (marked) state else transition.segment.initialState
 
   Canvas(
-    Modifier.fillMaxSize().graphicsLayer {
+    Modifier.fillMaxSize().padding(ElizabethTokens.focusWidth).graphicsLayer {
       scaleX = markScale.value
       scaleY = markScale.value
       alpha = markAlpha.value

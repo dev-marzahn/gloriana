@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -47,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.entry_how_sent
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.entry_in_order_title
+import dev.marzahn.gloriana.ui.resources.entry_on
 import dev.marzahn.gloriana.ui.resources.move_down
 import dev.marzahn.gloriana.ui.resources.move_up
 import dev.marzahn.gloriana.ui.resources.preset_entry_more
@@ -55,6 +58,7 @@ import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.testing.heldClick
+import dev.marzahn.gloriana.ui.testing.strongestContrastWithCorner
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
@@ -321,6 +325,26 @@ class PresetEntryScreenTest {
 
       waitUntil(timeoutMillis = WAIT_MILLIS) {
         !library.storedPreset(stored.id).content.entries.first { it.id == filled.id }.enabled
+      }
+    }
+  }
+
+  private fun ComposeUiTest.contrastOf(key: StringResource): Float {
+    val label = onNodeWithText(text(key), useUnmergedTree = true).performScrollTo()
+    return label.captureToImage().toPixelMap().strongestContrastWithCorner()
+  }
+
+  @Test
+  fun placementChoicesOfAFilledByAppEntryFadeTheirLabels() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val filled = stored.content.entries.first { it.filledByApp }
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), filled.id))
+      waitFor(hasText(text(Res.string.entry_on)))
+
+      val fadedAtMost = contrastOf(Res.string.entry_on) / 2
+      listOf(Res.string.entry_in_order_title, Res.string.entry_in_chat_title).forEach { title ->
+        assertTrue(contrastOf(title) < fadedAtMost, "${text(title)} is drawn at full strength")
       }
     }
   }
