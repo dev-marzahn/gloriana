@@ -380,11 +380,17 @@ how `ui/theme/` maps it.
   - **A label:** `GlorianaButton` (`Secondary`, `S`). `Primary` is a view's one main action (`SaveButton` on a
     `DetailPage`), `Ghost` Cancel or a minor action, `Danger` confirms a destructive step, `DangerTonal` one the user
     can undo. Use `XS` under a message or to fold text, `Shortcut` for chips that insert text or a long field's Preview.
-    While busy, pass `running = true`: it ignores taps, screen readers hear "In progress" and a dot replaces any `icon`.
+  - **A busy button with an `icon`:** pass `running = true` and keep the label. A dot replaces the icon, the button
+    ignores taps, and screen readers hear "In progress".
+  - **A busy button without an icon:** change its label to what runs ("Deleting…"), since it has no place for the dot,
+    and disable it. `GlorianaConfirmation` (`ui/components/Sheets.kt`) does both for its confirm button while you pass
+    it a `busyLabel`. Pass `null` when nothing runs.
   - **Only an icon:** `GlorianaIconButton`, `GlorianaIconToggle` for on and off, `EditPencil` to edit a row's item. All
     bring a tooltip. `Outlined` suits one over the chat or beside a `Primary` button. Use `ButtonSize.XS.minHeight` as
-    `size` to clear a search or slider, in the shortcut bar and under a message.
-  - **Back:** `BackButton`, labelled with where it leads. `DetailPage` draws its own.
+    `size` to clear a search or slider, in the shortcut bar and under a message. The icon's size follows from `size`:
+    pass `iconSize` to `GlorianaIconButton` only where the design gives the icon another size.
+  - **Back:** `BackButton`, or on a `DetailPage` the `PageBack` you pass it. The label is the name of the page it leads
+    to ("Settings"), without "Back to" or "From": the button itself tells screen readers "Back to Settings".
   - **Add:** `AddRow`, `M` after a page's list, `S` in a panel or form, `AddRowSize.forDensity` if a pane shows it too.
 - **Switches, checkboxes and radios with a label.** Wrap the label and its control in a row from
   `ui/components/GlorianaSelection.kt`: `SelectableRow` for one of several options, `ToggleableRow` for on or off. The
