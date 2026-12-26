@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -181,8 +180,8 @@ private fun RemoveHeaderButton(editing: FormEditing, row: HeaderRow) {
     Res.drawable.ic_close,
     label,
     { editing.toggle { it.withoutHeader(row.id) } },
-    Modifier.size(RemoveButtonSize),
     enabled = editing.enabled,
+    size = RemoveButtonSize,
   )
 }
 

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -46,6 +45,7 @@ import dev.marzahn.gloriana.ui.chats.ChatRegexPanelSlot
 import dev.marzahn.gloriana.ui.chats.PanelRow
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.AddRowSize
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.NoteCard
@@ -115,7 +115,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private val PickerRowHeight = 64.dp
-private val PanelActionSize = 32.dp
 
 private val RegexAttachPickerText = PickerText(
   search = Res.plurals.regex_attach_picker_search,
@@ -334,8 +333,11 @@ private fun AttachedRegexSetRow(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
+  val widthClass = GlorianaTheme.widthClass
+  val actionSize = ButtonSize.XS.minHeight
+  val endPadding = widthClass.gapPast(actionSize, spacing.s12)
   Row(
-    modifier.fillMaxWidth().padding(end = spacing.s12, top = spacing.s8, bottom = spacing.s8),
+    modifier.fillMaxWidth().padding(end = endPadding, top = spacing.s8, bottom = spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
@@ -351,18 +353,20 @@ private fun AttachedRegexSetRow(
         overflow = TextOverflow.Ellipsis,
       )
     }
-    GlorianaIconButton(
-      Res.drawable.ic_edit,
-      stringResource(Res.string.edit_regex_set, set.name),
-      onEdit,
-      Modifier.size(PanelActionSize),
-    )
-    GlorianaIconButton(
-      Res.drawable.ic_close,
-      stringResource(Res.string.detach_regex_set, set.name),
-      onDetach,
-      Modifier.size(PanelActionSize),
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(widthClass.gapPast(actionSize, spacing.s8))) {
+      GlorianaIconButton(
+        Res.drawable.ic_edit,
+        stringResource(Res.string.edit_regex_set, set.name),
+        onEdit,
+        size = actionSize,
+      )
+      GlorianaIconButton(
+        Res.drawable.ic_close,
+        stringResource(Res.string.detach_regex_set, set.name),
+        onDetach,
+        size = actionSize,
+      )
+    }
   }
 }
 
