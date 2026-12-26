@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelledFieldLayout
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
@@ -158,15 +159,19 @@ private fun HeaderPart(
   modifier: Modifier = Modifier,
   fields: @Composable RowScope.() -> Unit,
 ) {
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Text(label, style = GlorianaTheme.type.material.labelMedium, color = GlorianaTheme.colors.textSubtle)
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-      verticalAlignment = Alignment.CenterVertically,
-      content = fields,
-    )
-    FieldNote(hint, error)
-  }
+  LabelledFieldLayout(
+    gap = GlorianaTheme.spacing.s6,
+    field = {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+        content = fields,
+      )
+    },
+    header = { Text(label, style = GlorianaTheme.type.material.labelMedium, color = GlorianaTheme.colors.textSubtle) },
+    note = { FieldNote(hint, error) },
+    modifier = modifier,
+  )
 }
 
 @Composable

@@ -52,7 +52,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val FIELD = "field"
-private const val WITH_SUFFIX = "field with a suffix"
+private const val LABELLED = "field with its label"
+private const val WITH_SUFFIX= "field with a suffix"
 private const val WITH_TRAILING = "field with a trailing button"
 private const val BUTTON = "Show value"
 
@@ -148,14 +149,15 @@ class GlorianaTextFieldTest {
         accent = GlorianaTheme.colors.accent
         dangerContainer = GlorianaTheme.colors.dangerContainer
         surface2 = GlorianaTheme.colors.surface2
-        GlorianaTextField(
-          value = "",
-          onValueChange = {},
-          modifier = Modifier.testTag(FIELD),
-          enabled = enabled,
-          error = error,
-          label = "Name",
-        )
+        LabelledField("Name") {
+          GlorianaTextField(
+            value = "",
+            onValueChange = {},
+            modifier = Modifier.testTag(FIELD),
+            enabled = enabled,
+            error = error,
+          )
+        }
       }
     }
     val field = onNodeWithTag(FIELD)
@@ -248,16 +250,30 @@ class GlorianaTextFieldTest {
   fun aLabelledEmptyFieldStillShowsItsTrailingButton() = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact) {
-        GlorianaTextField(
-          value = "",
-          onValueChange = {},
-          modifier = Modifier.testTag(FIELD),
-          label = "Password",
-          trailing = { GlorianaIconButton(Res.drawable.ic_close, BUTTON, {}) },
-        )
+        LabelledField("Password") {
+          GlorianaTextField(
+            value = "",
+            onValueChange = {},
+            modifier = Modifier.testTag(FIELD),
+            trailing = { GlorianaIconButton(Res.drawable.ic_close, BUTTON, {}) },
+          )
+        }
       }
     }
     onNode(hasContentDescription(BUTTON), useUnmergedTree = true).assertExists()
+  }
+
+  @Test
+  fun aLabelledFieldWithoutANoteLeavesNoSpaceUnderIt() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        LabelledField("Name", Modifier.testTag(LABELLED)) {
+          GlorianaTextField(value = "", onValueChange = {}, modifier = Modifier.testTag(FIELD))
+        }
+      }
+    }
+    val field = onNodeWithTag(FIELD).getUnclippedBoundsInRoot()
+    onNodeWithTag(LABELLED).assertHeightIsEqualTo(field.height)
   }
 
   @Test

@@ -346,7 +346,6 @@ fun <T> GlorianaDropdownField(
   error: String? = null,
   enabled: Boolean = true,
   detail: (@Composable (T) -> String)? = null,
-  fieldLabel: String? = null,
   loading: Boolean = false,
 ) {
   var expanded by rememberSaveable { mutableStateOf(false) }
@@ -366,7 +365,6 @@ fun <T> GlorianaDropdownField(
       placeholder = placeholder,
       error = error,
       trailing = { Icon(painterResource(Res.drawable.ic_arrow_drop_down), null, tint = arrowTint) },
-      label = fieldLabel,
     )
     ExposedDropdownMenu(
       expanded && canPick,

@@ -74,7 +74,6 @@ fun GlorianaTextField(
   trailing: (@Composable () -> Unit)? = null,
   selectAll: Boolean = false,
   answer: PageAnswer = PageAnswer.Later(),
-  label: String? = null,
 ) {
   GlorianaTextField(
     text = rememberFieldText(value, onValueChange, answer, selectAll),
@@ -92,7 +91,6 @@ fun GlorianaTextField(
     keyboardActions = keyboardActions,
     suffix = suffix,
     trailing = trailing,
-    label = label,
   )
 }
 
@@ -114,11 +112,10 @@ fun GlorianaTextField(
   suffix: String? = null,
   trailing: (@Composable () -> Unit)? = null,
   placement: TextPlacement? = null,
-  label: String? = null,
 ) {
   val colors = GlorianaTheme.colors
   val isError = error != null
-  val insideLabel = claimHostedFieldLabel(label)
+  val insideLabel = claimHostedFieldLabel()
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
   val keyboard = rememberFieldKeyboardBinding(

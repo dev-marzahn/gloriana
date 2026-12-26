@@ -117,7 +117,7 @@ internal fun ChipField(
     suggestionsFor(typing.text, choices, chips).forEach { choice ->
       Suggestion(choice) { typing.pick(choice, onChange) }
     }
-    FieldNote(text.hint?.let(::AnnotatedString), null)
+    if (text.hint != null) FieldNote(AnnotatedString(text.hint), null)
   }
 }
 

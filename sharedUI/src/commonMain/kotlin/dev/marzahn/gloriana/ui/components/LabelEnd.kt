@@ -37,17 +37,15 @@ internal fun HostingLabelEnd(end: LabelEnd, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun claimHostedFieldLabel(explicitLabel: String?): String? {
-  val end = if (explicitLabel == null) LocalLabelEnd.current else null
-  val hosted = end?.hostedLabel
-  if (end != null && hosted != null) {
-    if (!end.labelClaimed) end.labelClaimed = true
-    DisposableEffect(end) {
-      end.labelClaimed = true
-      onDispose { end.labelClaimed = false }
-    }
+internal fun claimHostedFieldLabel(): String? {
+  val end = LocalLabelEnd.current
+  val hosted = end?.hostedLabel ?: return null
+  if (!end.labelClaimed) end.labelClaimed = true
+  DisposableEffect(end) {
+    end.labelClaimed = true
+    onDispose { end.labelClaimed = false }
   }
-  return explicitLabel ?: hosted
+  return hosted
 }
 
 @Composable
@@ -78,14 +76,15 @@ internal fun LabelledFieldLayout(
       .flatMap { group -> group.map { it.measure(childConstraints) } }
     val width = ordered.maxOfOrNull { it.width }?.coerceIn(constraints.minWidth, constraints.maxWidth)
       ?: constraints.minWidth
-    val totalHeight = ordered.sumOf { it.height } + (ordered.size - 1).coerceAtLeast(0) * gapPx
-    val height = totalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
-    layout(width, height) {
-      var y = 0
-      ordered.forEach { placeable ->
-        placeable.placeRelative(0, y)
-        y += placeable.height + gapPx
-      }
+    var bottom = 0
+    val tops = ordered.mapIndexed { index, child ->
+      val gapAbove = if (index == 0) 0 else minOf(gapPx, child.height)
+      val top = bottom + gapAbove
+      bottom = top + child.height
+      top
+    }
+    layout(width, bottom.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+      ordered.forEachIndexed { index, child -> child.placeRelative(0, tops[index]) }
     }
   }
 }
