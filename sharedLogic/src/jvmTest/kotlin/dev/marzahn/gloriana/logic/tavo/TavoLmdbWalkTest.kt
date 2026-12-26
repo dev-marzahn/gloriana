@@ -2,7 +2,9 @@ package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.tavo.objectbox.FlatBufferTable
 import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbOpenResult
 import dev.marzahn.gloriana.logic.tavo.objectbox.LmdbReader
 import dev.marzahn.gloriana.logic.tavo.objectbox.ObjectBoxDatabase
@@ -11,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -46,6 +49,10 @@ private const val FLAG_BRANCH = 0x01
 private const val FLAG_LEAF = 0x02
 private const val FLAG_BIGDATA = 0x01
 private const val SHARED_VALUE_BYTES = 1000
+private const val LISTINGS = 1000
+private const val MODEL_ENTITY_PROPS_VOFF = 12
+private const val MODEL_PROP_NAME_VOFF = 16
+private val LONG_TEXT = "a".repeat(10_000)
 private val RANGE_START = byteArrayOf(1)
 private val RANGE_END = byteArrayOf(2)
 private val LISTED_KEYS = (1..100).map { RANGE_START + it.toByte() }
@@ -207,6 +214,108 @@ class TavoLmdbWalkTest {
   }
 
   @Test
+  fun aSchemaListingOnePropertyManyTimesIsDamagedBeforeEveryListingIsDecoded() = runTest {
+    assertRepeatedNameIsDamaged(distinctProperties = 1)
+  }
+
+  @Test
+  fun aSchemaWhosePropertiesShareOneLongNameIsDamagedBeforeEveryPropertyIsDecoded() = runTest {
+    assertRepeatedNameIsDamaged(distinctProperties = LISTINGS)
+  }
+
+  private suspend fun assertRepeatedNameIsDamaged(distinctProperties: Int) {
+    val schema = schemaRepeatingProperties(LONG_TEXT, distinctProperties, LISTINGS)
+
+    assertImportIsDamaged { addRawSchema(entityId = 99, schema) }
+    var decoded = 0
+    assertFailsWith<CorruptObjectBoxException> {
+      FlatBufferTable.root(schema).tableVector(MODEL_ENTITY_PROPS_VOFF).forEach { property ->
+        property.string(MODEL_PROP_NAME_VOFF)
+        decoded++
+      }
+    }
+    assertTrue(decoded < LISTINGS / 10, "Decoded $decoded times")
+  }
+
+  @Test
+  fun aListThatRepeatsALongStringIsDamaged() = runTest {
+    assertImportIsDamaged {
+      addCharacter(characterRow(1L, "Aria").copy(tags = List(LISTINGS) { LONG_TEXT }))
+    }
+  }
+
+  private suspend fun assertImportIsDamaged(content: SyntheticObjectBoxBuilder.() -> Unit) {
+    assertEquals(
+      ImportOutcome.Failed(TavoBackupProblem.Damaged),
+      harness.importer().import(writeDatabaseBackup("repeating.tbk", content), neverAsked),
+    )
+    assertNoExtractLeftovers()
+  }
+
+  @Test
+  fun aShortStringStoredOnceAndUsedSeveralTimesImports() = runTest {
+    val greeting = "Hello there, traveller."
+    val greetings = List(100) { greeting }
+    val tbk = writeDatabaseBackup("shared-greeting.tbk") {
+      addCharacter(characterRow(1L, "Aria").copy(firstMessage = greeting, alternateGreetings = greetings))
+    }
+
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
+      harness.importer().import(tbk, neverAsked),
+    ).report
+
+    val stored = harness.chats.characters.repository.storedCharacter(report.imported.single().id).first()
+    assertEquals(greetings, assertIs<StoredCharacter.Readable>(stored).character.fields.alternateGreetings)
+  }
+
+  @Test
+  fun cancellingWhileALongChatIsReadLeavesTheRestUnread() = runTest {
+    assertCancelLeavesTheRestUnread {
+      repeat(50) { addMessage(TavoMessageRow(100L + it, 10L, 0L, "Message $it", "", hidden = false)) }
+    }
+  }
+
+  @Test
+  fun cancellingWhileAMessagesManySwipesAreReadLeavesTheRestUnread() = runTest {
+    assertCancelLeavesTheRestUnread {
+      addMessage(TavoMessageRow(100L, 10L, 0L, "Message", "", hidden = false))
+      repeat(50) {
+        addMessageVariant(TavoMessageVariantRow(200L + it, 10L, 100L, it.toLong(), selected = false, "Swipe $it", ""))
+      }
+    }
+  }
+
+  private suspend fun TestScope.assertCancelLeavesTheRestUnread(content: SyntheticObjectBoxBuilder.() -> Unit) {
+    val tbk = writeDatabaseBackup("cancel-chat-reads.tbk") {
+      addCharacter(characterRow(1L, "Aria"))
+      addConversation(TavoConversationRow(10L, "Long chat", 0L, 0L, listOf(1L), emptyList(), emptyList()))
+      content()
+    }
+    lateinit var job: Job
+    val reads = AtomicInteger(0)
+    val cancelOnSecondRead = { if (reads.incrementAndGet() == 2) job.cancel() }
+    val cancellingOpener = object : TavoDatabaseOpener {
+      override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
+        val database = assertIs<TavoDatabaseOpenResult.Opened>(harness.databaseOpener.open(archive)).database
+        return TavoDatabaseOpenResult.Opened(
+          object : TavoDatabase by database {
+            override fun readMessage(id: Long) = database.readMessage(id).also { cancelOnSecondRead() }
+
+            override fun readMessageVariant(id: Long) = database.readMessageVariant(id).also { cancelOnSecondRead() }
+          },
+        )
+      }
+    }
+
+    job = launch { harness.importer(dbOpener = cancellingOpener).import(tbk, duplicatesLeftOut) }
+    job.join()
+
+    assertTrue(job.isCancelled)
+    assertEquals(2, reads.get())
+    assertNoExtractLeftovers()
+  }
+
+  @Test
   fun cancellingImportWhileItsSchemaIsReadStopsIt() = runTest {
     val tbk = writeBackup(
       "cancel-schema.tbk",
@@ -275,6 +384,11 @@ class TavoLmdbWalkTest {
     assertEquals(emptyList(), leftovers)
   }
 
+  private fun writeDatabaseBackup(name: String, content: SyntheticObjectBoxBuilder.() -> Unit): DesktopPickedFile {
+    val dbBytes = SyntheticObjectBoxBuilder().apply(content).build()
+    return writeBackup(name, CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to dbBytes))
+  }
+
   private fun writeBackup(name: String, bytes: ByteArray): DesktopPickedFile {
     val file = directory.resolve(name)
     Files.write(file, bytes)
@@ -290,11 +404,11 @@ private fun backupInfo(): ByteArray = """
 
 private fun buildCyclicFanOutLmdb(levels: Int = 30): ByteArray {
   val rootPage = 2L
-  val leafPage = rootPage + levels
-  val totalPages = (leafPage + 1).toInt()
-  val pages = Array(totalPages) { ByteArray(PAGE_SIZE) }
-  pages[0] = metaPage(pgno = 0L, rootPage = rootPage, lastPage = leafPage, txnid = 2L)
-  pages[1] = metaPage(pgno = 1L, rootPage = rootPage, lastPage = leafPage, txnid = 1L)
+  val leafPageNo = rootPage + levels
+  val totalPages = (leafPageNo + 1).toInt()
+  val pages = MutableList(totalPages) { ByteArray(PAGE_SIZE) }
+  pages[0] = metaPage(pgno = 0L, rootPage = rootPage, lastPage = leafPageNo, txnid = 2L)
+  pages[1] = metaPage(pgno = 1L, rootPage = rootPage, lastPage = leafPageNo, txnid = 1L)
   pages[rootPage.toInt()] = branchPage(
     pgno = rootPage,
     children = listOf(
@@ -303,7 +417,7 @@ private fun buildCyclicFanOutLmdb(levels: Int = 30): ByteArray {
       byteArrayOf(0x00, 0x02) to rootPage,
     ),
   )
-  for (pageNo in (rootPage + 1) until leafPage) {
+  for (pageNo in (rootPage + 1) until leafPageNo) {
     val next = pageNo + 1
     pages[pageNo.toInt()] = branchPage(
       pgno = pageNo,
@@ -313,14 +427,12 @@ private fun buildCyclicFanOutLmdb(levels: Int = 30): ByteArray {
       ),
     )
   }
-  pages[leafPage.toInt()] = emptyLeafPage(leafPage)
-  val out = ByteArray(totalPages * PAGE_SIZE)
-  pages.forEachIndexed { index, page -> page.copyInto(out, index * PAGE_SIZE) }
-  return out
+  pages[leafPageNo.toInt()] = leafPage(leafPageNo)
+  return joinPages(pages)
 }
 
 private fun buildRevisitedBranchLmdb(): ByteArray {
-  val pages = arrayOf(
+  val pages = listOf(
     metaPage(pgno = 0L, rootPage = 2L, lastPage = 4L, txnid = 2L),
     metaPage(pgno = 1L, rootPage = 2L, lastPage = 4L, txnid = 1L),
     branchPage(
@@ -331,11 +443,9 @@ private fun buildRevisitedBranchLmdb(): ByteArray {
       ),
     ),
     branchPage(pgno = 3L, children = listOf(ByteArray(0) to 4L)),
-    emptyLeafPage(4L),
+    leafPage(4L),
   )
-  val out = ByteArray(pages.size * PAGE_SIZE)
-  pages.forEachIndexed { index, page -> page.copyInto(out, index * PAGE_SIZE) }
-  return out
+  return joinPages(pages)
 }
 
 private fun buildTwoLeafLmdb(
@@ -344,21 +454,23 @@ private fun buildTwoLeafLmdb(
   children: (scanned: Long, hidden: Long, empty: Long) -> List<Pair<ByteArray, Long>>,
 ): ByteArray {
   val sharedValuePage = 6L
-  val pages = arrayOf(
+  val pages = listOf(
     metaPage(pgno = 0L, rootPage = 2L, lastPage = sharedValuePage, txnid = 2L),
     metaPage(pgno = 1L, rootPage = 2L, lastPage = sharedValuePage, txnid = 1L),
     branchPage(pgno = 2L, children = children(3L, 4L, 5L)),
-    leafPage(pgno = 3L, keys = scannedKeys, sharedValuePage = null),
+    leafPage(pgno = 3L, keys = scannedKeys),
     leafPage(pgno = 4L, keys = hiddenKeys, sharedValuePage = sharedValuePage),
-    emptyLeafPage(5L),
+    leafPage(5L),
     ByteArray(PAGE_SIZE),
   )
-  val out = ByteArray(pages.size * PAGE_SIZE)
-  pages.forEachIndexed { index, page -> page.copyInto(out, index * PAGE_SIZE) }
-  return out
+  return joinPages(pages)
 }
 
-private fun leafPage(pgno: Long, keys: List<ByteArray>, sharedValuePage: Long?): ByteArray {
+private fun leafPage(
+  pgno: Long,
+  keys: List<ByteArray> = emptyList(),
+  sharedValuePage: Long? = null,
+): ByteArray {
   val page = ByteArray(PAGE_SIZE)
   val buf = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
   var upper = PAGE_SIZE
@@ -409,12 +521,6 @@ private fun branchPage(pgno: Long, children: List<Pair<ByteArray, Long>>): ByteA
   val lower = PAGE_HEADER_BYTES + children.size * 2
   writePageHeader(page, pgno, FLAG_BRANCH, lower, upper)
   offsets.forEachIndexed { index, offset -> buf.putShort(PAGE_HEADER_BYTES + index * 2, offset.toShort()) }
-  return page
-}
-
-private fun emptyLeafPage(pgno: Long): ByteArray {
-  val page = ByteArray(PAGE_SIZE)
-  writePageHeader(page, pgno, FLAG_LEAF, PAGE_HEADER_BYTES, PAGE_SIZE)
   return page
 }
 

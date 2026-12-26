@@ -31,6 +31,31 @@ internal val duplicatesLeftOut = AlreadyInLibraryQuestion {
   AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true)
 }
 
+internal fun characterRow(id: Long, name: String) = TavoCharacterRow(
+  id = id,
+  name = name,
+  personality = "",
+  scenario = "",
+  firstMessage = "",
+  exampleMessages = "",
+  avatar = "",
+  description = "",
+  creatorNotes = "",
+  systemPrompt = "",
+  postHistoryInstructions = "",
+  alternateGreetings = emptyList(),
+  tags = emptyList(),
+  creator = "",
+  characterVersion = "",
+  extensionsJson = "",
+  nickname = "",
+  source = emptyList(),
+  groupOnlyGreetings = emptyList(),
+  creationDate = null,
+  modificationDate = null,
+  creatorNotesMultilingualJson = "",
+)
+
 internal class TavoTestHarness(
   val directory: Path,
   val cacheDir: Path = Files.createDirectories(directory.resolve("cache")),

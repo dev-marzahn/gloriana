@@ -48,7 +48,7 @@ class TavoReviewBlockersTest {
   fun r1B1AndS11ChatDedupDoesNotRetainMessageTextAndDistinguishesTitles() = runTest {
     val sentinel = "UNIQUE_SENTINEL_CHAT_BODY_987654"
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addConversation(TavoConversationRow(10L, "First Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addConversation(TavoConversationRow(11L, "Second Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, sentinel, "", hidden = false))
@@ -72,7 +72,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1B2CorruptMessageIndexFailsBeforeAnyWriteAndStoresNothing() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addConversation(TavoConversationRow(10L, "Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addRawEntity(entityId = 14, objectId = 101L, rawValue = byteArrayOf(1, 2, 3))
     }.build()
@@ -90,7 +90,7 @@ class TavoReviewBlockersTest {
   fun r1B2CorruptMessageContentFailsOnlyThatChatAndPreservesEarlierItems() = runTest {
     val corruptContentMessage = buildMessageWithCorruptContentOffset(id = 201L, conversationId = 11L)
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addConversation(TavoConversationRow(10L, "Good Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addConversation(TavoConversationRow(11L, "Broken Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "Valid message", "", hidden = false))
@@ -111,7 +111,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1B3ChatAndLorebookAttachmentsRollBackAtomicallyAndReimportRestoresBoth() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addLorebook(TavoLorebookRow(20L, "Quest Lore", """[{"name":"E","keywords":["k"]}]"""))
       addConversation(TavoConversationRow(10L, "Quest", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "Hello", "", hidden = false))
@@ -138,7 +138,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1B4AndS12DamagedAvatarPngFallsBackToObjectBoxFieldsWithNoAvatar() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria", description = "ObjectBox desc", avatar = "charaCard/broken.png"))
+      addCharacter(characterRow(1L, "Aria").copy(description = "ObjectBox desc", avatar = "charaCard/broken.png"))
     }.build()
     val tbk = writeBackup(
       "damaged-avatar.tbk",
@@ -163,7 +163,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1S7LeftOutCharacterDoesNotReceiveWorldLorebookAndR1S8ForeignSpeakerIsCleared() = runTest {
     val initial = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
     }.build()
     val initialTbk = writeBackup(
       "seed.tbk",
@@ -175,8 +175,8 @@ class TavoReviewBlockersTest {
     val existingAriaId = seedReport.imported.single().id
 
     val second = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria", extensionsJson = """{"world":"Realm"}"""))
-      addCharacter(testCharacterRow(2L, "Bram"))
+      addCharacter(characterRow(1L, "Aria").copy(extensionsJson = """{"world":"Realm"}"""))
+      addCharacter(characterRow(2L, "Bram"))
       addLorebook(TavoLorebookRow(20L, "Realm", """[{"name":"E","keywords":["k"]}]"""))
       addConversation(TavoConversationRow(10L, "Solo Aria", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 2L, "Foreign speaker line", "", hidden = false))
@@ -222,7 +222,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1S10CancelDuringChatPhaseLeavesEarlierChatAndAttachmentsIntactAndDropsInFlightChat() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addLorebook(TavoLorebookRow(20L, "Book", """[{"name":"E","keywords":["k"]}]"""))
       addConversation(TavoConversationRow(10L, "Chat One", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
       addConversation(TavoConversationRow(11L, "Chat Two", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
@@ -274,37 +274,6 @@ private fun buildMessageWithCorruptContentOffset(id: Long, conversationId: Long)
   buf.putLong(48, conversationId)
   return buf.array()
 }
-
-private fun testCharacterRow(
-  id: Long,
-  name: String,
-  description: String = "",
-  avatar: String = "",
-  extensionsJson: String = "",
-) = TavoCharacterRow(
-  id = id,
-  name = name,
-  personality = "",
-  scenario = "",
-  firstMessage = "",
-  exampleMessages = "",
-  avatar = avatar,
-  description = description,
-  creatorNotes = "",
-  systemPrompt = "",
-  postHistoryInstructions = "",
-  alternateGreetings = emptyList(),
-  tags = emptyList(),
-  creator = "",
-  characterVersion = "",
-  extensionsJson = extensionsJson,
-  nickname = "",
-  source = emptyList(),
-  groupOnlyGreetings = emptyList(),
-  creationDate = null,
-  modificationDate = null,
-  creatorNotesMultilingualJson = "",
-)
 
 private fun testBackupInfo(): ByteArray = """
   app_version: 1.15.0

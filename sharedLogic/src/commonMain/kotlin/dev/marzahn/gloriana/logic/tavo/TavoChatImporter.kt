@@ -12,6 +12,8 @@ import dev.marzahn.gloriana.logic.chat.fingerprint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
@@ -147,7 +149,7 @@ private fun missingCharName(conv: TavoConversationRow, state: TavoRunState): Str
     ?.trim()
     ?.takeIf { it.isNotEmpty() }
 
-private fun readChatMessages(
+private suspend fun readChatMessages(
   database: TavoDatabase,
   work: ChatWorkItem,
   chatCharacterIds: List<Uuid>,
@@ -155,6 +157,7 @@ private fun readChatMessages(
 ): List<ImportedMessage> {
   val chatCharacters = chatCharacterIds.toSet()
   return work.messageIds.mapNotNull { messageId ->
+    currentCoroutineContext().ensureActive()
     val msg = database.readMessage(messageId) ?: return@mapNotNull null
     val role = if (msg.characterId == 0L) MessageRole.User else MessageRole.Character
     val speaker = if (msg.characterId == 0L) {
@@ -163,7 +166,10 @@ private fun readChatMessages(
       state.characterIds[msg.characterId]?.takeIf { it in chatCharacters }
     }
     val variants = work.variantsByMessage[messageId].orEmpty()
-      .mapNotNull { database.readMessageVariant(it) }
+      .mapNotNull { variantId ->
+        currentCoroutineContext().ensureActive()
+        database.readMessageVariant(variantId)
+      }
       .sortedBy { it.position }
     val (swipes, shown) = if (variants.isNotEmpty()) {
       val selectedIndex = variants.indexOfFirst { it.selected }.takeIf { it >= 0 } ?: 0
