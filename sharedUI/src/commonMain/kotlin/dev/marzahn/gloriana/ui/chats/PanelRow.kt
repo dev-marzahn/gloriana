@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.centredOnFirstLineOf
@@ -30,7 +31,6 @@ import org.jetbrains.compose.resources.painterResource
 
 private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
-private val PencilSize = 32.dp
 private val RowMinHeight = 52.dp
 private val ValueRowMinHeight = 64.dp
 private const val VALUE_MAX_LINES = 2
@@ -101,9 +101,9 @@ internal fun PanelRow(
 
 @Composable
 private fun RowScope.PencilThenChevron(end: RowEnd.PencilAndChevron) {
-  val gap = GlorianaTheme.widthClass.gapPast(PencilSize, GlorianaTheme.spacing.s12)
+  val gap = GlorianaTheme.widthClass.gapPast(ButtonSize.XS.minHeight, GlorianaTheme.spacing.s12)
   Spacer(Modifier.width(gap))
-  EditPencil(end.edits, end.onEdit, size = PencilSize, kind = IconButtonKind.Tonal)
+  EditPencil(end.edits, end.onEdit, size = ButtonSize.XS.minHeight, kind = IconButtonKind.Tonal)
   Spacer(Modifier.width(gap))
   RowChevron()
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.ClearFocusWhenImeCloses
 import dev.marzahn.gloriana.ui.components.LocalFocusPresses
 import dev.marzahn.gloriana.ui.components.claimFocusPress
@@ -115,7 +116,7 @@ internal fun ChatComposer(
   LaunchedEffect(insertion, window, keyboard) { insertion.focusFieldWhenAsked(window, keyboard) }
   LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
   LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
-  val barEdgeGap = GlorianaTheme.widthClass.gapPast(ShortcutControlSize, spacing.s8, ShortcutBarMinHeight)
+  val barEdgeGap = GlorianaTheme.widthClass.gapPast(ButtonSize.XS.minHeight, spacing.s8, ShortcutBarMinHeight)
   Column(modifier.fillMaxWidth().padding(bottom = barEdgeGap)) {
     Column(
       Modifier.padding(horizontal = edgePadding),

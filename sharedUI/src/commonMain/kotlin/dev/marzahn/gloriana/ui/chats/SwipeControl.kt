@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.resources.Res
@@ -23,7 +23,6 @@ import dev.marzahn.gloriana.ui.resources.swipe_previous
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
-internal val RowButtonSize = 32.dp
 private const val TABULAR_FIGURES = "tnum"
 
 internal enum class SwipeStep { Previous, Next }
@@ -56,7 +55,7 @@ internal class SwipeMoves(
 
 @Composable
 internal fun SwipeControl(moves: SwipeMoves) {
-  IconButtonRow(minHeight = RowButtonSize) {
+  IconButtonRow(minHeight = ButtonSize.XS.minHeight) {
     SwipeControlItems(moves)
   }
 }
@@ -71,7 +70,7 @@ internal fun SwipeControlItems(moves: SwipeMoves) {
     stringResource(Res.string.swipe_previous),
     { moves.take(SwipeStep.Previous) },
     enabled = moves.can(SwipeStep.Previous),
-    size = RowButtonSize,
+    size = ButtonSize.XS.minHeight,
   )
   Text(
     stringResource(Res.string.swipe_count, swipe.number, swipe.count),
@@ -99,7 +98,7 @@ private fun NextButton(moves: SwipeMoves) {
     label,
     { moves.take(SwipeStep.Next) },
     enabled = moves.can(SwipeStep.Next),
-    size = RowButtonSize,
+    size = ButtonSize.XS.minHeight,
     tooltip = tooltip,
   )
 }
