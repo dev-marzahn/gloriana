@@ -398,9 +398,12 @@ how `ui/theme/` maps it.
   The `GlorianaTextField` inside, also when another field wraps it, picks the label up and draws it within its frame.
   Pass the error to the field too, for its error colours. For an optional field, pass `optional = true`, which adds the
   translated marker to the label, and leave the marker out of the label's own string. Around a control without a
-  `GlorianaTextField`, such as a segmented control, the label sits above. When you build a group of text fields, wrap
-  it in a `LabelledField` with `labelPlace = LabelPlace.Above`, or each field in it shows the group's label. `TagsField`
-  and `PronounFields` do this themselves, so don't wrap them in another one.
+  `GlorianaTextField`, such as a segmented control, the label sits above. Wrap a number field in a `LabelledField` with
+  `labelPlace = LabelPlace.Above`: number fields are narrow, and a label inside one is cut when it doesn't fit. A number
+  field in a `SettingRow` (`ui/components/SettingRows.kt`) needs no `LabelledField`: the row shows the label, hint and
+  error. When you build a group of text fields, wrap it in a `LabelledField` with `labelPlace = LabelPlace.Above` too,
+  or each field in it shows the group's label. `TagsField` and `PronounFields` do this themselves, so don't wrap them
+  in another one.
 - **Key hints.** Draw a keyboard key with `Kbd` (`ui/components/Kbd.kt`): `Kbd("/")` for a key that reads as written,
   `Kbd(Kbd.Modifier(symbol, spokenName))` for a symbol that screen readers need a name for.
 - **Width classes.** Drive responsive layout, navigation chrome, sheets and desktop pointer density from
