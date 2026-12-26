@@ -119,7 +119,7 @@ internal sealed interface TavoDatabaseOpenResult {
 }
 
 internal interface TavoDatabaseOpener {
-  fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult
+  suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult
 }
 
 internal fun TavoCharacterRow.label(): String = name.trim()

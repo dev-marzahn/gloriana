@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.ConcurrentHashMap
 
 private const val LMDB_MAGIC = 0xBEEFC0DE.toInt()
 private const val LMDB_VERSION = 1
@@ -18,21 +19,8 @@ private const val META_VERSION_OFFSET = 20
 private const val META_PAGE_SIZE_OFFSET = 40
 private const val META_MAIN_ROOT_OFFSET = 128
 private const val META_TXNID_OFFSET = 144
-private const val PAGE_HEADER_BYTES = 16
-private const val PAGE_FLAGS_OFFSET = 10
-private const val PAGE_LOWER_OFFSET = 12
-private const val NODE_HEADER_BYTES = 8
-private const val NODE_HI_OFFSET = 2
-private const val NODE_FLAGS_OFFSET = 4
-private const val NODE_KSIZE_OFFSET = 6
-private const val OVERFLOW_PTR_BYTES = 8
-private const val FLAG_BRANCH = 0x01
-private const val FLAG_LEAF = 0x02
-private const val FLAG_BIGDATA = 0x01
 private const val INVALID_PAGE = -1L
 private const val MAX_TREE_DEPTH = 64
-private const val SHIFT_16 = 16
-private const val SHIFT_32 = 32
 private const val MAX_OVERFLOW_BYTES = 64 * 1024 * 1024
 
 internal sealed interface LmdbOpenResult {
@@ -49,20 +37,18 @@ internal class LmdbReader private constructor(
   private val rootPage: Long,
   private val fileSize: Long,
 ) : AutoCloseable {
+  private val pagesInOrder: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
   fun get(key: ByteArray): ByteArray? {
     if (rootPage == INVALID_PAGE) return null
     var pageNo = rootPage
-    var depth = 0
-    while (true) {
-      if (++depth > MAX_TREE_DEPTH) throw CorruptObjectBoxException("B+tree depth exceeded")
-      val page = readPage(pageNo)
-      val flags = page.u16(PAGE_FLAGS_OFFSET)
-      when {
-        flags and FLAG_BRANCH != 0 -> pageNo = branchChildFor(page, key)
-        flags and FLAG_LEAF != 0 -> return leafValueFor(page, key)
-        else -> throw CorruptObjectBoxException("Unexpected page flags $flags")
+    repeat(MAX_TREE_DEPTH) {
+      when (val page = readPage(pageNo)) {
+        is TreePage.Branch -> pageNo = page.childPage(page.childIndexFor(key))
+        is TreePage.Leaf -> return page.valueOf(key)?.let(::read)
       }
     }
+    throw treeTooDeep()
   }
 
   fun scanRange(
@@ -83,131 +69,99 @@ internal class LmdbReader private constructor(
     private val checkCancelled: () -> Unit,
     private val onEntry: (key: ByteArray, value: ByteArray) -> Unit,
   ) {
-    private val visited = HashSet<Long>()
-    private val stack = ArrayDeque<Frame>()
+    private val pagesRead = ClaimedRanges()
+    private val branches = ArrayDeque<OpenBranch>()
+    private var lastKey: ByteArray? = null
 
     fun run() {
-      visited.add(rootPage)
-      stack.addLast(Frame(rootPage, 0, started = false))
-      while (stack.isNotEmpty()) {
-        checkCancelled()
-        if (stack.size > MAX_TREE_DEPTH) throw CorruptObjectBoxException("B+tree depth exceeded")
-        if (step()) return
-      }
-    }
-
-    private fun step(): Boolean {
-      val frame = stack.last()
-      val page = readPage(frame.pageNo)
-      val flags = page.u16(PAGE_FLAGS_OFFSET)
-      return when {
-        flags and FLAG_BRANCH != 0 -> {
-          advanceBranch(frame, page)
-          false
+      visit(rootPage)
+      while (branches.isNotEmpty()) {
+        val branch = branches.last()
+        val childIndex = branch.nextChild++
+        if (childIndex == branch.page.count || startsPastEnd(branch.page, childIndex)) {
+          branches.removeLast()
+        } else {
+          visit(branch.page.childPage(childIndex))
         }
-        flags and FLAG_LEAF != 0 -> {
-          stack.removeLast()
-          scanLeaf(page)
-        }
-        else -> throw CorruptObjectBoxException("Unexpected page flags $flags")
       }
     }
 
-    private fun advanceBranch(frame: Frame, page: ByteArray) {
-      val count = pageKeyCount(page, pageSize)
-      if (!frame.started) {
-        frame.started = true
-        frame.index = firstBranchIndex(page, pageSize, count, startInclusive)
-      }
-      if (frame.index >= count) {
-        stack.removeLast()
-        return
-      }
-      val childIndex = frame.index++
-      val pastEnd = childIndex > 0 && endExclusive != null &&
-        compareUnsigned(branchKey(page, pageSize, childIndex), endExclusive) >= 0
-      if (pastEnd) {
-        stack.removeLast()
-      } else {
-        val childPage = branchChildPage(page, pageSize, childIndex)
-        if (!visited.add(childPage)) throw CorruptObjectBoxException("Cyclic B+tree page $childPage")
-        stack.addLast(Frame(childPage, 0, started = false))
+    private fun visit(pageNo: Long) {
+      checkCancelled()
+      if (branches.size == MAX_TREE_DEPTH) throw treeTooDeep()
+      claimPages(pageNo, count = 1L)
+      when (val page = readPage(pageNo)) {
+        is TreePage.Branch -> branches.addLast(OpenBranch(page, page.childIndexFor(startInclusive)))
+        is TreePage.Leaf -> scanLeaf(page)
       }
     }
 
-    private fun scanLeaf(page: ByteArray): Boolean {
-      val count = pageKeyCount(page, pageSize)
-      for (index in 0 until count) {
+    private fun startsPastEnd(page: TreePage.Branch, childIndex: Int): Boolean =
+      childIndex > 0 && isPastEnd(page.key(childIndex))
+
+    private fun isPastEnd(key: ByteArray): Boolean = endExclusive != null && compareUnsigned(key, endExclusive) >= 0
+
+    private fun scanLeaf(page: TreePage.Leaf) {
+      val nodesRead = ClaimedRanges()
+      for (index in 0 until page.count) {
         checkCancelled()
-        val offset = pageNodeOffset(page, pageSize, index)
-        val key = pageNodeKey(page, pageSize, offset)
+        val key = page.key(index)
         if (compareUnsigned(key, startInclusive) < 0) continue
-        if (endExclusive != null && compareUnsigned(key, endExclusive) >= 0) return true
-        onEntry(key, leafNodeValue(page, offset))
-      }
-      return false
-    }
-  }
-
-  private fun branchChildFor(page: ByteArray, key: ByteArray): Long {
-    val count = pageKeyCount(page, pageSize)
-    if (count == 0) throw CorruptObjectBoxException("Empty branch page")
-    val index = firstBranchIndex(page, pageSize, count, key)
-    return branchChildPage(page, pageSize, index)
-  }
-
-  private fun leafValueFor(page: ByteArray, key: ByteArray): ByteArray? {
-    val count = pageKeyCount(page, pageSize)
-    var low = 0
-    var high = count - 1
-    while (low <= high) {
-      val mid = (low + high) ushr 1
-      val offset = pageNodeOffset(page, pageSize, mid)
-      val cmp = compareUnsigned(pageNodeKey(page, pageSize, offset), key)
-      when {
-        cmp == 0 -> return leafNodeValue(page, offset)
-        cmp < 0 -> low = mid + 1
-        else -> high = mid - 1
+        if (isPastEnd(key)) return
+        requireAfterLastKey(key)
+        onEntry(key, readOnce(page.value(index), nodesRead))
       }
     }
-    return null
-  }
 
-  private fun leafNodeValue(page: ByteArray, offset: Int): ByteArray {
-    val lo = page.u16(offset).toLong()
-    val hi = page.u16(offset + NODE_HI_OFFSET).toLong()
-    val flags = page.u16(offset + NODE_FLAGS_OFFSET)
-    val ksize = page.u16(offset + NODE_KSIZE_OFFSET)
-    val dataSize = lo or (hi shl SHIFT_16)
-    val valueStart = offset + NODE_HEADER_BYTES + ksize
-    return if (flags and FLAG_BIGDATA != 0) {
-      if (valueStart + OVERFLOW_PTR_BYTES > pageSize) {
-        throw CorruptObjectBoxException("Overflow pointer exceeds page bounds")
+    private fun requireAfterLastKey(key: ByteArray) {
+      val previous = lastKey
+      if (previous != null && compareUnsigned(key, previous) <= 0) {
+        throw CorruptObjectBoxException("Keys out of order")
       }
-      readOverflow(page.i64(valueStart), dataSize)
-    } else {
-      val valueEnd = valueStart + dataSize
-      if (dataSize > pageSize || valueEnd > pageSize) throw CorruptObjectBoxException("Value exceeds page bounds")
-      page.copyOfRange(valueStart, valueEnd.toInt())
+      lastKey = key
+    }
+
+    private fun readOnce(value: NodeValue, nodesRead: ClaimedRanges): ByteArray {
+      if (!nodesRead.claim(value.nodeStart.toLong(), (value.nodeEnd - value.nodeStart).toLong())) {
+        throw CorruptObjectBoxException("Node at ${value.nodeStart} overlaps another")
+      }
+      if (value is NodeValue.Overflow) claimPages(value.firstPage, value.pageCount(pageSize))
+      return read(value)
+    }
+
+    private fun claimPages(first: Long, count: Long) {
+      if (!pagesRead.claim(first, count)) throw CorruptObjectBoxException("Page $first is listed more than once")
     }
   }
 
-  private fun readPage(pageNo: Long): ByteArray {
-    val position = pageNo * pageSize.toLong()
-    if (pageNo < 0 || position < 0 || position + pageSize > fileSize) {
-      throw CorruptObjectBoxException("Page $pageNo out of bounds")
+  private fun read(value: NodeValue): ByteArray = when (value) {
+    is NodeValue.Inline -> value.bytes
+    is NodeValue.Overflow -> readOverflow(value)
+  }
+
+  private fun readPage(pageNo: Long): TreePage {
+    val page = TreePage.of(readExact(channel, positionOf(pageNo), pageSize))
+    if (pageNo !in pagesInOrder) {
+      page.requireKeysInOrder()
+      pagesInOrder += pageNo
     }
-    return readExact(channel, position, pageSize)
+    return page
   }
 
-  private fun readOverflow(overflowPage: Long, size: Long): ByteArray {
-    val start = overflowPage * pageSize.toLong() + PAGE_HEADER_BYTES
-    val invalid = overflowPage < 0 || size < 0 || size > MAX_OVERFLOW_BYTES || start < 0 || start + size > fileSize
-    if (invalid) throw CorruptObjectBoxException("Overflow payload exceeds file bounds")
-    return readExact(channel, start, size.toInt())
+  private fun readOverflow(value: NodeValue.Overflow): ByteArray {
+    val start = positionOf(value.firstPage) + PAGE_HEADER_BYTES
+    if (value.size > MAX_OVERFLOW_BYTES || start + value.size > fileSize) {
+      throw CorruptObjectBoxException("Overflow payload exceeds file bounds")
+    }
+    return readExact(channel, start, value.size.toInt())
   }
 
-  private class Frame(val pageNo: Long, var index: Int, var started: Boolean)
+  private fun positionOf(pageNo: Long): Long {
+    if (pageNo !in 0 until fileSize / pageSize) throw CorruptObjectBoxException("Page $pageNo out of bounds")
+    return pageNo * pageSize
+  }
+
+  private class OpenBranch(val page: TreePage.Branch, var nextChild: Int)
 
   companion object {
     fun open(path: Path): LmdbOpenResult {
@@ -263,6 +217,8 @@ internal class LmdbReader private constructor(
 
 private class MetaPage(val pageSize: Int, val rootPage: Long, val txnid: Long)
 
+private fun treeTooDeep() = CorruptObjectBoxException("B+tree depth exceeded")
+
 private fun parseMeta(bytes: ByteArray): MetaPage? {
   val validHeader = bytes.i32(META_MAGIC_OFFSET) == LMDB_MAGIC && bytes.i32(META_VERSION_OFFSET) == LMDB_VERSION
   return if (validHeader) {
@@ -293,56 +249,4 @@ private fun readExact(channel: FileChannel, position: Long, length: Int): ByteAr
     current += read
   }
   return bytes
-}
-
-private fun pageKeyCount(page: ByteArray, pageSize: Int): Int {
-  val lower = page.u16(PAGE_LOWER_OFFSET)
-  if (lower < PAGE_HEADER_BYTES || lower > pageSize || (lower - PAGE_HEADER_BYTES) % 2 != 0) {
-    throw CorruptObjectBoxException("Invalid page lower $lower")
-  }
-  return (lower - PAGE_HEADER_BYTES) / 2
-}
-
-private fun pageNodeOffset(page: ByteArray, pageSize: Int, index: Int): Int {
-  val offset = page.u16(PAGE_HEADER_BYTES + index * 2)
-  if (offset < PAGE_HEADER_BYTES || offset + NODE_HEADER_BYTES > pageSize) {
-    throw CorruptObjectBoxException("Node offset out of bounds: $offset")
-  }
-  return offset
-}
-
-private fun pageNodeKey(page: ByteArray, pageSize: Int, offset: Int): ByteArray {
-  val ksize = page.u16(offset + NODE_KSIZE_OFFSET)
-  val start = offset + NODE_HEADER_BYTES
-  val end = start + ksize
-  if (end > pageSize) throw CorruptObjectBoxException("Key exceeds page bounds")
-  return page.copyOfRange(start, end)
-}
-
-private fun branchKey(page: ByteArray, pageSize: Int, index: Int): ByteArray =
-  pageNodeKey(page, pageSize, pageNodeOffset(page, pageSize, index))
-
-private fun branchChildPage(page: ByteArray, pageSize: Int, index: Int): Long {
-  val offset = pageNodeOffset(page, pageSize, index)
-  val lo = page.u16(offset).toLong()
-  val hi = page.u16(offset + NODE_HI_OFFSET).toLong()
-  val flags = page.u16(offset + NODE_FLAGS_OFFSET).toLong()
-  return lo or (hi shl SHIFT_16) or (flags shl SHIFT_32)
-}
-
-private fun firstBranchIndex(page: ByteArray, pageSize: Int, count: Int, key: ByteArray): Int {
-  var low = 1
-  var high = count - 1
-  var candidate = 0
-  while (low <= high) {
-    val mid = (low + high) ushr 1
-    val cmp = compareUnsigned(branchKey(page, pageSize, mid), key)
-    if (cmp <= 0) {
-      candidate = mid
-      low = mid + 1
-    } else {
-      high = mid - 1
-    }
-  }
-  return candidate
 }
