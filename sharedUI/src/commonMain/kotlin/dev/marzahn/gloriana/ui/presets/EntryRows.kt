@@ -38,7 +38,7 @@ import dev.marzahn.gloriana.ui.resources.fold_group
 import dev.marzahn.gloriana.ui.resources.group_empty_hint
 import dev.marzahn.gloriana.ui.resources.group_no_entries
 import dev.marzahn.gloriana.ui.resources.ic_auto_awesome
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
@@ -163,7 +163,7 @@ internal fun GroupRow(
         transitionSpec = { motion.crossfadeControl() },
       ) { shownFolded ->
         GlorianaIconButton(
-          if (shownFolded) Res.drawable.ic_chevron_right else Res.drawable.ic_expand_more_20,
+          if (shownFolded) Res.drawable.ic_chevron_right_20 else Res.drawable.ic_expand_more_20,
           stringResource(if (shownFolded) Res.string.unfold_group else Res.string.fold_group, group.name),
           onFold,
           iconSize = ElizabethTokens.iconSmall,

@@ -23,7 +23,7 @@ import dev.marzahn.gloriana.ui.components.isPress
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.ic_content_copy_20
+import dev.marzahn.gloriana.ui.resources.ic_content_copy
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_visibility
 import dev.marzahn.gloriana.ui.resources.ic_visibility_off
@@ -66,7 +66,7 @@ internal fun SelectionBar(
       color = GlorianaTheme.colors.text,
       maxLines = 1,
     )
-    if (actable.isNotEmpty()) BarButton(Res.drawable.ic_content_copy_20, Res.string.message_copy) { copy(actable) }
+    if (actable.isNotEmpty()) BarButton(Res.drawable.ic_content_copy, Res.string.message_copy) { copy(actable) }
     if (actable.any { !it.hidden }) {
       BarButton(Res.drawable.ic_visibility_off, Res.string.message_hide) { on(MessageIntent.HideSelected(true)) }
     }

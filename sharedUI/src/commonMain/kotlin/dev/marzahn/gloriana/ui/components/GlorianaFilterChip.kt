@@ -39,7 +39,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -239,7 +239,7 @@ private fun ChipClearButton(clear: FilterChipClear, enabled: Boolean) {
       contentAlignment = Alignment.Center,
     ) {
       Icon(
-        painterResource(Res.drawable.ic_close),
+        painterResource(Res.drawable.ic_close_20),
         null,
         Modifier
           .indication(source, GlorianaIndication(GlorianaTheme.shapes.pill))

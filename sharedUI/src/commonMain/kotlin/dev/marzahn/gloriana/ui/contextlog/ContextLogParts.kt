@@ -15,12 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
@@ -38,8 +38,8 @@ import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
-import dev.marzahn.gloriana.ui.resources.ic_unfold_less
-import dev.marzahn.gloriana.ui.resources.ic_unfold_more
+import dev.marzahn.gloriana.ui.resources.ic_unfold_less_20
+import dev.marzahn.gloriana.ui.resources.ic_unfold_more_20
 import dev.marzahn.gloriana.ui.resources.log_collapsed
 import dev.marzahn.gloriana.ui.resources.log_expanded
 import dev.marzahn.gloriana.ui.resources.log_fold_all
@@ -72,7 +72,7 @@ internal fun PromptPart(state: ContextLogPageState.Shown, onIntent: (ContextLogI
         stringResource(if (state.allFolded) Res.string.log_unfold_all else Res.string.log_fold_all),
         { onIntent(ContextLogIntent.FoldAll) },
         kind = ButtonKind.Ghost,
-        icon = if (state.allFolded) Res.drawable.ic_unfold_more else Res.drawable.ic_unfold_less,
+        icon = if (state.allFolded) Res.drawable.ic_unfold_more_20 else Res.drawable.ic_unfold_less_20,
         size = ButtonSize.XS,
       )
     }

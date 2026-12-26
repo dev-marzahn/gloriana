@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.ic_edit
+import dev.marzahn.gloriana.ui.resources.ic_edit_20
 import dev.marzahn.gloriana.ui.resources.ic_expand_less_20
 import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
 import dev.marzahn.gloriana.ui.resources.ic_layers
@@ -326,7 +327,7 @@ private fun SnippetActions(
       stringResource(Res.string.edit),
       onEdit,
       kind = ButtonKind.Ghost,
-      icon = Res.drawable.ic_edit,
+      icon = Res.drawable.ic_edit_20,
       enabled = !isRegenerating,
       labelEdge = LabelEdge.FlushStart,
     )

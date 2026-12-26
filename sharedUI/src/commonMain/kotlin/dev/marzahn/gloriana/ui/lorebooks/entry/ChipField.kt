@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +47,7 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_remove_chip
 import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -214,7 +214,7 @@ private fun Chip(chip: String, selected: Boolean, onRemove: () -> Unit) {
         .size(ChipCloseTarget),
       contentAlignment = Alignment.Center,
     ) {
-      Icon(painterResource(Res.drawable.ic_close), null, Modifier.size(ChipCloseIcon), tint = colors.textMuted)
+      Icon(painterResource(Res.drawable.ic_close_20), null, Modifier.size(ChipCloseIcon), tint = colors.textMuted)
     }
   }
 }

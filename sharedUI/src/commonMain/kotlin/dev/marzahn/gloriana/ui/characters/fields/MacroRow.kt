@@ -21,7 +21,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
 import dev.marzahn.gloriana.ui.components.reachingVertically
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_list
+import dev.marzahn.gloriana.ui.resources.ic_list_20
 import dev.marzahn.gloriana.ui.resources.long_field_all_macros
 import dev.marzahn.gloriana.ui.resources.long_field_all_macros_ctrl
 import dev.marzahn.gloriana.ui.resources.long_field_all_macros_ctrl_spoken
@@ -67,7 +67,7 @@ private fun AllMacrosButton(target: PaddingValues, onClick: () -> Unit) {
     else -> AllMacrosLabel.WithCtrlShortcut
   }
   GlorianaIconButton(
-    Res.drawable.ic_list,
+    Res.drawable.ic_list_20,
     stringResource(label.spoken),
     onClick,
     size = AllMacrosFace,

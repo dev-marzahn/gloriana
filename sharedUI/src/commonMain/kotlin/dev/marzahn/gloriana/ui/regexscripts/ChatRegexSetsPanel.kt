@@ -57,7 +57,6 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
-import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.lists.ReorderHandle
 import dev.marzahn.gloriana.ui.lists.ReorderNews
 import dev.marzahn.gloriana.ui.lists.RowLift
@@ -67,6 +66,7 @@ import dev.marzahn.gloriana.ui.lists.ScrollWhileDragging
 import dev.marzahn.gloriana.ui.lists.Step
 import dev.marzahn.gloriana.ui.lists.shown
 import dev.marzahn.gloriana.ui.lists.stepped
+import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
@@ -88,8 +88,8 @@ import dev.marzahn.gloriana.ui.resources.chat_regex_sets_none
 import dev.marzahn.gloriana.ui.resources.detach_regex_set
 import dev.marzahn.gloriana.ui.resources.edit_regex_set
 import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.ic_edit
+import dev.marzahn.gloriana.ui.resources.ic_close_20
+import dev.marzahn.gloriana.ui.resources.ic_edit_20
 import dev.marzahn.gloriana.ui.resources.ic_find_replace
 import dev.marzahn.gloriana.ui.resources.regex_attach_picker_all
 import dev.marzahn.gloriana.ui.resources.regex_attach_picker_empty
@@ -102,6 +102,7 @@ import dev.marzahn.gloriana.ui.resources.regex_set_replacements_on
 import dev.marzahn.gloriana.ui.text.movedToPlace
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -112,7 +113,6 @@ import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private val PickerRowHeight = 64.dp
 
@@ -355,13 +355,13 @@ private fun AttachedRegexSetRow(
     }
     Row(horizontalArrangement = Arrangement.spacedBy(widthClass.gapPast(actionSize, spacing.s8))) {
       GlorianaIconButton(
-        Res.drawable.ic_edit,
+        Res.drawable.ic_edit_20,
         stringResource(Res.string.edit_regex_set, set.name),
         onEdit,
         size = actionSize,
       )
       GlorianaIconButton(
-        Res.drawable.ic_close,
+        Res.drawable.ic_close_20,
         stringResource(Res.string.detach_regex_set, set.name),
         onDetach,
         size = actionSize,

@@ -34,7 +34,7 @@ import dev.marzahn.gloriana.ui.resources.avatar_storage
 import dev.marzahn.gloriana.ui.resources.choose_image
 import dev.marzahn.gloriana.ui.resources.field_avatar
 import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.ic_image
+import dev.marzahn.gloriana.ui.resources.ic_image_20
 import dev.marzahn.gloriana.ui.resources.remove_avatar
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -128,7 +128,7 @@ private fun AvatarControls(
           AddRowSize.S,
           Modifier.weight(1f).focusRequester(chooseFocus),
           enabled = enabled,
-          icon = Res.drawable.ic_image,
+          icon = Res.drawable.ic_image_20,
         )
         Spacer(Modifier.width(spacing.s8))
         if (hasAvatar) RemoveAvatarButton(removeLabel, enabled, onRemove) else Spacer(Modifier.size(IconButtonSize))
@@ -148,7 +148,7 @@ private fun AvatarControls(
           AddRowSize.S,
           Modifier.focusRequester(chooseFocus),
           enabled = enabled,
-          icon = Res.drawable.ic_image,
+          icon = Res.drawable.ic_image_20,
         )
       }
     }

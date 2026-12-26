@@ -328,7 +328,7 @@ fun BulkRunningTileView(
 ) {
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.control
-  val icon = tile.sourceKind.icon
+  val icon = tile.sourceKind.icon.regular
   val status = if (tile.reading || tile.total == 0) {
     stringResource(Res.string.bulk_tile_reading)
   } else {

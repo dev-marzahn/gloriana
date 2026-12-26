@@ -32,15 +32,15 @@ import androidx.compose.ui.unit.Constraints
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.LookStates
 import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.focusRing
-import org.jetbrains.compose.resources.painterResource
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.painterResource
 
 internal data class ChoicePalette(
   val fill: Color,
@@ -247,7 +247,7 @@ private fun SwitchThumb(
   ) {
     if (icons) {
       Icon(
-        painter = painterResource(if (checked) Res.drawable.ic_check_20 else Res.drawable.ic_close),
+        painter = painterResource(if (checked) Res.drawable.ic_check_20 else Res.drawable.ic_close_20),
         contentDescription = null,
         modifier = Modifier.size(GlorianaTheme.spacing.s12),
         tint = iconColor,

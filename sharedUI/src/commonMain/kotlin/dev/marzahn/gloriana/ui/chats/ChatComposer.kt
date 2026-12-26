@@ -54,12 +54,15 @@ import dev.marzahn.gloriana.ui.resources.composer_placeholder
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.ic_arrow_upward
+import dev.marzahn.gloriana.ui.resources.ic_arrow_upward_20
 import dev.marzahn.gloriana.ui.resources.ic_stop
+import dev.marzahn.gloriana.ui.resources.ic_stop_20
 import dev.marzahn.gloriana.ui.resources.impersonate_placeholder
 import dev.marzahn.gloriana.ui.resources.improve_writing_placeholder
 import dev.marzahn.gloriana.ui.resources.improve_writing_semantics
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.lookShadow
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 
 internal expect val enterSends: Boolean
@@ -249,13 +252,22 @@ private fun ComposerField(
   )
 }
 
+private enum class ComposerButtonSize(
+  val buttonSize: ButtonSize,
+  val sendIcon: DrawableResource,
+  val stopIcon: DrawableResource,
+) {
+  Dense(ButtonSize.XS, Res.drawable.ic_arrow_upward_20, Res.drawable.ic_stop_20),
+  Touch(ButtonSize.S, Res.drawable.ic_arrow_upward, Res.drawable.ic_stop),
+}
+
 @Composable
 private fun SendOrStop(button: ComposerButton, canSend: Boolean, actions: ComposerActions) {
-  val buttonSize = if (GlorianaTheme.widthClass.pointerDense) ButtonSize.XS else ButtonSize.S
-  val size = buttonSize.minHeight
+  val look = if (GlorianaTheme.widthClass.pointerDense) ComposerButtonSize.Dense else ComposerButtonSize.Touch
+  val size = look.buttonSize.minHeight
   when (button) {
     ComposerButton.Stop -> GlorianaIconButton(
-      Res.drawable.ic_stop,
+      look.stopIcon,
       stringResource(Res.string.composer_stop),
       actions.onStop,
       Modifier.drawnAt(size),
@@ -264,7 +276,7 @@ private fun SendOrStop(button: ComposerButton, canSend: Boolean, actions: Compos
       takesFocus = false,
     )
     ComposerButton.Send, ComposerButton.Disabled -> GlorianaIconButton(
-      Res.drawable.ic_arrow_upward,
+      look.sendIcon,
       stringResource(Res.string.composer_send),
       actions.onSend,
       Modifier.drawnAt(size),

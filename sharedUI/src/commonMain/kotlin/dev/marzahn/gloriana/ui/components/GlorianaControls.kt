@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.edit_item
-import dev.marzahn.gloriana.ui.resources.ic_edit
+import dev.marzahn.gloriana.ui.resources.ic_edit_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -40,6 +40,7 @@ private fun Painter.sizeAtHeight(height: Dp): DpSize =
   DpSize(height * (intrinsicSize.width / intrinsicSize.height), height)
 
 @Composable
+@ReadOnlyComposable
 private fun iconButtonLook(kind: IconButtonKind): ControlLook {
   val colors = GlorianaTheme.colors
   return when (kind) {
@@ -56,6 +57,7 @@ private fun iconButtonLook(kind: IconButtonKind): ControlLook {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun iconToggleLook(kind: IconButtonKind, checked: Boolean): ControlLook {
   val colors = GlorianaTheme.colors
   return when (kind) {
@@ -142,7 +144,7 @@ fun EditPencil(
   enabled: Boolean = true,
   kind: IconButtonKind = IconButtonKind.Tonal,
 ) = GlorianaIconButton(
-  Res.drawable.ic_edit,
+  Res.drawable.ic_edit_20,
   stringResource(Res.string.edit_item, name),
   onClick,
   modifier = modifier,

@@ -38,7 +38,7 @@ import dev.marzahn.gloriana.ui.picker.PickerSearchField
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.folder_new
 import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.ic_create_new_folder
+import dev.marzahn.gloriana.ui.resources.ic_create_new_folder_20
 import dev.marzahn.gloriana.ui.resources.ic_folder
 import dev.marzahn.gloriana.ui.resources.ic_home_20
 import dev.marzahn.gloriana.ui.resources.move_to_folder_has_same_name
@@ -247,6 +247,6 @@ private fun NewFolderAddRow(onClick: () -> Unit) {
     onClick,
     AddRowSize.S,
     Modifier.padding(horizontal = spacing.s16, vertical = spacing.s12),
-    icon = Res.drawable.ic_create_new_folder,
+    icon = Res.drawable.ic_create_new_folder_20,
   )
 }

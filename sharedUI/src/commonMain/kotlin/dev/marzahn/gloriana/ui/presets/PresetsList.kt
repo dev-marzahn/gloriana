@@ -102,7 +102,7 @@ import dev.marzahn.gloriana.ui.resources.folder_empty_presets
 import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
-import dev.marzahn.gloriana.ui.resources.ic_file_open
+import dev.marzahn.gloriana.ui.resources.ic_file_open_20
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.resources.import_importing
 import dev.marzahn.gloriana.ui.resources.import_waiting
@@ -127,12 +127,12 @@ import dev.marzahn.gloriana.ui.resources.reason_storage_full
 import dev.marzahn.gloriana.ui.resources.reason_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
+import kotlin.uuid.Uuid
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.uuid.Uuid
 
 private val PresetFiles = FileChoice.byExtension(listOf("json"), several = false)
 
@@ -437,7 +437,7 @@ private fun FailureNote(
       stringResource(Res.string.choose_another_file),
       actions.onImport,
       disabled = otherImportRunning,
-      icon = Res.drawable.ic_file_open,
+      icon = Res.drawable.ic_file_open_20,
     )
   }
 }

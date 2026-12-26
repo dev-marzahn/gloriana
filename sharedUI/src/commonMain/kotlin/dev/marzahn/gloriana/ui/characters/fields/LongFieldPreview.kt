@@ -24,7 +24,7 @@ import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_visibility
+import dev.marzahn.gloriana.ui.resources.ic_visibility_20
 import dev.marzahn.gloriana.ui.resources.long_field_preview
 import dev.marzahn.gloriana.ui.resources.long_field_preview_empty
 import dev.marzahn.gloriana.ui.resources.long_field_preview_spoken
@@ -47,7 +47,7 @@ internal fun PreviewButton(label: String, text: String) {
       { open = true },
       Modifier.focusRequester(focus),
       kind = ButtonKind.Ghost,
-      icon = Res.drawable.ic_visibility,
+      icon = Res.drawable.ic_visibility_20,
       size = ButtonSize.Shortcut,
       enabled = enabled,
       stateDescription = if (enabled) null else empty,

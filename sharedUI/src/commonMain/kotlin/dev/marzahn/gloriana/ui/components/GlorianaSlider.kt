@@ -55,7 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.resources.slider_name_and_range
 import dev.marzahn.gloriana.ui.resources.slider_not_sent
 import dev.marzahn.gloriana.ui.resources.slider_out_of_range
@@ -226,7 +226,7 @@ private fun UnsetSlot(name: String, canClear: Boolean, enabled: Boolean, onUnset
   ) {
     if (canClear) {
       val unsetLabel = stringResource(Res.string.slider_unset, name)
-      GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = unsetSize)
+      GlorianaIconButton(Res.drawable.ic_close_20, unsetLabel, onUnset, enabled = enabled, size = unsetSize)
     }
   }
 }

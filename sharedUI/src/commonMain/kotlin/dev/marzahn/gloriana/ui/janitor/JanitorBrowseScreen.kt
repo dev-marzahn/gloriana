@@ -47,7 +47,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.ic_close_20
 import dev.marzahn.gloriana.ui.resources.janitor_cap_list
 import dev.marzahn.gloriana.ui.resources.janitor_cap_search
 import dev.marzahn.gloriana.ui.resources.janitor_empty_following
@@ -373,7 +373,7 @@ private fun JanitorEmptyResults(list: JanitorList, activeQuery: String?, onClear
         stringResource(Res.string.janitor_search_clear),
         onClearSearch,
         kind = ButtonKind.Ghost,
-        icon = Res.drawable.ic_close,
+        icon = Res.drawable.ic_close_20,
       )
     }
   }

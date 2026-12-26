@@ -58,7 +58,7 @@ import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
 import dev.marzahn.gloriana.ui.resources.exporting
 import dev.marzahn.gloriana.ui.resources.folder_move_to
-import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.resources.ic_delete_20
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.more
@@ -177,7 +177,7 @@ private fun UnreadPageNote(state: CharacterPageState.CouldNotLoad, actions: Page
   val delete = NoteAction(
     stringResource(Res.string.delete),
     { actions.onIntent(CharacterIntent.AskToDelete) },
-    icon = Res.drawable.ic_delete,
+    icon = Res.drawable.ic_delete_20,
     spokenLabel = stringResource(Res.string.delete_this_character),
   )
   val reload = { actions.onIntent(CharacterIntent.ReloadUnreadPage) }

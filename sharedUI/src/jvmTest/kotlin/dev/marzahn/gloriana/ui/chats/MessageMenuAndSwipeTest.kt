@@ -44,8 +44,8 @@ import dev.marzahn.gloriana.ui.resources.draw_as_native_same_as_chat
 import dev.marzahn.gloriana.ui.resources.draw_as_web_for_message
 import dev.marzahn.gloriana.ui.resources.draw_as_web_same_as_chat
 import dev.marzahn.gloriana.ui.resources.edit
-import dev.marzahn.gloriana.ui.resources.ic_add
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.resources.message_continue
 import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.resources.message_draw_as
@@ -261,21 +261,21 @@ class MessageMenuAndSwipeTest {
   @HeavyScreenshot
   @Test
   fun `on the latest reply's last Swipe Next shows New Swipe with add and elsewhere keeps chevron right`() {
-    val addPixels = renderRowIcon(Res.drawable.ic_add, enabled = true)
-    val chevronEnabled = renderRowIcon(Res.drawable.ic_chevron_right, enabled = true)
-    val chevronDisabled = renderRowIcon(Res.drawable.ic_chevron_right, enabled = false)
+    val addPixels = renderRowIcon(Res.drawable.ic_add_20, enabled = true)
+    val chevronEnabled = renderRowIcon(Res.drawable.ic_chevron_right_20, enabled = true)
+    val chevronDisabled = renderRowIcon(Res.drawable.ic_chevron_right_20, enabled = false)
     assertFalse(pixelsMatch(addPixels, chevronEnabled))
 
     runComposeUiTest {
       val onlyOne = reply.copy(swipe = ShownSwipe(index = 0, count = 1))
       val screen = show(listOf(greeting, sent, onlyOne))
       val newSwipePixels = onNodeWithContentDescription(text(Res.string.swipe_new)).captureToImage().toPixelMap()
-      assertTrue(pixelsMatch(addPixels, newSwipePixels), "1/1 New Swipe button did not draw ic_add")
+      assertTrue(pixelsMatch(addPixels, newSwipePixels), "1/1 New Swipe button did not draw ic_add_20")
 
       screen.messages = listOf(greeting, sent, reply.copy(swipe = ShownSwipe(index = 1, count = 3)))
       waitForIdle()
       val nextPixels = onNodeWithContentDescription(text(Res.string.swipe_next)).captureToImage().toPixelMap()
-      assertTrue(pixelsMatch(chevronEnabled, nextPixels), "2/3 Next Swipe button did not draw ic_chevron_right")
+      assertTrue(pixelsMatch(chevronEnabled, nextPixels), "2/3 Next Swipe button did not draw ic_chevron_right_20")
 
       val greetingLast = greeting.copy(
         swipe = ShownSwipe(index = 2, count = 3),
@@ -286,7 +286,7 @@ class MessageMenuAndSwipeTest {
       val greetingNextPixels = onNodeWithContentDescription(text(Res.string.swipe_next)).captureToImage().toPixelMap()
       assertTrue(
         pixelsMatch(chevronDisabled, greetingNextPixels),
-        "greeting 3/3 Next button did not draw ic_chevron_right",
+        "greeting 3/3 Next button did not draw ic_chevron_right_20",
       )
     }
   }

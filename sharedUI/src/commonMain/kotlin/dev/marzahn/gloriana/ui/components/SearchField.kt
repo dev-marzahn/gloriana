@@ -40,8 +40,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.ic_search
+import dev.marzahn.gloriana.ui.resources.ic_close_20
+import dev.marzahn.gloriana.ui.resources.ic_search_20
 import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
@@ -156,7 +156,7 @@ private fun SearchFieldFrame(
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
   ) {
     Icon(
-      painterResource(Res.drawable.ic_search),
+      painterResource(Res.drawable.ic_search_20),
       null,
       Modifier.size(ElizabethTokens.iconSmall),
       tint = colors.text.disabledUnless(enabled),
@@ -180,7 +180,7 @@ private fun SearchFieldFrame(
     }
     AnimatedVisibility(enabled && query.isNotEmpty(), enter = fadeIn(fade), exit = fadeOut(fade)) {
       GlorianaIconButton(
-        Res.drawable.ic_close,
+        Res.drawable.ic_close_20,
         stringResource(Res.string.search_clear),
         onClear,
         Modifier.drawnAt(ButtonSize.XS.minHeight),

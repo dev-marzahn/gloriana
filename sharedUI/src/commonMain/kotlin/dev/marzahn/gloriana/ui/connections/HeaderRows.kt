@@ -47,7 +47,7 @@ import dev.marzahn.gloriana.ui.resources.headers_hint
 import dev.marzahn.gloriana.ui.resources.hide_value
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.ic_edit
-import dev.marzahn.gloriana.ui.resources.ic_undo_20
+import dev.marzahn.gloriana.ui.resources.ic_undo
 import dev.marzahn.gloriana.ui.resources.key_missing_hint
 import dev.marzahn.gloriana.ui.resources.keychain_unavailable_hint
 import dev.marzahn.gloriana.ui.resources.remove_header
@@ -221,7 +221,7 @@ private fun RowScope.HeaderValueField(editing: FormEditing, row: HeaderRow, stor
       )
       if (stored != null) {
         GlorianaIconButton(
-          Res.drawable.ic_undo_20,
+          Res.drawable.ic_undo,
           stringResource(Res.string.cancel_replace_value),
           { setValue(ValueEdit.Kept) },
           enabled = editing.enabled,
