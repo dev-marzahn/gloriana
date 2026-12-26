@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -59,6 +63,45 @@ class SearchFieldAndKbdTest {
     field.performKeyInput { pressKey(Key.Escape) }
     waitForIdle()
     field.assertIsNotFocused()
+  }
+
+  @Test
+  fun typingAndClearingMoveNothingOnCompact() = assertTypingAndClearingMoveNothing(WidthClass.Compact)
+
+  @Test
+  fun typingAndClearingMoveNothingInAListPane() = assertTypingAndClearingMoveNothing(WidthClass.Expanded)
+
+  private fun assertTypingAndClearingMoveNothing(widthClass: WidthClass) = runComposeUiTest {
+    var query by mutableStateOf("")
+    setContent {
+      GlorianaTheme(widthClass) {
+        Column {
+          SearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = "Search 3 Characters",
+            shortcutHint = searchShortcutHint(),
+          )
+          Box(Modifier.testTag("below").size(ElizabethTokens.targetTouch))
+        }
+      }
+    }
+    val field = onNodeWithTag(SEARCH_FIELD_TEST_TAG)
+    val below = onNodeWithTag("below")
+    val emptyFieldBounds = field.getBoundsInRoot()
+    val belowEmptyFieldBounds = below.getBoundsInRoot()
+
+    field.performTextInput("lyra")
+    waitForIdle()
+    val clear = onNodeWithContentDescription("Clear search").assertExists()
+    assertEquals(emptyFieldBounds, field.getBoundsInRoot())
+    assertEquals(belowEmptyFieldBounds, below.getBoundsInRoot())
+
+    clear.performClick()
+    waitForIdle()
+    clear.assertDoesNotExist()
+    assertEquals(emptyFieldBounds, field.getBoundsInRoot())
+    assertEquals(belowEmptyFieldBounds, below.getBoundsInRoot())
   }
 
   @Test
