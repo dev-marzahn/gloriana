@@ -14,12 +14,6 @@ enum class InteractionState { Rest, Hovered, Pressed }
 
 fun <T> InteractionState.pick(rest: T, active: T): T = if (this == InteractionState.Rest) rest else active
 
-fun LookColors.fillFor(state: InteractionState): Color = when (state) {
-  InteractionState.Rest -> Color.Transparent
-  InteractionState.Hovered -> surface2
-  InteractionState.Pressed -> surface3
-}
-
 @Composable
 internal fun InteractionSource.interactionState(): InteractionState {
   val hovered by collectIsHoveredAsState()
