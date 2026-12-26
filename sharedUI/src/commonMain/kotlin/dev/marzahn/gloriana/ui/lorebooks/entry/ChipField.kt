@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.PageAnswer
@@ -100,7 +101,7 @@ internal fun ChipField(
   val spacing = GlorianaTheme.spacing
   val typing = remember { ChipTyping() }
   val label = if (text.optional) stringResource(Res.string.field_optional, text.label) else text.label
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
     Text(label, style = GlorianaTheme.type.material.labelMedium, color = GlorianaTheme.colors.textSubtle)
     FlowRow(
       Modifier.fillMaxWidth(),
@@ -117,7 +118,7 @@ internal fun ChipField(
     suggestionsFor(typing.text, choices, chips).forEach { choice ->
       Suggestion(choice) { typing.pick(choice, onChange) }
     }
-    FieldNote(text.hint?.let(::AnnotatedString), null)
+    if (text.hint != null) FieldNote(AnnotatedString(text.hint), null)
   }
 }
 

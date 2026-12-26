@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.resources.pronoun_subjective_example
 import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.pronouns_hint
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -95,16 +96,17 @@ fun PronounFields(
   enabled: Boolean = true,
 ) {
   val spacing = GlorianaTheme.spacing
-  LabelledField(stringResource(Res.string.field_pronouns), modifier, optional = true) {
+  val label = stringResource(Res.string.field_pronouns)
+  LabelledField(label, modifier, optional = true, labelPlace = LabelPlace.Above) {
     BoxWithConstraints {
       val layout = layoutFor(owner, maxWidth)
       Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
         layout.rows.forEach { forms ->
-          PronounGroup(forms, owner, layout.columns) { form, cell ->
+          PronounGroup(forms, owner, layout.columns, enabled) { form, cell ->
             PronounField(pronouns, form, owner, onForm, enabled, cell)
           }
         }
-        FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null)
+        FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null, enabled = enabled)
       }
     }
   }
@@ -141,21 +143,22 @@ private fun PronounGroup(
   forms: List<PronounForm>,
   owner: PronounOwner,
   columns: Int,
+  enabled: Boolean,
   field: @Composable (PronounForm, Modifier) -> Unit,
 ) {
-  val colors = GlorianaTheme.colors
+  val hintColor = GlorianaTheme.colors.textSubtle.disabledUnless(enabled)
   val type = GlorianaTheme.type.material
   Column {
     CellRow(forms, columns, Alignment.Bottom) { form, cell ->
       val label = stringResource(form.copy.label)
-      Text(label, cell.unheard(AnnotatedString(label)), style = type.labelMedium, color = colors.textSubtle)
+      Text(label, cell.unheard(AnnotatedString(label)), style = type.labelMedium, color = fieldLabelColor(enabled))
     }
-    Spacer(Modifier.height(GlorianaTheme.spacing.s6))
+    Spacer(Modifier.height(FieldHintGap))
     CellRow(forms, columns, Alignment.Top, field)
     Spacer(Modifier.height(FieldHintGap))
     CellRow(forms, columns, Alignment.Top) { form, cell ->
       val helper = owner.helper(form)
-      Text(helper, cell.unheard(helper), style = type.bodySmall, color = colors.textSubtle, maxLines = 1)
+      Text(helper, cell.unheard(helper), style = type.bodySmall, color = hintColor, maxLines = 1)
     }
   }
 }

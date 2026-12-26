@@ -56,12 +56,12 @@ import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.ic_login_20
@@ -208,7 +208,6 @@ internal fun rememberJanitorNestedScrollConnection(headerState: JanitorPinnedHea
 internal data class JanitorHeaderSearch(
   val focusRequester: FocusRequester,
   val collapseWithTitle: Boolean,
-  val density: ListDensity,
   val onExpandAndFocus: () -> Unit,
 )
 
@@ -422,9 +421,9 @@ private fun JanitorSearchField(
     },
     placeholder = placeholder,
     modifier = modifier.focusRequester(search.focusRequester),
-    density = search.density,
     enabled = state.signedIn,
     onSearch = { onIntent(JanitorBrowseIntent.SubmitSearch) },
+    shortcutHint = searchShortcutHint(),
   )
 }
 

@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailPage
+import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -83,7 +84,6 @@ private fun WrapperText(
   contentNow: () -> PresetContent?,
 ) {
   val type = GlorianaTheme.type
-  val spacing = GlorianaTheme.spacing
   val prompt = route.prompt
   val shown = page.content.wrappers[prompt]
   var text by rememberDraftText(route, shown, draftNow = { contentNow()?.wrappers?.get(prompt) })
@@ -91,7 +91,7 @@ private fun WrapperText(
     Res.drawable.ic_notes,
     stringResource(Res.string.entry_text),
     listOf {
-      Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+      Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
         GlorianaTextField(
           text,
           {

@@ -49,6 +49,7 @@ import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.BarLine
 import dev.marzahn.gloriana.ui.components.CaretClearance
@@ -138,8 +139,8 @@ class LongTextFieldTest {
     val node = onNode(FocusedField).fetchSemanticsNode()
     val caret = node.config[SemanticsProperties.TextSelectionRange].end
     val layout = node.textLayout()
-    val evenPadding = (node.size.height - layout.size.height) / 2f
-    return node.positionInRoot.y + evenPadding + layout.getCursorRect(caret).bottom
+    val textTop = node.size.height - px(ElizabethTokens.space8) - layout.size.height
+    return node.positionInRoot.y + textTop + layout.getCursorRect(caret).bottom
   }
 
   private fun ComposeUiTest.lowestClearCaret(): Float =
@@ -489,6 +490,15 @@ class LongTextFieldTest {
       assertEquals(WRITTEN, text)
     }
     onNode(hasContentDescription("Preview $LABEL")).assertIsFocused()
+  }
+
+  @Test
+  fun previewSitsClearAboveTheField() = runComposeUiTest {
+    page(WRITTEN)
+
+    val preview = onNode(hasContentDescription("Preview $LABEL")).unclippedBounds()
+    val box = field().unclippedBounds()
+    assertTrue(preview.bottom <= box.top, "preview $preview overlaps the field $box")
   }
 
   @Test

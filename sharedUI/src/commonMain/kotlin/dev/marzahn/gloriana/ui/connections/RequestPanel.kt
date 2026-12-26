@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.api.reportsUsageOnRequest
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.SettingRow
@@ -80,6 +81,7 @@ private fun TimeoutRow(editing: FormEditing) {
     stringResource(Res.string.field_timeout),
     hint = AnnotatedString(stringResource(Res.string.timeout_hint)),
     error = error,
+    labelPlace = LabelPlace.Above,
   ) {
     GlorianaTextField(
       value = editing.form.timeout,

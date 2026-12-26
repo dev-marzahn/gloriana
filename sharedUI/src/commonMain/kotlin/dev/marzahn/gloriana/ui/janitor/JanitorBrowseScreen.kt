@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.janitor.JanitorList
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -179,7 +178,6 @@ internal fun JanitorBrowseContent(
         search = JanitorHeaderSearch(
           focusRequester = searchFocus,
           collapseWithTitle = shortWindow,
-          density = if (onWorkbench) ListDensity.Pane else ListDensity.Screen,
           onExpandAndFocus = searchActions::scrollToTopAndFocusSearch,
         ),
         showBack = !onWorkbench,
