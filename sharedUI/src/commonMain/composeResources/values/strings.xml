@@ -124,9 +124,9 @@
     <string name="remove_group_greeting">Remove group greeting %1$d</string>
     <string name="greeting_removed">%1$s removed.</string>
     <string name="field_examples">Example messages</string>
-    <string name="field_main_prompt">Main prompt · overrides the Preset's</string>
-    <string name="field_post_history">Post-history instructions · overrides the Preset's</string>
-    <string name="overrides_hint">%1$s stands for the Preset's own.</string>
+    <string name="field_main_prompt">Main prompt</string>
+    <string name="field_post_history">Post-history instructions</string>
+    <string name="overrides_hint">Overrides the Preset's. %1$s stands for the Preset's own.</string>
     <string name="field_note">Character's note</string>
     <string name="field_depth">Depth</string>
     <string name="character_depth_hint">0 goes after the last message; 4 goes four messages up.</string>

@@ -16,8 +16,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.RegexSubstituteMode
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
+import dev.marzahn.gloriana.ui.components.FieldHintGap
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.resources.Res
@@ -80,7 +82,7 @@ private fun DepthRow(
     errors.maxUnderMin -> stringResource(Res.string.regex_error_depth_order)
     else -> null
   }
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+  Column(verticalArrangement = Arrangement.spacedBy(FieldHintGap)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val minField = @Composable { fieldModifier: Modifier ->
         DepthField(Res.string.regex_min_depth, minDepthText, minError, enabled, minFocus, onMinChange, fieldModifier)
@@ -118,7 +120,7 @@ private fun DepthField(
   onChange: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  LabelledField(stringResource(label), modifier, error = error) {
+  LabelledField(stringResource(label), modifier, error = error, labelPlace = LabelPlace.Above) {
     GlorianaTextField(
       value,
       onChange,

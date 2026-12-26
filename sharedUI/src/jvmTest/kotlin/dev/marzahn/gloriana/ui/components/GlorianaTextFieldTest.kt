@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -48,7 +50,9 @@ import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val FIELD = "field"
@@ -244,6 +248,52 @@ class GlorianaTextFieldTest {
       labelBounds.top >= fieldBounds.top && labelBounds.bottom <= fieldBounds.bottom,
       "label $labelBounds should sit inside field $fieldBounds",
     )
+  }
+
+  @Test
+  fun aLabelAboveItsFieldLeavesThePlaceholderShownAtRest() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        LabelledField("Delay until recursion", labelPlace = LabelPlace.Above) {
+          GlorianaTextField("", {}, Modifier.width(96.dp).testTag(FIELD), placeholder = "Off")
+        }
+      }
+    }
+    val label = onNodeWithText("Delay until recursion", useUnmergedTree = true).getBoundsInRoot()
+    val field = onNodeWithTag(FIELD).getBoundsInRoot()
+    assertTrue(label.bottom <= field.top, "label $label should sit above field $field")
+    onNodeWithText("Off", useUnmergedTree = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun aLabelAboveItsFieldFadesWhileTheFieldIsDisabled() = runComposeUiTest {
+    var enabled by mutableStateOf(true)
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        LabelledField("Depth", labelPlace = LabelPlace.Above) {
+          GlorianaTextField("4", {}, enabled = enabled)
+        }
+      }
+    }
+    fun labelPixels(): IntArray {
+      waitForIdle()
+      return onNodeWithText("Depth", useUnmergedTree = true).captureToImage().toPixelMap().buffer
+    }
+    val whileEnabled = labelPixels()
+    enabled = false
+    assertFalse(whileEnabled.contentEquals(labelPixels()), "the label should fade with its field")
+    enabled = true
+    assertContentEquals(whileEnabled, labelPixels())
+  }
+
+  @Test
+  fun aLabelledFieldHoldingOneLineIsTouchHeight() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        LabelledField("Name") { GlorianaTextField("Ada", {}, Modifier.testTag(FIELD), trailing = { Text("x") }) }
+      }
+    }
+    onNodeWithTag(FIELD).assertHeightIsEqualTo(ElizabethTokens.targetTouch)
   }
 
   @Test

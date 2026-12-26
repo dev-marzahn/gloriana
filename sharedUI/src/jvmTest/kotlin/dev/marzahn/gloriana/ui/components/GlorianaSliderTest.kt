@@ -13,11 +13,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -54,6 +57,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -365,14 +369,55 @@ class GlorianaSliderTest {
   }
 
   @Test
-  fun focusedTrackDrawsFocusRingInAccentWhenNotSentAndWhenThumbShows() = runComposeUiTest {
+  fun aValuePastEitherEndDrawsTheTrackAndHandleAsAtThatEnd() = runComposeUiTest {
+    show(1.0, range = 0.0..1.0)
+    val atTop = trackPixels()
+    value = 1.5
+    assertContentEquals(atTop, trackPixels())
+    value = 0.0
+    val atStart = trackPixels()
+    value = -0.5
+    assertContentEquals(atStart, trackPixels())
+  }
+
+  private fun ComposeUiTest.trackPixels(): IntArray {
+    waitForIdle()
+    return track().captureToImage().toPixelMap().buffer
+  }
+
+  @Test
+  fun anUnsetTrackEndsInItsAccentStop() = runComposeUiTest {
     var accent = Color.Unspecified
-    lateinit var focusManager: FocusManager
-    value = null
     setContent {
       GlorianaTheme(WidthClass.Compact) {
         accent = GlorianaTheme.colors.accent
-        focusManager = LocalFocusManager.current
+        GlorianaSlider(
+          name = NAME,
+          hint = null,
+          value = null,
+          scale = SliderScale(0.0..1.0, SliderStep.Hundredth),
+          rangeText = "0 to 1",
+          shown = { it.toString() },
+          onChange = {},
+          trackModifier = Modifier.width(width).testTag(TRACK),
+        )
+      }
+    }
+    val pixels = track().captureToImage().toPixelMap()
+    val accented = (0 until pixels.width).filter { x -> pixels[x, pixels.height / 2].matches(accent) }
+    assertTrue(accented.isNotEmpty(), "the unset track should draw its stop")
+    assertTrue(accented.all { it > pixels.width * 9 / 10 }, "the stop should sit at the track's end, was at $accented")
+  }
+
+  @Test
+  fun unsettingByTouchFocusesTheTrackButShowsNoOutlineUntilTheKeyboardIsUsed() = runComposeUiTest {
+    var accent = Color.Unspecified
+    lateinit var inputModeManager: InputModeManager
+    value = 0.5
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        accent = GlorianaTheme.colors.accent
+        inputModeManager = LocalInputModeManager.current
         GlorianaSlider(
           name = NAME,
           hint = null,
@@ -386,6 +431,44 @@ class GlorianaSliderTest {
         )
       }
     }
+    runOnIdle { inputModeManager.requestInputMode(InputMode.Touch) }
+    onNodeWithContentDescription("Unset $NAME").performTouchInput { click() }
+    track().assertIsFocused()
+    val afterTouch = track().captureToImage().toPixelMap()
+    runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+    waitForIdle()
+    val withKeyboard = track().captureToImage().toPixelMap()
+    assertTrue(
+      hasAddedColor(before = afterTouch, after = withKeyboard, target = accent),
+      "the outline should show only once the keyboard is used",
+    )
+  }
+
+  @Test
+  fun keyboardFocusDrawsFocusRingInAccentWhenNotSentAndWhenThumbShows() = runComposeUiTest {
+    var accent = Color.Unspecified
+    lateinit var focusManager: FocusManager
+    lateinit var inputModeManager: InputModeManager
+    value = null
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        accent = GlorianaTheme.colors.accent
+        focusManager = LocalFocusManager.current
+        inputModeManager = LocalInputModeManager.current
+        GlorianaSlider(
+          name = NAME,
+          hint = null,
+          value = value,
+          scale = SliderScale(0.0..1.0, SliderStep.Hundredth),
+          rangeText = "0 to 1",
+          shown = { it.toString() },
+          onChange = { value = it },
+          modifier = Modifier.width(320.dp),
+          trackModifier = Modifier.testTag(TRACK),
+        )
+      }
+    }
+    runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
     val unfocusedNotSent = track().captureToImage().toPixelMap()
     track().requestFocus()
     waitForIdle()

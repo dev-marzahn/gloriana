@@ -116,6 +116,7 @@ fun GlorianaTextField(
   val colors = GlorianaTheme.colors
   val isError = error != null
   val insideLabel = claimHostedFieldLabel()
+  TellLabelWhetherEnabled(enabled)
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
   val keyboard = rememberFieldKeyboardBinding(
@@ -232,12 +233,10 @@ fun LabelledField(
   labelPlace: LabelPlace = LabelPlace.InsideField,
   field: @Composable () -> Unit,
 ) {
-  val colors = GlorianaTheme.colors
   val shownLabel = if (optional) stringResource(Res.string.field_optional, label) else label
   val end = remember { LabelEnd() }
   end.hostedLabel = shownLabel.takeIf { labelPlace == LabelPlace.InsideField }
   LabelledFieldLayout(
-    gap = GlorianaTheme.spacing.s6,
     field = { HostingLabelEnd(end, field) },
     header = {
       if (!end.labelClaimed || end.content != null) {
@@ -247,7 +246,7 @@ fun LabelledField(
               Text(
                 shownLabel,
                 style = GlorianaTheme.type.material.labelMedium,
-                color = if (error != null) colors.dangerText else colors.textSubtle,
+                color = fieldLabelColor(end.fieldEnabled, isError = error != null),
               )
             }
           }
@@ -255,7 +254,7 @@ fun LabelledField(
         }
       }
     },
-    note = { FieldNote(hint, error) },
+    note = { FieldNote(hint, error, enabled = end.fieldEnabled) },
     modifier = modifier,
   )
 }

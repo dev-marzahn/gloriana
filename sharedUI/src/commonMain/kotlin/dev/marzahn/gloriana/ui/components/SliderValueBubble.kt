@@ -69,7 +69,7 @@ internal fun SliderValueBubble(visible: Boolean, text: String, handleX: Float) {
         .testTag(SLIDER_VALUE_INDICATOR_TAG)
         .graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
         .background(GlorianaTheme.colors.inverse, GlorianaTheme.shapes.pill)
-        .padding(horizontal = ElizabethTokens.space10, vertical = ElizabethTokens.space4),
+        .padding(horizontal = ElizabethTokens.space12, vertical = ElizabethTokens.space4),
       style = GlorianaTheme.type.material.labelLarge.withTabularFigures(),
       color = GlorianaTheme.colors.inverseFg,
       maxLines = 1,

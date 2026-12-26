@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,9 +119,9 @@ internal class FieldMetrics private constructor(private val labelled: Boolean, d
   fun padding(singleLine: Boolean, endsInButton: Boolean): PaddingValues {
     val horizontal = if (labelled) ElizabethTokens.space16 else ElizabethTokens.space12
     val vertical = when {
-      labelled -> ElizabethTokens.space8
+      labelled -> ElizabethTokens.space4
       singleLine -> 0.dp
-      else -> ElizabethTokens.space10
+      else -> ElizabethTokens.space12
     }
     val end = if (endsInButton) ElizabethTokens.space2 else horizontal
     return PaddingValues(start = horizontal, end = end, top = vertical, bottom = vertical)
@@ -135,6 +136,17 @@ internal fun Modifier.drawnAt(size: Dp): Modifier = layout { measurable, _ ->
   val placeable = measurable.measure(Constraints())
   val side = size.roundToPx()
   layout(side, side) { placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2) }
+}
+
+@Composable
+@ReadOnlyComposable
+internal fun fieldLabelColor(enabled: Boolean, isError: Boolean = false): Color {
+  val colors = GlorianaTheme.colors
+  return when {
+    !enabled -> colors.text.disabled()
+    isError -> colors.dangerText
+    else -> colors.textSubtle
+  }
 }
 
 @Composable
@@ -157,7 +169,7 @@ private fun glorianaFieldColors(): TextFieldColors {
     errorIndicatorColor = Color.Transparent,
     focusedLabelColor = colors.accentText,
     unfocusedLabelColor = colors.textSubtle,
-    disabledLabelColor = colors.textSubtle.disabled(),
+    disabledLabelColor = fieldLabelColor(enabled = false),
     errorLabelColor = colors.dangerText,
     focusedPlaceholderColor = colors.textSubtle,
     unfocusedPlaceholderColor = colors.textSubtle,

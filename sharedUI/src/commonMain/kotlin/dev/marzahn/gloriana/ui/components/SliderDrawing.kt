@@ -53,48 +53,44 @@ internal class TrackGeometry(density: Density, val width: Float, sizes: LookSize
   }
 }
 
-internal class TrackColors(val inactive: Color, val active: Color, val muted: Color, val focus: Color) {
+internal class TrackColors(val inactive: Color, val active: Color, val focus: Color) {
   companion object {
-    fun of(colors: LookColors, states: LookStates, enabled: Boolean): TrackColors {
-      val disabled = colors.text.copy(alpha = states.disabledAlpha)
-      return TrackColors(
-        inactive = if (enabled) colors.accentContainer else colors.text.copy(alpha = states.disabledContainerAlpha),
-        active = if (enabled) colors.accent else disabled,
-        muted = if (enabled) colors.textSubtle else disabled,
-        focus = colors.accent,
-      )
-    }
+    fun of(colors: LookColors, states: LookStates, enabled: Boolean) = TrackColors(
+      inactive = if (enabled) colors.accentContainer else colors.text.copy(alpha = states.disabledContainerAlpha),
+      active = if (enabled) colors.accent else colors.text.copy(alpha = states.disabledAlpha),
+      focus = colors.accent,
+    )
   }
 }
 
 internal fun DrawScope.drawUnsetTrack(geometry: TrackGeometry, colors: TrackColors, focused: Boolean) =
   translate(top = center.y) {
     drawSegment(geometry.groove(0f, geometry.width, geometry.outerEnd, geometry.outerEnd), colors.inactive)
+    drawStop(geometry, colors)
     if (focused) drawFocusRing(geometry.unsetFocusRing(), geometry, colors)
   }
 
 internal fun DrawScope.drawTrack(
   geometry: TrackGeometry,
   handle: Rect,
-  inRange: Boolean,
   colors: TrackColors,
   focused: Boolean,
 ) = translate(top = center.y) {
   val activeEnd = handle.left - geometry.handleGap
-  if (inRange && activeEnd > 0f) {
+  if (activeEnd > 0f) {
     drawSegment(geometry.groove(0f, activeEnd, geometry.outerEnd, geometry.innerEnd), colors.active)
   }
   val inactiveStart = handle.right + geometry.handleGap
   if (inactiveStart < geometry.width) {
     drawSegment(geometry.groove(inactiveStart, geometry.width, geometry.innerEnd, geometry.outerEnd), colors.inactive)
   }
-  if (geometry.stop.x - geometry.stopRadius >= inactiveStart) {
-    drawCircle(colors.active, geometry.stopRadius, geometry.stop)
-  }
-  val handleColor = if (inRange) colors.active else colors.muted
-  drawRoundRect(handleColor, handle.topLeft, handle.size, CornerRadius(handle.width / 2))
+  if (geometry.stop.x - geometry.stopRadius >= inactiveStart) drawStop(geometry, colors)
+  drawRoundRect(colors.active, handle.topLeft, handle.size, CornerRadius(handle.width / 2))
   if (focused) drawFocusRing(handle.inflate(geometry.focusReach), geometry, colors)
 }
+
+private fun DrawScope.drawStop(geometry: TrackGeometry, colors: TrackColors) =
+  drawCircle(colors.active, geometry.stopRadius, geometry.stop)
 
 private fun DrawScope.drawSegment(segment: RoundRect, color: Color) =
   drawPath(Path().apply { addRoundRect(segment) }, color)

@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Dp
 
 enum class LabelPlace { InsideField, Above }
 
@@ -21,6 +20,7 @@ internal class LabelEnd {
   var content: (@Composable () -> Unit)? by mutableStateOf(null)
   var hostedLabel: String? by mutableStateOf(null)
   var labelClaimed: Boolean by mutableStateOf(false)
+  var fieldEnabled: Boolean by mutableStateOf(true)
 
   @Composable
   fun Shown(modifier: Modifier = Modifier) {
@@ -49,6 +49,15 @@ internal fun claimHostedFieldLabel(): String? {
 }
 
 @Composable
+internal fun TellLabelWhetherEnabled(enabled: Boolean) {
+  val end = LocalLabelEnd.current ?: return
+  DisposableEffect(end, enabled) {
+    end.fieldEnabled = enabled
+    onDispose { end.fieldEnabled = true }
+  }
+}
+
+@Composable
 internal fun AtLabelEnd(content: @Composable () -> Unit) {
   val end = checkNotNull(LocalLabelEnd.current) { "AtLabelEnd needs a LabelledField or HostingLabelEnd around it" }
   val latest by rememberUpdatedState(content)
@@ -60,7 +69,6 @@ internal fun AtLabelEnd(content: @Composable () -> Unit) {
 
 @Composable
 internal fun LabelledFieldLayout(
-  gap: Dp,
   field: @Composable () -> Unit,
   header: @Composable () -> Unit,
   note: @Composable () -> Unit,
@@ -70,7 +78,7 @@ internal fun LabelledFieldLayout(
     contents = listOf(field, header, note),
     modifier = modifier,
   ) { (fieldMeasurables, headerMeasurables, noteMeasurables), constraints ->
-    val gapPx = gap.roundToPx()
+    val gapPx = FieldHintGap.roundToPx()
     val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
     val ordered = listOf(headerMeasurables, fieldMeasurables, noteMeasurables)
       .flatMap { group -> group.map { it.measure(childConstraints) } }

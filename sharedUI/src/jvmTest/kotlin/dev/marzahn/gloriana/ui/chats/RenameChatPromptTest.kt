@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -35,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.rename_chat_line_kept
 import dev.marzahn.gloriana.ui.resources.rename_chat_storage_full
 import dev.marzahn.gloriana.ui.resources.rename_chat_too_long
 import dev.marzahn.gloriana.ui.resources.renaming
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -42,6 +44,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -145,6 +148,18 @@ class RenameChatPromptTest {
     show(prompt = ChatAsk.Rename(saving = true))
     onNode(hasText(text(Res.string.renaming)) and hasClickAction()).assertIsNotEnabled()
     field().assertIsNotEnabled()
+  }
+
+  @Test
+  fun `the count fades while the title saves`() = runComposeUiTest {
+    val shown = show()
+    fun countColor(): Color {
+      waitForIdle()
+      return textLayoutOf("3 of 100").layoutInput.style.color
+    }
+    val atRest = countColor()
+    shown.prompt = ChatAsk.Rename(saving = true)
+    assertTrue(countColor().alpha < atRest.alpha, "the count should fade with its field")
   }
 
   @Test

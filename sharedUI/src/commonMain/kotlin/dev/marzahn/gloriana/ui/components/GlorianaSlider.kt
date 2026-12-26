@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -41,6 +42,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -275,6 +277,7 @@ private fun SliderTrack(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
+  val keyboardFocused = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
   val sizes = GlorianaTheme.sizes
   val dense = GlorianaTheme.widthClass.pointerDense
   val currentState by rememberUpdatedState(state)
@@ -301,10 +304,10 @@ private fun SliderTrack(
   ) {
     Canvas(Modifier.fillMaxSize()) {
       if (state is SliderState.NotSent) {
-        drawUnsetTrack(geometry, trackColors, focused)
+        drawUnsetTrack(geometry, trackColors, keyboardFocused)
       } else {
         val handle = geometry.handle(fraction, handleWidth.toPx())
-        drawTrack(geometry, handle, inRange = state is SliderState.Set, trackColors, focused)
+        drawTrack(geometry, handle, trackColors, keyboardFocused)
       }
     }
     SliderValueBubble(pressed && state.value != null, valueText, geometry.centreOf(fraction))
