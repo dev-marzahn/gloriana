@@ -175,19 +175,21 @@ class PassphraseSheetText(
   val title: String,
   val text: String,
   val fieldLabel: String,
-  val confirm: String,
-  val busyConfirm: String,
+  val confirm: PassphraseConfirm,
   val failure: (WriteFailure) -> FailureText,
 )
 
-enum class ConfirmStyle { Primary, Danger }
+sealed interface PassphraseConfirm {
+  data class Save(val label: String) : PassphraseConfirm
+
+  data class Erase(val label: String, val busyLabel: String) : PassphraseConfirm
+}
 
 @Composable
 fun PassphraseSheet(
   text: PassphraseSheetText,
   entry: NewPassphraseEntry,
   actions: NewPassphraseActions,
-  confirmStyle: ConfirmStyle,
   onCancel: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -210,16 +212,9 @@ fun PassphraseSheet(
       }
       EntryStep.Typing, EntryStep.Busy -> Unit
     }
-    NewPassphraseFields(entry, text.fieldLabel, actions, enterSubmits = confirmStyle == ConfirmStyle.Primary)
+    NewPassphraseFields(entry, text.fieldLabel, actions, enterSubmits = text.confirm is PassphraseConfirm.Save)
     SheetButtons(Modifier.padding(top = spacing.s24)) { buttonModifier ->
-      GlorianaButton(
-        if (entry.busy) text.busyConfirm else text.confirm,
-        actions.onSubmit,
-        buttonModifier,
-        kind = if (confirmStyle == ConfirmStyle.Danger) ButtonKind.Danger else ButtonKind.Primary,
-        icon = Res.drawable.ic_check_20.takeIf { confirmStyle == ConfirmStyle.Primary },
-        enabled = !entry.busy,
-      )
+      ConfirmButton(text.confirm, entry.busy, actions.onSubmit, buttonModifier)
       GlorianaButton(
         stringResource(Res.string.cancel),
         dismiss,
@@ -228,6 +223,33 @@ fun PassphraseSheet(
         enabled = !entry.busy,
       )
     }
+  }
+}
+
+@Composable
+private fun ConfirmButton(
+  confirm: PassphraseConfirm,
+  busy: Boolean,
+  onConfirm: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  when (confirm) {
+    is PassphraseConfirm.Save -> GlorianaButton(
+      confirm.label,
+      onConfirm,
+      modifier,
+      kind = ButtonKind.Primary,
+      icon = Res.drawable.ic_check_20,
+      enabled = !busy,
+      running = busy,
+    )
+    is PassphraseConfirm.Erase -> GlorianaButton(
+      if (busy) confirm.busyLabel else confirm.label,
+      onConfirm,
+      modifier,
+      kind = ButtonKind.Danger,
+      enabled = !busy,
+    )
   }
 }
 
@@ -243,10 +265,10 @@ fun StartOverConfirmation(connections: Int?, erasing: Boolean, onConfirm: () -> 
           else -> pluralStringResource(Res.plurals.start_over_text, connections, connections)
         },
       ),
-      confirmLabel = stringResource(if (erasing) Res.string.erasing else Res.string.start_over_confirm),
+      confirmLabel = stringResource(Res.string.start_over_confirm),
     ),
     onConfirm = onConfirm,
     onDismiss = onDismiss,
-    busy = erasing,
+    busyLabel = stringResource(Res.string.erasing).takeIf { erasing },
   )
 }

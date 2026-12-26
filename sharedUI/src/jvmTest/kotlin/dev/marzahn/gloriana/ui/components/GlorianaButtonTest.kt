@@ -396,7 +396,7 @@ class GlorianaButtonTest {
     val focusedPixels = onRoot().captureToImage().toPixelMap()
     val ringOffset = ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2
     val ringY = (bounds.top - with(density) { ringOffset.toPx() }).toInt()
-    assertColorNear(LightLookColors.inverseAccent, focusedPixels[((bounds.left + bounds.right) / 2).toInt(), ringY])
+    assertColorNear(LightLookColors.accent, focusedPixels[((bounds.left + bounds.right) / 2).toInt(), ringY])
 
     running = true
     mainClock.advanceTimeBy(500)

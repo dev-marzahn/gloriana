@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -24,14 +25,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -45,13 +47,15 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.near
-import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -72,6 +76,32 @@ class BackButtonTest {
 
   @HeavyScreenshot
   @Test
+  fun withoutADestinationThePressedFillIsAsWideAsHighAndCentredOnTheArrow() = runComposeUiTest {
+    val canvas = LightLookColors.canvas
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false) {
+        Box(Modifier.testTag("page").width(phone).background(canvas).padding(horizontal = gutter)) {
+          BackButton(label = null, onBack = {})
+        }
+      }
+    }
+    val page = onNodeWithTag("page")
+    val arrow = page.captureToImage().toPixelMap().inkBefore(phone, density)
+    val arrowX = (arrow.left + arrow.right) / 2
+    val arrowY = (arrow.top + arrow.bottom) / 2
+
+    page.performTouchInput { down(Offset(with(density) { arrowX.toPx() }, with(density) { arrowY.toPx() })) }
+    mainClock.advanceTimeBy(500)
+    val pressedFill = LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerPressed).compositeOver(canvas)
+    val fill = page.captureToImage().toPixelMap().extentOf(pressedFill, arrowX, arrowY, density)
+
+    assertOn(fill.height, fill.width, "the fill's width")
+    assertOn(arrowX, (fill.left + fill.right) / 2, "the fill's centre")
+    assertOn(gutter, arrow.left, "the arrow's start")
+  }
+
+  @HeavyScreenshot
+  @Test
   fun pressingHoveringAndFocusingCoverArrowAndWordsAsOneControl() = runComposeUiTest {
     val canvas = LightLookColors.canvas
     lateinit var focusManager: FocusManager
@@ -87,7 +117,7 @@ class BackButtonTest {
     }
     val button = onNode(hasClickAction())
     val bounds = button.getBoundsInRoot()
-    val words = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot()
+    val words = onNode(hasUnheardCopy(label), useUnmergedTree = true).getBoundsInRoot()
     val wordsX = (words.left + words.right) / 2
     val midY = bounds.height / 2
 
@@ -201,23 +231,31 @@ class BackButtonTest {
 
   @HeavyUi
   @Test
-  fun aScreenReaderFindsOneButtonNamedByItsWordsWithNoSecondNodeForTheArrow() = runComposeUiTest {
+  fun aScreenReaderHearsWhereTheButtonLeadsAndNeitherTheArrowNorTheWords() = runComposeUiTest {
     setContent {
-      GlorianaTheme(WidthClass.Compact) {
-        Box(Modifier.width(phone).padding(horizontal = gutter)) {
-          BackButton(label, onBack = {})
-        }
-      }
+      GlorianaTheme(WidthClass.Compact) { BackButton(label, onBack = {}) }
     }
-    val clickables = onAllNodes(hasClickAction()).fetchSemanticsNodes()
-    assertEquals(1, clickables.size)
-    assertEquals(1, onAllNodesWithText(label).fetchSemanticsNodes().size)
-    assertEquals(0, onAllNodesWithContentDescription(label).fetchSemanticsNodes().size)
+    assertHeardOnlyAs("Back to $label")
+  }
 
-    val config = onNodeWithText(label).fetchSemanticsNode().config
-    assertEquals(Role.Button, config.getOrNull(SemanticsProperties.Role))
-    assertEquals(listOf(label), config.getOrNull(SemanticsProperties.Text)?.map { it.text })
-    assertTrue(hasClickAction().matches(onNodeWithText(label).fetchSemanticsNode()))
+  @HeavyUi
+  @Test
+  fun aBackButtonWhoseWordsNameNoPlaceIsHeardByItsOwnWords() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) { BackButton("Back", onBack = {}, spokenLabel = "Back") }
+    }
+    assertHeardOnlyAs("Back")
+  }
+
+  private fun ComposeUiTest.assertHeardOnlyAs(spoken: String) {
+    val button = onNode(hasClickAction()).fetchSemanticsNode().config
+    assertEquals(Role.Button, button.getOrNull(SemanticsProperties.Role))
+    val descriptions = onAllNodes(
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription),
+      useUnmergedTree = true,
+    ).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription] }
+    assertEquals(listOf(listOf(spoken)), descriptions)
+    assertEquals(emptyList(), allRenderedTexts())
   }
 
   @HeavyScreenshot
@@ -311,13 +349,20 @@ class BackButtonTest {
         themeGutter = GlorianaTheme.gutter
         Column(Modifier.width(phone).padding(horizontal = GlorianaTheme.gutter)) {
           BackButton(longLabel, onBack = {})
+          Text(
+            longLabel,
+            Modifier.wrapContentWidth(unbounded = true).testTag("uncut-line"),
+            style = GlorianaTheme.type.material.labelLarge,
+            maxLines = 1,
+          )
         }
       }
     }
-    val bounds = onNodeWithText(longLabel).getBoundsInRoot()
-    val words = textLayoutOf(longLabel)
-    assertEquals(1, words.lineCount)
-    assertTrue(words.hasVisualOverflow, "the label is not long enough to be cut")
+    val bounds = onNode(hasClickAction()).getBoundsInRoot()
+    val words = onNode(hasUnheardCopy(longLabel), useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val uncutLine = onNodeWithTag("uncut-line").getUnclippedBoundsInRoot()
+    assertOn(uncutLine.height, words.height, "the words' one line")
+    assertTrue(words.width < uncutLine.width, "the label is not long enough to be cut")
     assertTrue(bounds.right <= phone - themeGutter + 1.dp, "back button ended at ${bounds.right}")
   }
 

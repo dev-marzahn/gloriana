@@ -46,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.offer_already_matching
 import dev.marzahn.gloriana.ui.resources.offer_changes_on
 import dev.marzahn.gloriana.ui.resources.offer_choice_default
 import dev.marzahn.gloriana.ui.resources.offer_copy
-import dev.marzahn.gloriana.ui.resources.offer_copying
 import dev.marzahn.gloriana.ui.resources.offer_dont_copy
 import dev.marzahn.gloriana.ui.resources.offer_format_takes_none
 import dev.marzahn.gloriana.ui.resources.offer_from_model_settings
@@ -304,17 +303,13 @@ private fun OfferButtons(
 private fun OfferCopyButton(offer: SamplerOfferPrompt, onCopy: () -> Unit, modifier: Modifier = Modifier) {
   val difference = offer.difference
   val count = difference?.changes?.size ?: 0
-  val label = if (offer.copying) {
-    stringResource(Res.string.offer_copying)
-  } else {
-    pluralStringResource(Res.plurals.offer_copy, count, count)
-  }
   GlorianaButton(
-    label,
+    pluralStringResource(Res.plurals.offer_copy, count, count),
     onCopy,
     modifier,
     kind = ButtonKind.Primary,
     icon = Res.drawable.ic_check_20,
     enabled = difference != null && !offer.copying,
+    running = offer.copying,
   )
 }

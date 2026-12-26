@@ -28,7 +28,6 @@ import dev.marzahn.gloriana.ui.resources.change_failed
 import dev.marzahn.gloriana.ui.resources.change_failed_detail
 import dev.marzahn.gloriana.ui.resources.change_passphrase
 import dev.marzahn.gloriana.ui.resources.change_passphrase_text
-import dev.marzahn.gloriana.ui.resources.changing
 import dev.marzahn.gloriana.ui.resources.current_passphrase
 import dev.marzahn.gloriana.ui.resources.error_passphrase_wrong
 import dev.marzahn.gloriana.ui.resources.ic_check_20
@@ -65,11 +64,12 @@ internal fun PassphraseContent(
     },
     pinnedActions = PinnedActions(noticeKey = entry.step as? EntryStep.Failed) {
       GlorianaButton(
-        stringResource(if (entry.busy) Res.string.changing else Res.string.change_passphrase),
+        stringResource(Res.string.change_passphrase),
         { onIntent(ChangeIntent.Change) },
         kind = ButtonKind.Primary,
         icon = Res.drawable.ic_check_20,
         enabled = !entry.busy,
+        running = entry.busy,
       )
     },
   ) {

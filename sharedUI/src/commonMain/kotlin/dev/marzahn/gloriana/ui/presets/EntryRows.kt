@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
@@ -40,7 +41,7 @@ import dev.marzahn.gloriana.ui.resources.ic_auto_awesome
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
 import dev.marzahn.gloriana.ui.resources.ic_edit
-import dev.marzahn.gloriana.ui.resources.ic_expand_more
+import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.unfold_group
@@ -162,9 +163,10 @@ internal fun GroupRow(
         transitionSpec = { motion.crossfadeControl() },
       ) { shownFolded ->
         GlorianaIconButton(
-          if (shownFolded) Res.drawable.ic_chevron_right else Res.drawable.ic_expand_more,
+          if (shownFolded) Res.drawable.ic_chevron_right else Res.drawable.ic_expand_more_20,
           stringResource(if (shownFolded) Res.string.unfold_group else Res.string.fold_group, group.name),
           onFold,
+          iconSize = ElizabethTokens.iconSmall,
         )
       }
       Column(Modifier.weight(1f).padding(start = spacing.s6)) {

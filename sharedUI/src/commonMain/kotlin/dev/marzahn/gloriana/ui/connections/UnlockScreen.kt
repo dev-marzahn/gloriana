@@ -32,7 +32,6 @@ import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.navigation.fadeAndScale
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.checking
 import dev.marzahn.gloriana.ui.resources.damaged_no_keys
 import dev.marzahn.gloriana.ui.resources.damaged_text
 import dev.marzahn.gloriana.ui.resources.damaged_title
@@ -108,7 +107,6 @@ private fun GateScreen(gate: KeysGate.Shown, onIntent: (GateIntent) -> Unit) {
       onAgain = { onIntent(GateIntent.TypeNewPassphraseAgain(it)) },
       onSubmit = { onIntent(GateIntent.Reset) },
     ),
-    ConfirmStyle.Danger,
     onCancel = { onIntent(GateIntent.CloseReset) },
   )
 }
@@ -127,8 +125,10 @@ internal fun resetSheetText(holding: Int): PassphraseSheetText {
       pluralStringResource(Res.plurals.reset_text, holding, holding)
     },
     fieldLabel = stringResource(Res.string.new_passphrase),
-    confirm = stringResource(Res.string.reset_confirm),
-    busyConfirm = stringResource(Res.string.erasing),
+    confirm = PassphraseConfirm.Erase(
+      stringResource(Res.string.reset_confirm),
+      busyLabel = stringResource(Res.string.erasing),
+    ),
     failure = { failure ->
       when (failure) {
         WriteFailure.NothingChanged -> nothingChanged
@@ -263,12 +263,13 @@ internal fun UnlockField(entry: UnlockEntry, actions: UnlockActions, modifier: M
 @Composable
 internal fun UnlockButton(entry: UnlockEntry, onUnlock: () -> Unit, modifier: Modifier = Modifier) {
   GlorianaButton(
-    stringResource(if (entry.checking) Res.string.checking else Res.string.unlock),
+    stringResource(Res.string.unlock),
     onUnlock,
     modifier,
     kind = ButtonKind.Primary,
     icon = Res.drawable.ic_lock_open_20,
     enabled = !entry.checking,
+    running = entry.checking,
   )
 }
 

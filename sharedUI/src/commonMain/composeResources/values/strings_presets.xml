@@ -42,7 +42,6 @@
         <item quantity="one">Copy %1$d value</item>
         <item quantity="other">Copy %1$d values</item>
     </plurals>
-    <string name="offer_copying">Copying…</string>
     <string name="offer_dont_copy">Don't copy</string>
     <string name="offer_position">%1$d of %2$d</string>
     <string name="offer_skip_rest">Skip the rest</string>

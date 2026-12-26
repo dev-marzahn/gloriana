@@ -50,7 +50,6 @@ import dev.marzahn.gloriana.ui.resources.rename_chat_line_kept
 import dev.marzahn.gloriana.ui.resources.rename_chat_storage_full
 import dev.marzahn.gloriana.ui.resources.rename_chat_storage_full_detail
 import dev.marzahn.gloriana.ui.resources.rename_chat_too_long
-import dev.marzahn.gloriana.ui.resources.renaming
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
 import org.jetbrains.compose.resources.stringResource
@@ -146,12 +145,13 @@ private fun RenameButtons(saving: Boolean, onRename: () -> Unit, onCancel: () ->
   SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s12)) { button ->
     val rename = @Composable {
       GlorianaButton(
-        stringResource(if (saving) Res.string.renaming else Res.string.rename),
+        stringResource(Res.string.rename),
         onRename,
         button,
         kind = ButtonKind.Primary,
         icon = Res.drawable.ic_check_20,
         enabled = !saving,
+        running = saving,
       )
     }
     val cancel = @Composable {

@@ -71,7 +71,6 @@
     <string name="new_connection">New Connection</string>
     <string name="not_saved_yet">Not saved yet</string>
     <string name="test">Test</string>
-    <string name="testing">Testing…</string>
     <string name="test_passed">Test passed in %1$s s. The host replied: "%2$s"</string>
 
     <string name="section_where_requests_go">Where requests go</string>
@@ -308,7 +307,6 @@
     <string name="passphrase_hint">At least 8 characters</string>
     <string name="type_it_again">Type it again</string>
     <string name="set_passphrase_and_save">Set passphrase and save</string>
-    <string name="setting">Setting…</string>
     <string name="error_passphrase_short">Use at least 8 characters.</string>
     <string name="error_passphrase_mismatch">The two don't match.</string>
     <string name="error_passphrase_wrong">That passphrase is wrong. Try again.</string>
@@ -320,7 +318,6 @@
     <string name="unlock_title">Unlock your keys</string>
     <string name="unlock_text">This device has no keychain, so your passphrase protects your Connections' keys.</string>
     <string name="unlock">Unlock</string>
-    <string name="checking">Checking…</string>
     <string name="forgot_passphrase">Forgot passphrase?</string>
     <string name="not_now">Not now</string>
     <string name="key_locked">••• · locked</string>
@@ -350,7 +347,6 @@
 
     <string name="change_passphrase_text">This device has no keychain, so your passphrase protects your keys. Changing it keeps every key.</string>
     <string name="change_passphrase">Change passphrase</string>
-    <string name="changing">Changing…</string>
     <string name="current_passphrase">Current passphrase</string>
     <string name="new_passphrase">New passphrase</string>
     <string name="change_failed">Your passphrase wasn't changed: Gloriana couldn't write its key file.</string>

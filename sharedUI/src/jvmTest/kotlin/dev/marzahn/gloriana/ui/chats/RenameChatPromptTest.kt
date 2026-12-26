@@ -35,7 +35,6 @@ import dev.marzahn.gloriana.ui.resources.rename_chat_line
 import dev.marzahn.gloriana.ui.resources.rename_chat_line_kept
 import dev.marzahn.gloriana.ui.resources.rename_chat_storage_full
 import dev.marzahn.gloriana.ui.resources.rename_chat_too_long
-import dev.marzahn.gloriana.ui.resources.renaming
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -144,9 +143,9 @@ class RenameChatPromptTest {
   }
 
   @Test
-  fun `while it saves, Rename reads Renaming and nothing can be changed`() = runComposeUiTest {
+  fun `while it saves, Rename keeps its label and nothing can be changed`() = runComposeUiTest {
     show(prompt = ChatAsk.Rename(saving = true))
-    onNode(hasText(text(Res.string.renaming)) and hasClickAction()).assertIsNotEnabled()
+    renameButton().assertIsNotEnabled()
     field().assertIsNotEnabled()
   }
 

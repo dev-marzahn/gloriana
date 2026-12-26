@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,21 +17,16 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.EditButtons
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.commandKeyIsMeta
 import dev.marzahn.gloriana.ui.components.isCommandPressed
 import dev.marzahn.gloriana.ui.components.isPress
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.edit_empty
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_ctrl
 import dev.marzahn.gloriana.ui.resources.edit_hint_save_meta
-import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.save
-import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -75,28 +69,13 @@ internal fun MessageEditor(edit: MessageEdit, on: (MessageIntent) -> Unit, modif
       maxLines = Int.MAX_VALUE,
       textStyle = GlorianaTheme.type.message,
     )
-    EditButtons(edit.saving, edit.changed, on)
+    EditButtons(
+      edit.saving,
+      canSave = edit.changed,
+      onCancel = { on(MessageIntent.CancelEdit) },
+      onSave = { on(MessageIntent.SaveEdit) },
+    )
     if (keyboardAndPointerFirst) SaveHint()
-  }
-}
-
-@Composable
-private fun EditButtons(saving: Boolean, changed: Boolean, on: (MessageIntent) -> Unit) {
-  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    GlorianaButton(
-      stringResource(Res.string.cancel),
-      { on(MessageIntent.CancelEdit) },
-      kind = ButtonKind.Ghost,
-      enabled = !saving,
-    )
-    GlorianaButton(
-      stringResource(if (saving) Res.string.saving else Res.string.save),
-      { on(MessageIntent.SaveEdit) },
-      kind = ButtonKind.Primary,
-      icon = Res.drawable.ic_check_20,
-      enabled = changed && !saving,
-      running = saving,
-    )
   }
 }
 

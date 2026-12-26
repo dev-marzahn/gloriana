@@ -73,6 +73,7 @@ import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertSideBySide
 import dev.marzahn.gloriana.ui.testing.assertStacked
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getString
@@ -187,7 +188,7 @@ class JanitorPinnedTopTest {
           val headerBounds = onNodeWithTag(JANITOR_PINNED_HEADER_TAG).getBoundsInRoot()
           assertEquals(onRoot().getBoundsInRoot().top, headerBounds.top)
           assertTrue(onAllNodesWithText(signedInText).fetchSemanticsNodes().isEmpty())
-          onNodeWithContentDescription(getString(Res.string.all_characters)).assertIsDisplayed()
+          onNode(backTo(Res.string.all_characters)).assertIsDisplayed()
           onNode(hasSetTextAction()).assertIsDisplayed()
 
           if (i + 1 < lists.size) {
@@ -198,7 +199,7 @@ class JanitorPinnedTopTest {
           }
         }
 
-        onNodeWithContentDescription(getString(Res.string.all_characters)).performClick()
+        onNode(backTo(Res.string.all_characters)).performClick()
         waitUntil(timeoutMillis = JANITOR_TEST_WAIT_MILLIS) {
           navigator.stack(Destination.Library).lastOrNull() != JanitorBrowseRoute
         }

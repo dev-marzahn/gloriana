@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
@@ -207,6 +208,7 @@ private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
       onClick = {
         scope.launch { if (reducedMotion) list.scrollToItem(0) else list.glideToLatest(glide) }
       },
+      iconSize = ElizabethTokens.iconSmall,
       kind = IconButtonKind.Outlined,
     )
   }

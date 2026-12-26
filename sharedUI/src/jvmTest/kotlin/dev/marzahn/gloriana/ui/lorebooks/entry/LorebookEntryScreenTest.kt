@@ -77,6 +77,7 @@ import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.heldClick
 import dev.marzahn.gloriana.ui.testing.heldTyping
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -413,7 +414,7 @@ class LorebookEntryScreenTest {
         onNode(hasSetTextAction() and hasText("Docks")).requestFocus()
         refused.assertIsNotFocused()
 
-        tapUnscrolled(hasText("Harbour") and hasClickAction())
+        tapUnscrolled(backTo("Harbour"))
         refused.assertIsFocused()
       }
     }
@@ -466,7 +467,7 @@ class LorebookEntryScreenTest {
     assertChecksTheEntryAsLastEntered(hasText(text(Res.string.save)))
 
   @Test
-  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered(hasText("Harbour"))
+  fun backChecksTheDepthOfAnEntryJustPutBackInTheChat() = assertChecksTheEntryAsLastEntered(backTo("Harbour"))
 
   @Test
   fun changesMadeInOneTurnAllHold() = runComposeUiTest {
