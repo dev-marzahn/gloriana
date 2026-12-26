@@ -13,6 +13,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Sampler
+import dev.marzahn.gloriana.logic.connection.SamplerRange
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.FieldNote
@@ -125,24 +126,36 @@ private fun ShownSettings(
     Panel(
       Res.drawable.ic_tune_20,
       stringResource(Res.string.section_samplers),
-      Sampler.entries.mapNotNull { sampler ->
-        val widest = sampler.widestRange() ?: return@mapNotNull null
-        {
-          SamplerRow(
-            sampler = sampler,
-            range = widest,
-            text = state.unsaved.draft[sampler],
-            hint = stringResource(sampler.about(SeedFallback.Random)),
-            errorText = state.errors[sampler]?.text(),
-            onChange = { actions.onEdit(sampler, it) },
-            controlModifier = Modifier.focusRequester(focus.getValue(sampler)),
-            note = sentWithNote(sampler),
-          )
-        }
+      Sampler.entries.map { sampler ->
+        { ShownSampler(sampler, sampler.widestRange(), state, actions, focus.getValue(sampler)) }
       },
     )
     FieldNote(AnnotatedString(stringResource(Res.string.model_settings_footer)), null)
   }
+}
+
+@Composable
+private fun ShownSampler(
+  sampler: Sampler,
+  widest: SamplerRange,
+  state: ModelSettingsState.Shown,
+  actions: ModelSettingsActions,
+  focus: FocusRequester,
+) {
+  val draft = state.unsaved.draft
+  SamplerRow(
+    sampler = sampler,
+    range = widest,
+    text = draft[sampler],
+    hint = stringResource(sampler.about(SeedFallback.Random)),
+    errorText = sampler.rowError(draft[sampler], widest, refused = state.errors[sampler]?.text()) {
+      SamplerError.NoFormatTakes(it, widest)
+    },
+    lastValid = draft.lastValid(sampler),
+    onChange = { actions.onEdit(sampler, it) },
+    controlModifier = Modifier.focusRequester(focus),
+    note = sentWithNote(sampler),
+  )
 }
 
 private val ModelSettingsNotSaved = NotSavedCopy(

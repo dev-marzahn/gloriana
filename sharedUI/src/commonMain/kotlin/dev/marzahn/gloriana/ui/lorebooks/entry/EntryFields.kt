@@ -19,6 +19,7 @@ internal class EntryField<T>(
 internal object EntryNumberFields {
   val Depth = EntryField({ depth }) { copy(depth = it) }
   val Order = EntryField({ order }) { copy(order = it) }
+  val Chance = EntryField({ probability }) { copy(probability = it) }
   val ScanDepth = EntryField({ scanDepth }) { copy(scanDepth = it) }
   val DelayUntilRecursion = EntryField({ delayUntilRecursion }) { copy(delayUntilRecursion = it) }
   val Weight = EntryField({ groupWeight }) { copy(groupWeight = it) }

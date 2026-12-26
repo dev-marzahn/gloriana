@@ -33,8 +33,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -112,6 +114,7 @@ fun GlorianaTextField(
   suffix: String? = null,
   trailing: (@Composable () -> Unit)? = null,
   placement: TextPlacement? = null,
+  restingText: String? = null,
 ) {
   val colors = GlorianaTheme.colors
   val isError = error != null
@@ -129,7 +132,21 @@ fun GlorianaTextField(
   val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
   val metrics = FieldMetrics.of(GlorianaTheme.widthClass, labelled = insideLabel != null)
   val textColor = if (isError) colors.onDangerContainer else colors.text
+  val shownStyle = textStyle.copy(color = textColor.disabledUnless(enabled))
   val lineLimits = if (singleLine) SingleLine else MultiLine(minLines, maxLines)
+  val frame = fieldFrame(
+    state = text.state,
+    mask = Bullets.takeIf { hidden },
+    enabled = enabled,
+    isError = isError,
+    lineLimits = lineLimits,
+    interactionSource = interactionSource,
+    textStyle = textStyle,
+    label = insideLabel,
+    placeholder = placeholderSlot,
+    suffix = suffix,
+    trailing = trailing,
+  )
   CompositionLocalProvider(LocalTextSelectionColors provides selection) {
     FieldInput(
       text = text,
@@ -142,24 +159,12 @@ fun GlorianaTextField(
         .semantics { if (error != null) error(error) },
       enabled = enabled,
       readOnly = readOnly,
-      textStyle = textStyle.copy(color = textColor.disabledUnless(enabled)),
+      textStyle = shownStyle,
       lineLimits = lineLimits,
       interactionSource = interactionSource,
       cursorBrush = SolidColor(if (isError) colors.danger else colors.accent),
       placement = placement,
-      frame = fieldFrame(
-        state = text.state,
-        mask = Bullets.takeIf { hidden },
-        enabled = enabled,
-        isError = isError,
-        lineLimits = lineLimits,
-        interactionSource = interactionSource,
-        textStyle = textStyle,
-        label = insideLabel,
-        placeholder = placeholderSlot,
-        suffix = suffix,
-        trailing = trailing,
-      ),
+      frame = if (restingText == null) frame else frame.resting(restingText, shownStyle, atRest = !focused),
     )
   }
 }
@@ -216,6 +221,23 @@ private fun FieldInput(
 
 private fun TextPlacement.placing(frame: TextFieldDecorator) = TextFieldDecorator { field ->
   frame.Decoration { Box(modifier) { field() } }
+}
+
+private fun TextFieldDecorator.resting(text: String, style: TextStyle, atRest: Boolean) = TextFieldDecorator { field ->
+  Decoration {
+    Box(propagateMinConstraints = true) {
+      Box(Modifier.drawWithContent { if (!atRest) drawContent() }, propagateMinConstraints = true) { field() }
+      if (atRest) {
+        Text(
+          text,
+          Modifier.clearAndSetSemantics {},
+          style = style,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
 }
 
 @Composable
