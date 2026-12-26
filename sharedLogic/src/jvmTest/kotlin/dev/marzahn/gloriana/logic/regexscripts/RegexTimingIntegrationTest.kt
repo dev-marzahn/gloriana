@@ -20,9 +20,8 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptSession
+import dev.marzahn.gloriana.logic.template.engine.generousEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -33,23 +32,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 class RegexTimingIntegrationTest {
-  private val generousEngine = ScriptEngine { limits ->
-    val session = QuickJsScriptEngine().open(
-      limits.copy(perCall = maxOf(limits.perCall, GENEROUS_LIMIT), perTask = maxOf(limits.perTask, 30.seconds)),
-    )
-    object : ScriptSession by session {
-      override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regex(pattern, flags, text, maxOf(limit, GENEROUS_LIMIT))
-
-      override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration) =
-        session.regexMatches(pattern, flags, text, maxOf(limit, GENEROUS_LIMIT))
-    }
-  }
-
   private fun script(
     name: String,
     find: String,
@@ -537,7 +521,6 @@ class RegexTimingIntegrationTest {
   }
 
   private companion object {
-    val GENEROUS_LIMIT = 5.seconds
     val USER_AND_AI = listOf(RegexPlacement.UserInput, RegexPlacement.AiOutput)
   }
 }
