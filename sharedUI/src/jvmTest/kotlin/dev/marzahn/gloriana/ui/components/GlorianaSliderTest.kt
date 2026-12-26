@@ -51,7 +51,9 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.COLOR_TOLERANCE
@@ -143,6 +145,25 @@ class GlorianaSliderTest {
     amountField().performImeAction()
     amountField().assertIsNotFocused().assertTextEquals("1.5")
     assertEquals(1.5, value)
+  }
+
+  @Test
+  fun aLongAmountWidensItsBoxUpToHalfTheSliderAndKeepsItsWholeText() = runComposeUiTest {
+    show(1.5)
+    val short = valueBox()
+    value = 0.123456789
+    val long = valueBox()
+    assertTrue(long.width > short.width, "a long amount should widen its box")
+    assertEquals(short.right, long.right)
+    value = 0.12345678901234568
+    val longest = valueBox()
+    assertTrue(longest.width in long.width..width / 2, "the box should stop at half the slider")
+    amountField().assertTextEquals("0.12345678901234568")
+  }
+
+  private fun ComposeUiTest.valueBox(): DpRect {
+    waitForIdle()
+    return onNodeWithTag(SLIDER_VALUE_BOX_TAG, useUnmergedTree = true).getBoundsInRoot()
   }
 
   @Test

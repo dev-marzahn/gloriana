@@ -9,6 +9,9 @@ import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.with
 import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
+import dev.marzahn.gloriana.ui.components.toFiniteNumberOrNull
+import dev.marzahn.gloriana.ui.components.toParseableNumber
+import dev.marzahn.gloriana.ui.components.withMinusSign
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.error_sampler_no_format
 import dev.marzahn.gloriana.ui.resources.error_sampler_number
@@ -36,7 +39,6 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 private const val LARGEST_EXACT_WHOLE = 1e15
-private const val MINUS_SIGN = '−'
 
 sealed interface SamplerEntry {
   data object Unset : SamplerEntry
@@ -65,14 +67,13 @@ sealed interface SamplerError {
 }
 
 fun Sampler.entry(text: String): SamplerEntry {
-  val trimmed = text.trim().replace(',', '.').replace(MINUS_SIGN, '-')
-  if (trimmed.isEmpty()) return SamplerEntry.Unset
+  if (text.isBlank()) return SamplerEntry.Unset
   return when (kind) {
-    SamplerKind.Decimal -> trimmed.toDoubleOrNull()?.takeIf { it.isFinite() }?.let(SamplerEntry::Set)
+    SamplerKind.Decimal -> text.toFiniteNumberOrNull()?.let(SamplerEntry::Set)
       ?: SamplerEntry.Unreadable(SamplerError.NotANumber)
-    SamplerKind.Whole -> trimmed.toLongOrNull()?.let(SamplerEntry::Set)
+    SamplerKind.Whole -> text.toParseableNumber().toLongOrNull()?.let(SamplerEntry::Set)
       ?: SamplerEntry.Unreadable(
-        if (trimmed.toDoubleOrNull() != null) SamplerError.NotWhole else SamplerError.NotANumber,
+        if (text.toFiniteNumberOrNull() != null) SamplerError.NotWhole else SamplerError.NotANumber,
       )
   }
 }
@@ -195,7 +196,7 @@ private val SamplerRange.shape: RangeShape
     }
   }
 
-fun Number.signed(): String = shown().replace('-', MINUS_SIGN)
+fun Number.signed(): String = shown().withMinusSign()
 
 fun SamplerRange.sliderScale(): SliderScale? = when (this) {
   is SamplerRange.Decimal -> SliderScale(range, SliderStep.Hundredth)
@@ -234,5 +235,5 @@ fun SamplerError.text(): String = when (this) {
   SamplerError.NotWhole -> stringResource(Res.string.error_sampler_whole)
   is SamplerError.OutOfRange ->
     stringResource(Res.string.error_sampler_range, value.signed(), stringResource(format.label), rangeText(range))
-  is SamplerError.NoFormatTakes -> stringResource(Res.string.error_sampler_no_format, value.shown(), rangeText(widest))
+  is SamplerError.NoFormatTakes -> stringResource(Res.string.error_sampler_no_format, value.signed(), rangeText(widest))
 }

@@ -47,6 +47,21 @@ class SliderAmountTest {
   }
 
   @Test
+  fun onlyANegativeNumberRestsWithTheMinusSign() {
+    assertEquals("−1.55", SliderAmount("-1.55", -1.55, lastValid = null).restingText)
+    assertEquals("−3", SliderAmount("-3", -3.0, lastValid = null).restingText)
+    listOf("1-2", "-", "-1.5x", "-1e999").forEach { noNumber ->
+      assertEquals(noNumber, SliderAmount(noNumber, null, lastValid = -1.0).restingText)
+    }
+  }
+
+  @Test
+  fun aNegativeFractionRefusedForNotBeingWholeRestsWithTheMinusSign() {
+    assertEquals("−1.5", SliderAmount("-1.5", null, lastValid = 40.0).restingText)
+    assertEquals("−1,5", SliderAmount("-1,5", null, lastValid = 40.0).restingText)
+  }
+
+  @Test
   fun leavingBeforeThePageShowsTheLastLetterKeepsThatLetter() {
     type("1")
     edits().type("1.5")

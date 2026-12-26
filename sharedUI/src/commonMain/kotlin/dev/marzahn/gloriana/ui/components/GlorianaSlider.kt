@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -67,6 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val UnsetButtonSize = ElizabethTokens.targetDense
 private val UnsetBoxGap = ElizabethTokens.space4
+private val HeaderGap = ElizabethTokens.space12
 
 internal const val SLIDER_TRACK_TAG = "slider-track"
 
@@ -151,7 +153,7 @@ fun GlorianaSlider(
       name = name,
       hint = hint,
       error = shownError,
-      canClear = amount.canClear,
+      amount = amount,
       enabled = enabled,
       onUnset = {
         edits.move(null)
@@ -185,34 +187,49 @@ private fun SliderHeader(
   name: String,
   hint: String?,
   error: String?,
-  canClear: Boolean,
+  amount: SliderAmount,
   enabled: Boolean,
   onUnset: () -> Unit,
   amountField: @Composable () -> Unit,
 ) {
-  val widthClass = GlorianaTheme.widthClass
-  val spacing = GlorianaTheme.spacing
-  val slotSize = widthClass.targetBox(UnsetButtonSize)
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        name,
-        style = GlorianaTheme.type.material.labelMedium,
-        color = GlorianaTheme.colors.text.disabledUnless(enabled),
-      )
-      FieldNote(hint?.let(::AnnotatedString), error, enabled = enabled)
-    }
-    Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, spacing.s12)))
-    Box(Modifier.size(slotSize), contentAlignment = Alignment.Center) {
-      if (canClear) {
-        val unsetLabel = stringResource(Res.string.slider_unset, name)
-        GlorianaTooltip(unsetLabel) {
-          GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
-        }
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+        Text(
+          name,
+          style = GlorianaTheme.type.material.labelMedium,
+          color = GlorianaTheme.colors.text.disabledUnless(enabled),
+        )
+        FieldNote(hint?.let(::AnnotatedString), error, enabled = enabled)
+      }
+      if (amount.canUnset) {
+        UnsetSlot(name, amount.canClear, enabled, onUnset)
+      } else {
+        Spacer(Modifier.width(HeaderGap))
       }
     }
-    Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, UnsetBoxGap)))
     amountField()
+  }
+}
+
+@Composable
+private fun UnsetSlot(name: String, canClear: Boolean, enabled: Boolean, onUnset: () -> Unit) {
+  val widthClass = GlorianaTheme.widthClass
+  Box(
+    Modifier
+      .padding(
+        start = widthClass.gapPast(UnsetButtonSize, HeaderGap),
+        end = widthClass.gapPast(UnsetButtonSize, UnsetBoxGap),
+      )
+      .size(widthClass.targetBox(UnsetButtonSize)),
+    contentAlignment = Alignment.Center,
+  ) {
+    if (canClear) {
+      val unsetLabel = stringResource(Res.string.slider_unset, name)
+      GlorianaTooltip(unsetLabel) {
+        GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
+      }
+    }
   }
 }
 
