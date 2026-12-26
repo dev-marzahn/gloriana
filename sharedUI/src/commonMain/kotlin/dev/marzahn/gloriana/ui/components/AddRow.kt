@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,7 +83,7 @@ fun AddRow(
     Row(
       Modifier
         .fillMaxWidth()
-        .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .pressTarget(interactionSource, enabled, takesFocus = true, onClick)
         .then(spoken)
         .dashedOutline(outline, radius)
         .heightIn(min = size.buttonSize.minHeight)

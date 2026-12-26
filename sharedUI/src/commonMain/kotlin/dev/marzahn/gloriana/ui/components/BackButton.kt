@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -75,13 +73,7 @@ private fun BackButtonFace(
   Box(
     modifier
       .pullStartBy(gutter)
-      .clickable(
-        interactionSource = interactionSource,
-        indication = null,
-        enabled = enabled,
-        role = Role.Button,
-        onClick = onBack,
-      )
+      .pressTarget(interactionSource, enabled, takesFocus = true, onBack)
       .padding(
         start = fillStartInset,
         top = BackButtonTargetVerticalPadding,
