@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -29,11 +30,13 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.rename_chat_empty
+import dev.marzahn.gloriana.ui.resources.rename_chat_field
 import dev.marzahn.gloriana.ui.resources.rename_chat_line
 import dev.marzahn.gloriana.ui.resources.rename_chat_line_kept
 import dev.marzahn.gloriana.ui.resources.rename_chat_storage_full
 import dev.marzahn.gloriana.ui.resources.rename_chat_too_long
 import dev.marzahn.gloriana.ui.resources.renaming
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -41,6 +44,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -77,7 +81,7 @@ class RenameChatPromptTest {
   fun `the field holds the title, focused with all of it selected`() = runComposeUiTest {
     show()
     waitForIdle()
-    field().assertTextEquals("Ada").assertIsFocused()
+    field().assertTextEquals(text(Res.string.rename_chat_field), "Ada").assertIsFocused()
     assertEquals(TextRange(0, 3), field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
     onNodeWithText(text(Res.string.rename_chat_line, "Ada")).assertExists()
     onNodeWithText("3 of 100").assertExists()
@@ -96,7 +100,7 @@ class RenameChatPromptTest {
   fun `a pasted line break becomes a space and leaves the caret at the end`() = runComposeUiTest {
     val shown = show()
     field().performTextReplacement("Our\nstory")
-    field().assertTextEquals("Our story")
+    field().assertTextEquals(text(Res.string.rename_chat_field), "Our story")
     assertEquals(TextRange(9), field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
     renameButton().performClick()
     assertEquals(listOf("Our story"), shown.renamed)
@@ -147,6 +151,18 @@ class RenameChatPromptTest {
   }
 
   @Test
+  fun `the count fades while the title saves`() = runComposeUiTest {
+    val shown = show()
+    fun countColor(): Color {
+      waitForIdle()
+      return textLayoutOf("3 of 100").layoutInput.style.color
+    }
+    val atRest = countColor()
+    shown.prompt = ChatAsk.Rename(saving = true)
+    assertTrue(countColor().alpha < atRest.alpha, "the count should fade with its field")
+  }
+
+  @Test
   fun `a failed rename keeps the typed text under its note`() = runComposeUiTest {
     val shown = show()
     field().performTextReplacement("A walk with Ada")
@@ -154,7 +170,7 @@ class RenameChatPromptTest {
     waitForIdle()
     shown.prompt = ChatAsk.Rename(failure = RenameFailure.StorageFull)
     onNodeWithText(text(Res.string.rename_chat_storage_full), substring = true).assertExists()
-    field().assertTextEquals("A walk with Ada")
+    field().assertTextEquals(text(Res.string.rename_chat_field), "A walk with Ada")
   }
 
   @Test

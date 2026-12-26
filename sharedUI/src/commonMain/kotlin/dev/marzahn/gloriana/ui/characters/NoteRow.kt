@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
+import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
@@ -62,6 +63,7 @@ private fun DepthField(input: PanelInput) {
       stringResource(Res.string.field_depth),
       hint = AnnotatedString(stringResource(Res.string.character_depth_hint)),
       error = error,
+      labelPlace = LabelPlace.Above,
     ) {
       GlorianaTextField(
         input.copy.note.depthText,

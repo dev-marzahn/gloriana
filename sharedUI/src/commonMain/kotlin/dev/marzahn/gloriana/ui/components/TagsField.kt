@@ -91,8 +91,8 @@ fun TagsField(
   val unknownMessage = (vocabulary as? TagVocabulary.LibraryOnly)
     ?.takeIf { tags.any { tag -> !vocabulary.isKnown(tag) } }
     ?.unknownTagMessage
-  val hintText = hint ?: stringResource(Res.string.tags_field_hint)
-  LabelledField(label, modifier, hint = AnnotatedString(hintText), optional = true) {
+  val shownHint = AnnotatedString(hint ?: stringResource(Res.string.tags_field_hint))
+  LabelledField(label, modifier, hint = shownHint, optional = true, labelPlace = LabelPlace.Above) {
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
       if (tags.isNotEmpty()) {
         TagChipsRow(

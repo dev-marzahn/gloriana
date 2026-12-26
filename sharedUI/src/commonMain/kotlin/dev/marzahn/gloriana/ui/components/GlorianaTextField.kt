@@ -1,10 +1,16 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
@@ -34,7 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_error_20
@@ -43,7 +49,7 @@ import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val NoteIcon = 16.dp
+private val NoteIcon = ElizabethTokens.iconInline
 private const val MULTI_LINE_LEAST = 3
 private const val MULTI_LINE_MOST = 10
 private const val SELECTION_ALPHA = 0.4f
@@ -108,6 +114,9 @@ fun GlorianaTextField(
   placement: TextPlacement? = null,
 ) {
   val colors = GlorianaTheme.colors
+  val isError = error != null
+  val insideLabel = claimHostedFieldLabel()
+  TellLabelWhetherEnabled(enabled)
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
   val keyboard = rememberFieldKeyboardBinding(
@@ -118,7 +127,8 @@ fun GlorianaTextField(
     keyboardActions,
   )
   val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
-  val metrics = FieldMetrics.of(GlorianaTheme.widthClass)
+  val metrics = FieldMetrics.of(GlorianaTheme.widthClass, labelled = insideLabel != null)
+  val textColor = if (isError) colors.onDangerContainer else colors.text
   val lineLimits = if (singleLine) SingleLine else MultiLine(minLines, maxLines)
   CompositionLocalProvider(LocalTextSelectionColors provides selection) {
     FieldInput(
@@ -126,24 +136,26 @@ fun GlorianaTextField(
       hidden = hidden,
       keyboard = keyboard,
       modifier = modifier
+        .hoverable(interactionSource, enabled)
         .then(keyboard.modifier)
         .defaultMinSize(minHeight = metrics.minHeight)
         .semantics { if (error != null) error(error) },
       enabled = enabled,
       readOnly = readOnly,
-      textStyle = textStyle.copy(color = colors.text.disabledUnless(enabled)),
+      textStyle = textStyle.copy(color = textColor.disabledUnless(enabled)),
       lineLimits = lineLimits,
       interactionSource = interactionSource,
-      cursorBrush = SolidColor(if (error != null) colors.dangerText else colors.accent),
+      cursorBrush = SolidColor(if (isError) colors.danger else colors.accent),
       placement = placement,
       frame = fieldFrame(
         state = text.state,
         mask = Bullets.takeIf { hidden },
         enabled = enabled,
-        isError = error != null,
+        isError = isError,
         lineLimits = lineLimits,
         interactionSource = interactionSource,
         textStyle = textStyle,
+        label = insideLabel,
         placeholder = placeholderSlot,
         suffix = suffix,
         trailing = trailing,
@@ -218,38 +230,67 @@ fun LabelledField(
   hint: AnnotatedString? = null,
   error: String? = null,
   optional: Boolean = false,
+  labelPlace: LabelPlace = LabelPlace.InsideField,
   field: @Composable () -> Unit,
+) {
+  val shownLabel = if (optional) stringResource(Res.string.field_optional, label) else label
+  val end = remember { LabelEnd() }
+  end.hostedLabel = shownLabel.takeIf { labelPlace == LabelPlace.InsideField }
+  LabelledFieldLayout(
+    field = { HostingLabelEnd(end, field) },
+    header = {
+      if (!end.labelClaimed || end.content != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Box(Modifier.weight(1f)) {
+            if (!end.labelClaimed) {
+              Text(
+                shownLabel,
+                style = GlorianaTheme.type.material.labelMedium,
+                color = fieldLabelColor(end.fieldEnabled, isError = error != null),
+              )
+            }
+          }
+          end.Shown()
+        }
+      }
+    },
+    note = { FieldNote(hint, error, enabled = end.fieldEnabled) },
+    modifier = modifier,
+  )
+}
+
+internal val FieldHintGap = ElizabethTokens.space4
+
+@Composable
+fun FieldNote(
+  hint: AnnotatedString?,
+  error: String?,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  val spacing = GlorianaTheme.spacing
-  val end = remember { LabelEnd() }
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-    val shownLabel = if (optional) stringResource(Res.string.field_optional, label) else label
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(shownLabel, Modifier.weight(1f), style = type.labelMedium, color = colors.textSubtle)
-      end.Shown()
+  val motion = GlorianaTheme.motion
+  val reduced = GlorianaTheme.reducedMotion
+  AnimatedContent(
+    targetState = error to hint,
+    modifier = modifier.animateContentSize(if (reduced) snap() else motion.spatial.fast.spec()),
+    transitionSpec = {
+      val fade = if (reduced) snap() else motion.fade { fast }
+      fadeIn(fade) togetherWith fadeOut(fade)
+    },
+    label = "field-note",
+  ) { (shownError, shownHint) ->
+    when {
+      shownError != null -> Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
+      ) {
+        val color = colors.dangerText.disabledUnless(enabled)
+        Icon(painterResource(Res.drawable.ic_error_20), null, Modifier.size(NoteIcon), tint = color)
+        Text(shownError, style = type.bodySmall, color = color)
+      }
+      shownHint != null -> Text(shownHint, style = type.bodySmall, color = colors.textSubtle.disabledUnless(enabled))
     }
-    HostingLabelEnd(end, field)
-    FieldNote(hint, error)
-  }
-}
-
-internal val FieldHintGap = 4.dp
-
-@Composable
-fun FieldNote(hint: AnnotatedString?, error: String?, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  val type = GlorianaTheme.type.material
-  when {
-    error != null -> Row(
-      modifier,
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
-    ) {
-      Icon(painterResource(Res.drawable.ic_error_20), null, Modifier.size(NoteIcon), tint = colors.dangerText)
-      Text(error, style = type.bodySmall, color = colors.dangerText)
-    }
-    hint != null -> Text(hint, modifier, style = type.bodySmall, color = colors.textSubtle)
   }
 }

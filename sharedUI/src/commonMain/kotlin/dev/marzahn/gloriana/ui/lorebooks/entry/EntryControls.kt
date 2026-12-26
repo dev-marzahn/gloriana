@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.Segment
@@ -125,7 +126,7 @@ internal fun <V> NumberField(
 ) {
   val number = entry.number
   val error = if (number.showsError) stringResource(Res.string.lorebook_entry_not_number) else null
-  LabelledField(text.label, modifier, hint = AnnotatedString(text.hint), error = error, optional = text.optional) {
+  LabelledField(text.label, modifier, AnnotatedString(text.hint), error, text.optional, LabelPlace.Above) {
     GlorianaTextField(
       number.text,
       { input.type(entry, it) },

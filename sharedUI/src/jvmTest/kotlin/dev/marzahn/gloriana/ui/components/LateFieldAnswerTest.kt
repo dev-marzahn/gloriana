@@ -11,7 +11,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -45,7 +44,7 @@ class LateFieldAnswerTest {
 
   private fun ComposeUiTest.assertShows(text: String) {
     waitForIdle()
-    onNode(hasSetTextAction()).assertTextEquals(text)
+    onNode(hasSetTextAction()).assert(expectValue(SemanticsProperties.EditableText, AnnotatedString(text)))
   }
 
   private fun assertLateAnswersKeepEveryLetter(field: @Composable () -> Unit) = runComposeUiTest {

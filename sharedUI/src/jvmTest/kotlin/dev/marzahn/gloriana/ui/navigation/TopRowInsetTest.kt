@@ -46,7 +46,6 @@ import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.connections.KeysGate
 import dev.marzahn.gloriana.ui.connections.UnlockContent
@@ -534,7 +533,6 @@ class TopRowInsetTest {
             search = JanitorHeaderSearch(
               focusRequester = FocusRequester(),
               collapseWithTitle = false,
-              density = ListDensity.Screen,
               onExpandAndFocus = {},
             ),
             showBack = true,
