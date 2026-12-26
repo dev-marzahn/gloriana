@@ -42,6 +42,7 @@ import dev.marzahn.gloriana.ui.resources.setup_character_done_one
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character_info
 import dev.marzahn.gloriana.ui.resources.setup_chat_one
+import dev.marzahn.gloriana.ui.resources.setup_chat_one_empty
 import dev.marzahn.gloriana.ui.resources.setup_choose_name
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_continue
@@ -343,7 +344,7 @@ class SetupScreenTest {
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ada")
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 
-      awaitText(text(Res.string.setup_chat_one, "Ada"))
+      awaitText(text(Res.string.setup_chat_one_empty, "Ada"))
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Library).isEmpty() }
       onNodeWithText(text(Res.string.snack_saved, "Ada")).assertDoesNotExist()
       click(text(Res.string.start_chat))

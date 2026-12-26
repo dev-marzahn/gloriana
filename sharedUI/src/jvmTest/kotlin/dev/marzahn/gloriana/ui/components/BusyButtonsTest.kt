@@ -68,6 +68,7 @@ import dev.marzahn.gloriana.ui.presets.SamplerOfferState
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.folder_delete_personas_part
 import dev.marzahn.gloriana.ui.setup.NameEntry
+import dev.marzahn.gloriana.ui.setup.SetupCharacters
 import dev.marzahn.gloriana.ui.setup.SetupFrameActions
 import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
@@ -225,7 +226,7 @@ class BusyButtonsTest {
   private fun NameStep(saving: Boolean) {
     val state = SetupState.Shown(
       step = SetupStep.You,
-      library = SetupLibrary(connection = null, characters = emptyList(), personaName = "User"),
+      library = SetupLibrary(connection = null, characters = SetupCharacters.None, personaName = "User"),
       imports = ImportState(),
       resumed = false,
       name = NameEntry(saving = saving),

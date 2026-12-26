@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.setup
 
 import androidx.lifecycle.SavedStateHandle
+import dev.marzahn.gloriana.ui.chats.GreetingCase
 import dev.marzahn.gloriana.ui.personas.NameProblem
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.cardFile
@@ -74,8 +75,24 @@ class SetupViewModelTest {
 
       setup.import(listOf(cardFile("Ada", creator = "Lovelace", version = "1.2")))
       setup.reaches(SetupStep.You)
-      val imported = setup.shown { it.library.characters.isNotEmpty() }.library.characters.single()
+      val imported = setup.shown { it.library.characters.all.isNotEmpty() }.library.characters.all.single()
       assertEquals(Triple("Ada", "Lovelace", "1.2"), Triple(imported.name, imported.creator, imported.version))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun theOnlyCharactersGreetingIsReadFromItsCardUntilAnotherJoins() = LiveLibrary.use { library ->
+    runBlocking {
+      val setup = shownSetup(library)
+
+      setup.import(listOf(cardFile("Ada", alternateGreetings = listOf("Back again?"), firstGreeting = "")))
+      val alone = setup.shown { it.library.characters.all.size == 1 }.library.characters
+      assertEquals(SetupCharacters.One(alone.all.single(), OnlyCharactersGreeting.Read(GreetingCase.PickOne)), alone)
+
+      setup.import(listOf(cardFile("Bea")))
+      val joined = setup.shown { it.library.characters.all.size == 2 }.library.characters
+      assertEquals(SetupCharacters.Several(joined.all), joined)
       coroutineContext.cancelChildren()
     }
   }
@@ -105,7 +122,7 @@ class SetupViewModelTest {
 
       setup.import(listOf(cardFile("Ada")))
 
-      val imported = setup.shown { it.library.characters.isNotEmpty() }
+      val imported = setup.shown { it.library.characters.all.isNotEmpty() }
       assertEquals(SetupStep.You, imported.step)
       coroutineContext.cancelChildren()
     }
@@ -199,12 +216,12 @@ class SetupViewModelTest {
       val saved = SavedStateHandle()
       val before = shownSetup(library, saved)
       before.import(listOf(cardFile("Ada"), cardFile("Bea")))
-      val bea = before.shown { it.library.characters.size == 2 }.library.characters.single { it.name == "Bea" }
+      val bea = before.shown { it.library.characters.all.size == 2 }.library.characters.all.single { it.name == "Bea" }
       before.on(SetupIntent.Pick(bea.id))
       before.shown { it.picked == bea.id }
 
       val restored = shownSetup(library, saved.copied())
-      assertEquals("Bea", restored.shown { it.library.characters.size == 2 }.pickedCharacter?.name)
+      assertEquals("Bea", restored.shown { it.library.characters.all.size == 2 }.pickedCharacter?.name)
       coroutineContext.cancelChildren()
     }
   }

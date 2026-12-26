@@ -113,7 +113,7 @@ class SetupViewModel(
 
   private fun finishedBetween(before: SetupLibrary, now: SetupLibrary) {
     if (before.connection == null && now.connection != null) finished(SetupStep.Connection)
-    if (before.characters.isEmpty() && now.characters.isNotEmpty()) finished(SetupStep.Character)
+    if (before.characters.all.isEmpty() && now.characters.all.isNotEmpty()) finished(SetupStep.Character)
   }
 
   private fun finished(step: SetupStep) = progress.update { if (it.step == step) it.copy(step = step.next()) else it }

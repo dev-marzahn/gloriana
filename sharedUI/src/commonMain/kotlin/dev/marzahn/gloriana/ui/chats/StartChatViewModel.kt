@@ -50,8 +50,7 @@ sealed interface StartNote {
 }
 
 class StartCharacter(val id: Uuid, val name: String, val greetings: List<String>) {
-  val hasAlternates: Boolean get() = greetings.size > 1
-  val hasGreeting: Boolean get() = greetings.any { it.isNotBlank() }
+  val greetingCase: GreetingCase = greetingCaseOf(greetings)
 }
 
 sealed interface StartChatState {
@@ -208,7 +207,6 @@ private class CharacterStep(val before: StoredCharacter?, val now: StoredCharact
     }
 }
 
-private fun Character.toStart() =
-  StartCharacter(id, fields.name, listOf(fields.firstMessage) + fields.alternateGreetings)
+private fun Character.toStart() = StartCharacter(id, fields.name, chatGreetings())
 
 private fun NewChatDefaults.toPicks() = StartPicks(Picks(personaId, presetId, connectionId))

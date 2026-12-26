@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.setup
 
 import dev.marzahn.gloriana.ui.characters.ImportState
+import dev.marzahn.gloriana.ui.chats.GreetingCase
 import dev.marzahn.gloriana.ui.personas.NameProblem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.setup_step_character
@@ -47,19 +48,39 @@ data class SetupCharacter(
   val version: String,
 )
 
+sealed interface OnlyCharactersGreeting {
+  data class Read(val case: GreetingCase) : OnlyCharactersGreeting
+
+  data object CardUnreadable : OnlyCharactersGreeting
+}
+
+sealed interface SetupCharacters {
+  val all: List<SetupCharacter>
+
+  data object None : SetupCharacters {
+    override val all: List<SetupCharacter> = emptyList()
+  }
+
+  data class One(val character: SetupCharacter, val greeting: OnlyCharactersGreeting) : SetupCharacters {
+    override val all: List<SetupCharacter> = listOf(character)
+  }
+
+  data class Several(override val all: List<SetupCharacter>) : SetupCharacters
+}
+
 data class SetupLibrary(
   val connection: SetupConnection?,
-  val characters: List<SetupCharacter>,
+  val characters: SetupCharacters,
   val personaName: String?,
 ) {
   val firstStepNotDone: SetupStep
     get() = when {
       connection == null -> SetupStep.Connection
-      characters.isEmpty() -> SetupStep.Character
+      characters.all.isEmpty() -> SetupStep.Character
       else -> SetupStep.You
     }
 
-  val anythingDone: Boolean get() = connection != null || characters.isNotEmpty()
+  val anythingDone: Boolean get() = connection != null || characters.all.isNotEmpty()
 }
 
 data class NameEntry(val typed: String? = null, val saving: Boolean = false, val problem: NameProblem? = null)
@@ -81,9 +102,9 @@ sealed interface SetupState {
     val shownName: String get() = name.typed ?: library.personaName.orEmpty()
 
     val pickedCharacter: SetupCharacter?
-      get() = library.characters.firstOrNull { it.id == picked } ?: library.characters.firstOrNull()
+      get() = library.characters.all.firstOrNull { it.id == picked } ?: library.characters.all.firstOrNull()
 
-    val noCharacter: Boolean get() = library.characters.isEmpty() && imports.running.isEmpty()
+    val noCharacter: Boolean get() = library.characters.all.isEmpty() && imports.running.isEmpty()
   }
 }
 

@@ -50,7 +50,9 @@
     <string name="setup_name_not_saved_detail">Try again.</string>
 
     <string name="setup_chat_one">The chat opens with %1$s's greeting.</string>
-    <string name="setup_chat_several">Pick who to talk to. The chat opens with their greeting.</string>
+    <string name="setup_chat_one_pick">You pick the greeting when you start the chat.</string>
+    <string name="setup_chat_one_empty">The chat starts empty: %1$s's card has no greeting.</string>
+    <string name="setup_chat_several">Pick who to talk to. The chat opens with their greeting, or starts empty without one.</string>
     <string name="setup_chat_as">As %1$s, with the default Preset and %2$s.</string>
     <string name="setup_chat_as_no_connection">As %1$s, with the default Preset.</string>
     <string name="setup_chat_no_connection">No Connection yet. The chat asks you for one before your first message.</string>

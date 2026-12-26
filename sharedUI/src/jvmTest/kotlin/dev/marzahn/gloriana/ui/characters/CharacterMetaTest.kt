@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.chats.GreetingCase
 import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
 import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.files.FilePicker
@@ -40,7 +41,9 @@ import dev.marzahn.gloriana.ui.setup.CharacterStep
 import dev.marzahn.gloriana.ui.setup.CharacterStepActions
 import dev.marzahn.gloriana.ui.setup.FirstChatStep
 import dev.marzahn.gloriana.ui.setup.NameEntry
+import dev.marzahn.gloriana.ui.setup.OnlyCharactersGreeting
 import dev.marzahn.gloriana.ui.setup.SetupCharacter
+import dev.marzahn.gloriana.ui.setup.SetupCharacters
 import dev.marzahn.gloriana.ui.setup.SetupFrameActions
 import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
@@ -90,7 +93,11 @@ class CharacterMetaTest {
 
   private fun setupState(step: SetupStep, character: SetupCharacter): SetupState.Shown = SetupState.Shown(
     step = step,
-    library = SetupLibrary(connection = null, characters = listOf(character), personaName = "Alex"),
+    library = SetupLibrary(
+      connection = null,
+      characters = SetupCharacters.One(character, OnlyCharactersGreeting.Read(GreetingCase.FirstOnly)),
+      personaName = "Alex",
+    ),
     imports = ImportState(),
     resumed = false,
     name = NameEntry("Alex"),
