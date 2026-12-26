@@ -15,31 +15,30 @@ import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.LookSizes
 import dev.marzahn.gloriana.ui.theme.LookStates
 
-internal class TrackGeometry(density: Density, val width: Float, sizes: LookSizes, dense: Boolean) {
+internal class TrackGeometry(density: Density, width: Float, sizes: LookSizes, dense: Boolean) {
   private val grooveHeight = with(density) { (if (dense) sizes.sliderGrooveDense else sizes.sliderGrooveTouch).toPx() }
   private val handleHeight = with(density) { (if (dense) sizes.sliderHandleDense else sizes.sliderHandleTouch).toPx() }
-  private val focusOffset = with(density) { ElizabethTokens.focusOffset.toPx() }
   val focusWidth = with(density) { ElizabethTokens.focusWidth.toPx() }
-  val focusReach = focusOffset + focusWidth / 2
+  val focusReach = with(density) { ElizabethTokens.focusOffset.toPx() } + focusWidth / 2
   val handleGap = with(density) { sizes.sliderHandleGap.toPx() }
+  val start = with(density) { sizes.sliderHandleWidth.toPx() } / 2
+  val end = (width - start).coerceAtLeast(start)
   val stopRadius = with(density) { sizes.sliderStop.toPx() } / 2
-  val stop = Offset(width - grooveHeight / 2, 0f)
+  val stop = Offset(end - grooveHeight / 2, 0f)
   val outerEnd = CornerRadius(grooveHeight / 2)
   val innerEnd = CornerRadius(with(density) { ElizabethTokens.space2.toPx() })
-  private val lowestCentre = with(density) { sizes.sliderHandleWidth.toPx() } / 2 + focusOffset + focusWidth
-  private val highestCentre = (width - lowestCentre).coerceAtLeast(lowestCentre)
 
-  fun centreOf(fraction: Float): Float = lowestCentre + fraction * (highestCentre - lowestCentre)
+  fun centreOf(fraction: Float): Float = start + fraction * (end - start)
 
   fun valueAt(x: Float, scale: SliderScale): Double =
-    scale.atFraction((x - lowestCentre) / (highestCentre - lowestCentre).coerceAtLeast(1f))
+    scale.atFraction((x - start) / (end - start).coerceAtLeast(1f))
 
-  fun groove(from: Float, to: Float, start: CornerRadius, end: CornerRadius) = RoundRect(
+  fun groove(from: Float, to: Float, startCorner: CornerRadius, endCorner: CornerRadius) = RoundRect(
     Rect(from, -grooveHeight / 2, to, grooveHeight / 2),
-    topLeft = start,
-    topRight = end,
-    bottomRight = end,
-    bottomLeft = start,
+    topLeft = startCorner,
+    topRight = endCorner,
+    bottomRight = endCorner,
+    bottomLeft = startCorner,
   )
 
   fun handle(fraction: Float, handleWidth: Float): Rect {
@@ -47,10 +46,7 @@ internal class TrackGeometry(density: Density, val width: Float, sizes: LookSize
     return Rect(centre - handleWidth / 2, -handleHeight / 2, centre + handleWidth / 2, handleHeight / 2)
   }
 
-  fun unsetFocusRing(): Rect {
-    val reach = grooveHeight / 2 + focusReach
-    return Rect(focusWidth / 2, -reach, width - focusWidth / 2, reach)
-  }
+  fun unsetFocusRing(): Rect = Rect(start, -grooveHeight / 2, end, grooveHeight / 2).inflate(focusReach)
 }
 
 internal class TrackColors(val inactive: Color, val active: Color, val focus: Color) {
@@ -65,7 +61,7 @@ internal class TrackColors(val inactive: Color, val active: Color, val focus: Co
 
 internal fun DrawScope.drawUnsetTrack(geometry: TrackGeometry, colors: TrackColors, focused: Boolean) =
   translate(top = center.y) {
-    drawSegment(geometry.groove(0f, geometry.width, geometry.outerEnd, geometry.outerEnd), colors.inactive)
+    drawSegment(geometry.groove(geometry.start, geometry.end, geometry.outerEnd, geometry.outerEnd), colors.inactive)
     drawStop(geometry, colors)
     if (focused) drawFocusRing(geometry.unsetFocusRing(), geometry, colors)
   }
@@ -77,12 +73,12 @@ internal fun DrawScope.drawTrack(
   focused: Boolean,
 ) = translate(top = center.y) {
   val activeEnd = handle.left - geometry.handleGap
-  if (activeEnd > 0f) {
-    drawSegment(geometry.groove(0f, activeEnd, geometry.outerEnd, geometry.innerEnd), colors.active)
+  if (activeEnd > geometry.start) {
+    drawSegment(geometry.groove(geometry.start, activeEnd, geometry.outerEnd, geometry.innerEnd), colors.active)
   }
   val inactiveStart = handle.right + geometry.handleGap
-  if (inactiveStart < geometry.width) {
-    drawSegment(geometry.groove(inactiveStart, geometry.width, geometry.innerEnd, geometry.outerEnd), colors.inactive)
+  if (inactiveStart < geometry.end) {
+    drawSegment(geometry.groove(inactiveStart, geometry.end, geometry.innerEnd, geometry.outerEnd), colors.inactive)
   }
   if (geometry.stop.x - geometry.stopRadius >= inactiveStart) drawStop(geometry, colors)
   drawRoundRect(colors.active, handle.topLeft, handle.size, CornerRadius(handle.width / 2))

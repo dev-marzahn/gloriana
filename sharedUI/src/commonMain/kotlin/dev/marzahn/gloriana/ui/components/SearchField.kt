@@ -52,6 +52,7 @@ const val SEARCH_FIELD_TEST_TAG = "search-field"
 
 internal val KeyShortcuts = SemanticsPropertyKey<String>("KeyShortcuts")
 private const val SEARCH_SHORTCUT = "/"
+private val ClearButtonSize = ElizabethTokens.targetDense
 
 @Composable
 @ReadOnlyComposable
@@ -179,7 +180,13 @@ private fun SearchFieldFrame(
       }
     }
     AnimatedVisibility(enabled && query.isNotEmpty(), enter = fadeIn(fade), exit = fadeOut(fade)) {
-      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), onClear)
+      GlorianaIconButton(
+        Res.drawable.ic_close,
+        stringResource(Res.string.search_clear),
+        onClear,
+        Modifier.drawnAt(ClearButtonSize),
+        size = ClearButtonSize,
+      )
     }
   }
 }

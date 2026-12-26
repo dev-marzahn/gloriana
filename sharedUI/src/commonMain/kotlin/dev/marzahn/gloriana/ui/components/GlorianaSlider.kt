@@ -113,9 +113,8 @@ fun GlorianaSlider(
   val state = SliderState.of(value, scale)
   val nameAndRange = stringResource(Res.string.slider_name_and_range, name, rangeText)
   val notSent = stringResource(Res.string.slider_not_sent)
-  val unsetValue = stringResource(Res.string.slider_unset_value)
   val unsetAction = stringResource(Res.string.slider_unset_action)
-  val boxText = state.value?.let { shown(it) } ?: unsetValue
+  val boxText = state.value?.let { shown(it) } ?: stringResource(Res.string.slider_unset_value)
   val spoken = when (state) {
     is SliderState.NotSent -> notSent
     is SliderState.OutOfRange -> stringResource(Res.string.slider_out_of_range, boxText)
@@ -154,6 +153,7 @@ fun GlorianaSlider(
         disabled()
       }
     },
+    verticalArrangement = Arrangement.spacedBy(ElizabethTokens.space4),
   ) {
     SliderHeader(
       name = name,
