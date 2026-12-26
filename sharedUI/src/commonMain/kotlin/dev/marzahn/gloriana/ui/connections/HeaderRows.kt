@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.iconButtonInset
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_header
@@ -63,7 +64,6 @@ private const val HEADER_NAME_EXAMPLE = "X-Title"
 private const val NAME_SHARE = 0.4f
 private const val VALUE_SHARE = 0.6f
 private val OneRowWidth = 560.dp
-private val RemoveButtonSize = 36.dp
 
 @Composable
 fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modifier = Modifier) {
@@ -161,7 +161,7 @@ private fun HeaderPart(
 ) {
   LabelledField(label, modifier, hint = hint, error = error, labelPlace = LabelPlace.Above) {
     Row(
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+      horizontalArrangement = Arrangement.spacedBy(iconButtonInset(GlorianaTheme.spacing.s8)),
       verticalAlignment = Alignment.CenterVertically,
       content = fields,
     )
@@ -181,7 +181,6 @@ private fun RemoveHeaderButton(editing: FormEditing, row: HeaderRow) {
     label,
     { editing.toggle { it.withoutHeader(row.id) } },
     enabled = editing.enabled,
-    size = RemoveButtonSize,
   )
 }
 
