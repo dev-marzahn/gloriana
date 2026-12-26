@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -24,7 +23,7 @@ internal class ButtonInsets(
   val iconGap: Dp,
   val chip: Dp,
   private val vertical: Dp = 0.dp,
-  val minWidth: Dp = ButtonDefaults.MinWidth,
+  val minWidth: Dp = 0.dp,
 ) {
   fun padding(minHeight: Dp, chipEnded: Boolean): PaddingValues {
     val end = if (chipEnded) (minHeight - chip) / 2 else side
@@ -34,8 +33,8 @@ internal class ButtonInsets(
 
 internal class TighteningCorners(val rest: CornerBasedShape, val pressed: Dp)
 
-internal class IconButtonWidths(private val narrowInset: Dp, private val wideOutset: Dp) {
-  fun of(height: Dp, width: IconButtonWidth): Dp = when (width) {
+internal class IconButtonScale(val icon: Dp, private val narrowInset: Dp, private val wideOutset: Dp) {
+  fun widthOf(height: Dp, width: IconButtonWidth): Dp = when (width) {
     IconButtonWidth.Uniform -> height
     IconButtonWidth.Narrow -> height - narrowInset
     IconButtonWidth.Wide -> height + wideOutset
@@ -46,7 +45,7 @@ internal class ButtonScale(
   val insets: ButtonInsets,
   val round: TighteningCorners,
   val square: TighteningCorners,
-  val iconWidths: IconButtonWidths,
+  val iconButton: IconButtonScale,
   val labelStyle: TextStyle,
 )
 
@@ -62,29 +61,29 @@ internal fun ButtonSize.scale(): ButtonScale {
       ButtonInsets(spacing.s8, spacing.s4, ButtonIconSize, spacing.s4, ElizabethTokens.targetTouch),
       round = TighteningCorners(shapes.pill, shapes.radiusSmall),
       square = smallSquare,
-      IconButtonWidths(narrowInset = spacing.s4, wideOutset = spacing.s8),
+      IconButtonScale(ElizabethTokens.iconSmall, narrowInset = spacing.s4, wideOutset = spacing.s8),
       type.labelMedium,
     )
     ButtonSize.XS -> ButtonScale(
       ButtonInsets(spacing.s12, spacing.s4, chip = spacing.s24),
       round = smallRound,
       square = smallSquare,
-      IconButtonWidths(narrowInset = spacing.s4, wideOutset = spacing.s8),
+      IconButtonScale(ElizabethTokens.iconSmall, narrowInset = spacing.s4, wideOutset = spacing.s8),
       type.labelLarge,
     )
     ButtonSize.S -> ButtonScale(
       ButtonInsets(spacing.s16, spacing.s8, chip = ElizabethTokens.iconSmall + spacing.s8),
       round = smallRound,
       square = smallSquare,
-      IconButtonWidths(narrowInset = spacing.s8, wideOutset = spacing.s12),
+      IconButtonScale(ElizabethTokens.iconDefault, narrowInset = spacing.s8, wideOutset = spacing.s12),
       type.labelLarge,
     )
     ButtonSize.M -> ButtonScale(
       ButtonInsets(spacing.s24, spacing.s8, chip = ElizabethTokens.iconDefault + spacing.s16),
       round = TighteningCorners(shapes.pill, shapes.panelRadius),
       square = TighteningCorners(shapes.panel, shapes.radiusMedium),
-      IconButtonWidths(narrowInset = spacing.s8, wideOutset = spacing.s16),
-      type.labelLarge,
+      IconButtonScale(ElizabethTokens.iconDefault, narrowInset = spacing.s8, wideOutset = spacing.s16),
+      type.titleMedium,
     )
   }
 }

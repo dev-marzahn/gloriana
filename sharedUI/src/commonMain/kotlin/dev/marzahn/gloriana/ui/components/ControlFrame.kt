@@ -63,7 +63,6 @@ internal fun ControlFrame(
   modifier: Modifier = Modifier,
   feedback: GlorianaIndication.Feedback = GlorianaIndication.Feedback.FocusOnly,
   contentColor: Color = Color.Unspecified,
-  onInverse: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center, propagateMinConstraints = true) {
@@ -73,7 +72,7 @@ internal fun ControlFrame(
       LocalContentColor provides resolvedContentColor,
     ) {
       Box(
-        Modifier.indication(interactionSource, GlorianaIndication(shape, feedback, onInverse)),
+        Modifier.indication(interactionSource, GlorianaIndication(shape, feedback)),
         propagateMinConstraints = true,
       ) {
         content()

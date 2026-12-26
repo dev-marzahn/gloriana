@@ -22,7 +22,6 @@ internal class ControlLook(
   val content: Color,
   val hasContainer: Boolean,
   val border: Color = Color.Transparent,
-  val onInverse: Boolean = false,
 )
 
 internal class ControlVisuals(
@@ -30,7 +29,6 @@ internal class ControlVisuals(
   val content: Color,
   val border: BorderStroke?,
   val corners: PressedCorners,
-  val onInverse: Boolean,
 )
 
 @Composable
@@ -46,7 +44,7 @@ internal fun rememberControlVisuals(
   val borderColor by animateLookColor(if (enabled) look.border else disabled.border)
   val border = if (borderColor.alpha > 0f) BorderStroke(ElizabethTokens.hairline, borderColor) else null
   val pressedCorners = interactionSource.pressedCorners(corners.rest, corners.pressed)
-  return ControlVisuals(container, content, border, pressedCorners, look.onInverse)
+  return ControlVisuals(container, content, border, pressedCorners)
 }
 
 internal class PressArea(press: Modifier, targetPadding: PaddingValues?) {
@@ -63,14 +61,7 @@ internal fun ControlSurface(
   content: @Composable () -> Unit,
 ) {
   val corners = visuals.corners
-  ControlFrame(
-    interactionSource,
-    corners.drawShape,
-    modifier,
-    Feedback.Standard,
-    visuals.content,
-    visuals.onInverse,
-  ) {
+  ControlFrame(interactionSource, corners.drawShape, modifier, Feedback.Standard, visuals.content) {
     Surface(
       faceModifier,
       shape = corners.clipShape,

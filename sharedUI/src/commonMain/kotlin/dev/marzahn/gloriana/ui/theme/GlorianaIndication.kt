@@ -38,7 +38,6 @@ import kotlinx.coroutines.launch
 data class GlorianaIndication(
   val shape: Shape,
   val feedback: Feedback = Feedback.Standard,
-  val onInverse: Boolean = false,
 ) : IndicationNodeFactory {
   enum class Feedback(val drawsStateLayer: Boolean, val drawsFocusRing: Boolean) {
     Standard(drawsStateLayer = true, drawsFocusRing = true),
@@ -47,14 +46,11 @@ data class GlorianaIndication(
   }
 
   override fun create(interactionSource: InteractionSource): DelegatableNode =
-    IndicationNode(interactionSource, shape, feedback, onInverse)
+    IndicationNode(interactionSource, shape, feedback)
 }
 
-fun Modifier.focusRing(
-  interactionSource: InteractionSource,
-  shape: Shape,
-  onInverse: Boolean = false,
-): Modifier = indication(interactionSource, GlorianaIndication(shape, Feedback.FocusOnly, onInverse))
+fun Modifier.focusRing(interactionSource: InteractionSource, shape: Shape): Modifier =
+  indication(interactionSource, GlorianaIndication(shape, Feedback.FocusOnly))
 
 @Immutable
 data class DisabledControlColors(
@@ -179,7 +175,6 @@ private class IndicationNode(
   private val interactionSource: InteractionSource,
   private val shape: Shape,
   private val feedback: Feedback,
-  private val onInverse: Boolean,
 ) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
   private lateinit var alphas: InteractionAlphas
 
@@ -201,10 +196,9 @@ private class IndicationNode(
       drawOutline(outline, tint, alpha = alphas.layer)
     }
     if (alphas.focusRing > 0f) {
-      val colors = currentValueOf(LocalLook).set.colors
-      val ringColor = if (onInverse) colors.inverseAccent else colors.accent
       val ring = outline.grownBy(FocusRingCenterOffset.toPx())
-      drawOutline(ring, ringColor, alpha = alphas.focusRing, style = Stroke(RingWidth.toPx()))
+      val accent = currentValueOf(LocalLook).set.colors.accent
+      drawOutline(ring, accent, alpha = alphas.focusRing, style = Stroke(RingWidth.toPx()))
     }
   }
 }

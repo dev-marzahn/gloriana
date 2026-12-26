@@ -22,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.ui.files.FileChoice
@@ -161,13 +159,8 @@ private fun AvatarControls(
 @Composable
 private fun fitsOnOneRow(label: String, maxWidth: Dp): Boolean {
   val spacing = GlorianaTheme.spacing
-  val labelStyle = GlorianaTheme.type.material.labelLarge
-  val measurer = rememberTextMeasurer()
-  val density = LocalDensity.current
-  val labelWidth = remember(measurer, label, labelStyle, density) {
-    with(density) { measurer.measure(label, labelStyle, softWrap = false).size.width.toDp() }
-  }
-  val needed = AvatarSize.Header.side + spacing.s12 + addRowWidth(labelWidth, spacing) + spacing.s8 + IconButtonSize
+  val chooseWidth = addRowWidth(label, AddRowSize.S)
+  val needed = AvatarSize.Header.side + spacing.s12 + chooseWidth + spacing.s8 + IconButtonSize
   return needed <= maxWidth
 }
 
