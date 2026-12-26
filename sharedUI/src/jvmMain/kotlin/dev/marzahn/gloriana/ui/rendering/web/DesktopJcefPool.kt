@@ -1,13 +1,14 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.cef.CefClient
@@ -40,8 +41,9 @@ fun desktopJcefPool(
   gate: JavaScriptGate,
   sandboxDecision: DesktopSandboxPolicy.Decision = DesktopSandboxPolicy.resolveForInProcessApp(),
   capacity: Int = DesktopJcefConfig.DESKTOP_POOL_CAPACITY,
+  creation: CoroutineDispatcher = Dispatchers.IO,
 ): WebRendererPool<DesktopWebRenderer> = BoundedWebRendererPool(capacity) {
-  withContext(Dispatchers.IO) {
+  withContext(creation) {
     createDesktopWebRenderer(imageFetcher::fetch, gate, sandboxDecision)
   }
 }
@@ -51,15 +53,22 @@ internal suspend fun createDesktopWebRenderer(
   fetchImage: suspend (String, AllowedWebImages) -> ImageFetchResult,
   gate: JavaScriptGate,
   sandboxDecision: DesktopSandboxPolicy.Decision = DesktopSandboxPolicy.resolveForInProcessApp(),
+  imageFetches: CoroutineDispatcher = Dispatchers.IO,
   wrapResourceHandler: (CefResourceRequestHandler) -> CefResourceRequestHandler = { it },
 ): DesktopWebRenderer {
   val app = DesktopJcefApp.acquire(sandboxDecision)
   val client = app.createClient()
-  val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-  var browser: CefBrowser? = null
+  val fetchScope = CoroutineScope(SupervisorJob() + imageFetches)
+  val renderHandler = DesktopOsrRenderHandler()
+  val session = DesktopBrowserSession(client::dispose, fetchScope) {
+    client.createBrowser(
+      DesktopJcefConfig.ABOUT_BLANK,
+      CefRendering.CefRenderingWithHandler(renderHandler, null),
+      true,
+    )
+  }
   try {
     val requestState = DesktopRequestState()
-    val renderHandler = DesktopOsrRenderHandler()
     val loadSignals = DesktopLoadSignals()
     val created = CompletableDeferred<Unit>()
     val resourceHandler = wrapResourceHandler(
@@ -73,13 +82,8 @@ internal suspend fun createDesktopWebRenderer(
     attachHardenedHandlers(client, requestState, resourceHandler, loadSignals, created)
 
     val initialLoad = loadSignals.armLoadWait(DesktopJcefConfig.ABOUT_BLANK)
-    val createdBrowser = client.createBrowser(
-      DesktopJcefConfig.ABOUT_BLANK,
-      CefRendering.CefRenderingWithHandler(renderHandler, null),
-      true,
-    )
-    browser = createdBrowser
-    createdBrowser.createImmediately()
+    val browser = session.open()
+    browser.createImmediately()
     val ready = try {
       withTimeoutOrNull(BROWSER_CREATE_TIMEOUT) {
         created.await()
@@ -90,18 +94,13 @@ internal suspend fun createDesktopWebRenderer(
     }
     check(ready == true) { "Timed out waiting for JCEF browser creation" }
     return DesktopWebRenderer(
-      client = client,
-      browser = createdBrowser,
-      requestState = requestState,
+      session = session,
+      loader = DesktopPageLoader(browser, requestState, loadSignals, gate::evaluate),
       renderHandler = renderHandler,
-      loadSignals = loadSignals,
-      fetchScope = fetchScope,
-      evaluateJavaScript = gate::evaluate,
+      devTools = DesktopDevTools { browser.devToolsClient?.executeDevToolsMethod(it.method, it.params) },
     )
   } catch (failure: Throwable) {
-    fetchScope.cancel()
-    runCatching { browser?.close(true) }
-    runCatching { client.dispose() }
+    fallingBackTo(Unit, session::close)
     throw failure
   }
 }

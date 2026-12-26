@@ -2,10 +2,12 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.content.edit
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
@@ -37,10 +39,10 @@ class SharedPreferencesProbeResultStore(context: Context) : ProbeResultStore {
   }
 
   override fun writeResult(version: String, passed: Boolean) {
-    prefs.edit()
-      .putString(KEY_PROBE_VERSION, version)
-      .putBoolean(KEY_PROBE_PASSED, passed)
-      .apply()
+    prefs.edit {
+      putString(KEY_PROBE_VERSION, version)
+      putBoolean(KEY_PROBE_PASSED, passed)
+    }
   }
 }
 
@@ -91,7 +93,7 @@ class AndroidJavaScriptGate(
     }
   }
 
-  private suspend fun awaitProbeEvaluation(webView: WebView): Boolean =
+  private suspend fun awaitProbeEvaluation(webView: WebView): Boolean? =
     suspendCancellableCoroutine { continuation ->
       webView.webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
@@ -120,6 +122,11 @@ class AndroidJavaScriptGate(
               continuation.resume(AndroidWebViewSelfProbe.isPassedResult(result))
             }
           }
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+          if (continuation.isActive) continuation.resume(null)
+          return true
         }
       }
       webView.loadUrl(AndroidWebViewSelfProbe.PROBE_URL)

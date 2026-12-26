@@ -9,7 +9,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -99,7 +100,7 @@ internal fun RenderedMessage.Rendered.shownTier(writing: Boolean): Tier = if (wr
 internal fun EndLivePageWhileSelecting(liveKey: LiveOwnerKey, context: BubbleContext) {
   val activeToken by context.rendering.liveCoordinator.activeToken.collectAsState()
   val selecting = context.work.selection != null
-  LaunchedEffect(selecting, activeToken, liveKey) {
+  SideEffect(selecting, activeToken, liveKey) {
     if (selecting && activeToken?.ownerKey == liveKey) {
       activeToken?.let(context.rendering.liveCoordinator::deactivate)
     }
@@ -169,6 +170,7 @@ internal fun MessageBody(
 }
 
 @Composable
+@NonRestartableComposable
 private fun AsWrittenBody(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
   Text(text = text, style = style, color = color, modifier = modifier)
 }

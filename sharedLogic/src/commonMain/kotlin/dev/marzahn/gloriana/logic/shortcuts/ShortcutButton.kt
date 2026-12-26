@@ -4,7 +4,7 @@ import kotlin.uuid.Uuid
 
 const val SHORTCUT_LABEL_MAX_CHARACTERS = 40
 
-private val lineBreaks = Regex("\\s*\\R\\s*")
+private val lineBreaks = Regex("""\s*\R\s*""")
 
 data class ShortcutFields(val label: String, val text: String, val caretOffset: Int? = null) {
   val textOnOneLine: String get() = text.trim().replace(lineBreaks, " ")

@@ -4,14 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
-import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.characters.fields.FieldMacros
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
-import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelAudience
@@ -36,20 +35,17 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 class CharacterFieldEditing(
-  val name: FieldInView,
-  val depth: FieldInView,
-  val onEdit: (CharacterEdit) -> Unit,
+  val focus: PageFocus,
+  val onIntent: (CharacterIntent) -> Unit,
   val onAddGreeting: (GreetingList) -> Int?,
-  val onAvatar: (PickedFile) -> Unit,
-  val onRetry: () -> Unit,
-  val knownTags: List<TagWithCount> = emptyList(),
+  val knownTags: KnownTags = KnownTags.Loading,
 )
 
 internal class PanelInput(val page: CharacterPageState.Shown, val editing: CharacterFieldEditing) {
   val copy: CharacterCopy get() = page.copy
   val enabled: Boolean get() = !page.session.isSaving
 
-  fun edit(edit: CharacterEdit) = editing.onEdit(edit)
+  fun edit(edit: CharacterEdit) = editing.onIntent(edit)
 }
 
 @Composable
@@ -82,6 +78,7 @@ private fun CharacterSection(
 }
 
 @Composable
+@NonRestartableComposable
 internal fun OptionalField(label: String, hint: AnnotatedString? = null, field: @Composable () -> Unit) {
   LabelledField(label, hint = hint, optional = true, field = field)
 }

@@ -12,9 +12,13 @@ import kotlinx.coroutines.flow.first
 internal fun Modifier.unfocusableUnless(takesFocus: Boolean): Modifier =
   if (takesFocus) this else focusProperties { canFocus = false }
 
-internal suspend fun FocusRequester.focusOnceWindowFocused(window: WindowInfo, keyboard: SoftwareKeyboardController?) {
-  snapshotFlow { window.isWindowFocused }.first { it }
+internal suspend fun WindowInfo.awaitFocus() {
+  snapshotFlow { isWindowFocused }.first { it }
   withFrameNanos {}
+}
+
+internal suspend fun FocusRequester.focusOnceWindowFocused(window: WindowInfo, keyboard: SoftwareKeyboardController?) {
+  window.awaitFocus()
   requestFocus()
   keyboard?.show()
 }

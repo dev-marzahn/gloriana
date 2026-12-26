@@ -6,8 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
@@ -26,6 +26,7 @@ private const val SCRIPTED_MARKUP =
   "<style>.a{display:grid;}</style><div class=\"a\">Bells</div><script>document.title='1';</script>"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class RunScriptsMenuTest {
   private val asksFirst =
     JavaScriptPolicy(JavaScriptLevel.ChatAfterFirstScript, chatScriptsAllowed = false, gateAllowed = true)
@@ -44,15 +45,7 @@ class RunScriptsMenuTest {
     var labels = emptyList<String>()
     setContent {
       val message = shownMessage(Uuid.random(), byUser = false, text = SCRIPTED_MARKUP, look = look())
-      val context = BubbleContext(
-        speakerName = "Mira",
-        page = testChatPage(display = ChatDisplayState(javaScript = policy())),
-        work = MessageWorkUi.Idle,
-        maxWidth = 300.dp,
-        latestCharacterMessageId = null,
-        actions = testBubbleActions(),
-        copy = {},
-      )
+      val context = testBubbleContext(testChatPage().copy(display = ChatDisplayState(javaScript = policy())))
       labels = messageMenu(message, context, rendered).flatMap { group -> group.items }.map { it.label }
     }
     return { labels }

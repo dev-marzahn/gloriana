@@ -10,9 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -21,10 +21,9 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -41,11 +40,11 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_open
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
@@ -54,9 +53,10 @@ import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
@@ -71,7 +71,7 @@ import kotlin.uuid.Uuid
 private const val SHORT_SCROLL_PX = 240f
 private const val LONG_SCROLL_PX = 3_200f
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class ChatMessageRenderingTest {
   private fun ComposeUiTest.showChat(
     messages: List<ShownMessage>,
@@ -86,7 +86,7 @@ class ChatMessageRenderingTest {
             ui,
             ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
             closed,
-            testChatScreenActions(),
+            testChatScreenActions,
             rememberChatTimes(),
             rendering = rendering,
           )
@@ -101,7 +101,7 @@ class ChatMessageRenderingTest {
     val taskMessage = shownMessage(
       Uuid.random(),
       byUser = false,
-      text = "**Harbour**\n\n- [x] Stamp the pass\n- [ ] Pay the ferryman",
+      text = listOf("**Harbour**", "", "- [x] Stamp the pass", "- [ ] Pay the ferryman").joinToString("\n"),
       look = MessageLook.Complete,
     )
     showChat(listOf(taskMessage))
@@ -197,7 +197,7 @@ class ChatMessageRenderingTest {
     }
 
   private fun ComposeUiTest.scrollBy(olderPx: Float) {
-    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, olderPx) }
+    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, olderPx) }
   }
 
   private fun ComposeUiTest.onScreenLines(): Map<Int, String> {
@@ -219,7 +219,7 @@ class ChatMessageRenderingTest {
           if ("more" in swipe.text) secondChunkGate.await()
           DisplayRegexResult.Applied(swipe.text)
         },
-        dispatcher = Dispatchers.Unconfined,
+        dispatcher = UnconfinedTestDispatcher(),
       )
       val id = Uuid.random()
       var currentMessage by mutableStateOf(
@@ -234,7 +234,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
               rendering = MessageRendering(pipeline = pipeline),
             )
@@ -265,7 +265,7 @@ class ChatMessageRenderingTest {
           if ("New" in swipe.text) editGate.await()
           DisplayRegexResult.Applied(swipe.text)
         },
-        dispatcher = Dispatchers.Unconfined,
+        dispatcher = UnconfinedTestDispatcher(),
       )
       val id = Uuid.random()
       var currentMessage by mutableStateOf(
@@ -280,7 +280,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
               rendering = MessageRendering(pipeline = pipeline),
             )
@@ -363,7 +363,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              testChatScreenActions(),
+              testChatScreenActions,
               rememberChatTimes(),
             )
           }
@@ -394,7 +394,7 @@ class ChatMessageRenderingTest {
     val messageId = Uuid.random()
     val rawGreeting = "<% if (true { %>Unclosed EJS condition in greeting."
     val pipeline = MessagePipeline(
-      dispatcher = Dispatchers.Unconfined,
+      dispatcher = UnconfinedTestDispatcher(),
       greetingEjs = { text, _ -> "<%" in text },
     )
     val errorLine = runBlocking { getString(Res.string.render_error_ejs) }
@@ -410,6 +410,7 @@ class ChatMessageRenderingTest {
     onNodeWithText(errorLine, useUnmergedTree = true).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `entering select mode deactivates a live web-tier message and tapping it toggles selection`() = runComposeUiTest {
     val firstId = Uuid.random()
@@ -417,15 +418,15 @@ class ChatMessageRenderingTest {
     val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
     val coordinator = LiveWebCoordinator()
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
-    val intents = mutableListOf<MessageIntent>()
+    val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
+    val intents = mutableListOf<ChatIntent>()
     val koinApp = fakeWebTierKoinApp(cache)
     val messages = listOf(
       shownMessage(firstId, byUser = false, text = "First message", look = MessageLook.Complete),
       shownMessage(secondId, byUser = false, text = webMarkup, look = MessageLook.Complete),
     )
     var selection by mutableStateOf<Selection?>(null)
-    val actions = testChatScreenActions(messages = testBubbleActions(on = { intents += it }))
+    val actions = testChatScreenActions.copy(chat = testChatPageActions.copy(on = intents::add))
 
     try {
       setContent {
@@ -464,13 +465,14 @@ class ChatMessageRenderingTest {
       onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).performClick()
       waitForIdle()
 
-      assertEquals<List<MessageIntent>>(listOf(MessageIntent.Toggle(secondId)), intents)
+      assertEquals<List<ChatIntent>>(listOf(MessageIntent.Toggle(secondId)), intents)
       assertNull(coordinator.activeToken.value)
     } finally {
       koinApp.close()
     }
   }
 
+  @HeavyUi
   @Test
   fun `chat messages draw native and real web-tier messages with no debug tier label`() = runComposeUiTest {
     val nativeId = Uuid.random()
@@ -478,7 +480,7 @@ class ChatMessageRenderingTest {
     val nativeText = "Hello **world**"
     val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+    val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
     val koinApp = fakeWebTierKoinApp(cache)
     val messages = listOf(
       shownMessage(nativeId, byUser = false, text = nativeText, look = MessageLook.Complete),
@@ -502,7 +504,7 @@ class ChatMessageRenderingTest {
               ChatMessages(
                 page = page,
                 work = MessageWorkUi.Idle,
-                actions = testBubbleActions(),
+                actions = testChatPageActions,
                 list = rememberLazyListState(),
                 rendering = MessageRendering(pipeline = pipeline),
               )
@@ -537,7 +539,7 @@ class ChatMessageRenderingTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
-        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+        return SnapshotResult.Ready(testSnapshot(width, 96))
       }
     }
     modules(

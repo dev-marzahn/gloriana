@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.refuseInsertsInto
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
@@ -31,6 +32,7 @@ import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.summary.windowTokenCounter
 import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
 import dev.marzahn.gloriana.logic.summary.savePromotionForTest
+import dev.marzahn.gloriana.logic.summary.storage.SNIPPETS_TABLE
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWriteResult
@@ -342,6 +344,20 @@ class ChatForkTest {
 
       library.characters.deletes.delete(character.id, ChatsOfDeletedCharacter.Keep)
       assertEquals(ForkResult.CharacterGone, library.fork.fork(chat.id, greetingId, ::forkTitle))
+    }
+  }
+
+  @Test
+  fun aForkThatFailsWhileCopyingTheSummaryLeavesNoNewChat() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character()))
+      library.snippets().savedLayer0(chat.id, "S0", MessageRange(0, 0))
+      library.database.refuseInsertsInto(SNIPPETS_TABLE)
+
+      val forked = library.fork.fork(chat.id, library.messages(chat.id).single().id, ::forkTitle)
+
+      assertEquals(ForkResult.Failed, forked)
+      assertEquals(listOf(chat.id), library.repository.chats().first().map { it.id })
     }
   }
 }

@@ -10,10 +10,12 @@ import dev.marzahn.gloriana.logic.connection.MASK
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.connection.entered
+import dev.marzahn.gloriana.logic.connection.withFields
 import dev.marzahn.gloriana.logic.keys.KeyFileResult
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.keys.OpenResult
+import dev.marzahn.gloriana.logic.testing.RecordedFallbacks
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,13 +48,8 @@ class VaultModelApiTest {
 
   private suspend fun stored(key: KeyInput, headers: List<HeaderDraft> = emptyList(), samplers: Samplers = Samplers()) =
     library.created(
-      draft(
-        baseUrl = stub.host.baseUrl("normal"),
-        key = key,
-        headers = headers,
-        samplers = samplers,
-        format = ApiFormat.AnthropicMessages,
-      ),
+      draft(baseUrl = stub.host.baseUrl("normal"), key = key, headers = headers)
+        .withFields { it.copy(samplers = samplers, format = ApiFormat.AnthropicMessages) },
     )
 
   @Test
@@ -83,9 +80,8 @@ class VaultModelApiTest {
         name = way,
         baseUrl = stub.host.baseUrl("key-echo"),
         key = KeyInput.Entered(" \t$TEST_KEY \t"),
-        format = format,
       )
-      val connection = library.created(padded.copy(fields = padded.fields.copy(streaming = streams)))
+      val connection = library.created(padded.withFields { it.copy(format = format, streaming = streams) })
 
       val failure = api().reply(greeting, connection).toList().filterIsInstance<ModelEvent.Failed>().single()
 
@@ -99,9 +95,12 @@ class VaultModelApiTest {
   fun aBugWhileOpeningTheKeyIsAnUnexpectedFailureNotAnUnreachableHostOrAThrow() = runBlocking {
     val connection = stored(KeyInput.Entered("sk-vault-bug"))
 
-    val events = api(ThrowingVault(library.vault)).reply(greeting, connection).toList()
+    RecordedFallbacks().use { fallbacks ->
+      val events = api(ThrowingVault(library.vault)).reply(greeting, connection).toList()
 
-    assertEquals(listOf<ModelEvent>(ModelEvent.Failed(ModelApiError.Unexpected)), events)
+      assertEquals(listOf<ModelEvent>(ModelEvent.Failed(ModelApiError.Unexpected)), events)
+      assertContains(fallbacks.entries.single(), "java.lang.IllegalStateException\n")
+    }
     assertEquals(emptyList(), stub.recordedRequests())
   }
 

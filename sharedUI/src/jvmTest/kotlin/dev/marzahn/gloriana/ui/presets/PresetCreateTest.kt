@@ -32,7 +32,6 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
-import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.files.FileChoice
@@ -40,7 +39,6 @@ import dev.marzahn.gloriana.ui.files.FilePicker
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
-import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -75,9 +73,7 @@ import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.emptyFlow
+import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -179,12 +175,6 @@ class PresetCreateTest {
 
   @Test
   fun emptyStateReadsWithDefaultsCopyAndCreateOpensTheSheet() = runComposeUiTest {
-    val moves = UserOrderMoves(
-      CoroutineScope(Dispatchers.Unconfined),
-      { _, _ -> MoveResult.Moved },
-      emptyFlow(),
-      PresetSummary::id,
-    )
     val navigator = ShellNavigator(
       Destination.entries.associateWith { mutableListOf(it.root) },
       mutableStateOf(Destination.Library),
@@ -203,7 +193,7 @@ class PresetCreateTest {
             actions = PresetsActions(onCreate = { creating = true }),
             shown = RowsShown(null, null),
             kindPicker = {},
-            moves = moves,
+            moves = rememberUnstoredMoves(),
           )
           if (creating) {
             CreatePresetSheet(

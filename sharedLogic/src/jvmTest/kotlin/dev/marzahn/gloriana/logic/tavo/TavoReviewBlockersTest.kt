@@ -3,14 +3,16 @@ package dev.marzahn.gloriana.logic.tavo
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
+import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -27,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TavoReviewBlockersTest {
   @TempDir
   lateinit var directory: Path
@@ -45,7 +48,7 @@ class TavoReviewBlockersTest {
   fun r1B1AndS11ChatDedupDoesNotRetainMessageTextAndDistinguishesTitles() = runTest {
     val sentinel = "UNIQUE_SENTINEL_CHAT_BODY_987654"
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addConversation(TavoConversationRow(10L, "First Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addConversation(TavoConversationRow(11L, "Second Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, sentinel, "", hidden = false))
@@ -56,7 +59,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(2, report.imported.count { it.kind == TavoItemKind.Chat })
 
@@ -69,7 +72,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1B2CorruptMessageIndexFailsBeforeAnyWriteAndStoresNothing() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addConversation(TavoConversationRow(10L, "Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addRawEntity(entityId = 14, objectId = 101L, rawValue = byteArrayOf(1, 2, 3))
     }.build()
@@ -78,7 +81,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
     assertEquals(emptyList(), harness.chats.characters.list())
   }
@@ -87,7 +90,7 @@ class TavoReviewBlockersTest {
   fun r1B2CorruptMessageContentFailsOnlyThatChatAndPreservesEarlierItems() = runTest {
     val corruptContentMessage = buildMessageWithCorruptContentOffset(id = 201L, conversationId = 11L)
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addConversation(TavoConversationRow(10L, "Good Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addConversation(TavoConversationRow(11L, "Broken Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "Valid message", "", hidden = false))
@@ -98,7 +101,7 @@ class TavoReviewBlockersTest {
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to dbBytes),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(1, report.imported.count { it.kind == TavoItemKind.Character })
     assertEquals(1, report.imported.count { it.kind == TavoItemKind.Chat })
@@ -108,7 +111,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1B3ChatAndLorebookAttachmentsRollBackAtomicallyAndReimportRestoresBoth() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addLorebook(TavoLorebookRow(20L, "Quest Lore", """[{"name":"E","keywords":["k"]}]"""))
       addConversation(TavoConversationRow(10L, "Quest", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "Hello", "", hidden = false))
@@ -119,16 +122,13 @@ class TavoReviewBlockersTest {
     )
 
     harness.chats.faults.failing = ChatWritePoint.ImportChatWritten
-    val failedOutcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val failedOutcome = harness.importer().import(tbk, neverAsked)
     val failedReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(failedOutcome).report
     assertEquals(1, failedReport.failed.count { it.kind == TavoItemKind.Chat })
     assertEquals(emptyList(), harness.chats.repository.chats().first())
 
     harness.chats.faults.failing = null
-    val retryOutcome = harness.importer().import(
-      tbk,
-      { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true) },
-    )
+    val retryOutcome = harness.importer().import(tbk, duplicatesLeftOut)
     val retryReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(retryOutcome).report
     val chatId = retryReport.imported.single { it.kind == TavoItemKind.Chat }.id
     val attached = harness.lorebooks.repository.attachedTo(AttachTarget.Chat(chatId)).first()
@@ -138,7 +138,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1B4AndS12DamagedAvatarPngFallsBackToObjectBoxFieldsWithNoAvatar() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria", description = "ObjectBox desc", avatar = "charaCard/broken.png"))
+      addCharacter(characterRow(1L, "Aria").copy(description = "ObjectBox desc", avatar = "charaCard/broken.png"))
     }.build()
     val tbk = writeBackup(
       "damaged-avatar.tbk",
@@ -149,7 +149,7 @@ class TavoReviewBlockersTest {
       ),
     )
 
-    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val outcome = harness.importer().import(tbk, neverAsked)
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
     val charId = report.imported.single().id
@@ -163,20 +163,20 @@ class TavoReviewBlockersTest {
   @Test
   fun r1S7LeftOutCharacterDoesNotReceiveWorldLorebookAndR1S8ForeignSpeakerIsCleared() = runTest {
     val initial = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
     }.build()
     val initialTbk = writeBackup(
       "seed.tbk",
       CardFixtures.zip("backup_info.txt" to testBackupInfo(), "objectbox/data.mdb" to initial),
     )
     val seedReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
-      harness.importer().import(initialTbk, { error("unexpected duplicate") }),
+      harness.importer().import(initialTbk, neverAsked),
     ).report
     val existingAriaId = seedReport.imported.single().id
 
     val second = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria", extensionsJson = """{"world":"Realm"}"""))
-      addCharacter(testCharacterRow(2L, "Bram"))
+      addCharacter(characterRow(1L, "Aria").copy(extensionsJson = """{"world":"Realm"}"""))
+      addCharacter(characterRow(2L, "Bram"))
       addLorebook(TavoLorebookRow(20L, "Realm", """[{"name":"E","keywords":["k"]}]"""))
       addConversation(TavoConversationRow(10L, "Solo Aria", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 2L, "Foreign speaker line", "", hidden = false))
@@ -188,7 +188,7 @@ class TavoReviewBlockersTest {
     val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
       harness.importer().import(
         secondTbk,
-        { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = false) },
+        AlreadyInLibraryQuestion { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = false) },
       ),
     ).report
     assertEquals(emptyList(), harness.lorebooks.repository.attachedTo(AttachTarget.Character(existingAriaId)).first())
@@ -214,7 +214,7 @@ class TavoReviewBlockersTest {
     }
     assertEquals(1, harness.extracts.directory.listDirectoryEntries().size)
 
-    val scope = ApplicationScope(Dispatchers.Unconfined) { throw AssertionError(it) }
+    val scope = ApplicationScope(UnconfinedTestDispatcher(testScheduler)) { throw AssertionError(it) }
     TavoExtractsSweptAtStart(harness.extracts, scope)
     assertEquals(emptyList(), harness.extracts.directory.listDirectoryEntries())
   }
@@ -222,7 +222,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1S10CancelDuringChatPhaseLeavesEarlierChatAndAttachmentsIntactAndDropsInFlightChat() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addCharacter(testCharacterRow(1L, "Aria"))
+      addCharacter(characterRow(1L, "Aria"))
       addLorebook(TavoLorebookRow(20L, "Book", """[{"name":"E","keywords":["k"]}]"""))
       addConversation(TavoConversationRow(10L, "Chat One", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
       addConversation(TavoConversationRow(11L, "Chat Two", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
@@ -239,7 +239,7 @@ class TavoReviewBlockersTest {
     }
     var cancelled = false
     try {
-      harness.importer().import(tbk, { error("unexpected duplicate") })
+      harness.importer().import(tbk, neverAsked)
     } catch (_: kotlinx.coroutines.CancellationException) {
       cancelled = true
     } finally {
@@ -274,37 +274,6 @@ private fun buildMessageWithCorruptContentOffset(id: Long, conversationId: Long)
   buf.putLong(48, conversationId)
   return buf.array()
 }
-
-private fun testCharacterRow(
-  id: Long,
-  name: String,
-  description: String = "",
-  avatar: String = "",
-  extensionsJson: String = "",
-) = TavoCharacterRow(
-  id = id,
-  name = name,
-  personality = "",
-  scenario = "",
-  firstMessage = "",
-  exampleMessages = "",
-  avatar = avatar,
-  description = description,
-  creatorNotes = "",
-  systemPrompt = "",
-  postHistoryInstructions = "",
-  alternateGreetings = emptyList(),
-  tags = emptyList(),
-  creator = "",
-  characterVersion = "",
-  extensionsJson = extensionsJson,
-  nickname = "",
-  source = emptyList(),
-  groupOnlyGreetings = emptyList(),
-  creationDate = null,
-  modificationDate = null,
-  creatorNotesMultilingualJson = "",
-)
 
 private fun testBackupInfo(): ByteArray = """
   app_version: 1.15.0

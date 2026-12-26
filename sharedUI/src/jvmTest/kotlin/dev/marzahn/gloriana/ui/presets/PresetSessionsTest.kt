@@ -2,14 +2,16 @@ package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.state.SaveFailure
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -78,7 +80,7 @@ class PresetSessionsTest {
       "",
       filledByApp = true,
       enabled = true,
-      role = EntryRole.System,
+      role = PromptRole.System,
       placement = EntryPlacement.Relative,
     )
     val editable = PresetEntry(
@@ -88,7 +90,7 @@ class PresetSessionsTest {
       "Be vivid.",
       filledByApp = false,
       enabled = true,
-      role = EntryRole.System,
+      role = PromptRole.System,
       placement = EntryPlacement.Relative,
     )
     val preset = stored.copy(
@@ -103,9 +105,9 @@ class PresetSessionsTest {
   }
 
   @Test
-  fun finishingANewSaveAfterDiscardDoesNotReviveTheNewSessionOrCarryDiscardedEdits() {
+  fun finishingANewSaveAfterDiscardDoesNotReviveTheNewSessionOrCarryDiscardedEdits() = runTest {
     val newEdited = EditedPreset.New(Opening(id))
-    sessions.openNew(newEdited) { stored }
+    val shown = sessions.openNew(newEdited) { stored }
     val written = assertNotNull(sessions.saves(newEdited).start(ready = { s, _ -> s.canSave(newEdited) }))
     sessions.edit(newEdited, stored, PresetIntent.SetWrapper(WrapperPrompt.Impersonation, "After save"))
 
@@ -113,16 +115,17 @@ class PresetSessionsTest {
     sessions.finishNewSave(newEdited, written)
 
     assertEquals(PresetSession(), sessions.current(newEdited))
+    assertEquals(PresetSession(), shown.first())
     assertFalse(sessions.current(newEdited).saved)
     assertNull(sessions.current(EditedPreset.Stored(id)).unsaved)
   }
 
   @Test
-  fun anUntouchedNewSessionHoldsNothingEvenBeforeSelectAllIsConsumed() {
+  fun anUntouchedNewSessionHoldsNothingEvenBeforeSelectAllIsConsumed() = runTest {
     val newEdited = EditedPreset.New(Opening(id))
-    sessions.openNew(newEdited) { stored }
+    val opened = sessions.openNew(newEdited) { stored }.first()
 
-    val opened = sessions.current(newEdited)
+    assertEquals(opened, sessions.current(newEdited))
     assertEquals(NameFocusRequest.SelectAll, opened.nameFocus)
     assertNotNull(opened.unsaved)
     assertTrue(opened.holdsNothing)

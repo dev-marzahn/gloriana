@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +21,7 @@ import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.api.SentValue
 import dev.marzahn.gloriana.logic.presets.NotCopied
 import dev.marzahn.gloriana.logic.presets.NotCopiedBecause
+import dev.marzahn.gloriana.logic.presets.OfferChoice
 import dev.marzahn.gloriana.logic.presets.PresetSampler
 import dev.marzahn.gloriana.logic.presets.SamplerChange
 import dev.marzahn.gloriana.logic.presets.SamplerDifference
@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.joinedInPairs
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.connections.label
 import dev.marzahn.gloriana.ui.connections.rangeText
 import dev.marzahn.gloriana.ui.connections.shown
@@ -252,7 +253,8 @@ private fun OfferButtons(
   val declineFocus = remember { FocusRequester() }
   val sheet = GlorianaTheme.widthClass.sheetStyle == SheetStyle.BottomSheet
   val matching = offer.difference?.connectionMatches == true
-  SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s12)) { buttonModifier ->
+  val focusDecline = Modifier.onceLaidOut(matching) { declineFocus.requestFocus() }
+  SheetButtons(focusDecline.padding(top = GlorianaTheme.spacing.s12)) { buttonModifier ->
     val decline = @Composable {
       GlorianaButton(
         stringResource(Res.string.offer_dont_copy),
@@ -296,7 +298,6 @@ private fun OfferButtons(
       }
     }
   }
-  LaunchedEffect(matching) { declineFocus.requestFocus() }
 }
 
 @Composable

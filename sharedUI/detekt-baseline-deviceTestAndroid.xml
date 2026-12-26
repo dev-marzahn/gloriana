@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>RestatedDesignValue:AndroidTiledSnapshotDeviceTest.kt:AndroidTiledSnapshotDeviceTest$SnapshotConstants.MAX_TILE_HEIGHT_PX</ID>
+    <ID>RestatedDesignValue:LiveWebMessageDriver.kt:LiveWebMessageDriver$Color.Green</ID>
+  </CurrentIssues>
+</SmellBaseline>

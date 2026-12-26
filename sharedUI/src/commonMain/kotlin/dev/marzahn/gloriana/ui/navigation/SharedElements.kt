@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.navigation
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
@@ -46,7 +45,6 @@ private const val CONTAINER_ROW_Z_INDEX = 0f
 private const val CONTAINER_PAGE_Z_INDEX = 1f
 private const val SHARED_ELEMENT_Z_INDEX = 2f
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 internal val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
 internal enum class SharedItemKind(val prefix: String) {
@@ -141,7 +139,6 @@ private fun SharedItemKind.clipShape(): Shape = when (this) {
   SharedItemKind.Preset, SharedItemKind.Lorebook, SharedItemKind.RegexSet, SharedItemKind.Connection -> tileMorphShape()
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.sharedContainerRow(item: SharedItem?): Modifier {
   val scope = LocalSharedTransitionScope.current
@@ -155,7 +152,6 @@ internal fun Modifier.sharedContainerRow(item: SharedItem?): Modifier {
   )
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.sharedContainerPage(containerKey: String?): Modifier {
   val scope = LocalSharedTransitionScope.current
@@ -170,7 +166,7 @@ internal fun Modifier.sharedContainerPage(containerKey: String?): Modifier {
   )
 }
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun Modifier.sharedContainerPageContent(containerKey: String?): Modifier {
   val scope = LocalSharedTransitionScope.current
@@ -188,7 +184,6 @@ internal fun Modifier.sharedContainerPageContent(containerKey: String?): Modifie
   }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun rememberBoundsTransform(spec: LookMotion.(settle: Rect) -> FiniteAnimationSpec<Rect>): BoundsTransform {
   val motion = GlorianaTheme.motion
@@ -199,7 +194,6 @@ private fun rememberBoundsTransform(spec: LookMotion.(settle: Rect) -> FiniteAni
   }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Modifier.containerBounds(
   scope: SharedTransitionScope,
@@ -229,7 +223,6 @@ private fun Modifier.containerBounds(
   }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.sharedPicture(item: SharedItem?): Modifier {
   val scope = LocalSharedTransitionScope.current
@@ -248,7 +241,6 @@ internal fun Modifier.sharedPicture(item: SharedItem?): Modifier {
   }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.sharedName(item: SharedItem?): Modifier {
   val scope = LocalSharedTransitionScope.current

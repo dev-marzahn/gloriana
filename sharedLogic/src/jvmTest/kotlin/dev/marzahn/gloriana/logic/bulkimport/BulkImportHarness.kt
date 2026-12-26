@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.bulkimport
 
-import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
@@ -18,24 +17,27 @@ import dev.marzahn.gloriana.logic.chat.NewChatDefaults
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.importing.KeyedLibrary
 import dev.marzahn.gloriana.logic.lorebook.AttachTargets
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
+import dev.marzahn.gloriana.logic.lorebook.lorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
-import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.personas.PersonaImport
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
-import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.personas.personaWrites
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.regexscripts.import.JvmRegexZipReader
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernCharacterImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernChatImporter
 import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
-import dev.marzahn.gloriana.logic.sillytavern.SillyTavernStores
-import dev.marzahn.gloriana.logic.storage.Tombstones
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernLibraryImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernPersonaImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernReader
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
-import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.tags.TagRepository
@@ -44,8 +46,6 @@ import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import java.nio.file.Files
 import java.nio.file.Path
@@ -58,9 +58,6 @@ internal class BulkImportHarness(
 ) : AutoCloseable {
   val characters = CharacterLibrary(directory, faults = faults)
   val database = characters.database
-  private val appScope = ApplicationScope(Dispatchers.Default) {}
-  val keepAlive = ControllableKeepAlive()
-  val runner = TaskRunner(appScope, keepAlive)
   private val problemLog = ProblemLog { message, cause -> characters.problems += message to cause }
 
   private val tagLinks = database.tagLinkStore(characters.updatedAt)
@@ -79,15 +76,7 @@ internal class BulkImportHarness(
     database = database,
     dao = database.lorebookDao(),
     attachments = database.lorebookAttachmentDao(),
-    writes = LorebookWrites(
-      database,
-      database.lorebookDao(),
-      database.lorebookAttachmentDao(),
-      database.lorebookTimedStateDao(),
-      characters.updatedAt,
-      faults,
-      tagLinks,
-    ),
+    writes = database.lorebookWrites(characters.updatedAt, faults),
     attachmentWrites = lorebookAttachments,
     targets = lorebookTargets,
   )
@@ -99,20 +88,10 @@ internal class BulkImportHarness(
   val characterLookup = CharacterLookup(database.characterDao(), tagLinks)
   private val cardReader = JvmCardReader(characters.assets, problemLog)
   private val presetReader = PresetJsonReader(UuidV7IdFactory)
-  private val tombstones = Tombstones(database, characters.updatedAt)
   private val linkSaves = LorebookLinkSaves(database.attachmentRows(characters.updatedAt))
   private val personaImport = PersonaImport(
     dao = database.personaDao(),
-    writes = PersonaWrites(
-      database = database,
-      dao = database.personaDao(),
-      ids = UuidV7IdFactory,
-      clock = characters.updatedAt,
-      tombstones = tombstones,
-      faults = faults,
-      lorebooks = database.lorebookLinkRemoval(characters.updatedAt),
-      tags = tagLinks,
-    ),
+    writes = database.personaWrites(characters.updatedAt, faults),
     lorebookLinks = linkSaves,
     ids = UuidV7IdFactory,
     avatars = AvatarPicker(JvmAvatarFiles(characters.assets), characters.lock),
@@ -134,53 +113,40 @@ internal class BulkImportHarness(
     dao = database.tagDao(),
     writes = characters.tagWrites,
   )
+  private val library = KeyedLibrary(lorebooks, presets, presetImport, regexSets)
+  private val sillyTavernReader = SillyTavernReader(cardReader, presetReader, UuidV7IdFactory)
   private val sillyTavernImporter = SillyTavernDirectoryImporter(
-    SillyTavernStores(
-      cardReader = cardReader,
-      characters = characters.repository,
-      characterLookup = characterLookup,
-      personas = personaImport,
-      lorebooks = lorebooks,
-      presets = presets,
-      presetImport = presetImport,
-      presetReader = presetReader,
-      regexSets = regexSets,
+    reader = sillyTavernReader,
+    characters = SillyTavernCharacterImporter(sillyTavernReader, characters.cardMatches, characters.cardSaver),
+    personas = SillyTavernPersonaImporter(personaImport),
+    library = SillyTavernLibraryImporter(sillyTavernReader, library, characterLookup, UuidV7IdFactory),
+    chats = SillyTavernChatImporter(
+      reader = sillyTavernReader,
       chatDefaults = { NewChatDefaults(personaId = null, presetId = null, connectionId = null) },
       chatImport = chatImport,
-      ids = UuidV7IdFactory,
     ),
   )
 
   val importer = BulkImporter(
-    zipOpener = JvmBulkZipOpener(),
-    classifier = BulkFileClassifier(
-      cardReader = cardReader,
-      regexZipReader = JvmRegexZipReader(),
-      presetReader = presetReader,
+    sources = BulkSourceOpener(JvmBulkZipOpener()),
+    pipeline = BulkPipeline(
+      reader = BulkEntryReader(
+        classifier = BulkFileClassifier(cardReader, JvmRegexZipReader(), presetReader, UuidV7IdFactory),
+        workerCount = workerCount,
+      ),
+      transactions = BatchTransactionRunner(database, characters.cardSaver, library, faults),
+      cardMatches = characters.cardMatches,
+      library = library,
       ids = UuidV7IdFactory,
-    ),
-    stores = BulkWriterStores(
-      database = database,
-      characters = characters.repository,
-      lorebooks = lorebooks,
-      presets = presets,
-      presetImport = presetImport,
-      regexSets = regexSets,
-      ids = UuidV7IdFactory,
-      faults = faults,
+      batchSize = batchSize,
     ),
     sillyTavernImporter = sillyTavernImporter,
     assetLock = characters.lock,
-    workerCount = workerCount,
-    batchSize = batchSize,
   )
 
-  val bulkImports = BulkImports(importer, runner, problemLog)
+  fun bulkImports(runner: TaskRunner) = BulkImports(importer, runner, problemLog)
 
-  override fun close() {
-    appScope.cancel()
-    characters.close()
-  }
+  override fun close() = characters.close()
 }
 
 internal class ControllableKeepAlive : KeepAlive {

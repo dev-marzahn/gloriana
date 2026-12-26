@@ -125,13 +125,13 @@ private fun computeFurthestWrittenOffsets(tree: PositionedRenderTree): Map<Node,
 
 private fun splitAtNestedItems(item: Part.Tag): List<Part> {
   val result = mutableListOf<Part>()
-  var segment = mutableListOf<Part>()
+  val segment = mutableListOf<Part>()
   var current = item
   fun flush() {
     val written = current === item || segment.any { it !is Part.Text || it.text.isNotBlank() }
-    if (written) result += current.copy(children = segment)
+    if (written) result += current.copy(children = segment.toList())
     current = Part.Tag("li", emptyMap(), start = "", end = null, children = emptyList())
-    segment = mutableListOf()
+    segment.clear()
   }
   item.children.forEach { child ->
     if (child is Part.Tag && child.name == "li") {

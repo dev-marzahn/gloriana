@@ -67,7 +67,7 @@ class ModelPickTest {
   ): ConnectionViewModel {
     val saved = library.created("Work")
     library.koin.loadModules(listOf(module { single<ConnectionProbe> { probe } }), allowOverride = true)
-    val page = library.koin.get<ConnectionViewModel>()
+    val page = library.viewModel<ConnectionViewModel>()
     launch(Dispatchers.Main) { page.state.collect {} }
     page.show(ConnectionRoute.Saved(saved.id))
     page.shown { true }

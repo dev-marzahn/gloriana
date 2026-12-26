@@ -1,10 +1,15 @@
 package dev.marzahn.gloriana.ui.theme
 
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class WidthClassTest {
+  private val smallerThanATouchTarget = PlatformMinimumTouchTarget / 2
+  private val largerThanATouchTarget = PlatformMinimumTouchTarget * 2
+
   @Test
   fun widthClassesBreakAtMaterialsBreakpoints() {
     assertEquals(WidthClass.Compact, WidthClass.of(0.dp))
@@ -16,16 +21,15 @@ class WidthClassTest {
   }
 
   @Test
-  fun effectiveTouchTargetIs48dpOnTouchWidthsAndZeroOnExpanded() {
-    assertEquals(48.dp, WidthClass.Compact.effectiveTouchTarget)
-    assertEquals(48.dp, WidthClass.Medium.effectiveTouchTarget)
-    assertEquals(0.dp, WidthClass.Expanded.effectiveTouchTarget)
+  fun aSmallControlGetsAFullTouchTargetOnTouchWidths() {
+    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
+      assertTrue(widthClass.targetBox(smallerThanATouchTarget) >= PlatformMinimumTouchTarget, widthClass.name)
+    }
   }
 
   @Test
-  fun targetBoxTakesTheLargerOfMinAndEffectiveTouchTarget() {
-    assertEquals(48.dp, WidthClass.Compact.targetBox(32.dp))
-    assertEquals(56.dp, WidthClass.Compact.targetBox(56.dp))
-    assertEquals(32.dp, WidthClass.Expanded.targetBox(32.dp))
+  fun aBoxKeepsTheSizeAskedForWhenItIsLargerThanATouchTargetOrAPointerDrivesTheScreen() {
+    assertEquals(largerThanATouchTarget, WidthClass.Compact.targetBox(largerThanATouchTarget))
+    assertEquals(smallerThanATouchTarget, WidthClass.Expanded.targetBox(smallerThanATouchTarget))
   }
 }

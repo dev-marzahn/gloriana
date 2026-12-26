@@ -18,6 +18,8 @@ interface TavoBackupArchive : AutoCloseable {
 
   val entries: List<TavoArchiveEntry>
 
+  val maxDatabaseBytes: Long
+
   fun openEntry(entry: TavoArchiveEntry): OpenedFile
 }
 

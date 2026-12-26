@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -57,10 +58,11 @@ private val GroupIndent = 16.dp
 private val GroupRowHeight = 52.dp
 
 private val handleWidth: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandleWidth
+  @Composable @ReadOnlyComposable
+  get() = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandleWidth
 
 private val entryRowHeight: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) 48.dp else 60.dp
+  @Composable @ReadOnlyComposable get() = if (GlorianaTheme.widthClass.pointerDense) 48.dp else 60.dp
 
 @Composable
 private fun DragHandle(modifier: Modifier = Modifier) {
@@ -82,6 +84,7 @@ internal fun EntryRow(
   entry: PresetEntry,
   indented: Boolean,
   actions: EntriesActions,
+  modifier: Modifier = Modifier,
   handleModifier: Modifier = Modifier,
   movesModifier: Modifier = Modifier,
 ) {
@@ -91,7 +94,7 @@ internal fun EntryRow(
   val tone = if (entry.enabled) colors.text else colors.textSubtle
   val lineTone = if (entry.enabled) colors.textMuted else colors.textSubtle
   Row(
-    Modifier
+    modifier
       .fillMaxWidth()
       .heightIn(min = entryRowHeight)
       .tappable(GlorianaTheme.shapes.control) { actions.onOpenEntry(entry.id) }
@@ -135,13 +138,14 @@ internal fun GroupRow(
   folded: Boolean,
   onFold: () -> Unit,
   actions: EntriesActions,
+  modifier: Modifier = Modifier,
   handleModifier: Modifier = Modifier,
   movesModifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
-  Column(Modifier.fillMaxWidth().background(colors.surface2)) {
+  Column(modifier.fillMaxWidth().background(colors.surface2)) {
     Row(
       Modifier
         .fillMaxWidth()

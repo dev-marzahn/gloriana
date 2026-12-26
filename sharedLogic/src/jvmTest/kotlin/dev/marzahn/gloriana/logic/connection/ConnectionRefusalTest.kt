@@ -110,14 +110,14 @@ class ConnectionRefusalTest {
     Refusal("a kept value no header holds",
       draft(headers = listOf(HeaderDraft("X-Org", HeaderValueInput.Kept("X-Gone")))), HeaderValueGone(0)),
     Refusal("a timeout of 0", timeout(0), TimeoutNotPositive),
-    Refusal("a temperature that is not a number", draft(samplers = Samplers(temperature = Double.NaN)),
+    Refusal("a temperature that is not a number", sampling(Samplers(temperature = Double.NaN)),
       outOfRange(Sampler.Temperature, Double.NaN, SamplerRange.Decimal(0.0..2.0))),
-    Refusal("an infinite penalty", draft(samplers = Samplers(presencePenalty = Double.POSITIVE_INFINITY)),
+    Refusal("an infinite penalty", sampling(Samplers(presencePenalty = Double.POSITIVE_INFINITY)),
       outOfRange(Sampler.PresencePenalty, Double.POSITIVE_INFINITY, SamplerRange.Decimal(-2.0..2.0))),
-    Refusal("a temperature above the format's range", draft(samplers = Samplers(temperature = 2.5)),
+    Refusal("a temperature above the format's range", sampling(Samplers(temperature = 2.5)),
       outOfRange(Sampler.Temperature, 2.5, SamplerRange.Decimal(0.0..2.0))),
     Refusal("a non-finite sampler the format doesn't show",
-      draft(samplers = Samplers(frequencyPenalty = Double.NaN), format = ApiFormat.AnthropicMessages),
+      sampling(Samplers(frequencyPenalty = Double.NaN), ApiFormat.AnthropicMessages),
       SamplerNotFinite(Sampler.FrequencyPenalty)),
   )
 
@@ -147,7 +147,7 @@ class ConnectionRefusalTest {
   }
 
   private fun draftWithBody(body: String) =
-    draft().let { it.copy(fields = it.fields.copy(customBody = Json.parseToJsonElement(body).jsonObject)) }
+    draft().withFields { it.copy(customBody = Json.parseToJsonElement(body).jsonObject) }
 
   @Test
   fun aBlankKeyIsRefused() = runTest {
@@ -227,9 +227,10 @@ class ConnectionRefusalTest {
     assertIs<CustomBodyText.Object>(CustomBodyText.parse("""{"top_a": 0.2, "thinking": null}"""))
   }
 
-  private fun timeout(seconds: Int) = draft().let { base ->
-    base.copy(fields = base.fields.copy(timeoutSeconds = seconds))
-  }
+  private fun timeout(seconds: Int) = draft().withFields { it.copy(timeoutSeconds = seconds) }
+
+  private fun sampling(samplers: Samplers, format: ApiFormat = ApiFormat.OpenAiChatCompletions) =
+    draft().withFields { it.copy(samplers = samplers, format = format) }
 
   private class Refusal(val case: String, val draft: ConnectionDraft, vararg problems: ConnectionProblem) {
     val problems = problems.toSet()

@@ -34,8 +34,7 @@ internal abstract class StreamReader(private val scrubber: Scrubber) {
 
   protected fun finished(): List<ModelEvent> = ending(state.closing(FinishReason.Completed))
 
-  protected fun hostFailed(data: String): List<ModelEvent> =
-    failed(ModelApiError.HostError(status = null, body = scrubber.scrub(data)))
+  protected fun hostFailed(data: String): List<ModelEvent> = failed(scrubber.errorSaidIn(data))
 
   private fun ending(events: List<ModelEvent>): List<ModelEvent> {
     over = true

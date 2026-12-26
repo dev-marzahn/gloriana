@@ -4,12 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -53,11 +52,11 @@ class SnapshotLinkRectsTest {
   @Test
   fun parsesLinesAndFiltersNonHttpUrlsAndMalformedInput() {
     val raw = listOf(
-      "10\t20\t110\t50\t$sampleUrl",
-      "0\t0\t50\t50\tjavascript:alert(1)",
-      "0\t0\t50\t50\thttp:foo",
-      "10\t10\t10\t20\thttps://example.org/zero",
-    ).joinToString("\n")
+      listOf(10, 20, 110, 50, sampleUrl),
+      listOf(0, 0, 50, 50, "javascript:alert(1)"),
+      listOf(0, 0, 50, 50, "http:foo"),
+      listOf(10, 10, 10, 20, "https://example.org/zero"),
+    ).joinToString("\n") { fields -> fields.joinToString("\t") }
 
     val targets = SnapshotLinkRects.parseLines(raw, density = 2f)
     assertEquals(listOf(SnapshotLinkRect(sampleUrl, 20f, 40f, 220f, 100f)), targets.links)
@@ -141,15 +140,8 @@ class SnapshotLinkRectsTest {
   ): SnapshotRenderer = object : SnapshotRenderer {
     override suspend fun render(request: SnapshotRequest): SnapshotResult {
       onRender()
-      return SnapshotResult.Ready(
-        SnapshotBitmap(
-          image = ImageBitmap(request.environment.widthPx, 160),
-          widthPx = request.environment.widthPx,
-          heightPx = 160,
-          contentHeightPx = 160,
-          links = listOf(linkRect),
-        ),
-      )
+      val targets = SnapshotTargets(links = listOf(linkRect))
+      return SnapshotResult.Ready(testSnapshot(request.environment.widthPx, heightPx = 160, targets))
     }
   }
 
@@ -171,7 +163,7 @@ class SnapshotLinkRectsTest {
       modifier: Modifier,
     ) {
       val latest by rememberUpdatedState(onStateChange)
-      LaunchedEffect(request) {
+      SideEffect(request) {
         onMount()
         latest(LiveWebState.Active(javaScriptRunning = false))
       }

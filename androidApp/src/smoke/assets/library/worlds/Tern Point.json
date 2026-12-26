@@ -1,0 +1,28 @@
+{
+  "name": "Tern Point",
+  "entries": {
+    "0": {
+      "uid": 0,
+      "key": [
+        "lamp"
+      ],
+      "comment": "The lamp",
+      "content": "The lamp at Tern Point turns once every ten seconds.",
+      "order": 100,
+      "position": 0,
+      "displayIndex": 0
+    },
+    "1": {
+      "uid": 1,
+      "key": [
+        "storm",
+        "weather"
+      ],
+      "comment": "The storm",
+      "content": "Storms reach Tern Point from the west.",
+      "order": 90,
+      "position": 1,
+      "displayIndex": 1
+    }
+  }
+}

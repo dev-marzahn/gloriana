@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.assets
 
+import dev.marzahn.gloriana.logic.app.causeChain
+
 class StorageFullException(cause: Throwable) : RuntimeException(cause)
 
 private val STORAGE_FULL_MESSAGES = listOf(
@@ -11,6 +13,6 @@ private val STORAGE_FULL_MESSAGES = listOf(
 )
 
 fun Throwable.isStorageFull(): Boolean =
-  this is StorageFullException || generateSequence(this) { it.cause }.any { error ->
+  this is StorageFullException || causeChain().any { error ->
     STORAGE_FULL_MESSAGES.any { error.message.orEmpty().contains(it, ignoreCase = true) }
   }

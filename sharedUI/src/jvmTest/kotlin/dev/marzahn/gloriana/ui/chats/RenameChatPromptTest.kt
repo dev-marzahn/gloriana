@@ -47,7 +47,7 @@ import kotlin.test.assertEquals
 @HeavyUi
 class RenameChatPromptTest {
   private val phone = 400.dp
-  private val living = testChatPage(connectionId = null)
+  private val living = testChatPage(chat = testChat(connectionId = null))
 
   private class Shown(page: ChatPage, prompt: ChatAsk.Rename) {
     var page by mutableStateOf(page)
@@ -161,7 +161,7 @@ class RenameChatPromptTest {
   @Test
   fun `the Character deleted while the prompt is open turns its line to the kept chat's`() = runComposeUiTest {
     val shown = show()
-    shown.page = testChatPage(chatId = living.chat.id, connectionId = null, speaker = ChatSpeaker.Deleted)
+    shown.page = testChatPage(chat = living.chat.copy(characterIds = emptyList()))
     onNodeWithText(text(Res.string.rename_chat_line_kept)).assertExists()
     field().performTextReplacement("Ada's last walk")
     renameButton().performClick()

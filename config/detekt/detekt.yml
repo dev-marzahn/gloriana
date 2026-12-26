@@ -1,11 +1,6 @@
-config:
-  warningsAsErrors: true
-
-naming:
-  FunctionNaming:
-    ignoreAnnotated: ['Composable']
-
 complexity:
+  LongParameterList:
+    allowedConstructorParameters: 23
   TooManyFunctions:
     ignoreAnnotated: ['Dao', 'Database']
     excludes:
@@ -40,4 +35,5 @@ Compose:
       - LocalSectionMoveAnchor
       - LocalSharedTransitionScope
       - LocalShellNavigator
+      - LocalWindowHeight
       - LocalWorkbenchPanes

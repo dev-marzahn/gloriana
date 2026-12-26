@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,8 +19,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import dev.marzahn.gloriana.logic.keys.NewPassphraseProblem
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.Confirmation
@@ -33,8 +30,10 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageAnswer
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.erasing
@@ -75,17 +74,20 @@ fun SecretField(
   onDone: (() -> Unit)? = null,
   selectAll: Boolean = false,
   placeholder: String? = null,
+  answer: PageAnswer = PageAnswer.Later(),
 ) {
   var shown by rememberSaveable { mutableStateOf(false) }
+  val swap = remember { FieldSwap() }
   GlorianaTextField(
     value = value.text,
     onValueChange = { onValueChange(SecretText(it)) },
     selectAll = selectAll,
-    modifier = modifier.fillMaxWidth(),
+    answer = answer,
+    modifier = with(swap) { modifier.fillMaxWidth().keepingFocus(shown) },
     enabled = enabled,
     placeholder = placeholder,
     error = error,
-    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+    hidden = !shown,
     keyboardOptions = KeyboardOptions(
       keyboardType = KeyboardType.Password,
       autoCorrectEnabled = false,
@@ -97,11 +99,13 @@ fun SecretField(
       KeyboardActions.Default
     },
     trailing = {
-      GlorianaIconButton(
-        if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
-        if (shown) labels.hide else labels.show,
-        { shown = !shown },
-      )
+      swap.movingEnd {
+        GlorianaIconButton(
+          if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
+          if (shown) labels.hide else labels.show,
+          { shown = !shown },
+        )
+      }
     },
   )
 }
@@ -130,7 +134,7 @@ fun NewPassphraseFields(
 ) {
   val passphraseFocus = remember { FocusRequester() }
   val againFocus = remember { FocusRequester() }
-  LaunchedEffect(entry.problem) {
+  val focusTheProblem = Modifier.onceLaidOut(entry.problem) {
     when (entry.problem) {
       NewPassphraseProblem.TooShort -> passphraseFocus.requestFocus()
       NewPassphraseProblem.Mismatch -> againFocus.requestFocus()
@@ -139,7 +143,7 @@ fun NewPassphraseFields(
   }
   val passphraseError = entry.problem?.takeIf { it == NewPassphraseProblem.TooShort }?.text()
   val againError = entry.problem?.takeIf { it == NewPassphraseProblem.Mismatch }?.text()
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
+  Column(modifier.then(focusTheProblem), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
     LabelledField(label, hint = AnnotatedString(stringResource(Res.string.passphrase_hint)), error = passphraseError) {
       SecretField(
         entry.passphrase,

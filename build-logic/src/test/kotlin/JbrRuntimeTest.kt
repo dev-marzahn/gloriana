@@ -1,13 +1,22 @@
+import org.gradle.kotlin.dsl.newInstance
+import org.gradle.process.ExecOperations
+import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+interface InjectedExecOperations {
+  @get:Inject
+  val execOperations: ExecOperations
+}
 
 class JbrRuntimeTest {
   private val sampleSha512 = "a".repeat(128)
@@ -107,7 +116,7 @@ class JbrRuntimeTest {
   fun ensureInstalledExtractsVerifiedArchiveAndDeletesArchive(@TempDir tempDir: File) {
     val (layout, archive) = createWindowsStubArchive(tempDir)
 
-    val installed = JbrProvisioner.ensureInstalled(tempDir, layout)
+    val installed = JbrProvisioner.ensureInstalled(tempDir, layout, gradleExecOperations(tempDir))
 
     assertEquals(layout, installed)
     assertTrue(installed.javaExecutable.isFile)
@@ -121,12 +130,16 @@ class JbrRuntimeTest {
     layout.javaExecutable.writeText("existing")
     val corruptArchive = File(tempDir, layout.artifact.archiveName).apply { writeText("corrupt") }
 
-    val installed = JbrProvisioner.ensureInstalled(tempDir, layout)
+    val installed = JbrProvisioner.ensureInstalled(tempDir, layout, gradleExecOperations(tempDir))
 
     assertEquals(layout, installed)
     assertEquals("existing", installed.javaExecutable.readText())
     assertTrue(corruptArchive.exists())
   }
+
+  private fun gradleExecOperations(projectDir: File): ExecOperations =
+    ProjectBuilder.builder().withProjectDir(projectDir).build()
+      .objects.newInstance<InjectedExecOperations>().execOperations
 
   private fun createWindowsStubArchive(cacheDir: File): Pair<JbrLayout, File> {
     val versionSpec = "25.0.5.1-b635.117"

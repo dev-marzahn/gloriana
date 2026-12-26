@@ -58,7 +58,6 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
-import dev.marzahn.gloriana.ui.rendering.web.evalStringOnce
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
@@ -72,15 +71,14 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
+import dev.marzahn.gloriana.ui.testing.onWorkerThread
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -158,13 +156,6 @@ class DesktopLiveWebViewHostJcefTest {
   private val jsAllowedPool = trackingDesktopJcefPool(allowJsGate, inUseCount) { lastAcquiredRenderer = it }
   private val blockedGatePool = trackingDesktopJcefPool(BlockedJavaScriptGate, inUseCount) { lastAcquiredRenderer = it }
 
-  private fun trackingLiveHost(
-    pool: WebRendererPool<DesktopWebRenderer>,
-    onPressSample: (Deferred<String?>) -> Unit = {},
-    onFramePainted: () -> Unit = {},
-    onState: (LiveWebState) -> Unit,
-  ): LiveWebViewHost = trackingDesktopLiveHost(pool, onPressSample, onFramePainted, onState)
-
   @AfterAll
   fun tearDown() = runBlocking {
     jsAllowedPool.close()
@@ -213,7 +204,12 @@ class DesktopLiveWebViewHostJcefTest {
         waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
         assertEquals(LiveWebState.Active(javaScriptRunning = true), liveState)
         val active = requireNotNull(lastAcquiredRenderer)
-        assertEquals("1", runBlocking { active.evalStringOnce("document.getElementById('bell-count')?.textContent") })
+        assertEquals(
+          "1",
+          runBlocking {
+            active.devTools.evaluateIdempotentString("document.getElementById('bell-count')?.textContent")
+          },
+        )
       } finally {
         coordinator.clear()
         awaitSignal { inUseCount.first { it == 0 } }
@@ -279,7 +275,10 @@ class DesktopLiveWebViewHostJcefTest {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
       assertEquals(LiveWebState.Active(javaScriptRunning = false), liveState)
       val active = requireNotNull(lastAcquiredRenderer)
-      assertEquals("0", runBlocking { active.evalStringOnce("document.getElementById('bell-count')?.textContent") })
+      assertEquals(
+        "0",
+        runBlocking { active.devTools.evaluateIdempotentString("document.getElementById('bell-count')?.textContent") },
+      )
     } finally {
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }
@@ -570,7 +569,9 @@ class DesktopLiveWebViewHostJcefTest {
 
   private fun assertSampledClosedPage(css: String, twins: Boolean = false) {
     var measured = ""
-    checkSection(css) { live -> measured = requireNotNull(live.evalStringOnce(sampledAgainstClosedProbe(twins))) }
+    checkSection(css) { live ->
+      measured = requireNotNull(live.devTools.evaluateIdempotentString(sampledAgainstClosedProbe(twins)))
+    }
     val (sampled, closedPage) = measured.split('|').map(String::toFloat)
     assertEquals(closedPage, sampled, absoluteTolerance = 1f, message = measured)
     assertTrue(closedPage > 0f, measured)
@@ -580,7 +581,7 @@ class DesktopLiveWebViewHostJcefTest {
   fun `the page's extent is the document's own height when it is shorter than the viewport`() {
     var measured = ""
     checkSection(".s{color:inherit;}") { live ->
-      measured = requireNotNull(live.evalStringOnce(EXTENT_BELOW_THE_VIEWPORT_PROBE))
+      measured = requireNotNull(live.devTools.evaluateIdempotentString(EXTENT_BELOW_THE_VIEWPORT_PROBE))
     }
     val (extent, bottom, viewport) = measured.split('|').map(String::toFloat)
     assertEquals(bottom, extent, absoluteTolerance = 1f, message = measured)
@@ -591,7 +592,7 @@ class DesktopLiveWebViewHostJcefTest {
   fun `a page that lost the tapped section's marker does not read as showing the toggle`() {
     var measured = ""
     checkSection(".s{color:inherit;}") { live ->
-      measured = requireNotNull(live.evalStringOnce(SHOWS_TAPPED_WITH_AND_WITHOUT_MARKER_PROBE))
+      measured = requireNotNull(live.devTools.evaluateIdempotentString(SHOWS_TAPPED_WITH_AND_WITHOUT_MARKER_PROBE))
     }
     assertEquals("false|true", measured)
   }
@@ -614,7 +615,7 @@ class DesktopLiveWebViewHostJcefTest {
         [CSS.supports('interpolate-size', 'allow-keywords'),
          getComputedStyle(document.querySelector('details'), '::details-content').transitionProperty].join('|')
       """
-      val (sizesKeywords, transitioned) = requireNotNull(live.evalStringOnce(probe)).split('|')
+      val (sizesKeywords, transitioned) = requireNotNull(live.devTools.evaluateIdempotentString(probe)).split('|')
       assertEquals("true", sizesKeywords)
       assertTrue("block-size" in transitioned && "content-visibility" in transitioned, transitioned)
     }
@@ -634,7 +635,8 @@ class DesktopLiveWebViewHostJcefTest {
     val snapshotRenderer = object : SnapshotRenderer {
       val delegate = DesktopSnapshotRenderer(blockedGatePool)
       override suspend fun render(request: SnapshotRequest): SnapshotResult = delegate.render(request).also {
-        drawn.value = assertIs<SnapshotResult.Ready>(it).bitmap.contentHeightPx
+        val ready = assertIs<SnapshotResult.Ready>(it, "Snapshot failed: $it")
+        drawn.value = ready.bitmap.content.px
       }
     }
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
@@ -700,7 +702,7 @@ class DesktopLiveWebViewHostJcefTest {
   ) {
     if (clickAboveTheSummaryFirst) {
       val live = requireNotNull(lastAcquiredRenderer)
-      val summaryTopCss = awaitSignal { live.evalStringOnce(SUMMARY_TOP_PROBE) }?.toFloatOrNull()
+      val summaryTopCss = awaitSignal { live.devTools.evaluateIdempotentString(SUMMARY_TOP_PROBE) }?.toFloatOrNull()
       assertTrue(summaryTopCss != null && summaryTopCss > 0f, "No room above the summary: $summaryTopCss")
       tapLiveSection(tag, Offset(40f, summaryTopCss / 2 * density.density), pressSamples)
     }
@@ -725,16 +727,16 @@ class DesktopLiveWebViewHostJcefTest {
     renderer: DesktopWebRenderer,
     paintedFrames: Channel<Unit>,
   ): Boolean = withTimeoutOrNull(WAIT_TIMEOUT_MS.milliseconds) {
-    var scrollTop = renderer.evalStringOnce(SCROLLER_TOP_PROBE, awaitPromise = false)?.toDoubleOrNull() ?: 0.0
+    var scrollTop = renderer.devTools.evaluateIdempotentString(SCROLLER_TOP_PROBE)?.toDoubleOrNull() ?: 0.0
     while (scrollTop <= 0.0) {
       paintedFrames.receive()
-      scrollTop = renderer.evalStringOnce(SCROLLER_TOP_PROBE, awaitPromise = false)?.toDoubleOrNull() ?: 0.0
+      scrollTop = renderer.devTools.evaluateIdempotentString(SCROLLER_TOP_PROBE)?.toDoubleOrNull() ?: 0.0
     }
     true
   } == true
 
   private fun <T> ComposeUiTest.awaitSignal(signal: suspend () -> T): T = runBlocking {
-    val result = async(Dispatchers.Default) { signal() }
+    val result = asyncOnWorkerThread { signal() }
     try {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { result.isCompleted }
       result.await()
@@ -748,13 +750,13 @@ private val refusingImageFetcher: suspend (String, AllowedWebImages) -> ImageFet
   ImageFetchResult.Refused(ImageRefusalReason.NotAllowed)
 }
 
-internal fun trackingDesktopJcefPool(
+private fun trackingDesktopJcefPool(
   gate: JavaScriptGate,
   inUseCount: MutableStateFlow<Int>,
-  onAcquire: (DesktopWebRenderer) -> Unit = {},
+  onAcquire: (DesktopWebRenderer) -> Unit,
 ): WebRendererPool<DesktopWebRenderer> {
   val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
-    withContext(Dispatchers.IO) {
+    onWorkerThread {
       createDesktopWebRenderer(fetchImage = refusingImageFetcher, gate = gate)
     }
   }
@@ -775,7 +777,7 @@ internal fun trackingDesktopJcefPool(
   }
 }
 
-internal fun trackingDesktopLiveHost(
+private fun trackingLiveHost(
   pool: WebRendererPool<DesktopWebRenderer>,
   onPressSample: (Deferred<String?>) -> Unit = {},
   onFramePainted: () -> Unit = {},

@@ -15,18 +15,14 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.heldSecrets
-import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.SheetButtons
+import dev.marzahn.gloriana.ui.components.TitledSheet
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.connection_delete_summary_paused
 import dev.marzahn.gloriana.ui.resources.connection_delete_summary_to_current_chat
 import dev.marzahn.gloriana.ui.resources.connection_delete_summary_to_default
@@ -44,7 +40,6 @@ import dev.marzahn.gloriana.ui.resources.joined_by_dot
 import dev.marzahn.gloriana.ui.resources.template_from_nothing
 import dev.marzahn.gloriana.ui.resources.template_from_nothing_text
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.SheetStyle
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -110,23 +105,13 @@ private fun chatsLine(impact: DeleteImpact): String? = when (impact) {
 
 @Composable
 fun CreateConnectionSheet(onPick: (NewConnectionStart) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-  val type = GlorianaTheme.type.material
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  GlorianaSheet(onDismiss, modifier) {
-    Text(stringResource(Res.string.create_connection), style = type.headlineSmall, color = colors.text)
-    Text(
-      stringResource(Res.string.create_connection_text),
-      Modifier.padding(top = spacing.s8, bottom = spacing.s16),
-      style = type.bodyMedium,
-      color = colors.textMuted,
-    )
+  TitledSheet(
+    title = stringResource(Res.string.create_connection),
+    subtitle = stringResource(Res.string.create_connection_text),
+    onDismiss = onDismiss,
+    modifier = modifier,
+  ) {
     NewConnectionStart.choices.forEach { start -> TemplateRow(start, { onPick(start) }) }
-    if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
-      SheetButtons(Modifier.padding(top = spacing.s16)) { buttonModifier ->
-        GlorianaButton(stringResource(Res.string.cancel), onDismiss, buttonModifier, kind = ButtonKind.Ghost)
-      }
-    }
   }
 }
 

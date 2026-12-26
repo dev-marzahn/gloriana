@@ -5,7 +5,6 @@ import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.Preset
-import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetLookup
@@ -20,9 +19,9 @@ import dev.marzahn.gloriana.ui.lists.ItemActivity
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.asyncOnWorkerThread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
@@ -33,7 +32,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
@@ -275,7 +273,7 @@ class PresetCommandsTest {
     commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
-    val page: PresetViewModel = library.koin.get()
+    val page: PresetViewModel = library.viewModel()
 
     val shown = runBlocking(Dispatchers.Main) {
       page.show(route)
@@ -333,14 +331,14 @@ class PresetCommandsTest {
   fun anEditDuringNewPresetSaveIsCarriedOverToTheStoredSession() = withPreset {
     val newId = Uuid.random()
     val newEdited = EditedPreset.New(Opening(newId))
-    sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+    val opened = sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
     val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
     val firstEntry = initial.content.entries.first()
     val toggled = !firstEntry.enabled
 
     commands.save(newEdited)
     sessions.edit(newEdited, initial, PresetIntent.SetOn(firstEntry.id, toggled))
-    runBlocking { withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } } }
+    runBlocking { withTimeout(WAIT_MILLIS) { opened.first { it.saved } } }
 
     assertNull(sessions.current(newEdited).unsaved)
     assertEquals(firstEntry.enabled, read(newId).content.entries.first().enabled)
@@ -352,13 +350,13 @@ class PresetCommandsTest {
   fun anEditLandingOnNewPresetRightAfterSaveFinishesMovesToTheStoredSession() = withPreset {
     val newId = Uuid.random()
     val newEdited = EditedPreset.New(Opening(newId))
-    sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+    val opened = sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
     val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
     val firstEntry = initial.content.entries.first()
     val toggled = !firstEntry.enabled
 
     commands.save(newEdited)
-    runBlocking { withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } } }
+    runBlocking { withTimeout(WAIT_MILLIS) { opened.first { it.saved } } }
 
     sessions.edit(newEdited, initial, PresetIntent.SetOn(firstEntry.id, toggled))
 
@@ -371,14 +369,14 @@ class PresetCommandsTest {
   fun anEditBeforeNewPresetSaveSurvivesAnEditLandingRightAfterSaveFinishes() = withPreset {
     val newId = Uuid.random()
     val newEdited = EditedPreset.New(Opening(newId))
-    sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+    val opened = sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
     val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
     val firstPrompt = WrapperPrompt.entries[0]
     val secondPrompt = WrapperPrompt.entries[1]
 
     sessions.edit(newEdited, initial, PresetIntent.SetWrapper(firstPrompt, "before-save"))
     commands.save(newEdited)
-    runBlocking { withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } } }
+    runBlocking { withTimeout(WAIT_MILLIS) { opened.first { it.saved } } }
 
     sessions.edit(newEdited, initial, PresetIntent.SetWrapper(secondPrompt, "after-save"))
 
@@ -393,19 +391,19 @@ class PresetCommandsTest {
     repeat(10) {
       val newId = Uuid.random()
       val newEdited = EditedPreset.New(Opening(newId))
-      sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+      val opened = sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
       val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
       val prompts = WrapperPrompt.entries
 
       runBlocking {
-        val writer = launch(Dispatchers.Default) {
+        val writer = asyncOnWorkerThread {
           prompts.forEachIndexed { index, prompt ->
             sessions.edit(newEdited, initial, PresetIntent.SetWrapper(prompt, "edit-$index"))
           }
         }
         commands.save(newEdited)
-        withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } }
-        writer.join()
+        withTimeout(WAIT_MILLIS) { opened.first { it.saved } }
+        writer.await()
       }
 
       assertNull(sessions.current(newEdited).unsaved)

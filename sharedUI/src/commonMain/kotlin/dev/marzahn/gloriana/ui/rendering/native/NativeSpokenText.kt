@@ -10,27 +10,25 @@ internal fun plainSummaryText(inlines: List<NativeInline>): String = flattenInli
   inlines = inlines,
   lineBreak = " ",
   includeQuotes = false,
-  onCode = { it },
   onCheckbox = { "" },
-  onAsWritten = { it },
+  onVerbatim = { it },
 ).trim()
 
 internal fun flattenInlines(
   inlines: List<NativeInline>,
   lineBreak: String,
   includeQuotes: Boolean,
-  onCode: (String) -> String,
   onCheckbox: (Boolean) -> String,
-  onAsWritten: (String) -> String,
+  onVerbatim: (String) -> String,
 ): String = buildString {
   fun walk(items: List<NativeInline>) {
     items.forEach { item ->
       when (item) {
         is NativeInline.Text -> append(item.text)
         NativeInline.LineBreak -> append(lineBreak)
-        is NativeInline.Code -> append(onCode(item.text))
+        is NativeInline.Code -> append(onVerbatim(item.text))
         is NativeInline.Checkbox -> append(onCheckbox(item.checked))
-        is NativeInline.AsWritten -> append(onAsWritten(item.text))
+        is NativeInline.AsWritten -> append(onVerbatim(item.text))
         is NativeInline.Span -> {
           if (includeQuotes && item.style.quoted) append('“')
           walk(item.children)
@@ -81,9 +79,8 @@ private fun spokenInlines(inlines: List<NativeInline>, labels: NativeSpokenLabel
     inlines = inlines,
     lineBreak = " ",
     includeQuotes = true,
-    onCode = { it },
     onCheckbox = { if (it) labels.taskDone else labels.taskNotDone },
-    onAsWritten = { it },
+    onVerbatim = { it },
   )
   val hidden = hiddenNarrationMarks(narrationSpans(scan))
   return buildString {

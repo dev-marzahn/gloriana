@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.lorebook
 
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.tags.tagKey
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -9,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 import kotlin.uuid.Uuid
 
 private const val DEFAULT_ORDER = 100
@@ -50,7 +52,7 @@ data class LorebookEntryFields(
   val probability: Int = DEFAULT_PROBABILITY,
   val useProbability: Boolean = true,
   val depth: Int = DEFAULT_DEPTH,
-  val role: DepthRole = DepthRole.System,
+  val role: PromptRole = PromptRole.System,
   val outletName: String = "",
   val group: String = "",
   val groupOverride: Boolean = false,
@@ -163,7 +165,7 @@ object CharacterFilterSerializer : KSerializer<CharacterFilter> {
     val emptied: Boolean = false,
   )
 
-  private val delegate = Surrogate.serializer()
+  private val delegate = serializer<Surrogate>()
 
   override val descriptor: SerialDescriptor = delegate.descriptor
 
@@ -199,13 +201,6 @@ enum class EntryPosition {
   @SerialName("examplesTop") ExamplesTop,
   @SerialName("examplesBottom") ExamplesBottom,
   @SerialName("outlet") Outlet,
-}
-
-@Serializable
-enum class DepthRole {
-  @SerialName("system") System,
-  @SerialName("user") User,
-  @SerialName("assistant") Assistant,
 }
 
 @Serializable

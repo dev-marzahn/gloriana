@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.SettingChange
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -33,7 +34,7 @@ class SummaryWarningsTest {
     val db = guardedGlorianaDatabase(directory)
     try {
       val settings = LibrarySettings(db, UpdatedAtClock())
-      val warnings = SummaryWarnings(settings, ProblemLog { _, _ -> })
+      val warnings = SummaryWarnings(db, settings, ProblemLog { _, _ -> })
       block(settings, warnings)
     } finally {
       db.close()
@@ -46,7 +47,8 @@ class SummaryWarningsTest {
     val hostChat = UuidV7IdFactory.newId()
     val failedChat = UuidV7IdFactory.newId()
 
-    warnings.markFailed(hostChat, SummaryFailure.Host(ModelApiError.Unreachable, connection(), logId = null))
+    val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
+    warnings.markFailed(hostChat, SummaryFailure.RequestFailed(unreachable, connection(), UuidV7IdFactory.newId()))
     warnings.markFailed(failedChat, SummaryFailure.Failed)
 
     val restored = warnings.observe().first()
@@ -78,7 +80,7 @@ class SummaryWarningsTest {
     )
     val ids = legacyJsonNames.map { UuidV7IdFactory.newId() }
     val rawJson = ids.zip(legacyJsonNames).joinToString(prefix = "{", postfix = "}") { (id, name) ->
-      "\"$id\":\"$name\""
+      """"$id":"$name""""
     }
     val decoded = Json.decodeFromString(SummaryWarningsSetting.serializer, rawJson)
     settings.update(SummaryWarningsSetting) { SettingChange.Write(decoded, Unit) }

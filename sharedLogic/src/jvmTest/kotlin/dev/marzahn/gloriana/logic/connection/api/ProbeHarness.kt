@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.draft
+import dev.marzahn.gloriana.logic.connection.withFields
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.stubhost.stubModelIds
 import dev.marzahn.gloriana.stubhost.stubModelNames
@@ -35,8 +36,8 @@ internal class ProbeHarness(directory: Path, oneTimeoutSecond: Duration = 1.seco
     key: KeyInput = KeyInput.Entered(TEST_KEY),
     headers: List<HeaderDraft> = emptyList(),
     fields: (ConnectionFields) -> ConnectionFields = { it },
-  ): ConnectionDraft = draft(baseUrl = stub.host.baseUrl(mode), key = key, headers = headers, format = format)
-    .let { it.copy(fields = fields(it.fields)) }
+  ): ConnectionDraft = draft(baseUrl = stub.host.baseUrl(mode), key = key, headers = headers)
+    .withFields { fields(it.copy(format = format)) }
 
   override fun close() {
     stub.close()

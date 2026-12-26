@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.characters.files.asByteSink
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.files.ByteSink
@@ -7,14 +8,13 @@ import dev.marzahn.gloriana.logic.files.ExportContentFailure
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
+import dev.marzahn.gloriana.logic.files.FileChannelByteSource
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
-import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.files.toExportFailure
 import dev.marzahn.gloriana.logic.storage.writeAtomically
 import java.io.IOException
-import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
@@ -34,23 +34,12 @@ class DesktopPickedFile(private val path: Path) : SeekablePickedFile {
     try {
       OpenedSeekableFile.Opened(FileChannelByteSource(channel, channel.size()))
     } catch (error: IOException) {
-      runCatching { channel.close() }
+      fallingBackTo(Unit, channel::close)
       throw error
     }
   } catch (_: IOException) {
     OpenedSeekableFile.Unavailable
   }
-}
-
-private class FileChannelByteSource(
-  private val channel: FileChannel,
-  override val size: Long,
-) : SeekableByteSource {
-
-  override fun readAt(position: Long, into: ByteArray, offset: Int, length: Int): Int =
-    channel.read(ByteBuffer.wrap(into, offset, length), position)
-
-  override fun close() = channel.close()
 }
 
 class DesktopExportDestination(private val path: Path) : ExportDestination {

@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,7 +27,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
@@ -38,21 +36,24 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTargets
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SummaryRow
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshot
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.reasoning_streaming
 import dev.marzahn.gloriana.ui.resources.reasoning_title
+import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.KoinApplication
@@ -68,10 +69,10 @@ private const val SNAPSHOT_WIDTH = 400
 private const val SNAPSHOT_HEIGHT = 96
 private const val SUMMARY_HEIGHT = 48f
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @HeavyUi
 class MessageBubbleTest {
-  private val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+  private val pipeline = MessagePipeline(dispatcher = UnconfinedTestDispatcher())
   private val page = testChatPage()
 
   private class Rig(message: ShownMessage, openBlocks: Map<BlockKind, Boolean> = emptyMap()) {
@@ -82,17 +83,11 @@ class MessageBubbleTest {
   }
 
   private fun streamingReply(text: String, reasoning: String) =
-    shownMessage(Uuid.random(), byUser = false, text = text, look = MessageLook.Writing, reasoning = reasoning)
+    shownMessage(Uuid.random(), byUser = false, text = text, look = MessageLook.Writing).copy(reasoning = reasoning)
 
   private fun completeReply(text: String, reasoning: String = "", hidden: Boolean = false) =
-    shownMessage(
-      Uuid.random(),
-      byUser = false,
-      text = text,
-      look = MessageLook.Complete,
-      reasoning = reasoning,
-      hidden = hidden,
-    )
+    shownMessage(Uuid.random(), byUser = false, text = text, look = MessageLook.Complete)
+      .copy(reasoning = reasoning, hidden = hidden)
 
   private fun render(message: ShownMessage): RenderedMessage =
     runBlocking { pipeline.render(MessageSwipe(message.id, 0, message.text), page.chat) }
@@ -100,20 +95,16 @@ class MessageBubbleTest {
   private fun ComposeUiTest.show(rig: Rig, koin: KoinApplication? = null) {
     setContent {
       val shown = rig.message
-      val actions = testBubbleActions(
-        onSetBlockOpen = { kind, open ->
-          rig.toggles += kind to open
-          rig.blockStates = rig.blockStates + (kind to open)
-        },
-      )
-      val context = BubbleContext(
-        speakerName = "Ada",
-        page = page.copy(messages = listOf(shown), display = ChatDisplayState(blockStates = rig.blockStates)),
-        work = MessageWorkUi.Idle,
-        maxWidth = 360.dp,
-        latestCharacterMessageId = null,
-        actions = actions,
-        copy = {},
+      val context = testBubbleContext(
+        page.copy(messages = listOf(shown), display = ChatDisplayState(blockStates = rig.blockStates)),
+        chat = testChatPageActions.copy(
+          on = { intent ->
+            val block = intent as ChatIntent.SetBlockOpen
+            val toggle = block.kind to block.open
+            rig.toggles += toggle
+            rig.blockStates = rig.blockStates + toggle
+          },
+        ),
       )
       val rendered = remember(shown.text) { render(shown) }
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -145,11 +136,7 @@ class MessageBubbleTest {
     )
   }
 
-  private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
-    val layouts = mutableListOf<TextLayoutResult>()
-    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-    return layouts.single()
-  }
+  private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult = fetchSemanticsNode().textLayout()
 
   private fun sectionButton(title: String) =
     SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasText(title)
@@ -221,21 +208,22 @@ class MessageBubbleTest {
   fun `nested native section titles keep the message size while the detail text stays smaller`() = runComposeUiTest {
     val rig = Rig(
       completeReply(
-        "<details><summary>Outer</summary><p>Outer body</p>" +
+        "<p>Plain line</p><details><summary>Outer</summary><p>Outer body</p>" +
           "<details><summary>Inner</summary><p>Inner body</p></details></details>",
       ),
       mapOf(BlockKind.Html("Outer") to true, BlockKind.Html("Inner") to true),
     )
     show(rig)
 
-    listOf("Outer", "Inner").forEach { title ->
-      val style = onNodeWithText(title, useUnmergedTree = true).textLayout().layoutInput.style
-      assertEquals(15.sp to 24.sp, style.fontSize to style.lineHeight, "$title title")
-    }
-    listOf("Outer body", "Inner body").forEach { detail ->
-      val style = onNodeWithText(detail, useUnmergedTree = true).textLayout().layoutInput.style
-      assertEquals(14.sp to 22.sp, style.fontSize to style.lineHeight, "$detail text")
-    }
+    val (message, outerTitle, innerTitle, outerDetail, innerDetail) =
+      listOf("Plain line", "Outer", "Inner", "Outer body", "Inner body").map { words ->
+        val style = onNodeWithText(words, useUnmergedTree = true).textLayout().layoutInput.style
+        style.fontSize to style.lineHeight
+      }
+    assertEquals(message, outerTitle, "the outer title reads at the message size")
+    assertEquals(message, innerTitle, "the inner title reads at the message size")
+    assertTrue(outerDetail.first < message.first, "detail text $outerDetail is not smaller than the message $message")
+    assertEquals(outerDetail, innerDetail, "nesting must not shrink the detail text again")
   }
 
   @Test
@@ -307,13 +295,8 @@ class MessageBubbleTest {
           bounds = Rect(0f, 0f, SNAPSHOT_WIDTH.toFloat(), SUMMARY_HEIGHT),
           row = 0,
         )
-        val bitmap = SnapshotBitmap(
-          image = ImageBitmap(SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT),
-          widthPx = SNAPSHOT_WIDTH,
-          heightPx = SNAPSHOT_HEIGHT,
-          contentHeightPx = SNAPSHOT_HEIGHT,
-          summaries = listOf(summary),
-        )
+        val targets = SnapshotTargets(summaries = listOf(summary))
+        val bitmap = testSnapshot(SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT, targets)
         return SnapshotResult.Ready(bitmap)
       }
     }

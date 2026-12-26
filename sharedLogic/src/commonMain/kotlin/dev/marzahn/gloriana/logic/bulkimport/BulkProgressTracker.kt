@@ -19,9 +19,7 @@ internal class BulkProgressTracker(
   private val kindCounters = linkedMapOf<BulkItemKind, KindCounter>()
   private var filesDone = 0
 
-  fun registerKind(kind: BulkItemKind) {
-    kindCounters.getOrPut(kind) { KindCounter() }
-  }
+  fun registerKind(kind: BulkItemKind) = incrementKind(kind, doneDelta = 0, totalDelta = 0)
 
   fun incrementKind(kind: BulkItemKind, doneDelta: Int, totalDelta: Int) {
     val counter = kindCounters.getOrPut(kind) { KindCounter() }

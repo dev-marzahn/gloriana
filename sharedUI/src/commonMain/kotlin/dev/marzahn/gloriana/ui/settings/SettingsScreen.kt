@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.settings
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,6 +65,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleControls
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.navigation.detailPage
@@ -207,11 +207,11 @@ internal fun SettingsContent(
       stringResource(Res.string.settings_nothing_picked_text),
     )
   }
-  val list = rememberReorderableList(moves, Uuid::toString)
+  val list = rememberReorderableList(moves, keyOf = Uuid::toString)
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    reorder = reorder,
+    TitleControls(reorder = reorder),
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
     scroll = list.listState,
   ) {
@@ -255,7 +255,7 @@ private fun SettingsList(
     list,
     rows.connections,
     StoredConnections.identity,
-    topLevelListPadding(inPane),
+    if (inPane) topLevelListPadding(top = spacing.s8) else topLevelListPadding(),
     Modifier.fillMaxSize(),
   ) {
     items(rows.before, key = { it.key }) { item -> Item(scope, item) }
@@ -275,9 +275,6 @@ private fun SettingsList(
 }
 
 @Composable
-private fun ListScope.focusModifier(item: SettingsItem): Modifier = focus(item.key)
-
-@Composable
 private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scope) {
   val spacing = GlorianaTheme.spacing
   when (item) {
@@ -291,16 +288,16 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     SettingsItem.Add -> AddRow(
       stringResource(Res.string.create_connection),
       actions.onCreate,
-      listMotion()
+      Modifier.listMotion(this@Item)
         .padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
-        .then(focusModifier(item)),
+        .then(focus(item.key)),
       density,
     )
     SettingsItem.Empty -> EmptyState(
       connectionsEmptyBlock(actions.onCreate),
       Modifier.fillMaxWidth().padding(vertical = spacing.s24),
-      actionModifier = focusModifier(item),
+      actionModifier = focus(item.key),
     )
     is SettingsItem.Row -> SettingRowItem(item)
   }
@@ -332,7 +329,7 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
         actions.onOpen(ShortcutButtonsRoute)
       }
     SettingsItem.Row.SummarySettings -> RouteDestinationRow(
-      SummarySettingsRoute, Res.string.summary_settings,
+      SummarySettingsRoute(), Res.string.summary_settings,
       Res.string.summary_settings_row, Res.string.summary_settings_row_short, Res.drawable.ic_summarize_20,
     )
     SettingsItem.Row.WritingSettings -> RouteDestinationRow(

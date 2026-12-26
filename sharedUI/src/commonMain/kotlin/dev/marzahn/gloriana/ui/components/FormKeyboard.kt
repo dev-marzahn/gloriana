@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,13 +22,13 @@ import androidx.compose.ui.text.input.ImeAction
 
 internal class FormKeyboard(
   val options: KeyboardOptions,
-  val actions: KeyboardActions,
+  val onAction: KeyboardActionHandler,
   val modifier: Modifier,
 )
 
 private class ResolvedKeyboard(
   val options: KeyboardOptions,
-  val actions: KeyboardActions,
+  val action: (() -> Unit)?,
   val onEnter: (() -> Unit)?,
 )
 
@@ -46,80 +47,59 @@ internal fun rememberFieldKeyboardBinding(
   val onFieldEscape = LocalFieldEscape.current
   val registration = rememberFormFieldRegistration(active = editable) { focusRequester.requestFocus() }
   ClearFocusWhenImeCloses(focused)
-  val closeKeyboard = {
+  val steps = FormSteps(focusManager, registration) {
     keyboardController?.hide()
     clearFocus()
   }
-  val actionScope = formKeyboardActionScope(focusManager, registration.focusNext, closeKeyboard)
-  val resolved = resolveKeyboard(
-    singleLine = singleLine,
-    editable = editable,
-    hasNext = registration.hasNext,
-    options = options,
-    actions = actions,
-    actionScope = actionScope,
-    onNext = registration.focusNext,
-    onClose = closeKeyboard,
-  )
+  val resolved = if (singleLine && editable) {
+    steps.keyboardForOneLine(options, actions)
+  } else {
+    ResolvedKeyboard(options, actionFor(options.imeAction, actions, steps), onEnter = null)
+  }
   val modifier = registration.modifier
     .claimFocusPress(LocalFocusPresses.current)
     .focusRequester(focusRequester)
     .fieldKeys(focused, resolved.onEnter) { onFieldEscape(clearFocus) }
-  return FormKeyboard(resolved.options, resolved.actions, modifier)
+  val onAction = KeyboardActionHandler { performDefault -> (resolved.action ?: performDefault)() }
+  return FormKeyboard(resolved.options, onAction, modifier)
 }
 
-private fun formKeyboardActionScope(
-  focusManager: FocusManager,
-  onNext: () -> Unit,
-  onClose: () -> Unit,
-): KeyboardActionScope = object : KeyboardActionScope {
+private class FormSteps(
+  private val focusManager: FocusManager,
+  private val registration: FormFieldRegistration,
+  private val onClose: () -> Unit,
+) : KeyboardActionScope {
   override fun defaultKeyboardAction(imeAction: ImeAction) {
     when (imeAction) {
-      ImeAction.Next -> onNext()
+      ImeAction.Next -> registration.focusNext()
       ImeAction.Previous -> focusManager.moveFocus(FocusDirection.Previous)
       ImeAction.Done -> onClose()
       else -> Unit
     }
   }
+
+  fun keyboardForOneLine(options: KeyboardOptions, actions: KeyboardActions): ResolvedKeyboard {
+    val imeAction = imeActionOr(options.imeAction)
+    val resolvedOptions = if (imeAction == options.imeAction) options else options.copy(imeAction = imeAction)
+    val action = actionFor(imeAction, actionsFor(imeAction, actions), scope = this)
+    return ResolvedKeyboard(resolvedOptions, action, onEnter = action)
+  }
+
+  private fun imeActionOr(explicit: ImeAction): ImeAction = when {
+    explicit != ImeAction.Unspecified -> explicit
+    registration.hasNext -> ImeAction.Next
+    else -> ImeAction.Done
+  }
+
+  private fun actionsFor(imeAction: ImeAction, actions: KeyboardActions): KeyboardActions = when (imeAction) {
+    ImeAction.Next -> if (actions.onNext == null) actions.withNext(registration.focusNext) else actions
+    ImeAction.Done -> if (actions.onDone == null) actions.withDone(onClose) else actions
+    ImeAction.Search -> if (actions.onSearch == null) actions.withSearch(onClose) else actions
+    else -> actions
+  }
 }
 
-private fun resolveKeyboard(
-  singleLine: Boolean,
-  editable: Boolean,
-  hasNext: Boolean,
-  options: KeyboardOptions,
-  actions: KeyboardActions,
-  actionScope: KeyboardActionScope,
-  onNext: () -> Unit,
-  onClose: () -> Unit,
-): ResolvedKeyboard {
-  if (!singleLine || !editable) return ResolvedKeyboard(options, actions, null)
-  val imeAction = resolvedImeAction(options.imeAction, hasNext)
-  val resolvedOptions = if (imeAction == options.imeAction) options else options.copy(imeAction = imeAction)
-  val resolvedActions = actionsFor(imeAction, actions, onNext, onClose)
-  val onEnter = enterActionFor(imeAction, resolvedActions, actionScope)
-  return ResolvedKeyboard(resolvedOptions, resolvedActions, onEnter)
-}
-
-private fun resolvedImeAction(explicit: ImeAction, hasNext: Boolean): ImeAction = when {
-  explicit != ImeAction.Unspecified -> explicit
-  hasNext -> ImeAction.Next
-  else -> ImeAction.Done
-}
-
-private fun actionsFor(
-  imeAction: ImeAction,
-  actions: KeyboardActions,
-  onNext: () -> Unit,
-  onClose: () -> Unit,
-): KeyboardActions = when (imeAction) {
-  ImeAction.Next -> if (actions.onNext == null) actions.withNext(onNext) else actions
-  ImeAction.Done -> if (actions.onDone == null) actions.withDone(onClose) else actions
-  ImeAction.Search -> if (actions.onSearch == null) actions.withSearch(onClose) else actions
-  else -> actions
-}
-
-private fun enterActionFor(
+private fun actionFor(
   imeAction: ImeAction,
   actions: KeyboardActions,
   scope: KeyboardActionScope,
@@ -130,6 +110,7 @@ private fun enterActionFor(
     ImeAction.Search -> actions.onSearch
     ImeAction.Go -> actions.onGo
     ImeAction.Send -> actions.onSend
+    ImeAction.Previous -> actions.onPrevious
     else -> null
   }
   return configured?.let { action -> { action(scope) } }

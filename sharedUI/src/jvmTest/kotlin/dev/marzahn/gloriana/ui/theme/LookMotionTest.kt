@@ -14,7 +14,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import dev.marzahn.elizabeth.ElizabethTokens as Tokens
 
 private const val FRAME_NANOS = 16_000_000L
 private const val RETARGET_VELOCITY = 2_000f
@@ -25,19 +24,16 @@ class LookMotionTest {
   private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace)).motion
 
   @Test
-  fun `the default springs are the Elizabeth Design motion tokens`() {
-    assertEquals(
-      listOf(
-        Tokens.motionSpatialFastDampingRatio to Tokens.motionSpatialFastStiffness,
-        Tokens.motionSpatialDefaultDampingRatio to Tokens.motionSpatialDefaultStiffness,
-        Tokens.motionSpatialSlowDampingRatio to Tokens.motionSpatialSlowStiffness,
-        Tokens.motionEffectsFastDampingRatio to Tokens.motionEffectsFastStiffness,
-        Tokens.motionEffectsDefaultDampingRatio to Tokens.motionEffectsDefaultStiffness,
-        Tokens.motionEffectsSlowDampingRatio to Tokens.motionEffectsSlowStiffness,
-      ),
-      allSprings().map { it.dampingRatio to it.stiffness },
-    )
+  fun `fast springs settle before the default ones and slow springs after them`() {
+    listOf(motion.spatial, motion.effects).forEach { springs ->
+      val settled = springs.all().map { it.nanosToSettle() }
+      assertTrue(settled[0] < settled[1] && settled[1] < settled[2], "fast, default, slow settle after $settled ns")
+    }
   }
+
+  private fun MotionSpring.nanosToSettle(): Long =
+    spec<Float>().vectorize(Float.VectorConverter)
+      .getDurationNanos(AnimationVector1D(0f), AnimationVector1D(100f), AnimationVector1D(0f))
 
   @Test
   fun `an effect retargeted mid-flight with velocity toward the target stops at the target`() {
@@ -111,8 +107,6 @@ class LookMotionTest {
   }
 
   private fun MotionSprings.all() = listOf(fast, default, slow)
-
-  private fun allSprings() = motion.spatial.all() + motion.effects.all()
 
   private fun assertSameMotion(expected: MotionSpring, actual: FiniteAnimationSpec<Float>) {
     val want = expected.spec<Float>().vectorize(Float.VectorConverter)

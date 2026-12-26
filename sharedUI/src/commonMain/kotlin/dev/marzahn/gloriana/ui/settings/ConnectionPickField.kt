@@ -13,10 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.ui.chats.PickerItem
 import dev.marzahn.gloriana.ui.chats.PickerKind
 import dev.marzahn.gloriana.ui.chats.PickerRow
@@ -24,9 +21,7 @@ import dev.marzahn.gloriana.ui.chats.PickerRowDisplay
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.components.tappable
-import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.picker.PickerCurrent
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
@@ -37,20 +32,14 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_hub
-import dev.marzahn.gloriana.ui.resources.joined_by_dot
 import dev.marzahn.gloriana.ui.resources.connection_pick_current_chat
 import dev.marzahn.gloriana.ui.resources.connection_pick_current_chat_line
 import dev.marzahn.gloriana.ui.resources.connection_pick_deleted_label
 import dev.marzahn.gloriana.ui.resources.connection_pick_label
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private val ChevronSize = 24.dp
 
@@ -59,22 +48,6 @@ private class ConnectionPickOption(
   val connection: ConnectionPick,
   val icon: DrawableResource,
   val display: PickerRowDisplay,
-)
-
-internal fun observeConnectionPickerItems(
-  connections: ConnectionRepository,
-  connectionLookup: ConnectionLookup,
-): Flow<List<PickerItem>> = combine(connections.connections(), connectionLookup.default(), ::Pair)
-  .map { (all, defaultId) ->
-    val markedDefaultId = all.markedDefaultId(defaultId, Connection::id) { it.fields.name }
-    all.map { it.toPickerItem(markedDefaultId) }
-  }
-
-private suspend fun Connection.toPickerItem(markedDefaultId: Uuid?): PickerItem = PickerItem(
-  id = id,
-  name = fields.name,
-  line = getString(Res.string.joined_by_dot, fields.model, hostOf(fields.baseUrl)),
-  showDefaultMark = id == markedDefaultId,
 )
 
 @Composable

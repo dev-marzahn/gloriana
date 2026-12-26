@@ -6,4 +6,4 @@ val noHttpLogging = tasks.register<NoHttpLoggingTask>("checkNoHttpLogging") {
   )
 }
 
-tasks.named { it == "check" || it == TestTiers.FAST_CHECK_TASK }.configureEach { dependsOn(noHttpLogging) }
+tasks.named { it == "check" || it == "fastCheck" }.configureEach { dependsOn(noHttpLogging) }

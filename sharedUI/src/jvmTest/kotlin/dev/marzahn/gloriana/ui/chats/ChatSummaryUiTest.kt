@@ -30,14 +30,15 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
-import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.SummarySetupFingerprint
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -50,6 +51,7 @@ import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.StubModelServer
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
@@ -68,9 +70,13 @@ import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
 class ChatSummaryUiTest {
-  private val characterId = Uuid.random()
   private val connectionId = Uuid.random()
   private val presetId = Uuid.random()
+  private val chat = testChat(presetId = presetId, connectionId = connectionId)
+  private val cutOff = SummaryFailure.CutOff(SummarySetupFingerprint("setup"))
+
+  private fun timedOut(logId: Uuid) =
+    SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Timeout), connection(), logId)
 
   private fun connection() = Connection(
     id = connectionId,
@@ -89,43 +95,21 @@ class ChatSummaryUiTest {
     summary: ChatSummaryUi = ChatSummaryUi.Empty,
   ) = testChatPage(
     messages = messages,
-    characterId = characterId,
-    presetId = presetId,
-    connectionId = connectionId,
+    chat = chat,
+  ).copy(
     connection = connection(),
     summary = summary,
   )
 
   private class Recorded {
-    var openedSummary = 0
-    var triedNow = 0
-    var openedSummarySettings = 0
-    var dismissedFailure = 0
-    var dismissedPresetWarning = 0
-    val openedLogs = mutableListOf<Uuid>()
-    val openedPresets = mutableListOf<Uuid>()
-    val intents = mutableListOf<MessageIntent>()
+    val intents = mutableListOf<ChatIntent>()
+    val opened = mutableListOf<ChatTarget>()
   }
 
-  private fun screenActions(recorded: Recorded) = testChatScreenActions(
-    messages = testBubbleActions(
-      on = { recorded.intents += it },
-      onOpenLog = { recorded.openedLogs += it },
-      onOpenSummary = { recorded.openedSummary++ },
-    ),
-    notes = testNoteActions(
-      onMessage = { recorded.intents += it },
-      summary = testSummaryNoteActions(
-        onTryNow = { recorded.triedNow++ },
-        onOpenSummarySettings = { recorded.openedSummarySettings++ },
-        onOpenLog = { recorded.openedLogs += it },
-        onOpenPreset = { recorded.openedPresets += it },
-        onDismissFailure = { recorded.dismissedFailure++ },
-        onDismissPresetWarning = { recorded.dismissedPresetWarning++ },
-      ),
-    ),
-    panel = { testPanelActions(onOpenSummary = { recorded.openedSummary++ }) },
-  )
+  private fun screenActions(recorded: Recorded): ChatScreenActions {
+    val chat = ChatPageActions(on = recorded.intents::add, open = recorded.opened::add)
+    return testChatScreenActions.copy(chat = chat, panel = { testPanelActions.copy(chat = chat) })
+  }
 
   private fun ComposeUiTest.show(
     page: ChatPage,
@@ -214,25 +198,17 @@ class ChatSummaryUiTest {
     val dividerNode = divider.fetchSemanticsNode()
     assertEquals(Role.Button, dividerNode.config.getOrNull(SemanticsProperties.Role))
     assertEquals("Open the Summary", dividerNode.config.getOrNull(SemanticsActions.OnClick)?.label)
-    assertTrue(dividerBounds.height >= 48.dp)
+    assertTrue(dividerBounds.height >= PlatformMinimumTouchTarget)
 
     divider.performClick()
-    assertEquals(1, recorded.openedSummary)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Summary), recorded.opened)
   }
 
   @HeavyUi
   @Test
   fun tappingDividerInRunningAppOpensSummaryPage() = LiveLibrary.use { library ->
     StubModelServer.start(summaryText = "Earlier events in the harbour.").use { server ->
-      runBlocking {
-        library.created("Stub", baseUrl = server.baseUrl)
-        library.koin.get<SummarySettingsStore>().save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
-        val chatId = library.startedChat()
-        val replies = library.koin.get<ReplyWriter>()
-        replies.send(chatId, "First message")
-        withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
-        withTimeout(15_000L) { library.koin.get<SnippetRepository>().observeSnippets(chatId).first { it.isNotEmpty() } }
-      }
+      runBlocking { library.startedChatWithASnippet(server) }
       runComposeUiTest {
         setContent {
           library.Show {
@@ -301,7 +277,7 @@ class ChatSummaryUiTest {
     onNodeWithText("Summary").assertIsDisplayed()
     onNodeWithText("First Snippet in 4 messages").assertIsDisplayed()
     onNodeWithText("Summary").performClick()
-    assertEquals(1, recorded.openedSummary)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Summary), recorded.opened)
   }
 
   @HeavyUi
@@ -310,17 +286,12 @@ class ChatSummaryUiTest {
     val logId = Uuid.random()
     val recorded = Recorded()
     show(
-      testChatPage(
-        characterId = characterId,
-        presetId = presetId,
-        connectionId = connectionId,
-        connection = connection(),
-        logs = KeptLogs.Known(setOf(logId)),
+      page(
         summary = ChatSummaryUi(
           snippetCount = 2,
           lastCoveredPosition = 1L,
           countdown = SummaryCountdownState.Overdue,
-          shownFailure = SummaryFailureOccurrence(1L, SummaryFailure.Host(ModelApiError.Timeout, connection(), logId)),
+          shownFailure = SummaryFailureOccurrence(1L, timedOut(logId)),
           presetLeftOut = PresetLeftOutWarning(
             occurrenceId = 1L,
             presetId = presetId,
@@ -328,7 +299,7 @@ class ChatSummaryUiTest {
             snippetCount = 2,
           ),
         ),
-      ),
+      ).copy(logs = KeptLogs.Known(setOf(logId))),
       recorded = recorded,
     )
 
@@ -340,9 +311,8 @@ class ChatSummaryUiTest {
     onNodeWithText("Try now").performClick()
     onNodeWithText("See the log").performClick()
     onNodeWithText("Open Storyteller").performClick()
-    assertEquals(1, recorded.triedNow)
-    assertEquals(listOf(logId), recorded.openedLogs)
-    assertEquals(listOf(presetId), recorded.openedPresets)
+    assertEquals(listOf<ChatIntent>(ChatIntent.TrySummaryNow), recorded.intents)
+    assertEquals(listOf<ChatTarget>(ChatTarget.Log(logId), ChatTarget.PresetInLibrary(presetId)), recorded.opened)
   }
 
   @HeavyUi
@@ -363,7 +333,36 @@ class ChatSummaryUiTest {
     )
 
     onNodeWithText("Open Summary settings").performClick()
-    assertEquals(1, recorded.openedSummarySettings)
+    assertEquals(listOf<ChatTarget>(ChatTarget.SummarySettings), recorded.opened)
+  }
+
+  @HeavyUi
+  @Test
+  fun aStoppedChatSaysSoOnItsDividerAndOffersTryNowAndSummarySettings() = runComposeUiTest {
+    val recorded = Recorded()
+    show(
+      page(
+        messages = listOf(
+          message("Old", byUser = true, position = 1L),
+          message("New", byUser = false, position = 2L),
+        ),
+        summary = ChatSummaryUi(
+          snippetCount = 1,
+          lastCoveredPosition = 1L,
+          countdown = SummaryCountdownState.Stopped,
+          shownFailure = SummaryFailureOccurrence(1L, cutOff),
+          presetLeftOut = null,
+        ),
+      ),
+      recorded = recorded,
+    )
+
+    onNodeWithContentDescription("Older messages are summarised. Summarising has stopped.").assertIsDisplayed()
+    onNodeWithText("See the log").assertDoesNotExist()
+    onNodeWithText("Try now").performClick()
+    onNodeWithText("Open Summary settings").performClick()
+    assertEquals(listOf<ChatIntent>(ChatIntent.TrySummaryNow), recorded.intents)
+    assertEquals(listOf<ChatTarget>(ChatTarget.SummarySettings), recorded.opened)
   }
 
   @HeavyUi
@@ -403,7 +402,7 @@ class ChatSummaryUiTest {
         replies.send(chatId, "First message")
         withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
         withTimeout(15_000L) {
-          library.koin.get<SummaryScheduler>().observeFailure(chatId).first { it is SummaryFailure.Host }
+          library.koin.get<SummaryScheduler>().observeFailure(chatId).first { it is SummaryFailure.RequestFailed }
         }
       }
       library.restart()
@@ -455,10 +454,12 @@ class ChatSummaryUiTest {
   fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
     val failed = "Your messages stay word for word. Gloriana tries again after your next message."
     val forms = listOf(
-      SummaryFailure.Host(ModelApiError.Timeout, connection(), null) to failed,
+      timedOut(Uuid.random()) to failed,
       SummaryFailure.NoConnection to "Pick one in Summary settings.",
       SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,
+      cutOff to "Your messages stay word for word. Gloriana waits for Try now, or for your next message after you " +
+        "change Summary settings or the Connection.",
     )
     listOf(false, true).forEach { dark ->
       forms.forEach { (failure, detail) ->
@@ -503,12 +504,8 @@ class ChatSummaryUiTest {
     show(
       testChatPage(
         messages = listOf(msg),
-        characterId = characterId,
-        presetId = presetId,
-        connectionId = connectionId,
-        connection = connection(),
-        speaker = ChatSpeaker.Deleted,
-      ),
+        chat = chat.copy(characterIds = emptyList()),
+      ).copy(connection = connection()),
     )
 
     val actions = onNodeWithContentDescription("Deleted Character: Hello")

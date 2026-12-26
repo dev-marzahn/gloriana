@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,9 @@ private val SectionListIndent = 18.dp
 private val TaskCheckboxSize = 18.dp
 private val TaskIconTopOffset = 2.dp
 
+internal fun NativeBlock.ItemList.itemNumbers(): List<Int> =
+  items.runningFold(start - 1) { previous, item -> item.markerValue ?: (previous + 1) }.drop(1)
+
 @Composable
 internal fun ItemListBlockView(
   list: NativeBlock.ItemList,
@@ -41,18 +45,16 @@ internal fun ItemListBlockView(
   appendCursor: Boolean,
 ) {
   val colors = GlorianaTheme.colors
-  var nextNumber = list.start
+  val numbers = list.itemNumbers()
   Column(
     Modifier.fillMaxWidth().blockBox(list.css, colors.border),
     verticalArrangement = Arrangement.spacedBy(listItemGap(context.listLook)),
   ) {
     list.items.forEachIndexed { index, item ->
-      val currentNumber = item.markerValue ?: nextNumber
-      nextNumber = currentNumber + 1
       ListItemRow(
         item = item,
         ordered = list.ordered,
-        number = currentNumber,
+        number = numbers[index],
         type = list.listType,
         context = context,
         appendCursor = appendCursor && index == list.items.lastIndex,
@@ -100,6 +102,7 @@ private fun ListMarker(marker: String, context: NativeRenderContext) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun listItemGap(look: ListLook): Dp = when (look) {
   ListLook.Message -> GlorianaTheme.spacing.s6
   ListLook.Section -> GlorianaTheme.spacing.s4

@@ -1,18 +1,18 @@
 package dev.marzahn.gloriana.logic.summary.storage
 
-import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
 import dev.marzahn.gloriana.logic.storage.MessageSnippetChanges
 import dev.marzahn.gloriana.logic.storage.RecalledSnippetsUndo
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.summary.StaleCause
 import kotlin.uuid.Uuid
 
 internal class SnippetStaleness(
-  private val database: GlorianaDatabase,
   private val dao: SnippetDao,
   private val clock: UpdatedAtClock,
+  private val tombstones: Tombstones,
 ) : MessageSnippetChanges {
   override suspend fun onMessagesChanged(chatId: Uuid, positions: List<Long>) {
     if (positions.isEmpty()) return
@@ -76,10 +76,7 @@ internal class SnippetStaleness(
     val now = clock.now()
     if (plan.removed.isNotEmpty()) {
       dao.insertAll(plan.removed.map { it.copy(updatedAt = clock.updatedAt(previous = it.updatedAt, now = now)) })
-      val tombstones = database.tombstoneDao()
-      plan.removed.map { RowKey.Row(it.id) }.chunked(KEYS_PER_QUERY).forEach { chunk ->
-        tombstones.drop(SNIPPETS_TABLE, chunk)
-      }
+      tombstones.drop(SnippetsEntityType, plan.removed.map { RowKey.Row(it.id) })
     }
     val currentMarks = currentStaleMarks(plan.staled)
     plan.staled.filter { it.id in currentMarks }.forEach { original ->

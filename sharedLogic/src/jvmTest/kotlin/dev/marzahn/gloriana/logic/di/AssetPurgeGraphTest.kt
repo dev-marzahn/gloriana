@@ -30,7 +30,8 @@ import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.summary.summaryModule
 import dev.marzahn.gloriana.logic.variables.variablesModule
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import org.koin.dsl.bind
@@ -43,6 +44,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AssetPurgeGraphTest {
   @TempDir
   lateinit var directory: Path
@@ -78,7 +80,7 @@ class AssetPurgeGraphTest {
           module {
             single<GlorianaDatabase> { characters.database }
             single { LibraryDirectory { directory } }
-            single { ApplicationScope(Dispatchers.Unconfined) { throw it } }
+            single { ApplicationScope(UnconfinedTestDispatcher(testScheduler)) { failure -> throw failure } }
             single<DebugSwitches> { noDebugSwitches }
             single<Faults> { Faults.None }
             single<LogsOfChats> { LogsOfChats { } }

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import kotlin.uuid.Uuid
@@ -55,6 +56,12 @@ sealed interface ReplyFailure {
 
   data object Refused : ReplyFailure
 
+  data object SummaryTooLong : ReplyFailure
+
+  data object WritingTooLong : ReplyFailure
+
+  data object EndedEarly : ReplyFailure
+
   data object GlorianaProblem : ReplyFailure
 
   data object NotSaved : ReplyFailure
@@ -65,14 +72,21 @@ sealed interface ReplyFailure {
 internal fun Exception.notSavedFailure(): ReplyFailure =
   if (isStorageFull()) ReplyFailure.NotSavedStorageFull else ReplyFailure.NotSaved
 
-internal fun ReplyFailure.toRequestFailure(): RequestFailure? = when (this) {
+internal suspend fun ContextLogs.RequestCapture.markFailed(held: LoggedFailure) {
+  held.failure.toRequestFailure()?.let { failed(it, held) }
+}
+
+private fun ReplyFailure.toRequestFailure(): RequestFailure? = when (this) {
   is ReplyFailure.Host -> error.toRequestFailure()
   ReplyFailure.Refused -> RequestFailure.Refused
+  ReplyFailure.SummaryTooLong -> RequestFailure.SummaryTooLong
+  ReplyFailure.WritingTooLong -> RequestFailure.WritingTooLong
+  ReplyFailure.EndedEarly -> RequestFailure.EndedEarly
   ReplyFailure.GlorianaProblem -> RequestFailure.GlorianaProblem
   ReplyFailure.NotSaved, ReplyFailure.NotSavedStorageFull -> null
 }
 
-internal fun ModelApiError.toRequestFailure(): RequestFailure = when (this) {
+private fun ModelApiError.toRequestFailure(): RequestFailure = when (this) {
   ModelApiError.Unreachable -> RequestFailure.Unreachable
   ModelApiError.Timeout -> RequestFailure.Timeout
   is ModelApiError.KeyRejected -> RequestFailure.KeyRejected

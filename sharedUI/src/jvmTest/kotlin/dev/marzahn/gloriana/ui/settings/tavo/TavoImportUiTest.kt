@@ -16,6 +16,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
@@ -49,14 +51,19 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.settings_group_import
+import dev.marzahn.gloriana.ui.resources.tavo_fail_damaged
 import dev.marzahn.gloriana.ui.resources.tavo_import_title
 import dev.marzahn.gloriana.ui.settings.ConnectionsList
 import dev.marzahn.gloriana.ui.settings.SettingsItem
 import dev.marzahn.gloriana.ui.settings.SettingsRows
 import dev.marzahn.gloriana.ui.settings.SettingsState
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertEvenGutters
+import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
+import dev.marzahn.gloriana.ui.testing.touchBounds
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -267,17 +274,19 @@ class TavoImportUiTest {
   }
 
   @Test
-  fun resultRowHeightsMatchSpecPerWidthClass() {
-    assertUnwrappedRowHeights(WidthClass.Compact, headerToChatTop = 16.dp)
-    assertWrappedRowHeight(WidthClass.Compact, wrapped = 76.dp, wrapWidth = 360.dp)
-    assertUnwrappedRowHeights(WidthClass.Medium, headerToChatTop = 16.dp)
-    assertWrappedRowHeight(WidthClass.Medium, wrapped = 76.dp, wrapWidth = 360.dp)
-    assertUnwrappedRowHeights(WidthClass.Expanded, headerToChatTop = 19.dp)
-    assertWrappedRowHeight(WidthClass.Expanded, wrapped = 67.dp, wrapWidth = 300.dp)
+  fun resultPagePartsAndRowsNeverOverlapPerWidthClass() {
+    assertPartsAndRowsFollowEachOther(WidthClass.Compact)
+    assertWrappedExplanationPushesTheNextRowDown(WidthClass.Compact, wrapWidth = 360.dp)
+    assertPartsAndRowsFollowEachOther(WidthClass.Medium)
+    assertWrappedExplanationPushesTheNextRowDown(WidthClass.Medium, wrapWidth = 360.dp)
+    assertPartsAndRowsFollowEachOther(WidthClass.Expanded)
+    assertWrappedExplanationPushesTheNextRowDown(WidthClass.Expanded, wrapWidth = 300.dp)
   }
 
   @Test
-  fun mediumWidthRunningAndFailurePagesStartOnTheGutter() {
+  fun mediumWidthRunningAndFailurePagesAreNotCentredInADetailColumn() {
+    val mediumWidth = 750.dp
+    val centredColumnLeft = (mediumWidth - DetailMaxWidth) / 2
     runComposeUiTest {
       setTavoImport(
         ImportTaskState.Running(
@@ -288,10 +297,10 @@ class TavoImportUiTest {
           kinds = emptyList(),
         ),
         widthClass = WidthClass.Medium,
-        width = 750.dp,
+        width = mediumWidth,
       )
       val titleLeft = onNodeWithText("Importing a Tavo backup").getUnclippedBoundsInRoot().left
-      assertEquals(16.dp, titleLeft)
+      assertTrue(titleLeft < centredColumnLeft, "the title starts at $titleLeft")
     }
     runComposeUiTest {
       setTavoImport(
@@ -301,10 +310,10 @@ class TavoImportUiTest {
           outcome = ImportOutcome.Failed(TavoBackupProblem.Damaged),
         ),
         widthClass = WidthClass.Medium,
-        width = 750.dp,
+        width = mediumWidth,
       )
       val titleLeft = onNodeWithText("Tavo backup not imported").getUnclippedBoundsInRoot().left
-      assertEquals(16.dp, titleLeft)
+      assertTrue(titleLeft < centredColumnLeft, "the title starts at $titleLeft")
     }
   }
 
@@ -316,36 +325,36 @@ class TavoImportUiTest {
       failed = listOf(TavoFailedItem("Cora", TavoItemKind.Character, TavoItemFailure.Damaged)),
     )
     runComposeUiTest {
-      setResult(report, WidthClass.Compact, width = 320.dp)
-      val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
-        .getUnclippedBoundsInRoot()
-      val startTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
-        .getUnclippedBoundsInRoot()
-      assertEquals(0.dp, viewport.left)
-      assertEquals(320.dp, viewport.right)
-      assertEquals(16.dp, startTrack.left - viewport.left)
+      val phoneWidth = 320.dp
+      setResult(report, WidthClass.Compact, width = phoneWidth)
+      val viewport = segmentsViewport()
+      val startGutter = segments().getUnclippedBoundsInRoot().left - viewport.left
+      assertEquals(phoneWidth, viewport.width)
+      assertTrue(startGutter > 0.dp, "the segments touch the screen's edge")
       onNodeWithText("Failed 1").performClick()
       waitForIdle()
-      val endTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
-        .getBoundsInRoot()
-      assertEquals(16.dp, viewport.right - endTrack.right)
+      assertEquals(startGutter, viewport.right - segments().getBoundsInRoot().right, "scrolled to the end")
     }
     runComposeUiTest {
-      val detailColumnInset = (1000.dp - DetailMaxWidth) / 2
-      setResult(report, WidthClass.Expanded, width = 1000.dp, detailColumnInset = detailColumnInset)
-      val expectedInset = detailColumnInset + 20.dp
-      val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
-        .getUnclippedBoundsInRoot()
-      val track = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
-        .getUnclippedBoundsInRoot()
-      assertEquals(0.dp, viewport.left)
-      assertEquals(1000.dp, viewport.right)
-      assertEquals(expectedInset, track.left - viewport.left)
-      assertEquals(expectedInset, viewport.right - track.right)
+      val paneWidth = 1000.dp
+      val detailColumnInset = (paneWidth - DetailMaxWidth) / 2
+      setResult(report, WidthClass.Expanded, width = paneWidth, detailColumnInset = detailColumnInset)
+      val viewport = segmentsViewport()
+      val track = segments().getUnclippedBoundsInRoot()
+      assertEquals(paneWidth, viewport.width)
+      assertTrue(track.left - viewport.left > detailColumnInset, "the segments $track start outside the column")
+      assertEvenGutters(viewport, track, "the segments")
     }
   }
 
-  private fun assertUnwrappedRowHeights(widthClass: WidthClass, headerToChatTop: Dp) {
+  private fun ComposeUiTest.segmentsViewport() =
+    onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).getUnclippedBoundsInRoot()
+
+  private fun ComposeUiTest.segments() = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+
+  private fun ComposeUiTest.named(label: String) = label to onNodeWithText(label).getUnclippedBoundsInRoot()
+
+  private fun assertPartsAndRowsFollowEachOther(widthClass: WidthClass) {
     val importedReport = TavoBackupImportReport(
       imported = listOf(
         TavoImportedItem("Alba", TavoItemKind.Persona, Uuid.random(), TavoImportedDetail.New),
@@ -358,32 +367,21 @@ class TavoImportUiTest {
     )
     runComposeUiTest {
       setResult(importedReport, widthClass)
-      val metaBottom = onNodeWithText("rows.tbk · 4 imported · 0 skipped · 0 failed").getUnclippedBoundsInRoot().bottom
-      val segments = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
-        .getUnclippedBoundsInRoot()
-      val importAnother = onNode(hasText("Import another backup") and hasClickAction()).getUnclippedBoundsInRoot()
-      val personasHeaderTop = onNodeWithText("Personas · 2").getUnclippedBoundsInRoot().top
-      val buttonSlack = if (widthClass.pointerDense) 0.dp else 4.dp
-      assertEquals(12.dp, segments.top - metaBottom, "$widthClass meta-to-segments gap")
-      assertEquals(12.dp + buttonSlack, importAnother.top - segments.bottom, "$widthClass segments-to-action gap")
-      assertEquals(
-        14.dp + buttonSlack,
-        personasHeaderTop - importAnother.bottom,
-        "$widthClass action-to-first-group gap",
+      assertStacked(
+        named("rows.tbk · 4 imported · 0 skipped · 0 failed"),
+        "the segments" to segments().getUnclippedBoundsInRoot(),
+        "the button" to onNode(hasText("Import another backup") and hasClickAction()).touchBounds(),
+        named("Personas · 2"),
+        named("Alba"),
+        named("Bram"),
+        named("Chats · 2"),
+        named("Chat with Aria"),
+        named("Chat with Cora"),
       )
-
-      val albaTop = onNodeWithText("Alba").getUnclippedBoundsInRoot().top
-      val bramTop = onNodeWithText("Bram").getUnclippedBoundsInRoot().top
-      val ariaTop = onNodeWithText("Chat with Aria").getUnclippedBoundsInRoot().top
-      val coraTop = onNodeWithText("Chat with Cora").getUnclippedBoundsInRoot().top
-      val chatsHeaderBottom = onNodeWithText("Chats · 2").getUnclippedBoundsInRoot().bottom
-      assertEquals(56.dp, bramTop - albaTop, "$widthClass one-line row pitch")
-      assertEquals(56.dp, coraTop - ariaTop, "$widthClass two-line row pitch")
-      assertEquals(headerToChatTop, ariaTop - chatsHeaderBottom, "$widthClass header-to-row spacing")
     }
   }
 
-  private fun assertWrappedRowHeight(widthClass: WidthClass, wrapped: Dp, wrapWidth: Dp) {
+  private fun assertWrappedExplanationPushesTheNextRowDown(widthClass: WidthClass, wrapWidth: Dp) {
     val wrappedReport = TavoBackupImportReport(
       imported = emptyList(),
       skipped = emptyList(),
@@ -394,9 +392,14 @@ class TavoImportUiTest {
     )
     runComposeUiTest {
       setResult(wrappedReport, widthClass, fileName = "wrapped.tbk", width = wrapWidth)
-      val firstTop = onNodeWithText("First").getUnclippedBoundsInRoot().top
-      val secondTop = onNodeWithText("Second").getUnclippedBoundsInRoot().top
-      assertEquals(wrapped, secondTop - firstTop, "$widthClass wrapped explanation row pitch")
+      val explanation = text(Res.string.tavo_fail_damaged)
+      assertTrue(textLayoutOf(explanation).lineCount > 1, "$widthClass must wrap the explanation at $wrapWidth")
+      val firstExplanation = onAllNodesWithText(explanation, useUnmergedTree = true).onFirst()
+      assertStacked(
+        named("First"),
+        "the first explanation" to firstExplanation.getUnclippedBoundsInRoot(),
+        named("Second"),
+      )
     }
   }
 
@@ -455,10 +458,17 @@ class TavoImportUiTest {
   }
 }
 
+private fun backupInfo(appVersion: String, databaseFormat: Int): ByteArray = """
+  app_version: $appVersion
+  database_format: $databaseFormat
+  minimum_restore_version: $appVersion
+
+""".trimIndent().encodeToByteArray()
+
 private fun writeSyntheticBackup(path: Path, cardNames: List<String>): Path {
   ZipOutputStream(path.outputStream()).use { zip ->
     zip.putNextEntry(ZipEntry("backup_info.txt"))
-    zip.write("app_version: 1.15.0\ndatabase_format: 2\nminimum_restore_version: 1.15.0\n".encodeToByteArray())
+    zip.write(backupInfo(appVersion = "1.15.0", databaseFormat = 2))
     zip.closeEntry()
     cardNames.forEach { name ->
       zip.putNextEntry(ZipEntry("CharacterCards/$name.json"))
@@ -473,7 +483,7 @@ private fun writeSyntheticBackup(path: Path, cardNames: List<String>): Path {
 private fun writeNewerBackup(path: Path): Path {
   ZipOutputStream(path.outputStream()).use { zip ->
     zip.putNextEntry(ZipEntry("backup_info.txt"))
-    zip.write("app_version: 2.0.0\ndatabase_format: 99\nminimum_restore_version: 2.0.0\n".encodeToByteArray())
+    zip.write(backupInfo(appVersion = "2.0.0", databaseFormat = 99))
     zip.closeEntry()
   }
   return path

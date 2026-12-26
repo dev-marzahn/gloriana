@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.bulkimport
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
@@ -40,7 +41,6 @@ import kotlinx.benchmark.Setup
 import kotlinx.benchmark.State
 import kotlinx.benchmark.TearDown
 import kotlinx.benchmark.Warmup
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
@@ -88,7 +88,7 @@ class BulkImport500Benchmark {
   @Benchmark
   fun import500PngCharacterCards(): Int = runBlocking {
     val runDir = Files.createTempDirectory(tempDir, "run-")
-    val scope = ApplicationScope(Dispatchers.Default) {}
+    val scope = ApplicationScope {}
     val koin = koinApplication {
       modules(
         logicModule,
@@ -123,8 +123,8 @@ class BulkImport500Benchmark {
       }
       completed.report.imported.size
     } finally {
-      runCatching { koin.koin.get<GlorianaDatabase>().close() }
-      runCatching { koin.koin.get<ContextLogDatabase>().close() }
+      fallingBackTo(Unit) { koin.koin.get<GlorianaDatabase>().close() }
+      fallingBackTo(Unit) { koin.koin.get<ContextLogDatabase>().close() }
       koin.close()
       scope.cancel()
       runDir.toFile().deleteRecursively()

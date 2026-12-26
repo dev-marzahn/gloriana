@@ -121,7 +121,7 @@ class ReplyVariablesTest {
 
   @Test
   fun aFailedReplyLeavesWhatEjsSetUnwritten() = runBlocking {
-    val chat = harness.chat("delay-3000", streaming = false, description = SET_BY_EJS)
+    val chat = harness.chatThatTimesOut(SET_BY_EJS)
 
     harness.sent(chat.id, "Hi.")
     assertIs<LiveReply.Failed>(harness.settled(chat.id))
@@ -132,7 +132,7 @@ class ReplyVariablesTest {
 
   @Test
   fun aFailedReplyLeavesTheVariablesAsTheyWere() = runBlocking {
-    val chat = harness.chat("delay-3000", streaming = false, description = WRITTEN_BY_THE_PROMPT)
+    val chat = harness.chatThatTimesOut(WRITTEN_BY_THE_PROMPT)
 
     harness.sent(chat.id, "{{setvar::mood::calm}}Hi.")
     assertIs<LiveReply.Failed>(harness.settled(chat.id))
@@ -199,7 +199,7 @@ class ReplyVariablesTest {
 
   @Test
   fun aFailedImpersonationLeavesTheVariablesAsTheyWere() = runBlocking {
-    val chat = harness.chat("delay-3000", streaming = false, description = WRITTEN_BY_THE_PROMPT)
+    val chat = harness.chatThatTimesOut(WRITTEN_BY_THE_PROMPT)
 
     harness.impersonations.impersonate(chat.id)
 

@@ -9,6 +9,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNamingStrategy
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,6 +23,12 @@ internal val wireJson = Json {
   explicitNulls = true
   ignoreUnknownKeys = true
   namingStrategy = JsonNamingStrategy.SnakeCase
+}
+
+internal fun parsedElement(text: String): JsonElement? = try {
+  Json.parseToJsonElement(text)
+} catch (_: SerializationException) {
+  null
 }
 
 @Serializable

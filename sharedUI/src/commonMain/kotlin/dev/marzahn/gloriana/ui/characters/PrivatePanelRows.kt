@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.TagsField
-import dev.marzahn.gloriana.ui.components.formatTagsText
 import dev.marzahn.gloriana.ui.components.parseTagsText
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.lorebooks.attach.CardLorebookField
@@ -63,7 +61,9 @@ internal fun privateRows(input: PanelInput): List<PanelRow> = listOfNotNull(
 
 @Composable
 private fun AvatarRow(input: PanelInput) {
-  val picker = rememberFilePicker(AvatarImageFiles) { files -> files.firstOrNull()?.let(input.editing.onAvatar) }
+  val picker = rememberFilePicker(AvatarImageFiles) { files ->
+    files.firstOrNull()?.let { input.editing.onIntent(CharacterIntent.PickAvatar(it)) }
+  }
   AvatarField(
     hasAvatar = input.copy.avatar != null,
     hint = stringResource(Res.string.avatar_hint),
@@ -89,7 +89,7 @@ private fun TagsRow(input: PanelInput) {
       RetryNote(
         stringResource(Res.string.field_tags_unreadable),
         Res.string.field_tags_unreadable_detail,
-        onRetry = input.editing.onRetry,
+        onRetry = { input.editing.onIntent(CharacterIntent.Retry) },
       )
     }
     return
@@ -99,7 +99,7 @@ private fun TagsRow(input: PanelInput) {
       label = label,
       tags = parseTagsText(input.copy.tagsText),
       knownTags = input.editing.knownTags,
-      onChange = { next -> input.edit(CharacterEdit.SetTags(formatTagsText(next))) },
+      onChange = { input.editing.onIntent(CharacterIntent.ChangeTags(it)) },
       enabled = input.enabled,
     )
   }

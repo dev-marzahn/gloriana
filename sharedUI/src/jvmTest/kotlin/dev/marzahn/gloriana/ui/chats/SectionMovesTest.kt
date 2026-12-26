@@ -14,6 +14,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import kotlin.test.Test
@@ -22,6 +23,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SectionMovesTest {
   private class Rows {
     lateinit var list: LazyListState

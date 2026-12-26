@@ -12,12 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -31,7 +26,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
@@ -41,6 +35,9 @@ import dev.marzahn.gloriana.ui.chats.StreamingCursor
 import dev.marzahn.gloriana.ui.chats.dialogueSpans
 import dev.marzahn.gloriana.ui.chats.hiddenNarrationMarks
 import dev.marzahn.gloriana.ui.chats.narrationSpans
+import dev.marzahn.gloriana.ui.components.TextDecorationKind
+import dev.marzahn.gloriana.ui.components.TextDecorationSpan
+import dev.marzahn.gloriana.ui.components.drawTextDecorations
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_box
 import dev.marzahn.gloriana.ui.resources.ic_check_box_outline_blank
@@ -62,22 +59,11 @@ private const val LINK_ICON_ID = "native-link-icon"
 private const val CHECKBOX_CHECKED_ID = "native-checkbox-checked"
 private const val CHECKBOX_UNCHECKED_ID = "native-checkbox-unchecked"
 private const val CURSOR_ID = "native-cursor"
-private val CodeRadius = 4.dp
-private val UnderlineWidth = 1.dp
-private val CodePadding = 2.dp
 private val CursorPlaceholderWidth = 4.dp
-
-internal enum class NativeDecorationKind { Code, Link }
-
-internal data class NativeTextDecoration(
-  val kind: NativeDecorationKind,
-  val start: Int,
-  val end: Int,
-)
 
 internal data class BuiltNativeText(
   val text: AnnotatedString,
-  val decorations: List<NativeTextDecoration>,
+  val decorations: List<TextDecorationSpan>,
 )
 
 internal data class NativeTextConfig(
@@ -111,7 +97,7 @@ private class NativeAnnotatedBuilder(
   private val hiddenScan: Set<Int>,
 ) {
   private val out = AnnotatedString.Builder()
-  private val decorations = mutableListOf<NativeTextDecoration>()
+  private val decorations = mutableListOf<TextDecorationSpan>()
   private val narrationRanges = mutableListOf<IntRange>()
   private val colorOverrides = mutableListOf<ColorOverride>()
   private val scanToOut = IntArray(scanLength + 1)
@@ -191,7 +177,7 @@ private class NativeAnnotatedBuilder(
       append("\u2009$text\u2009")
     }
     colorOverrides += ColorOverride(start, out.length, config.colors.text)
-    decorations += NativeTextDecoration(NativeDecorationKind.Code, start, out.length)
+    decorations += TextDecorationSpan(TextDecorationKind.Code, start, out.length)
   }
 
   private fun appendCheckbox(checked: Boolean) {
@@ -227,7 +213,7 @@ private class NativeAnnotatedBuilder(
         config.onLinkClick(linkUrl)
       }
       out.withLink(annotation) { out.withStyle(spanStyle) { emitBody() } }
-      decorations += NativeTextDecoration(NativeDecorationKind.Link, start, out.length)
+      decorations += TextDecorationSpan(TextDecorationKind.Link, start, out.length)
       out.append('\u00A0')
       out.appendInlineContent(LINK_ICON_ID, config.opensInBrowser)
     } else {
@@ -264,9 +250,8 @@ private fun buildScanText(inlines: List<NativeInline>): String = flattenInlines(
   inlines = inlines,
   lineBreak = "\n",
   includeQuotes = true,
-  onCode = { OBJECT_REPLACEMENT.toString() },
   onCheckbox = { OBJECT_REPLACEMENT.toString() },
-  onAsWritten = { OBJECT_REPLACEMENT.toString() },
+  onVerbatim = { OBJECT_REPLACEMENT.toString() },
 )
 
 @Composable
@@ -319,7 +304,7 @@ internal fun NativeRichText(
   val inlineContent = nativeInlineContent(style, colors, appendCursor)
   Text(
     text = built.text,
-    modifier = modifier.drawBehind { layout?.let { drawNativeDecorations(it, built.decorations, colors) } },
+    modifier = modifier.drawBehind { layout?.let { drawTextDecorations(it, built.decorations, colors) } },
     style = style.copy(color = color, textAlign = textAlign ?: style.textAlign),
     inlineContent = inlineContent,
     onTextLayout = { layout = it },
@@ -358,46 +343,4 @@ private fun nativeInlineContent(
     Placeholder(CursorPlaceholderWidth.toPx().toSp(), style.lineHeight, PlaceholderVerticalAlign.TextCenter)
   }
   return base + (CURSOR_ID to InlineTextContent(cursorPlaceholder) { StreamingCursor() })
-}
-
-private fun DrawScope.drawNativeDecorations(
-  layout: TextLayoutResult,
-  decorations: List<NativeTextDecoration>,
-  colors: LookColors,
-) {
-  decorations.forEach { decoration ->
-    val end = decoration.end.coerceAtMost(layout.layoutInput.text.length)
-    if (decoration.start >= end) return@forEach
-    val firstLine = layout.getLineForOffset(decoration.start)
-    val lastLine = layout.getLineForOffset(end - 1)
-    for (line in firstLine..lastLine) {
-      val left = if (line == firstLine) {
-        layout.getHorizontalPosition(decoration.start, true)
-      } else {
-        layout.getLineLeft(line)
-      }
-      val right = if (line == lastLine) {
-        layout.getHorizontalPosition(end, true)
-      } else {
-        layout.getLineRight(line)
-      }
-      val top = layout.getLineTop(line)
-      val bottom = layout.getLineBottom(line)
-      val baseline = layout.getLineBaseline(line)
-      when (decoration.kind) {
-        NativeDecorationKind.Link -> {
-          val y = baseline + UnderlineWidth.toPx() * 2
-          drawLine(colors.textSubtle, Offset(left, y), Offset(right, y), strokeWidth = UnderlineWidth.toPx())
-        }
-        NativeDecorationKind.Code -> {
-          val inset = CodePadding.toPx()
-          val topLeft = Offset(left, top + inset)
-          val size = Size((right - left).coerceAtLeast(0f), (bottom - top - inset * 2).coerceAtLeast(0f))
-          val radius = CornerRadius(CodeRadius.toPx())
-          drawRoundRect(colors.surface2, topLeft, size, radius)
-          drawRoundRect(colors.borderSubtle, topLeft, size, radius, style = Stroke(UnderlineWidth.toPx()))
-        }
-      }
-    }
-  }
 }

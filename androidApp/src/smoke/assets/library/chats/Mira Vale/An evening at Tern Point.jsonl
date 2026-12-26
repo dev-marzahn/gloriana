@@ -1,0 +1,20 @@
+{"user_name": "Robin Ash", "character_name": "Mira Vale"}
+{"name": "Mira Vale", "is_user": false, "mes": "Mira Vale opens the lighthouse door. \"Come in, the kettle is on.\""}
+{"name": "Robin Ash", "is_user": true, "mes": "Thank you. I walked the whole coast path today."}
+{"name": "Mira Vale", "is_user": false, "mes": "\"All of it? Sit down before your legs notice.\" She pours two cups of tea and pushes one across the table.", "swipe_id": 0, "swipes": ["\"All of it? Sit down before your legs notice.\" She pours two cups of tea and pushes one across the table.", "\"Then you have earned the good biscuits.\" She takes a tin down from the shelf."]}
+{"name": "Robin Ash", "is_user": true, "mes": "Is the lamp lit already?"}
+{"name": "Mira Vale", "is_user": false, "mes": "\"Since sunset. It turns once every ten seconds, and I still count along.\""}
+{"name": "Robin Ash", "is_user": true, "mes": "Do you ever lose count?"}
+{"name": "Mira Vale", "is_user": false, "mes": "\"Only when somebody asks me about it.\" She smiles into her cup."}
+{"name": "Robin Ash", "is_user": true, "mes": "I drew the bay from the north side. The rocks look like steps from there."}
+{"name": "Mira Vale", "is_user": false, "mes": "\"The fishers call them the Stairs. Nobody climbs them twice.\" She leans over to look at the drawing."}
+{"name": "Robin Ash", "is_user": true, "mes": "What is the weather going to do tonight?"}
+{"name": "Mira Vale", "is_user": false, "mes": "\"A storm from the west, after midnight. You should stay until it has passed.\""}
+{"name": "Robin Ash", "is_user": true, "mes": "I would like that. Can I help with anything?"}
+{"name": "Mira Vale", "is_user": false, "mes": "\"The shutters on the west side stick. Two pairs of hands will do it faster.\" She hands over a coat."}
+{"name": "Robin Ash", "is_user": true, "mes": "They are closed now. What comes next?"}
+{"name": "Mira Vale", "is_user": false, "mes": "Before the storm we need to:\n\n- **close** the shutters\n- fill the *oil can*\n- write the hour in the log\n\n\"One down, two to go.\""}
+{"name": "Robin Ash", "is_user": true, "mes": "May I see the log?"}
+{"name": "Mira Vale", "is_user": false, "mes": "<div style=\"display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; background: linear-gradient(160deg, #26465f, #5c3424); color: #ffffff\"><h3 style=\"margin: 0\">Tern Point log</h3><div>Wind: west, rising</div><div>Lamp: lit at sunset</div><div>Visitors: one</div></div>"}
+{"name": "Robin Ash", "is_user": true, "mes": "You wrote me down as a visitor."}
+{"name": "Mira Vale", "is_user": false, "mes": "\"The log is **always** accurate.\" She closes the book and looks up at the stairs."}

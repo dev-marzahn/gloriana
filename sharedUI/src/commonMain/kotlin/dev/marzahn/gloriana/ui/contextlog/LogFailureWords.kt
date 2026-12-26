@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.contextlog
 
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
@@ -9,7 +10,6 @@ import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.ui.chats.FailedRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -43,7 +43,7 @@ internal class HeldOrRestartWords(
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun chatConnection(chatId: Uuid): Flow<Connection?> = chats.chat(chatId)
     .flatMapLatest { chat -> chat?.connectionId?.let(connections::connection) ?: flowOf(null) }
-    .catch { emit(null) }
+    .fallingBackTo(null)
 }
 
 internal val RequestKind.failedRequest: FailedRequest

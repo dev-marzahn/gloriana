@@ -63,7 +63,6 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 private class Subject(val one: StringResource, val oneFull: StringResource) {
   @Composable
@@ -140,8 +139,16 @@ internal fun ImpersonateFailedNote(
 }
 
 @Composable
-internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+private fun UndoInfoBox(headline: String, detail: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
+  InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
+    GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
+  }
+}
+
+@Composable
+internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifier = Modifier) {
   val headline = pluralStringResource(Res.plurals.messages_recalled, box.count, box.count)
   val undoLine = pluralStringResource(Res.plurals.recall_undo_detail, box.count)
   val detail = if (box.tookReply) {
@@ -149,40 +156,33 @@ internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifie
   } else {
     undoLine
   }
-  InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-    Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
-    GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
-  }
+  UndoInfoBox(headline, detail, onUndo, modifier)
 }
 
 @Composable
 internal fun ImproveWritingUndoBox(onUndo: () -> Unit, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  val headline = stringResource(Res.string.improve_writing_done)
-  val detail = stringResource(Res.string.improve_writing_undo_detail)
-  InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-    Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
-    GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
-  }
+  UndoInfoBox(
+    stringResource(Res.string.improve_writing_done),
+    stringResource(Res.string.improve_writing_undo_detail),
+    onUndo,
+    modifier,
+  )
 }
 
 @Composable
 internal fun ImproveWritingFailedNote(
   note: ChatNote.ImproveWritingFailed,
   page: ChatPage,
-  onDismiss: () -> Unit,
-  onRetry: () -> Unit,
-  onOpenConnection: (Uuid) -> Unit,
-  onOpenLog: (Uuid) -> Unit,
+  actions: ChatPageActions,
 ) {
   val copy = failureCopy(note.failure, note.connection, hadText = false, FailedRequest.ImproveWriting)
-  NoteCard(onDismiss = onDismiss) {
+  NoteCard(onDismiss = { actions.on(ChatIntent.DismissNote) }) {
     FailureWords(copy)
     FailureActions(
       copy,
       page,
-      FailureRetry(offered = true, onRetry = onRetry),
-      FailureActionTargets(note.connection.id, note.logId, onOpenConnection, onOpenLog),
+      FailureRetry(offered = true) { actions.on(MessageIntent.ImproveWriting) },
+      FailureActionTargets(note.connection.id, note.logId, actions.open),
     )
   }
 }

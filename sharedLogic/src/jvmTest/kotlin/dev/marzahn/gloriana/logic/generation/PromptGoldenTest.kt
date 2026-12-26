@@ -115,7 +115,8 @@ private data class GoldenCase(
   val lorebooks: List<CaseLorebook> = emptyList(),
   val steps: List<CaseStep>,
 ) {
-  fun fields(fields: ConnectionFields) = fields.copy(hostContextTokens = contextTokens ?: fields.hostContextTokens)
+  fun fields(fields: ConnectionFields) =
+    fields.copy(format = format.api, hostContextTokens = contextTokens ?: fields.hostContextTokens)
 }
 
 private class CaseWorld(val characters: Map<String, Character>, val chats: List<Chat>) {
@@ -140,7 +141,7 @@ private fun caseIn(folder: Path): GoldenCase = Json.decodeFromString(folder.reso
 private fun goldenOf(folder: Path): JsonElement = Json.parseToJsonElement(folder.resolve("golden.json").readText())
 
 private suspend fun ReplyHarness.world(case: GoldenCase): CaseWorld {
-  val connectionId = connected(format = case.format.api, fields = case::fields)
+  val connectionId = connected(fields = case::fields)
   val presetId = case.summaryEntry?.let { presetWithSummaryEntry(it) }
   val characters = case.characters.associate {
     it.name to library.character(
@@ -153,7 +154,7 @@ private suspend fun ReplyHarness.world(case: GoldenCase): CaseWorld {
   val first = characters.getValue(case.characters.first().name)
   val chats = List(case.chats) {
     val draft = library.newChat(first).copy(connectionId = connectionId)
-    library.started(presetId?.let { draft.copy(presetId = it) } ?: draft)
+    library.started(if (presetId == null) draft else draft.copy(presetId = presetId))
   }
   return CaseWorld(characters, chats)
 }

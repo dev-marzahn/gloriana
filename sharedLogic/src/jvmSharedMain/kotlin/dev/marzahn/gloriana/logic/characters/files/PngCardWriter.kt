@@ -37,11 +37,3 @@ internal class PngCardWriter(private val store: AssetStore) {
     }
   }
 }
-
-private class NotClosingOutput(private val out: OutputStream) : OutputStream() {
-  override fun write(b: Int) = out.write(b)
-
-  override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
-
-  override fun close() = Unit
-}

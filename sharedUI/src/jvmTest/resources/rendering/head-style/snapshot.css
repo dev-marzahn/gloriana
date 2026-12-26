@@ -1,0 +1,31 @@
+:root{color-scheme:light;}
+html,body{margin:0;padding:0;background:transparent;color:rgb(27,27,27);font-size:16.5px;line-height:1.5;font-family:sans-serif;overflow-wrap:anywhere;box-sizing:border-box;}
+*,*::before,*::after{box-sizing:inherit;}
+a{color:rgb(147,64,90);}
+img{max-width:100%;height:auto;}
+@font-face{font-family:Literata;src:url("https://assets.gloriana.invalid/fonts/literata_regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block;}
+@font-face{font-family:Literata;src:url("https://assets.gloriana.invalid/fonts/literata_italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:block;}
+@font-face{font-family:Literata;src:url("https://assets.gloriana.invalid/fonts/literata_bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:block;}
+@font-face{font-family:Literata;src:url("https://assets.gloriana.invalid/fonts/literata_bold_italic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:block;}
+:where(details){display:block;background:rgb(241,235,228);border-radius:10px;padding:0 12px;margin:8px 0;overflow-wrap:anywhere;font-family:Literata,serif;font-size:16.1px;line-height:25.3px;}
+:where(details[open]){padding-bottom:12px;}
+:where(summary){position:relative;display:block;box-sizing:border-box;min-height:48px;margin:0 -12px;padding:12px;padding-inline-end:40px;font-family:Literata,serif;font-size:15px;line-height:24px;cursor:pointer;list-style:none;border-radius:10px;-webkit-tap-highlight-color:transparent;}
+:where(summary:active,summary:focus-visible){background:rgb(232,224,215);}
+@media (hover:hover){:where(summary:hover){background:rgb(232,224,215);}
+}
+:where(summary)::-webkit-details-marker{display:none;}
+:where(summary)::before,:where(summary)::after{content:"";position:absolute;width:20px;height:20px;inset-inline-end:12px;top:50%;transform:translateY(-50%);background:rgba(87,78,71,0.60);}
+:where(summary)::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z'/%3E%3C/svg%3E") center/20px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z'/%3E%3C/svg%3E") center/20px no-repeat;}
+:where(summary)::after{opacity:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z'/%3E%3C/svg%3E") center/20px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z'/%3E%3C/svg%3E") center/20px no-repeat;}
+:where(details[open] > summary)::before{opacity:0;}
+:where(details[open] > summary)::after{opacity:1;}
+:where(details :is(p,ul,ol,li)){margin:0;padding:0;}
+:where(details :is(p,ul,ol) + :is(p,ul,ol)){margin-top:8px;}
+:where(details li + li){margin-top:4px;}
+:where(details :is(ul,ol)){padding-inline-start:18px;list-style-position:outside;}
+:where(details ul){list-style-type:"• ";}
+:where(details ol){list-style-type:decimal;}
+:where(details li)::marker{color:rgba(87,78,71,0.60);}
+:where(.gl-narration){color:rgb(90,82,76);font-style:italic;}
+:where(.gl-dialogue){color:rgb(158,31,88);}
+:where(.gl-authored){color:inherit;}

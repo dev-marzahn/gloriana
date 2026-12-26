@@ -7,7 +7,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
-import kotlin.io.path.readLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -16,7 +15,6 @@ import kotlin.test.assertTrue
 class BundledLicencesTest {
   private val commonLicencesDir: Path = Path.of("src/commonMain/composeResources/files/licenses")
   private val jvmLicencesDir: Path = Path.of("src/jvmMain/composeResources/files/licenses")
-  private val versionCatalog: Path = Path.of("../gradle/libs.versions.toml")
 
   @Test
   fun commonMainAndJvmMainLicencesAreDisjointAndPackagedWithoutBlanks() {
@@ -38,14 +36,18 @@ class BundledLicencesTest {
 
   @Test
   fun everyShippedCatalogLibraryMapsToBundledLicenceTexts() {
-    val catalogAliases = parseCatalogLibraryAliases()
-    val knownAliases = SHIPPED_LIBRARY_LICENCES.keys + TEST_OR_BUILD_ONLY_LIBRARIES
+    val catalogAliases = assertNotNull(
+      readCatalogLibraryAliases(),
+      "Missing $CATALOG_LIBRARIES_PROPERTY system property; run through Gradle :sharedUI:jvmTest",
+    )
+    assertTrue(catalogAliases.isNotEmpty(), "$CATALOG_LIBRARIES_PROPERTY must list the catalog library aliases")
+    val knownAliases = SHIPPED_LIBRARY_LICENCES.keys + CATALOG_LIBRARIES_NOT_SHIPPED
 
     val unmapped = (catalogAliases - knownAliases).sorted()
     assertEquals(
       emptyList(),
       unmapped,
-      "Unmapped libraries in gradle/libs.versions.toml; bundle their licence text and map them here",
+      "Unmapped libraries in the version catalogs; bundle their licence text and map them here",
     )
 
     val stale = (knownAliases - catalogAliases).sorted()
@@ -82,17 +84,12 @@ class BundledLicencesTest {
       .map(Path::name)
       .toSet()
 
-  private fun parseCatalogLibraryAliases(): Set<String> =
-    versionCatalog.readLines()
-      .asSequence()
-      .map(String::trim)
-      .dropWhile { it != "[libraries]" }
-      .drop(1)
-      .takeWhile { !it.startsWith("[") }
-      .filter { it.isNotEmpty() && !it.startsWith("#") }
-      .map { it.substringBefore('=').trim() }
-      .filter(String::isNotEmpty)
-      .toSet()
+  private fun readCatalogLibraryAliases(): Set<String>? =
+    System.getProperty(CATALOG_LIBRARIES_PROPERTY)
+      ?.split(',')
+      ?.map(String::trim)
+      ?.filter(String::isNotEmpty)
+      ?.toSet()
 
   private fun discoverBundledLicenceFiles(): Set<String> =
     javaClass.classLoader
@@ -135,6 +132,7 @@ class BundledLicencesTest {
   )
 
   private companion object {
+    const val CATALOG_LIBRARIES_PROPERTY = "gloriana.catalogLibraries"
     const val LICENCES_RESOURCE_PREFIX = "composeResources/dev.marzahn.gloriana.ui.resources/files/licenses/"
     const val APACHE_2 = "Apache-2.0.txt"
 
@@ -225,7 +223,7 @@ class BundledLicencesTest {
       "androidx-webkit" to common(APACHE_2),
     )
 
-    val TEST_OR_BUILD_ONLY_LIBRARIES = setOf(
+    val CATALOG_LIBRARIES_NOT_SHIPPED = setOf(
       "kotlin-test",
       "kotlin-test-junit5",
       "junit-bom",
@@ -246,8 +244,11 @@ class BundledLicencesTest {
       "androidx-test-runner",
       "androidx-test-orchestrator",
       "androidx-test-services",
+      "androidx-test-uiautomator",
+      "asm-tree",
       "konsist",
       "kotest-property",
+      "proguard-gradle",
       "detekt-api",
       "detekt-test",
       "compose-rules-detekt",

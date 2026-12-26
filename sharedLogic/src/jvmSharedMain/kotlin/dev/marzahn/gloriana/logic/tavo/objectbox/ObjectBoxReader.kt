@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.tavo.objectbox
 
+import dev.marzahn.gloriana.logic.tavo.ConversationMessageIds
+import dev.marzahn.gloriana.logic.tavo.ConversationVariantIds
 import dev.marzahn.gloriana.logic.tavo.TavoCharacterRow
 import dev.marzahn.gloriana.logic.tavo.TavoConversationRow
 import dev.marzahn.gloriana.logic.tavo.TavoDatabase
@@ -9,6 +11,8 @@ import dev.marzahn.gloriana.logic.tavo.TavoMessageVariantRow
 import dev.marzahn.gloriana.logic.tavo.TavoPersonaRow
 import dev.marzahn.gloriana.logic.tavo.TavoPresetRow
 import dev.marzahn.gloriana.logic.tavo.TavoRegexRow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -45,77 +49,64 @@ internal class EntitySchema(
   fun voff(name: String): Int? = properties[name]
 }
 
+@Suppress("TooManyFunctions")
 internal class ObjectBoxDatabase(
   private val lmdb: LmdbReader,
   private val schema: ObjectBoxSchema,
   private val onClose: () -> Unit = {},
 ) : TavoDatabase {
-  override val skippedEndpointCount: Int
-    get() = countActiveEntities(lmdb, schema, "Endpoint")
+  override suspend fun skippedEndpointCount(): Int =
+    countActiveEntities(lmdb, schema, "Endpoint")
 
-  override fun characters(): List<TavoCharacterRow> =
+  override suspend fun characters(): List<TavoCharacterRow> =
     readActiveEntities(lmdb, schema, "Character", ::decodeCharacter)
 
-  override fun personas(): List<TavoPersonaRow> =
+  override suspend fun personas(): List<TavoPersonaRow> =
     readActiveEntities(lmdb, schema, "Persona", ::decodePersona)
 
-  override fun lorebooks(): List<TavoLorebookRow> =
+  override suspend fun lorebooks(): List<TavoLorebookRow> =
     readActiveEntities(lmdb, schema, "Lorebook", ::decodeLorebook)
 
-  override fun presets(): List<TavoPresetRow> =
+  override suspend fun presets(): List<TavoPresetRow> =
     readActiveEntities(lmdb, schema, "Preset", ::decodePreset)
 
-  override fun regexSets(): List<TavoRegexRow> =
+  override suspend fun regexSets(): List<TavoRegexRow> =
     readActiveEntities(lmdb, schema, "Regex") { id, table, entity ->
-      if (table.longField(entity, "recycledAt") != 0L) {
-        null
-      } else {
-        TavoRegexRow(id, table.stringField(entity, "name"), table.stringField(entity, "dbEntries"))
-      }
+      TavoRegexRow(id, table.stringField(entity, "name"), table.entriesJson(entity))
     }
 
-  override fun conversations(): List<TavoConversationRow> {
+  override suspend fun conversations(): List<TavoConversationRow> {
     val entity = schema.entities["Conversation"] ?: return emptyList()
-    val charactersByConv = readToMany(lmdb, entity, "characters")
-    val lorebooksByConv = readToMany(lmdb, entity, "overrideLorebooks")
-    val regexIdsByConv = readRegexIdsByConversation(lmdb, schema)
-    return readActiveEntities(lmdb, schema, "Conversation") { id, table, schemaDef ->
-      decodeConversation(
-        id = id,
-        table = table,
-        entity = schemaDef,
-        characterIds = charactersByConv[id].orEmpty(),
-        overrideLorebookIds = lorebooksByConv[id].orEmpty(),
-        regexIds = regexIdsByConv[id].orEmpty(),
-      )
-    }
+    val links = ConversationLinks(
+      characterIds = readToMany(lmdb, entity, "characters"),
+      overrideLorebookIds = readToMany(lmdb, entity, "overrideLorebooks"),
+      regexIds = readRegexIdsByConversation(lmdb, schema),
+    )
+    return readActiveEntities(lmdb, schema, "Conversation", links::decodeConversation)
   }
 
-  override fun messageIdsByConversation(activeConversationIds: Set<Long>): Map<Long, List<Long>> {
-    val entity = schema.entities["Message"] ?: return emptyMap()
+  override suspend fun messageIdsByConversation(activeConversationIds: Set<Long>): ConversationMessageIds {
     val byConversation = HashMap<Long, MutableList<Long>>()
-    scanEntities(lmdb, entity) { id, table ->
-      val conversationId = table.longField(entity, "conversationId")
-      if (conversationId in activeConversationIds) {
-        byConversation.getOrPut(conversationId) { mutableListOf() }.add(id)
-      }
+    scanActiveConversationEntities(lmdb, schema, "Message", activeConversationIds) { conversationId, id, _, _ ->
+      byConversation.getOrPut(conversationId) { mutableListOf() }.add(id)
     }
     byConversation.values.forEach { it.sort() }
     return byConversation
   }
 
-  override fun variantIdsByConversation(activeConversationIds: Set<Long>): Map<Long, Map<Long, List<Long>>> {
-    val entity = schema.entities["MessageVariant"] ?: return emptyMap()
+  override suspend fun variantIdsByConversation(activeConversationIds: Set<Long>): ConversationVariantIds {
     val byConversation = HashMap<Long, MutableMap<Long, MutableList<Long>>>()
-    scanEntities(lmdb, entity) { id, table ->
-      val conversationId = table.longField(entity, "conversationId")
-      if (conversationId in activeConversationIds) {
-        val floorMessageId = table.longField(entity, "floorMessageId")
-        byConversation
-          .getOrPut(conversationId) { HashMap() }
-          .getOrPut(floorMessageId) { mutableListOf() }
-          .add(id)
-      }
+    scanActiveConversationEntities(
+      lmdb,
+      schema,
+      "MessageVariant",
+      activeConversationIds,
+    ) { conversationId, id, table, entity ->
+      val floorMessageId = table.longField(entity, "floorMessageId")
+      byConversation
+        .getOrPut(conversationId) { HashMap() }
+        .getOrPut(floorMessageId) { mutableListOf() }
+        .add(id)
     }
     return byConversation
   }
@@ -139,9 +130,10 @@ internal class ObjectBoxDatabase(
   }
 }
 
-internal fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
+internal suspend fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
   val entities = mutableMapOf<String, EntitySchema>()
-  lmdb.scanRange(byteArrayOf(SCHEMA_PREFIX_BYTE), byteArrayOf(SCHEMA_END_BYTE)) { key, value ->
+  val checkCancelled = currentCoroutineContext()::ensureActive
+  lmdb.scanRange(byteArrayOf(SCHEMA_PREFIX_BYTE), byteArrayOf(SCHEMA_END_BYTE), checkCancelled) { key, value ->
     if (key.size != SCHEMA_KEY_BYTES) return@scanRange
     val entityId = key.beI64(0)
     if (entityId <= 0L || entityId > Int.MAX_VALUE) return@scanRange
@@ -149,9 +141,11 @@ internal fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
     val name = table.string(MODEL_ENTITY_NAME_VOFF)
     if (name.isEmpty()) return@scanRange
     val properties = table.tableVector(MODEL_ENTITY_PROPS_VOFF).associate { prop ->
+      checkCancelled()
       prop.string(MODEL_PROP_NAME_VOFF) to prop.u16(MODEL_PROP_VOFF_VOFF)
     }
     val relations = table.tableVector(MODEL_ENTITY_RELS_VOFF).associate { rel ->
+      checkCancelled()
       rel.string(MODEL_REL_NAME_VOFF) to rel.u32(MODEL_REL_ID_VOFF)
     }
     entities[name] = EntitySchema(entityId.toInt(), properties, relations)
@@ -159,12 +153,34 @@ internal fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
   return ObjectBoxSchema(entities)
 }
 
-private fun readRegexIdsByConversation(lmdb: LmdbReader, schema: ObjectBoxSchema): Map<Long, List<Long>> {
+private suspend fun scanConversationEntities(
+  lmdb: LmdbReader,
+  entity: EntitySchema,
+  onRow: (conversationId: Long, id: Long, table: FlatBufferTable) -> Unit,
+) {
+  scanEntities(lmdb, entity) { id, table ->
+    onRow(table.longField(entity, "conversationId"), id, table)
+  }
+}
+
+private suspend fun scanActiveConversationEntities(
+  lmdb: LmdbReader,
+  schema: ObjectBoxSchema,
+  entityName: String,
+  activeConversationIds: Set<Long>,
+  onRow: (conversationId: Long, id: Long, table: FlatBufferTable, entity: EntitySchema) -> Unit,
+) {
+  val entity = schema.entities[entityName] ?: return
+  scanConversationEntities(lmdb, entity) { conversationId, id, table ->
+    if (conversationId in activeConversationIds) onRow(conversationId, id, table, entity)
+  }
+}
+
+private suspend fun readRegexIdsByConversation(lmdb: LmdbReader, schema: ObjectBoxSchema): Map<Long, List<Long>> {
   val entity = schema.entities["RegexConversationRef"] ?: return emptyMap()
   val regexesByRef = readToMany(lmdb, entity, "regexes")
   val byConversation = HashMap<Long, MutableList<Long>>()
-  scanEntities(lmdb, entity) { id, table ->
-    val conversationId = table.longField(entity, "conversationId")
+  scanConversationEntities(lmdb, entity) { conversationId, id, _ ->
     val linked = regexesByRef[id].orEmpty()
     if (conversationId > 0L && linked.isNotEmpty()) {
       byConversation.getOrPut(conversationId) { mutableListOf() } += linked
@@ -173,33 +189,40 @@ private fun readRegexIdsByConversation(lmdb: LmdbReader, schema: ObjectBoxSchema
   return byConversation.mapValues { (_, ids) -> ids.distinct() }
 }
 
-private fun countActiveEntities(lmdb: LmdbReader, schema: ObjectBoxSchema, name: String): Int {
+private suspend fun countActiveEntities(lmdb: LmdbReader, schema: ObjectBoxSchema, name: String): Int {
   val entity = schema.entities[name] ?: return 0
   var count = 0
   scanEntities(lmdb, entity) { _, table ->
-    if (table.longField(entity, "recycledAt") == 0L) count++
+    if (table.isActive(entity)) count++
   }
   return count
 }
 
-private fun <T> readActiveEntities(
+private suspend fun <T> readActiveEntities(
   lmdb: LmdbReader,
   schema: ObjectBoxSchema,
   name: String,
-  decode: (id: Long, table: FlatBufferTable, entity: EntitySchema) -> T?,
+  decode: (id: Long, table: FlatBufferTable, entity: EntitySchema) -> T,
 ): List<T> {
   val entity = schema.entities[name] ?: return emptyList()
   val result = mutableListOf<T>()
   scanEntities(lmdb, entity) { id, table ->
-    decode(id, table, entity)?.let { result += it }
+    if (table.isActive(entity)) result += decode(id, table, entity)
   }
   return result
 }
 
-private fun scanEntities(lmdb: LmdbReader, entity: EntitySchema, onRow: (id: Long, table: FlatBufferTable) -> Unit) {
+private fun FlatBufferTable.isActive(entity: EntitySchema): Boolean = longField(entity, "recycledAt") == 0L
+
+private suspend fun scanEntities(
+  lmdb: LmdbReader,
+  entity: EntitySchema,
+  onRow: (id: Long, table: FlatBufferTable) -> Unit,
+) {
   val start = bigEndianU32(ENTITY_PREFIX or (entity.entityId.toLong() shl ENTITY_ID_SHIFT))
   val end = bigEndianU32(ENTITY_PREFIX or ((entity.entityId.toLong() + 1L) shl ENTITY_ID_SHIFT))
-  lmdb.scanRange(start, end) { key, value ->
+  val context = currentCoroutineContext()
+  lmdb.scanRange(start, end, checkCancelled = context::ensureActive) { key, value ->
     if (key.size != ENTITY_KEY_BYTES) return@scanRange
     val p4 = key.beU32(0)
     val idLo = key.beU32(ENTITY_ID_LO_OFFSET)
@@ -208,11 +231,12 @@ private fun scanEntities(lmdb: LmdbReader, entity: EntitySchema, onRow: (id: Lon
   }
 }
 
-private fun readToMany(lmdb: LmdbReader, entity: EntitySchema, relationName: String): Map<Long, List<Long>> {
+private suspend fun readToMany(lmdb: LmdbReader, entity: EntitySchema, relationName: String): Map<Long, List<Long>> {
   val relId = entity.relations[relationName] ?: return emptyMap()
   val p4 = RELATION_PREFIX or (relId.toLong() shl ENTITY_ID_SHIFT)
   val links = HashMap<Long, MutableList<Long>>()
-  lmdb.scanRange(bigEndianU32(p4), bigEndianU32(p4 + 1L)) { key, _ ->
+  val context = currentCoroutineContext()
+  lmdb.scanRange(bigEndianU32(p4), bigEndianU32(p4 + 1L), checkCancelled = context::ensureActive) { key, _ ->
     if (key.size != RELATION_KEY_BYTES) return@scanRange
     links.getOrPut(key.beU32(RELATION_SRC_OFFSET)) { mutableListOf() }.add(key.beU32(RELATION_DST_OFFSET))
   }

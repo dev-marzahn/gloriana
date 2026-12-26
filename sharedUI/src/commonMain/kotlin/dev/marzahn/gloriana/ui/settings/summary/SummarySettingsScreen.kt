@@ -41,14 +41,12 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.notSavedText
-import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.discard_summary_settings
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_edit_note_20
 import dev.marzahn.gloriana.ui.resources.ic_layers
@@ -102,7 +100,6 @@ private const val PROMPT_MIN_LINES = 4
 private val NumberFieldWidth = 148.dp
 
 class SummarySettingsActions(
-  val onBack: () -> Unit,
   val onRetry: () -> Unit,
   val onEditText: (SummaryField.Text, String) -> Unit,
   val onPickConnection: (ConnectionPick) -> Unit,
@@ -111,42 +108,36 @@ class SummarySettingsActions(
 )
 
 @Composable
-fun SummarySettingsScreen(modifier: Modifier = Modifier) {
+fun SummarySettingsScreen(route: SummarySettingsRoute, modifier: Modifier = Modifier) {
   val viewModel: SummarySettingsViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   val state by viewModel.state.collectAsStateWithLifecycle()
   val focus = remember { SummaryField.focusOrder.associateWith { FocusRequester() } }
   LaunchedEffect(viewModel) { viewModel.focusRequests.collect { focus.getValue(it).requestFocus() } }
-  val unsaved = (state as? SummarySettingsState.Shown)?.takeIf { it.unsaved.losesEditsOnLeave }?.let {
-    UnsavedPage(
-      stringResource(Res.string.discard_title),
-      stringResource(Res.string.discard_summary_settings),
-      stringResource(Res.string.summary_settings),
-      viewModel::discard,
-    )
-  }
-  GuardUnsavedChanges(SummarySettingsRoute, unsaved)
+  val leaveCopy = fixedLeaveCopy(Res.string.discard_summary_settings, Res.string.summary_settings)
+  GuardLeaving(route, PageLeaving(leaveCopy, viewModel::losesEditsOnLeave, viewModel::discard))
+  val back = route.from.back { navigator.pop(route.from.destination) }
   val actions = SummarySettingsActions(
-    onBack = { navigator.pop(Destination.Settings) },
     onRetry = viewModel::retry,
     onEditText = viewModel::editText,
     onPickConnection = viewModel::pickConnection,
     onUseDefaults = viewModel::useDefaults,
     onSave = viewModel::save,
   )
-  SummarySettingsContent(state, actions, focus, modifier)
+  SummarySettingsContent(state, back, actions, focus, modifier)
 }
 
 @Composable
 internal fun SummarySettingsContent(
   state: SummarySettingsState,
+  back: PageBack,
   actions: SummarySettingsActions,
   focus: Map<SummaryField, FocusRequester>,
   modifier: Modifier = Modifier,
 ) {
   val shown = state as? SummarySettingsState.Shown
   DetailPage(
-    back = PageBack(stringResource(Res.string.back_to_settings), actions.onBack),
+    back = back,
     modifier = modifier,
     header = {
       PageTitle(
@@ -391,18 +382,18 @@ private fun SummaryFieldError.text(): String = when (this) {
 @Composable
 private fun previewText(preview: SummaryPreview): String {
   val firstCoverage = preview.layerCoverages.first()
-  var clauses = pluralStringResource(
+  val firstClause = pluralStringResource(
     Res.plurals.summary_preview_layer_zero,
     firstCoverage.toInt(),
     grouped(firstCoverage),
   )
-  for (layer in 1 until preview.layerCoverages.size) {
+  val clauses = (1 until preview.layerCoverages.size).fold(firstClause) { joined, layer ->
     val next = stringResource(
       Res.string.summary_preview_layer_deeper,
       layer,
       grouped(preview.layerCoverages[layer]),
     )
-    clauses = stringResource(Res.string.summary_preview_clause_join, clauses, next)
+    stringResource(Res.string.summary_preview_clause_join, joined, next)
   }
   return stringResource(
     Res.string.summary_preview,

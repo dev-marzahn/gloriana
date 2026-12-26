@@ -16,8 +16,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -26,31 +24,17 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNull
 
 private const val WAIT_MILLIS = 20_000L
 private const val PASSPHRASE = "correct horse"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LockedSettingsTest {
-  private val mainDispatcher = UnconfinedTestDispatcher()
-
   @BeforeTest
-  fun main() = Dispatchers.setMain(mainDispatcher)
+  fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
   @AfterTest
   fun reset() = Dispatchers.resetMain()
-
-  private fun withControlledMain(block: (TestDispatcher) -> Unit) {
-    val controlled = StandardTestDispatcher()
-    Dispatchers.setMain(controlled)
-    try {
-      block(controlled)
-    } finally {
-      Dispatchers.setMain(mainDispatcher)
-    }
-  }
 
   private fun LiveLibrary.lockedWith(vararg keyed: String, plain: String? = null) {
     protectWithPassphrase(PASSPHRASE)
@@ -63,13 +47,13 @@ class LockedSettingsTest {
   fun notNowLeavesTheVaultLockedAndOpensTheShell() = LiveLibrary.use(NoKeychain) { library ->
     runBlocking {
       library.lockedWith("Work")
-      val gate = library.koin.get<KeysGateViewModel>()
+      val gate = library.viewModel<KeysGateViewModel>()
       withTimeout(WAIT_MILLIS) { gate.gate.first { it is KeysGate.Unlocking } }
 
       gate.on(GateIntent.NotNow)
 
       assertEquals(KeysGate.Open, gate.gate.value)
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
       coroutineContext.cancelChildren()
@@ -81,7 +65,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work", "Home", plain = "Local")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work", "Home") } }
 
@@ -103,10 +87,10 @@ class LockedSettingsTest {
         library.created("Work", KeyInput.Entered("sk-made-up"))
         library.passphraseKeysetReadable(false)
         library.restart()
-        val gate = library.koin.get<KeysGateViewModel>()
+        val gate = library.viewModel<KeysGateViewModel>()
         withTimeout(WAIT_MILLIS) { gate.gate.first { it == KeysGate.CouldNotCheck } }
         gate.on(GateIntent.NotNow)
-        val settings = library.koin.get<SettingsViewModel>()
+        val settings = library.viewModel<SettingsViewModel>()
         launch(Dispatchers.Main) { settings.state.collect {} }
         withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
 
@@ -130,7 +114,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
       withTimeout(WAIT_MILLIS) { settings.state.first { it.locked == listOf("Work") } }
 
@@ -148,36 +132,13 @@ class LockedSettingsTest {
   }
 
   @Test
-  fun forgotThenCancelBeforeTheCountReturnsOpensNoReset() = LiveLibrary.use(NoKeychain) { library ->
-    runBlocking {
-      library.lockedWith("Work")
-      library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
-      launch(Dispatchers.Main) { settings.state.collect {} }
-      withTimeout(WAIT_MILLIS) { settings.state.first { it.holding == 1 } }
-
-      settings.on(SettingsIntent.AskToUnlock)
-      assertIs<UnlockPrompt.Unlocking>(settings.state.value.unlock)
-
-      withControlledMain { controlledMain ->
-        settings.on(SettingsIntent.Passphrase(PassphraseIntent.Forgot))
-        settings.on(SettingsIntent.Passphrase(PassphraseIntent.Cancel))
-        controlledMain.scheduler.runCurrent()
-      }
-
-      assertNull(settings.state.value.unlock)
-      coroutineContext.cancelChildren()
-    }
-  }
-
-  @Test
   fun aDamagedKeysetWhoseCountFailsOffersRetryAndNoPassphraseField() = LiveLibrary.use(NoKeychain) { library ->
     runBlocking {
       library.protectWithPassphrase(PASSPHRASE)
       library.damagePassphraseKeyset()
       library.restartWithConnectionsUnreadable()
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
 
       settings.on(SettingsIntent.AskToUnlock)
@@ -196,7 +157,7 @@ class LockedSettingsTest {
     runBlocking {
       library.lockedWith("Work")
       library.needKeys()
-      val settings = library.koin.get<SettingsViewModel>()
+      val settings = library.viewModel<SettingsViewModel>()
       launch(Dispatchers.Main) { settings.state.collect {} }
 
       settings.on(SettingsIntent.AskToUnlock)

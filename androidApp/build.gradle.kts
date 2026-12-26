@@ -1,8 +1,12 @@
-import com.android.build.api.variant.FilterConfiguration
-
 plugins {
+  id("conventions.android-app")
+  id("conventions.android-smoke")
+  alias(conventions.plugins.kotlin.compose)
+  alias(conventions.plugins.kotlin.serialization)
   id("gloriana.android-app")
+  id("gloriana.offline-smoke")
   id("gloriana.detekt")
+  id("gloriana.test-jvm")
   id("gloriana.no-http-logging")
 }
 
@@ -11,14 +15,12 @@ android {
 
   defaultConfig {
     applicationId = "dev.marzahn.gloriana"
-    versionCode = appVersion.code
-    versionName = appVersion.versionName
   }
   splits {
     abi {
       isEnable = true
       reset()
-      include(*Abi.entries.map { it.id }.toTypedArray())
+      include("arm64-v8a", "armeabi-v7a", "x86_64")
       isUniversalApk = false
     }
   }
@@ -28,15 +30,6 @@ android {
   buildTypes {
     debug {
       applicationIdSuffix = ".debug"
-    }
-  }
-}
-
-androidComponents {
-  onVariants { variant ->
-    variant.outputs.forEach { output ->
-      val abiId = output.filters.single { it.filterType == FilterConfiguration.FilterType.ABI }.identifier
-      output.versionCode.set(appVersion.codeFor(Abi.of(abiId)))
     }
   }
 }
@@ -54,18 +47,20 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
   implementation(projects.sharedUI)
-  implementation(libs.androidx.activity.compose)
-  implementation(libs.koin.android)
-  implementation(libs.kotlinx.serialization.json)
+  implementation(conventions.androidx.activity.compose)
+  implementation(conventions.koin.android)
+  implementation(conventions.kotlinx.serialization.json)
 
-  testImplementation(libs.koin.test)
-  testImplementation(libs.kotlinx.coroutines.test)
+  "smokeImplementation"(conventions.ktor.client.okhttp)
 
-  androidTestImplementation(libs.kotlin.test)
-  androidTestImplementation(libs.androidx.test.runner)
-  androidTestImplementation(libs.androidx.test.ext.junit)
+  testImplementation(conventions.koin.test)
+  testImplementation(conventions.kotlinx.coroutines.test)
+
+  androidTestImplementation(conventions.kotlin.test)
+  androidTestImplementation(conventions.androidx.test.runner)
+  androidTestImplementation(conventions.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.espresso.core)
-  androidTestImplementation(libs.compose.ui.test.junit4)
-  androidTestImplementation(libs.compose.components.resources)
-  androidTestImplementation(libs.compose.foundation)
+  androidTestImplementation(conventions.compose.ui.test.junit4)
+  androidTestImplementation(conventions.compose.components.resources)
+  androidTestImplementation(conventions.compose.foundation)
 }

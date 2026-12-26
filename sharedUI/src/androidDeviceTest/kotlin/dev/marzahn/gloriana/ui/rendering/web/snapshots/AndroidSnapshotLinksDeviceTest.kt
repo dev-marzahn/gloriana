@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
 import kotlinx.coroutines.runBlocking
@@ -13,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration
 
 private const val TEST_WIDTH_PX = 720
 private const val TEST_FONT_SIZE_CSS_PX = 16f
@@ -29,12 +32,12 @@ class AndroidSnapshotLinksDeviceTest {
       """<a href="$targetUrl" style="display:block;width:200px;height:60px;">Buy ticket</a>""" +
       """<div style="height:120px;">Plain area</div></div>"""
     val bitmap = render(markup)
-    val rect = assertNotNull(bitmap.links.firstOrNull { it.url == targetUrl })
+    val rect = assertNotNull(bitmap.targets.links.firstOrNull { it.url == targetUrl })
     assertEquals(
       targetUrl,
-      bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
+      bitmap.targets.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
     )
-    assertNull(bitmap.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
+    assertNull(bitmap.targets.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
   }
 
   @Test
@@ -46,7 +49,7 @@ class AndroidSnapshotLinksDeviceTest {
         "<div style='position:absolute;width:100%'>${row("Hidden")}</div>" +
         "<div style='position:relative;background:white'>${row("Notebook")}</div>",
     )
-    assertEquals(listOf("Notebook"), bitmap.summaries.map { it.id })
+    assertEquals(listOf("Notebook"), bitmap.targets.summaries.map { it.id })
   }
 
   @Test
@@ -59,11 +62,25 @@ class AndroidSnapshotLinksDeviceTest {
         "<a href='https://example.org'>Link</a>" +
         "<details data-gloriana-section='status'><summary>Status$grid</summary></details>",
     )
-    assertEquals(true, bitmap.probeLimitReached)
-    assertEquals("https://example.org/", bitmap.links.first().url)
+    assertEquals(true, bitmap.targets.probeLimitReached)
+    assertEquals("https://example.org/", bitmap.targets.links.first().url)
   }
 
-  private suspend fun render(markup: String): SnapshotBitmap {
+  @Test
+  fun linkReadTimeoutReturnsFailed(): Unit = runBlocking {
+    val result = renderResult("<a href='https://example.org'>Link</a>") { pool ->
+      AndroidSnapshotRenderer(pool, linkEvalTimeout = Duration.ZERO) { _, onReached -> onReached() }
+    }
+    assertEquals(SnapshotResult.Failed("Link extraction failed"), result)
+  }
+
+  private suspend fun render(markup: String): SnapshotBitmap =
+    assertIs<SnapshotResult.Ready>(renderResult(markup)).bitmap
+
+  private suspend fun renderResult(
+    markup: String,
+    rendererFor: (WebRendererPool<AndroidWebRenderer>) -> AndroidSnapshotRenderer = { AndroidSnapshotRenderer(it) },
+  ): SnapshotResult {
     val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     val environment = SnapshotEnvironment(
@@ -73,15 +90,14 @@ class AndroidSnapshotLinksDeviceTest {
       widthPx = TEST_WIDTH_PX,
       loadImages = false,
     )
-    val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
+    val page = WebDocument.build(rendered.tree, SnapshotDocument.headStyle(environment, TEXT_COLOR_ARGB))
 
-    lateinit var bitmap: SnapshotBitmap
+    lateinit var result: SnapshotResult
     withLiveWebViewEnvironment { env ->
-      val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
-      bitmap = assertIs<SnapshotResult.Ready>(
-        snapshotRenderer.render(SnapshotRequest(page = page, environment = environment, javaScriptRequested = false)),
-      ).bitmap
+      result = rendererFor(env.pool).render(
+        SnapshotRequest(page = page, environment = environment, javaScriptRequested = false),
+      )
     }
-    return bitmap
+    return result
   }
 }

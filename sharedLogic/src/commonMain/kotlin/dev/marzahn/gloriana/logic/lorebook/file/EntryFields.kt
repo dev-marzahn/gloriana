@@ -4,11 +4,11 @@ import dev.marzahn.gloriana.logic.json.asBoolean
 import dev.marzahn.gloriana.logic.json.asLiteral
 import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -192,7 +192,7 @@ internal val ENTRY_FIELDS: List<EntryField<*>> = listOf(
   EntryField(
     "role",
     CardKey.InExtensions("role"),
-    indexOf(DepthRole.entries),
+    indexOf(PromptRole.entries),
     get = { it.role },
     set = { copy(role = it) },
   ),

@@ -6,18 +6,16 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
-import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
+import dev.marzahn.gloriana.logic.prompt.ChatInPrompt
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
+import dev.marzahn.gloriana.logic.prompt.SentSections
 import dev.marzahn.gloriana.logic.prompt.contextFor
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -53,16 +51,19 @@ class ReplyBudgetTest {
     return replyId
   }
 
-  private suspend fun assembledFor(chat: Chat, replyId: Uuid): AssembledPrompt {
+  private suspend fun assembledFor(chat: Chat, replyId: Uuid): SentSections {
     val material = (harness.preparation.prepare(chat.id) as Preparation.Ready).material
     val history = messages(chat).filterNot { it.id == replyId }
-    val ask = PromptAsk.NextReply
     return harness.assembly.assemble(
-      material.prompt, history, ask, fixedMoment, chat.id, material.target, Variables.None,
-    )
+      material.prompt,
+      ChatInPrompt(chat.id, history, Variables.None),
+      PromptAsk.NextReply,
+      fixedMoment,
+      material.target,
+    ).sent
   }
 
-  private suspend fun twoExchanges(chat: Chat): Pair<List<ChatMessage>, AssembledPrompt> {
+  private suspend fun twoExchanges(chat: Chat): Pair<List<ChatMessage>, SentSections> {
     replied(chat, "First.")
     val storedBefore = messages(chat)
     val replyId = replied(chat, "Second.")
@@ -78,7 +79,7 @@ class ReplyBudgetTest {
       }
     }
     ReplyHarness(directory.resolve("recorded").createDirectories(), modelApi = recording).use { recorded ->
-      val chat = recorded.chat(format = format, description = "{{char}} keeps a lighthouse.")
+      val chat = recorded.chat(description = "{{char}} keeps a lighthouse.") { it.copy(format = format) }
       recorded.sent(chat.id)
       recorded.settled(chat.id)
 

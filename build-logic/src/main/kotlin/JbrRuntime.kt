@@ -11,6 +11,7 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
 import java.io.File
 import java.io.RandomAccessFile
 import java.io.Serializable
@@ -26,6 +27,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 
 private const val JBR_BASE_URL = "https://cache-redirector.jetbrains.com/intellij-jbr/"
 private const val JBR_CONNECT_TIMEOUT_SECONDS = 30L
@@ -34,6 +36,7 @@ private const val JMOD_CLASSES_PREFIX = "classes/"
 private const val MODULE_INFO_CLASS = "classes/module-info.class"
 private const val JCEF_JMOD_PATH = "jmods/jcef.jmod"
 private const val SHA512_HEX_LENGTH = 128
+private const val MAC_JCEF_LIBRARY_IN_APP = "Contents/runtime/Contents/Frameworks/cef_server.app"
 
 enum class JbrPlatform(
   val archivePlatform: String,
@@ -41,11 +44,12 @@ enum class JbrPlatform(
   val catalogSha512Key: String,
   val isMac: Boolean,
   val isWindows: Boolean,
+  val jcefLibraryInApp: String,
 ) {
-  MacArm64("osx-aarch64", "tar.gz", "jbr-sha512-mac-arm64", isMac = true, isWindows = false),
-  MacX64("osx-x64", "tar.gz", "jbr-sha512-mac-x64", isMac = true, isWindows = false),
-  LinuxX64("linux-x64", "tar.gz", "jbr-sha512-linux-x64", isMac = false, isWindows = false),
-  WindowsX64("windows-x64", "zip", "jbr-sha512-windows-x64", isMac = false, isWindows = true),
+  MacArm64("osx-aarch64", "tar.gz", "jbr-sha512-mac-arm64", isMac = true, isWindows = false, MAC_JCEF_LIBRARY_IN_APP),
+  MacX64("osx-x64", "tar.gz", "jbr-sha512-mac-x64", isMac = true, isWindows = false, MAC_JCEF_LIBRARY_IN_APP),
+  LinuxX64("linux-x64", "tar.gz", "jbr-sha512-linux-x64", isMac = false, isWindows = false, "lib/runtime/lib/libcef.so"),
+  WindowsX64("windows-x64", "zip", "jbr-sha512-windows-x64", isMac = false, isWindows = true, "runtime/bin/libcef.dll"),
   ;
 
   companion object {
@@ -137,7 +141,7 @@ object JbrProvisioner {
     )
   }
 
-  fun ensureInstalled(cacheBaseDir: File, layout: JbrLayout): JbrLayout {
+  fun ensureInstalled(cacheBaseDir: File, layout: JbrLayout, execOperations: ExecOperations): JbrLayout {
     if (layout.javaExecutable.isFile) return layout
     return synchronized(this) {
       if (layout.javaExecutable.isFile) return@synchronized layout
@@ -147,7 +151,7 @@ object JbrProvisioner {
         raf.channel.lock().use {
           if (!layout.javaExecutable.isFile) {
             val archive = ensureArchive(cacheBaseDir, layout.artifact)
-            extractArchive(archive, layout.rootDir, layout.platform)
+            extractArchive(archive, layout.rootDir, layout.platform, execOperations)
             archive.delete()
           }
           check(layout.javaExecutable.isFile) {
@@ -240,7 +244,12 @@ object JbrProvisioner {
     return archive
   }
 
-  private fun extractArchive(archive: File, destination: File, platform: JbrPlatform) {
+  private fun extractArchive(
+    archive: File,
+    destination: File,
+    platform: JbrPlatform,
+    execOperations: ExecOperations,
+  ) {
     val tempDir = File(destination.parentFile, "${destination.name}.extracting")
     tempDir.deleteRecursively()
     tempDir.mkdirs()
@@ -248,11 +257,9 @@ object JbrProvisioner {
       if (platform.archiveExtension == "zip") {
         extractZipStripRoot(archive, tempDir)
       } else {
-        val process = ProcessBuilder("tar", "-xzf", archive.absolutePath, "-C", tempDir.absolutePath, "--strip-components=1")
-          .inheritIO()
-          .start()
-        val exitCode = process.waitFor()
-        check(exitCode == 0) { "tar failed extracting ${archive.name} with exit code $exitCode" }
+        execOperations.exec {
+          commandLine("tar", "-xzf", archive, "-C", tempDir, "--strip-components=1")
+        }
       }
       destination.deleteRecursively()
       Files.move(tempDir.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -291,6 +298,9 @@ abstract class EnsureJbrInstalled : ValueSource<JbrLayout, EnsureJbrInstalled.Pa
     val platformName: Property<String>
   }
 
+  @get:Inject
+  abstract val execOperations: ExecOperations
+
   override fun obtain(): JbrLayout {
     val cacheDir = parameters.cacheBaseDir.get().asFile
     val layout = JbrProvisioner.layout(
@@ -299,7 +309,7 @@ abstract class EnsureJbrInstalled : ValueSource<JbrLayout, EnsureJbrInstalled.Pa
       sha512 = parameters.sha512.get(),
       platform = JbrPlatform.valueOf(parameters.platformName.get()),
     )
-    return JbrProvisioner.ensureInstalled(cacheDir, layout)
+    return JbrProvisioner.ensureInstalled(cacheDir, layout, execOperations)
   }
 }
 
@@ -362,18 +372,15 @@ object JbrNativeFiles {
     }
   }
 
-  fun copyMacFrameworksIntoApp(jbrRoot: File, appBundleDir: File) {
+  fun copyMacFrameworksIntoApp(jbrRoot: File, appBundleDir: File, execOperations: ExecOperations) {
     val source = File(jbrRoot, "Contents/Frameworks/cef_server.app")
     require(source.isDirectory) { "Expected cef_server.app at ${source.absolutePath}" }
-    val targetFrameworks = File(appBundleDir, "Contents/runtime/Contents/Frameworks")
-    targetFrameworks.mkdirs()
-    val target = File(targetFrameworks, "cef_server.app")
+    val target = File(appBundleDir, MAC_JCEF_LIBRARY_IN_APP)
+    target.parentFile.mkdirs()
     target.deleteRecursively()
-    val process = ProcessBuilder("cp", "-a", source.absolutePath, target.absolutePath)
-      .inheritIO()
-      .start()
-    val exitCode = process.waitFor()
-    check(exitCode == 0) { "cp -a failed copying cef_server.app with exit code $exitCode" }
+    execOperations.exec {
+      commandLine("cp", "-a", source, target)
+    }
   }
 
   private fun copyDirectorySubset(
@@ -412,17 +419,5 @@ class CopyJcefRuntimeFilesAction(
 ) : Action<Task> {
   override fun execute(task: Task) {
     JbrNativeFiles.copyIntoRuntime(jbrRoot, runtimeDir.get().asFile, platform)
-  }
-}
-
-class CopyMacJcefFrameworksAction(
-  private val jbrRoot: File,
-  private val distributableDir: DirectoryProperty,
-  private val appName: String,
-) : Action<Task> {
-  override fun execute(task: Task) {
-    val appBundle = File(distributableDir.get().asFile, "$appName.app")
-    check(appBundle.isDirectory) { "Expected macOS app bundle at ${appBundle.absolutePath}" }
-    JbrNativeFiles.copyMacFrameworksIntoApp(jbrRoot, appBundle)
   }
 }

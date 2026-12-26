@@ -2,14 +2,10 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,24 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -71,40 +54,25 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_close
+import dev.marzahn.gloriana.ui.resources.slider_name_and_range
 import dev.marzahn.gloriana.ui.resources.slider_not_sent
 import dev.marzahn.gloriana.ui.resources.slider_out_of_range
 import dev.marzahn.gloriana.ui.resources.slider_unset
 import dev.marzahn.gloriana.ui.resources.slider_unset_action
 import dev.marzahn.gloriana.ui.resources.slider_unset_value
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.LookColors
-import dev.marzahn.gloriana.ui.theme.LookSizes
-import dev.marzahn.gloriana.ui.theme.LookStates
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 private val UnsetButtonSize = ElizabethTokens.targetDense
 private val UnsetBoxGap = ElizabethTokens.space4
 private val ValueBoxHeight = ElizabethTokens.targetDense
-private const val BUBBLE_REST_SCALE = 0.8f
 
 internal const val SLIDER_VALUE_BOX_TAG = "slider-value-box"
-internal const val SLIDER_VALUE_INDICATOR_TAG = "slider-value-indicator"
 
 sealed interface SliderState {
   val value: Double?
@@ -141,6 +109,7 @@ fun GlorianaSlider(
   enabled: Boolean = true,
 ) {
   val state = SliderState.of(value, scale)
+  val nameAndRange = stringResource(Res.string.slider_name_and_range, name, rangeText)
   val notSent = stringResource(Res.string.slider_not_sent)
   val unsetValue = stringResource(Res.string.slider_unset_value)
   val unsetAction = stringResource(Res.string.slider_unset_action)
@@ -158,7 +127,7 @@ fun GlorianaSlider(
   }
   Column(
     modifier.semantics(mergeDescendants = true) {
-      contentDescription = "$name, $rangeText"
+      contentDescription = nameAndRange
       stateDescription = spoken
       progressBarRangeInfo = ProgressBarRangeInfo(
         current = (value?.coerceIn(scale.range) ?: scale.range.start).toFloat(),
@@ -306,70 +275,49 @@ private fun SliderTrack(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
-  val colors = GlorianaTheme.colors
   val sizes = GlorianaTheme.sizes
-  val states = GlorianaTheme.states
   val dense = GlorianaTheme.widthClass.pointerDense
-  val reduced = GlorianaTheme.reducedMotion
   val currentState by rememberUpdatedState(state)
   val density = LocalDensity.current
-  var pressed by remember { mutableStateOf(false) }
-  var dragging by remember { mutableStateOf(false) }
-  var trackWidthPx by remember { mutableFloatStateOf(0f) }
-  val geometry = remember(density, trackWidthPx, sizes, dense) {
-    TrackGeometry(density, trackWidthPx, sizes, dense)
-  }
-  val currentGeometry by rememberUpdatedState(geometry)
-  val displayFraction = rememberSliderFraction(state, scale, dragging, reduced)
+  val press = remember { SliderPress() }
+  var trackWidth by remember { mutableFloatStateOf(0f) }
+  val geometry = remember(density, trackWidth, sizes, dense) { TrackGeometry(density, trackWidth, sizes, dense) }
+  val fraction = rememberSliderFraction(state, scale, press.dragging)
+  val pressed = press.pressed && enabled
   val handleWidth by animateDpAsState(
-    targetValue = if (pressed && enabled) sizes.sliderHandlePressedWidth else sizes.sliderHandleWidth,
-    animationSpec = if (reduced) snap() else GlorianaTheme.motion.spatial.fast.spec(),
+    targetValue = if (pressed) sizes.sliderHandlePressedWidth else sizes.sliderHandleWidth,
+    animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.spatial.fast.spec(),
     label = "slider-handle-width",
   )
-  val handleWidthPx = with(density) { handleWidth.toPx() }
-  val boxHeight = if (dense) sizes.sliderHandleDense else ElizabethTokens.targetTouch
+  val trackColors = TrackColors.of(GlorianaTheme.colors, GlorianaTheme.states, enabled)
   Box(
     modifier
       .fillMaxWidth()
-      .height(boxHeight)
-      .onSizeChanged { trackWidthPx = it.width.toFloat() }
+      .height(if (dense) sizes.sliderHandleDense else ElizabethTokens.targetTouch)
+      .onSizeChanged { trackWidth = it.width.toFloat() }
       .onKeyEvent { event -> enabled && event.moved(scale, currentState, onChange) }
       .focusable(enabled, interactionSource)
-      .sliderPointerInput(
-        enabled = enabled,
-        scale = scale,
-        geometry = { currentGeometry },
-        onChange = onChange,
-        onPressedChange = { pressed = it },
-        onDraggingChange = { dragging = it },
-      ),
+      .sliderPress(press, enabled) { x -> onChange(geometry.valueAt(x, scale)) },
   ) {
     Canvas(Modifier.fillMaxSize()) {
-      drawTrack(
-        geometry = geometry,
-        handleWidthPx = handleWidthPx,
-        state = state,
-        fraction = displayFraction,
-        colors = TrackColors.of(colors, states, enabled),
-        focused = focused,
-      )
+      if (state is SliderState.NotSent) {
+        drawUnsetTrack(geometry, trackColors, focused)
+      } else {
+        val handle = geometry.handle(fraction, handleWidth.toPx())
+        drawTrack(geometry, handle, inRange = state is SliderState.Set, trackColors, focused)
+      }
     }
-    val bubbleX = if (trackWidthPx > 0f) geometry.centreOf(displayFraction) else 0f
-    ValueIndicatorBubble(pressed && enabled && state.value != null, valueText, bubbleX)
+    SliderValueBubble(pressed && state.value != null, valueText, geometry.centreOf(fraction))
   }
 }
 
 @Composable
-private fun rememberSliderFraction(
-  state: SliderState,
-  scale: SliderScale,
-  dragging: Boolean,
-  reduced: Boolean,
-): Float {
+private fun rememberSliderFraction(state: SliderState, scale: SliderScale, dragging: Boolean): Float {
   val targetFraction = state.value?.let { scale.fraction(it) } ?: 0f
   val displayFraction = remember { Animatable(targetFraction) }
   var wasUnset by remember { mutableStateOf(state.value == null) }
   val motion = GlorianaTheme.motion
+  val reduced = GlorianaTheme.reducedMotion
   LaunchedEffect(targetFraction, state.value == null) {
     when {
       state.value == null -> wasUnset = true
@@ -381,160 +329,6 @@ private fun rememberSliderFraction(
     }
   }
   return displayFraction.value
-}
-
-private sealed interface SliderGesture {
-  fun advance(
-    change: PointerInputChange?,
-    touchSlop: Float,
-    onDraggingStart: () -> Unit,
-    onSelectX: (Float) -> Unit,
-  ): SliderGesture
-
-  data class Pending(val down: Offset) : SliderGesture {
-    override fun advance(
-      change: PointerInputChange?,
-      touchSlop: Float,
-      onDraggingStart: () -> Unit,
-      onSelectX: (Float) -> Unit,
-    ): SliderGesture = when {
-      change == null || change.isConsumed -> Done
-      !change.pressed -> {
-        onSelectX(down.x)
-        change.consume()
-        Done
-      }
-      else -> decideDirection(change, touchSlop, onDraggingStart, onSelectX)
-    }
-
-    private fun decideDirection(
-      change: PointerInputChange,
-      touchSlop: Float,
-      onDraggingStart: () -> Unit,
-      onSelectX: (Float) -> Unit,
-    ): SliderGesture {
-      val dx = abs(change.position.x - down.x)
-      val dy = abs(change.position.y - down.y)
-      return when {
-        dy > touchSlop && dy > dx -> Done
-        dx > touchSlop && dx >= dy -> {
-          onDraggingStart()
-          onSelectX(change.position.x)
-          change.consume()
-          Dragging
-        }
-        else -> this
-      }
-    }
-  }
-
-  data object Dragging : SliderGesture {
-    override fun advance(
-      change: PointerInputChange?,
-      touchSlop: Float,
-      onDraggingStart: () -> Unit,
-      onSelectX: (Float) -> Unit,
-    ): SliderGesture {
-      if (change == null || change.isConsumed || !change.pressed) return Done
-      if (change.positionChange().x != 0f) onSelectX(change.position.x)
-      change.consume()
-      return Dragging
-    }
-  }
-
-  data object Done : SliderGesture {
-    override fun advance(
-      change: PointerInputChange?,
-      touchSlop: Float,
-      onDraggingStart: () -> Unit,
-      onSelectX: (Float) -> Unit,
-    ): SliderGesture = Done
-  }
-}
-
-private fun Modifier.sliderPointerInput(
-  enabled: Boolean,
-  scale: SliderScale,
-  geometry: () -> TrackGeometry,
-  onChange: (Double?) -> Unit,
-  onPressedChange: (Boolean) -> Unit,
-  onDraggingChange: (Boolean) -> Unit,
-): Modifier = pointerInput(enabled, scale) {
-  if (!enabled) return@pointerInput
-  val touchSlop = viewConfiguration.touchSlop
-  awaitEachGesture {
-    val down = awaitFirstDown(requireUnconsumed = true)
-    onPressedChange(true)
-    try {
-      var gesture: SliderGesture = SliderGesture.Pending(down.position)
-      while (gesture != SliderGesture.Done) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-        gesture = gesture.advance(
-          change = change,
-          touchSlop = touchSlop,
-          onDraggingStart = { onDraggingChange(true) },
-          onSelectX = { x -> onChange(geometry().valueAt(x, scale)) },
-        )
-      }
-    } finally {
-      onPressedChange(false)
-      onDraggingChange(false)
-    }
-  }
-}
-
-@Composable
-private fun ValueIndicatorBubble(visible: Boolean, text: String, handleCenterX: Float) {
-  var shownText by remember { mutableStateOf(text) }
-  SideEffect { if (visible) shownText = text }
-  val reduced = GlorianaTheme.reducedMotion
-  val motion = GlorianaTheme.motion
-  val transition = updateTransition(visible, label = "slider-bubble")
-  val scale by transition.animateFloat(
-    transitionSpec = { if (reduced) snap() else motion.spatial.fast.spec() },
-    label = "bubble-scale",
-  ) { if (it) 1f else BUBBLE_REST_SCALE }
-  val alpha by transition.animateFloat(
-    transitionSpec = { if (reduced) snap() else motion.fade { fast } },
-    label = "bubble-alpha",
-  ) { if (it) 1f else 0f }
-  if (!transition.currentState && !transition.targetState) return
-  val gapPx = with(LocalDensity.current) { ElizabethTokens.space4.roundToPx() }
-  val provider = remember(handleCenterX, gapPx) {
-    object : PopupPositionProvider {
-      override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-      ): IntOffset = IntOffset(
-        x = (anchorBounds.left + handleCenterX.roundToInt() - popupContentSize.width / 2)
-          .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-        y = (anchorBounds.top - popupContentSize.height - gapPx).coerceAtLeast(0),
-      )
-    }
-  }
-  Popup(popupPositionProvider = provider, properties = PopupProperties(focusable = false)) {
-    Box(
-      Modifier
-        .testTag(SLIDER_VALUE_INDICATOR_TAG)
-        .graphicsLayer {
-          scaleX = scale
-          scaleY = scale
-          this.alpha = alpha
-        }
-        .background(GlorianaTheme.colors.inverse, GlorianaTheme.shapes.pill)
-        .padding(horizontal = ElizabethTokens.space10, vertical = ElizabethTokens.space4),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        shownText,
-        style = GlorianaTheme.type.material.labelLarge.withTabularFigures(),
-        color = GlorianaTheme.colors.inverseFg,
-        maxLines = 1,
-      )
-    }
-  }
 }
 
 private fun KeyEvent.moved(scale: SliderScale, state: SliderState, onChange: (Double?) -> Unit): Boolean {
@@ -563,147 +357,3 @@ private val Key.sliderMove: SliderMove?
     Key.MoveEnd -> SliderMove.ToTop
     else -> null
   }
-
-private class TrackGeometry(
-  density: Density,
-  val width: Float,
-  sizes: LookSizes,
-  dense: Boolean,
-) {
-  val grooveHeight = with(density) { (if (dense) sizes.sliderGrooveDense else sizes.sliderGrooveTouch).toPx() }
-  val handleHeight = with(density) { (if (dense) sizes.sliderHandleDense else sizes.sliderHandleTouch).toPx() }
-  val handleGap = with(density) { sizes.sliderHandleGap.toPx() }
-  val stopRadius = with(density) { (sizes.sliderStop / 2).toPx() }
-  val innerCorner = with(density) { ElizabethTokens.space2.toPx() }
-  val focusWidth = with(density) { ElizabethTokens.focusWidth.toPx() }
-  val focusOffset = with(density) { ElizabethTokens.focusOffset.toPx() }
-  private val edgeInset = with(density) {
-    (sizes.sliderHandleWidth / 2 + ElizabethTokens.focusOffset + ElizabethTokens.focusWidth).toPx()
-  }
-  private val lowestCentre = edgeInset
-  private val highestCentre = (width - edgeInset).coerceAtLeast(edgeInset)
-
-  fun centreOf(fraction: Float): Float = lowestCentre + fraction * (highestCentre - lowestCentre)
-
-  fun valueAt(x: Float, scale: SliderScale): Double =
-    scale.atFraction((x - lowestCentre) / (highestCentre - lowestCentre).coerceAtLeast(1f))
-}
-
-private class TrackColors(
-  val inactive: Color,
-  val active: Color,
-  val muted: Color,
-  val focus: Color,
-) {
-  companion object {
-    fun of(colors: LookColors, states: LookStates, enabled: Boolean) = if (enabled) {
-      TrackColors(
-        inactive = colors.accentContainer,
-        active = colors.accent,
-        muted = colors.textSubtle,
-        focus = colors.accent,
-      )
-    } else {
-      val disabledActive = colors.text.copy(alpha = states.disabledAlpha)
-      TrackColors(
-        inactive = colors.text.copy(alpha = states.disabledContainerAlpha),
-        active = disabledActive,
-        muted = disabledActive,
-        focus = colors.accent,
-      )
-    }
-  }
-}
-
-private fun DrawScope.drawTrack(
-  geometry: TrackGeometry,
-  handleWidthPx: Float,
-  state: SliderState,
-  fraction: Float,
-  colors: TrackColors,
-  focused: Boolean,
-) {
-  val middle = size.height / 2
-  val grooveTop = middle - geometry.grooveHeight / 2
-  val pill = CornerRadius(geometry.grooveHeight / 2)
-  val inner = CornerRadius(geometry.innerCorner)
-  if (state.value == null) {
-    drawRoundRect(
-      colors.inactive,
-      topLeft = Offset(0f, grooveTop),
-      size = Size(geometry.width, geometry.grooveHeight),
-      cornerRadius = pill,
-    )
-    if (focused) {
-      val pad = geometry.focusOffset + geometry.focusWidth / 2
-      val ringHeight = geometry.grooveHeight + pad * 2
-      drawRoundRect(
-        colors.focus,
-        topLeft = Offset(geometry.focusWidth / 2, middle - ringHeight / 2),
-        size = Size(geometry.width - geometry.focusWidth, ringHeight),
-        cornerRadius = CornerRadius(ringHeight / 2),
-        style = Stroke(geometry.focusWidth),
-      )
-    }
-    return
-  }
-  val handleX = geometry.centreOf(fraction)
-  val handleHalf = handleWidthPx / 2
-  val activeEnd = (handleX - handleHalf - geometry.handleGap).coerceAtLeast(0f)
-  if (state is SliderState.Set && activeEnd > 0f) {
-    drawSegment(0f, activeEnd, grooveTop, geometry.grooveHeight, pill, inner, colors.active)
-  }
-  val inactiveStart = (handleX + handleHalf + geometry.handleGap).coerceAtMost(geometry.width)
-  if (inactiveStart < geometry.width) {
-    drawSegment(inactiveStart, geometry.width, grooveTop, geometry.grooveHeight, inner, pill, colors.inactive)
-    val stopX = geometry.width - geometry.grooveHeight / 2
-    if (stopX - geometry.stopRadius >= inactiveStart) {
-      drawCircle(colors.active, geometry.stopRadius, Offset(stopX, middle))
-    }
-  }
-  val handleTop = middle - geometry.handleHeight / 2
-  drawRoundRect(
-    if (state is SliderState.Set) colors.active else colors.muted,
-    topLeft = Offset(handleX - handleHalf, handleTop),
-    size = Size(handleWidthPx, geometry.handleHeight),
-    cornerRadius = CornerRadius(handleHalf),
-  )
-  if (focused) {
-    val pad = geometry.focusOffset + geometry.focusWidth / 2
-    val ringWidth = handleWidthPx + pad * 2
-    val ringHeight = geometry.handleHeight + pad * 2
-    drawRoundRect(
-      colors.focus,
-      topLeft = Offset(handleX - ringWidth / 2, middle - ringHeight / 2),
-      size = Size(ringWidth, ringHeight),
-      cornerRadius = CornerRadius(ringWidth / 2),
-      style = Stroke(geometry.focusWidth),
-    )
-  }
-}
-
-private fun DrawScope.drawSegment(
-  left: Float,
-  right: Float,
-  top: Float,
-  height: Float,
-  startCorner: CornerRadius,
-  endCorner: CornerRadius,
-  color: Color,
-) {
-  val path = Path().apply {
-    addRoundRect(
-      RoundRect(
-        left = left,
-        top = top,
-        right = right,
-        bottom = top + height,
-        topLeftCornerRadius = startCorner,
-        bottomLeftCornerRadius = startCorner,
-        topRightCornerRadius = endCorner,
-        bottomRightCornerRadius = endCorner,
-      ),
-    )
-  }
-  drawPath(path, color)
-}

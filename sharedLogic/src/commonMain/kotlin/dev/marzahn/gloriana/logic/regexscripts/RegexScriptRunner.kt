@@ -28,6 +28,14 @@ internal val RegexScript.runsOnSummarisation: Boolean
 internal val RegexScript.isRunnable: Boolean
   get() = (runsInChat || runsOnSummarisation) && findRegex.isNotEmpty()
 
+class GrownText(val text: String, val newFrom: Int = 0) {
+  init {
+    require(newFrom in 0..text.length) { "newFrom $newFrom is outside a text of length ${text.length}" }
+  }
+
+  val hasNewText: Boolean get() = newFrom < text.length
+}
+
 object RegexScriptRunner {
   val perScriptTimeout: Duration = 20.milliseconds
   val sessionLimits: ScriptLimits = ScriptLimits(
@@ -36,43 +44,29 @@ object RegexScriptRunner {
     memoryBytes = 32L * 1024 * 1024,
   )
 
-  fun appliesTo(
-    script: RegexScript,
-    placement: RegexPlacement,
-    mode: RegexRunMode,
-    depth: Int? = null,
-  ): Boolean =
-    script.findRegex.isNotEmpty() &&
-      matchesMode(script, mode, placement) &&
-      (depth == null || matchesDepth(script, depth))
-
   suspend fun runAll(
     scripts: List<RegexScript>,
     rawText: String,
-    placement: RegexPlacement,
-    mode: RegexRunMode,
+    pass: RegexPass,
     macros: MacroContext,
     matcher: RegexMatcher,
-    depth: Int? = null,
-  ): RegexRunResult = runAllFrom(scripts, rawText, 0, placement, mode, macros, matcher, depth)
+  ): RegexRunResult = runAllOnNewText(scripts, GrownText(rawText), pass, macros, matcher)
 
-  suspend fun runAllFrom(
+  suspend fun runAllOnNewText(
     scripts: List<RegexScript>,
-    rawText: String,
-    rewriteFrom: Int,
-    placement: RegexPlacement,
-    mode: RegexRunMode,
+    grown: GrownText,
+    pass: RegexPass,
     macros: MacroContext,
     matcher: RegexMatcher,
-    depth: Int? = null,
   ): RegexRunResult {
+    val rawText = grown.text
     if (rawText.isEmpty() || scripts.isEmpty()) return RegexRunResult(rawText)
     var current = rawText
-    var boundary = rewriteFrom.coerceIn(0, rawText.length)
+    var boundary = grown.newFrom
     val errors = mutableListOf<RegexScriptError>()
     val rewrittenBy = mutableListOf<String>()
     for (script in scripts) {
-      if (!appliesTo(script, placement, mode, depth)) continue
+      if (!pass.runs(script)) continue
       val step = runStep(script, current, boundary, macros, matcher)
       if (step.result.text != current) rewrittenBy += script.scriptName.ifBlank { UNNAMED_REGEX_SCRIPT }
       current = step.result.text
@@ -102,7 +96,7 @@ object RegexScriptRunner {
     if (!script.isRunnable || rawText.isEmpty()) return unchanged
     val parsed = FindRegexParser.parse(substitutedFindRegex(script, macros))
     return if (parsed == null) {
-      failed(RegexFailureReason.InvalidPattern("Invalid regular expression"))
+      failed(RegexFailureReason.InvalidPattern())
     } else {
       when (val result = matcher.match(parsed.pattern, parsed.flags, rawText, perScriptTimeout)) {
         is ScriptResult.Value -> when (val value = result.value) {
@@ -119,21 +113,6 @@ object RegexScriptRunner {
         is ScriptResult.Failed -> failed(RegexFailureReason.Failed(result.message))
       }
     }
-  }
-
-  private fun matchesMode(script: RegexScript, mode: RegexRunMode, placement: RegexPlacement): Boolean =
-    if (mode == RegexRunMode.Summarisation) {
-      script.runsOnSummarisation
-    } else {
-      script.runsInChat && placement.code in script.placement && mode in script.timing.modes
-    }
-
-  private fun matchesDepth(script: RegexScript, depth: Int): Boolean {
-    val min = script.minDepth
-    val max = script.maxDepth
-    val aboveMin = min == null || min < -1 || depth >= min
-    val belowMax = max == null || max < 0 || depth <= max
-    return aboveMin && belowMax
   }
 
   private fun substitutedFindRegex(script: RegexScript, macros: MacroContext): String =

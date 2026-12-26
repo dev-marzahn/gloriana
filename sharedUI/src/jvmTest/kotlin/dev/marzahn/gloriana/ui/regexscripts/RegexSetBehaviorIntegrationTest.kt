@@ -38,7 +38,7 @@ class RegexSetBehaviorIntegrationTest {
       val chatRepository: ChatRepository = koin.get()
       val pipeline: MessagePipeline = koin.get()
       val chatEdits: ChatRegexSetEdits = koin.get()
-      val viewModel: RegexSetViewModel = koin.get()
+      val viewModel: RegexSetViewModel = library.viewModel()
 
       val chatAId = library.startedChat(connected = false)
       val chatBId = library.startedChat(connected = false)
@@ -53,7 +53,7 @@ class RegexSetBehaviorIntegrationTest {
       val replacementRoute = viewModel.addReplacement()!!
       val script = blankRegexScript(replacementRoute.scriptId).copy(
         scriptName = "Highlight status",
-        findRegex = "/\\[HP:(\\d+)\\]/g",
+        findRegex = """/\[HP:(\d+)\]/g""",
         replaceString = "HP=$1",
         placement = listOf(RegexPlacement.AiOutput.code),
       ).withTiming(RegexTiming.Display)
@@ -110,7 +110,7 @@ class RegexSetBehaviorIntegrationTest {
       val receiveTransform: MessageReceiveTransform = koin.get()
       val pageSource: ChatPageSource = koin.get()
       val chatEdits: ChatRegexSetEdits = koin.get()
-      val viewModel: RegexSetViewModel = koin.get()
+      val viewModel: RegexSetViewModel = library.viewModel()
 
       val chatId = library.startedChat(connected = false)
       val opening = Opening.fresh(ids)
@@ -172,7 +172,7 @@ class RegexSetBehaviorIntegrationTest {
       val koin = library.koin
       val ids: IdFactory = koin.get()
       val reads: RegexSetReads = koin.get()
-      val viewModel: RegexSetViewModel = koin.get()
+      val viewModel: RegexSetViewModel = library.viewModel()
 
       val opening = Opening.fresh(ids)
       viewModel.show(NewRegexSetRoute(opening))

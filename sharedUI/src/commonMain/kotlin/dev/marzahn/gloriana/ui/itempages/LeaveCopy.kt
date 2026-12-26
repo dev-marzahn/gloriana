@@ -27,6 +27,13 @@ fun leaveCopy(savedName: String?, typedName: String, newItem: NewItemLeaveCopy):
   savedName?.let { savedItemLeaveCopy(it) } ?: newItemLeaveCopy(typedName.trim(), newItem)
 
 @Composable
+fun fixedLeaveCopy(
+  message: StringResource,
+  quittingName: StringResource,
+  title: StringResource = Res.string.discard_title,
+) = LeaveCopy(stringResource(title), stringResource(message), stringResource(quittingName))
+
+@Composable
 fun savedItemLeaveCopy(name: String) = LeaveCopy(
   title = stringResource(Res.string.discard_title),
   message = stringResource(Res.string.changes_not_saved, name),

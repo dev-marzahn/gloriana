@@ -77,6 +77,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
+private const val CUSTOM_BODY = """{"k":1}"""
+
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class FormKeyboardFlowTest {
@@ -93,7 +95,7 @@ class FormKeyboardFlowTest {
       key = KeyEdit.Entering,
       model = "gpt-test",
       timeout = "60",
-      customBody = "{\"k\":1}",
+      customBody = CUSTOM_BODY,
     )
     return ConnectionPageState.Shown(
       saved = null,
@@ -110,6 +112,7 @@ class FormKeyboardFlowTest {
       modelListNote = null,
       isIdle = true,
       canEdit = true,
+      refusedEdits = 0,
     )
   }
 
@@ -132,7 +135,7 @@ class FormKeyboardFlowTest {
     val baseUrl = fieldByText("https://example.test/v1")
     val model = fieldByText("gpt-test")
     val timeout = fieldByText("60")
-    val customBody = fieldByText("{\"k\":1}")
+    val customBody = fieldByText(CUSTOM_BODY)
 
     assertEquals(ImeAction.Next, name.imeAction())
     assertEquals(ImeAction.Next, baseUrl.imeAction())
@@ -162,7 +165,7 @@ class FormKeyboardFlowTest {
     timeout.performImeAction()
     customBody.assertIsFocused()
     customBody.performKeyInput { pressKey(Key.Enter) }
-    customBody.assertIsFocused()
+    fieldByText("$CUSTOM_BODY\n").assertIsFocused()
   }
 
   private fun sampleCharacterPage(): CharacterPageState.Shown {
@@ -441,5 +444,152 @@ class FormKeyboardFlowTest {
     search.assertIsFocused()
     search.performKeyInput { pressKey(Key.Enter) }
     search.assertIsNotFocused()
+  }
+
+  private fun ComposeUiTest.showForm(vararg fields: String, imeVisible: () -> Boolean) {
+    setContent {
+      Box(Modifier.size(400.dp, 600.dp)) {
+        GlorianaTheme(WidthClass.Compact) {
+          WindowFocusHost { host ->
+            CompositionLocalProvider(LocalImeVisible provides imeVisible()) {
+              FormScope {
+                Column(Modifier.fillMaxSize().then(host)) {
+                  fields.forEach { field ->
+                    GlorianaTextField(value = field, onValueChange = {}, modifier = Modifier.testTag(field))
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    waitForIdle()
+  }
+
+  @Test
+  fun imeClosingImmediatelyAfterFocusNextClearsFocusAfterHandoffBound() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    showForm("first", "second") { rawImeVisible }
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+
+    first.performClick()
+    first.assertIsFocused()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    mainClock.advanceTimeBy(300)
+    mainClock.advanceTimeByFrame()
+    second.assertIsNotFocused()
+  }
+
+  @Test
+  fun keyboardThatHidesLateAfterNextAndComesBackKeepsTheNextFieldFocused() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    showForm("first", "second") { rawImeVisible }
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+
+    first.performClick()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeBy(200)
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(150)
+    second.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(300)
+    second.assertIsFocused()
+  }
+
+  @Test
+  fun transientImeDipDuringFocusNextKeepsFocusAndLaterCloseClearsImmediately() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    showForm("first", "second") { rawImeVisible }
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+
+    first.performClick()
+    first.assertIsFocused()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(20)
+    second.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(20)
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeByFrame()
+    second.assertIsNotFocused()
+  }
+
+  @Test
+  fun overlappingFocusNextHandoffsKeepFocusUntilAllDipsSettle() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    showForm("first", "second", "third") { rawImeVisible }
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+    val third = onNodeWithTag("third")
+
+    first.performClick()
+    first.assertIsFocused()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(15)
+    second.performImeAction()
+    mainClock.advanceTimeByFrame()
+    third.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(15)
+    third.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(15)
+    third.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(15)
+    third.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeByFrame()
+    third.assertIsNotFocused()
   }
 }

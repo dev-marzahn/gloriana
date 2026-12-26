@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.android.di
 
 import android.content.pm.ApplicationInfo
+import android.os.storage.StorageManager
 import dev.marzahn.gloriana.android.AndroidAvatarTranscoder
 import dev.marzahn.gloriana.android.LocalNetworkPermission
 import dev.marzahn.gloriana.android.janitor.AndroidJanitorSignInWebViewHost
@@ -37,10 +38,25 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import java.nio.file.Path
 
 private val androidPlatformModule = module {
   single<LibraryDirectory> { LibraryDirectory { androidContext().filesDir.toPath() } }
-  single<CacheDirectory> { CacheDirectory { androidContext().cacheDir.toPath() } }
+  single<CacheDirectory> {
+    val context = androidContext()
+    val storage = context.getSystemService(StorageManager::class.java)
+    object : CacheDirectory {
+      override fun path(): Path = context.cacheDir.toPath()
+
+      override fun allocatableBytes(directory: Path): Long =
+        storage?.getAllocatableBytes(storage.getUuidForPath(directory.toFile()))
+          ?: super.allocatableBytes(directory)
+
+      override fun reclaimClearableCache(directory: Path, neededBytes: Long) {
+        storage?.allocateBytes(storage.getUuidForPath(directory.toFile()), neededBytes)
+      }
+    }
+  }
   single { androidGlorianaDatabase(androidContext(), get<LibraryDirectory>().path()) }
   single { androidContextLogDatabase(androidContext(), get<LibraryDirectory>().path()) }
   single<DebuggableBuild> {

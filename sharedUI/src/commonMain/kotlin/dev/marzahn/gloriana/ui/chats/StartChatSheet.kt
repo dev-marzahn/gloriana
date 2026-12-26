@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +77,7 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
   val navigator = LocalShellNavigator.current
   val dismiss by rememberUpdatedState(onDismiss)
   val chatOpens by rememberUpdatedState(onChatOpen)
-  LaunchedEffect(characterId) { viewModel.open(characterId) }
+  SideEffect(characterId) { viewModel.open(characterId) }
   LaunchedEffect(viewModel) {
     viewModel.outcome.collect { outcome ->
       when (outcome) {

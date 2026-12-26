@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,10 +23,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Panel
@@ -64,14 +65,14 @@ import kotlin.uuid.Uuid
 private val LineIconSize = 16.dp
 
 private val entryRowHeight: Dp
-  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) 56.dp else 72.dp
+  @Composable @ReadOnlyComposable get() = if (GlorianaTheme.widthClass.pointerDense) 56.dp else 72.dp
 
 class LorebookEditing(
   val nameFocus: FocusRequester,
   val onIntent: (LorebookIntent) -> Unit,
   val onOpenEntry: (Uuid) -> Unit,
   val onAddEntry: () -> Unit,
-  val knownTags: List<TagWithCount> = emptyList(),
+  val knownTags: KnownTags = KnownTags.Loading,
 )
 
 @Composable
@@ -95,7 +96,7 @@ private fun LorebookPanel(page: LorebookPageState.Shown, editing: LorebookEditin
       label = stringResource(Res.string.field_tags),
       tags = page.tags,
       knownTags = editing.knownTags,
-      onChange = { onIntent(LorebookIntent.Edit(LorebookEdit.SetTags(it))) },
+      onChange = { onIntent(LorebookIntent.ChangeTags(it)) },
       enabled = enabled,
     )
   }

@@ -7,7 +7,7 @@ import kotlinx.coroutines.delay
 
 internal const val MODELS_PATH = "models"
 internal const val CREATED_AT = "2026-01-01T00:00:00Z"
-private const val ANTHROPIC_VERSION_HEADER = "anthropic-version"
+internal const val ANTHROPIC_VERSION_HEADER = "anthropic-version"
 
 internal data class StubModel(val id: String, val displayName: String)
 
@@ -40,8 +40,10 @@ internal suspend fun ApplicationCall.listModels(target: Target.ModelList) {
   }
 }
 
-private fun listingFormat(headers: Headers): ApiFormat =
-  if (headers.contains(ANTHROPIC_VERSION_HEADER)) AnthropicMessages else ChatCompletions
+private fun listingFormat(headers: Headers): ApiFormat {
+  val sentWithAnOpenAiKeyOnly = AnthropicMessages.key(headers) == null && ChatCompletions.key(headers) != null
+  return if (ANTHROPIC_VERSION_HEADER in headers && !sentWithAnOpenAiKeyOnly) AnthropicMessages else ChatCompletions
+}
 
 private suspend fun ApplicationCall.respondListing(format: ApiFormat, listing: Listing) = when (listing) {
   Listing.MODELS -> respondJson(format.modelList(stubModels), HttpStatusCode.OK)

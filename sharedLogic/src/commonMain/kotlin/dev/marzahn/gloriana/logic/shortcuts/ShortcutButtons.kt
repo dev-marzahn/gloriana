@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.shortcuts
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.settings.LibrarySetting
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.SettingChange
@@ -9,12 +8,14 @@ import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.logic.storage.Reordering
 import dev.marzahn.gloriana.logic.storage.moved
+import dev.marzahn.gloriana.logic.storage.savingMove
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -32,7 +33,7 @@ internal data class StoredShortcutButton(
 }
 
 internal val ShortcutButtonsSetting =
-  LibrarySetting("composerShortcuts", ListSerializer(StoredShortcutButton.serializer()))
+  LibrarySetting("composerShortcuts", ListSerializer(serializer<StoredShortcutButton>()))
 
 private typealias StoredButtons = List<StoredShortcutButton>
 
@@ -69,14 +70,13 @@ class ShortcutButtons(private val settings: LibrarySettings) : Reordering {
     }
   }
 
-  override suspend fun move(id: Uuid, to: Place): MoveResult =
-    failingAs({ if (it.isStorageFull()) MoveResult.StorageFull else MoveResult.Failed }) {
-      settings.update(ShortcutButtonsSetting) { stored ->
-        stored.orEmpty().moved(id, to, StoredShortcutButton::id)
-          ?.let { SettingChange.Write(it, MoveResult.Moved) }
-          ?: SettingChange.Keep(MoveResult.Gone)
-      }
+  override suspend fun move(id: Uuid, to: Place): MoveResult = savingMove {
+    settings.update(ShortcutButtonsSetting) { stored ->
+      stored.orEmpty().moved(id, to, StoredShortcutButton::id)
+        ?.let { SettingChange.Write(it, MoveResult.Moved) }
+        ?: SettingChange.Keep(MoveResult.Gone)
     }
+  }
 
   private suspend fun saving(
     id: Uuid,
@@ -86,7 +86,7 @@ class ShortcutButtons(private val settings: LibrarySettings) : Reordering {
     val refusals = fields.refusals
     if (refusals.isNotEmpty()) return ShortcutSaveResult.Refused(refusals)
     val saved = StoredShortcutButton.of(id, fields.normalised())
-    return failingAs({ if (it.isStorageFull()) ShortcutSaveResult.StorageFull else ShortcutSaveResult.Failed }) {
+    return failingAs(ShortcutSaveResult.Failed, storageFull = ShortcutSaveResult.StorageFull) {
       settings.update(ShortcutButtonsSetting) { stored -> change(stored.orEmpty(), saved) }
     }
   }

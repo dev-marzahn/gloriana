@@ -1,13 +1,10 @@
 package dev.marzahn.gloriana.logic.regexscripts.import
 
 import dev.marzahn.gloriana.logic.assets.isStorageFull
-import dev.marzahn.gloriana.logic.characters.files.CardLimits
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
 import dev.marzahn.gloriana.logic.characters.files.SourceReadException
 import dev.marzahn.gloriana.logic.characters.files.asSourceStream
 import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
-import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
-import dev.marzahn.gloriana.logic.files.LimitedRead
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -15,9 +12,10 @@ import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.files.ZipArchive
 import dev.marzahn.gloriana.logic.files.ZipEntryInfo
-import dev.marzahn.gloriana.logic.files.ZipPath
-import dev.marzahn.gloriana.logic.files.expandsTooMuch
-import dev.marzahn.gloriana.logic.files.readWithin
+import dev.marzahn.gloriana.logic.files.ZipEntryPolicy
+import dev.marzahn.gloriana.logic.files.ZipEntryVerdict
+import dev.marzahn.gloriana.logic.files.ZipLimits
+import dev.marzahn.gloriana.logic.files.deleteQuietly
 import dev.marzahn.gloriana.logic.files.utf8Text
 import org.koin.core.module.Module
 import org.koin.dsl.bind
@@ -31,6 +29,8 @@ internal actual val regexSetImportModule: Module = module {
 }
 
 internal class JvmRegexZipReader : RegexZipReader {
+  private val policy = ZipEntryPolicy(maxEntryBytes = ZipLimits.REGEX_SCRIPT_BYTES)
+
   override fun read(file: PickedFile): RegexZipReadResult =
     if (file is SeekablePickedFile) {
       when (val seekable = file.openSeekable()) {
@@ -86,12 +86,12 @@ internal class JvmRegexZipReader : RegexZipReader {
       }
       RegexZipReadResult.Failed(reason)
     } finally {
-      tempFile?.let { runCatching { Files.deleteIfExists(it) } }
+      tempFile?.let(::deleteQuietly)
     }
   }
 
   private fun readArchive(zip: ZipArchive): RegexZipReadResult {
-    if (zip.entries.size > CardLimits.ZIP_ENTRIES) {
+    if (policy.hasTooManyEntries(zip.entries.size)) {
       return RegexZipReadResult.Failed(RegexSetZipImportFailure.Unsafe)
     }
     val entries = zip.entries.mapNotNull { entry ->
@@ -100,30 +100,19 @@ internal class JvmRegexZipReader : RegexZipReader {
     return RegexZipReadResult.Read(entries)
   }
 
-  private fun readEntry(zip: ZipArchive, entry: ZipEntryInfo): RegexZipEntry {
-    val safePath = ZipPath.of(entry.name)
-    return when {
-      safePath == null || expandsTooMuch(entry.size, entry.compressedSize) ->
-        RegexZipEntry.Skipped(entry.name, RegexZipSkipReason.Unsafe)
-      entry.size > JSON_FILE_LIMIT_BYTES ->
-        RegexZipEntry.Skipped(safePath, RegexZipSkipReason.TooLarge)
-      else -> readEntryText(zip, entry, safePath)
+  private fun readEntry(zip: ZipArchive, entry: ZipEntryInfo): RegexZipEntry =
+    when (val verdict = policy.judge(entry).verdict) {
+      is ZipEntryVerdict.Unsafe -> RegexZipEntry.Skipped(entry.name, RegexZipSkipReason.Unsafe)
+      is ZipEntryVerdict.TooLarge -> RegexZipEntry.Skipped(verdict.path, RegexZipSkipReason.TooLarge)
+      is ZipEntryVerdict.Safe -> readEntryText(zip, entry, verdict.path)
     }
-  }
 
   private fun readEntryText(zip: ZipArchive, entry: ZipEntryInfo, path: String): RegexZipEntry = try {
-    zip.declaredContent(entry).use { stream ->
-      when (val read = readWithin(JSON_FILE_LIMIT_BYTES, stream::read)) {
-        LimitedRead.TooLarge -> RegexZipEntry.Skipped(path, RegexZipSkipReason.TooLarge)
-        is LimitedRead.Read -> {
-          val text = utf8Text(read.bytes)
-          if (text == null) {
-            RegexZipEntry.Skipped(path, RegexZipSkipReason.NotARegexScript)
-          } else {
-            RegexZipEntry.Text(path, text)
-          }
-        }
-      }
+    val text = utf8Text(zip.declaredContent(entry).use { it.readBytes() })
+    if (text == null) {
+      RegexZipEntry.Skipped(path, RegexZipSkipReason.NotARegexScript)
+    } else {
+      RegexZipEntry.Text(path, text)
     }
   } catch (_: EntryLargerThanDeclared) {
     RegexZipEntry.Skipped(path, RegexZipSkipReason.Unsafe)

@@ -32,7 +32,7 @@ class RegexSetRepositoryTest {
       id = UuidV7IdFactory.newId(),
       sourceId = "4661f9aa-0c22-472e-9fa2-5a2378560001",
       scriptName = "Format thoughts",
-      findRegex = "/<thought>([\\s\\S]*?)<\\/thought>/gi",
+      findRegex = """/<thought>([\s\S]*?)<\/thought>/gi""",
       replaceString = "<details><summary>Thought</summary>$1</details>",
       trimStrings = listOf("<thought>", "</thought>"),
       placement = listOf(1, 2, 5, 6),

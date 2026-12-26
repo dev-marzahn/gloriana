@@ -8,4 +8,6 @@ interface ChatsWithCharacter {
   suspend fun delete(chatIds: Set<Uuid>): Set<Uuid>
 
   suspend fun keepWithout(characterId: Uuid)
+
+  suspend fun removeLogsOf(chatIds: Set<Uuid>)
 }

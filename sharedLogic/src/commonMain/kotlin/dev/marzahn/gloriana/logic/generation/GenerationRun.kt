@@ -1,20 +1,9 @@
 package dev.marzahn.gloriana.logic.generation
 
-import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
-import dev.marzahn.gloriana.logic.contextlog.SentRequest
-import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
-import dev.marzahn.gloriana.logic.prompt.PromptAssembly
-import dev.marzahn.gloriana.logic.prompt.PromptSource
-import dev.marzahn.gloriana.logic.prompt.PromptSummary
-import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
-import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
-import dev.marzahn.gloriana.logic.summary.SnippetRepository
-import dev.marzahn.gloriana.logic.variables.VariableRepository
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 internal sealed interface GenerationEnd {
@@ -60,12 +49,8 @@ private object GenerationOutcomes : RunOutcomes<GenerationEnd> {
 
 internal class GenerationRun(
   private val runner: ChatRequestRun,
-  private val assembly: PromptAssembly,
+  private val prompts: GenerationPrompts,
   private val stream: ReplyStream,
-  private val moments: MacroMoments,
-  private val contextLogs: ContextLogs,
-  private val variables: VariableRepository,
-  private val snippets: SnippetRepository,
   private val live: LiveReplies,
 ) {
   suspend fun firstEnd(generation: RunningGeneration): GenerationEnd = runner.firstEnd(
@@ -77,32 +62,14 @@ internal class GenerationRun(
 
   private suspend fun written(generation: RunningGeneration, capture: ContextLogs.RequestCapture): GenerationEnd {
     val material = generation.material
-    val snapshot = snippets.promptHistory(generation.chatId)
-    val source = material.prompt.copy(summary = PromptSummary.from(snapshot.summary))
-    val history = generation.history(snapshot.messages)
-    val moment = moments.now()
-    val prompt = assembly.assemble(
-      source,
-      history,
-      generation.ask,
-      moment,
-      generation.chatId,
-      material.target,
-      variables.inChat(generation.chatId),
-    )
+    val sent = prompts.assembled(generation)
+    val prompt = sent.prompt
     live.leftOut.report(generation.chatId, material.preset.id.takeIf { prompt.summaryLeftOut })
-    capture.sent(generation.sent(source, moment, history.greetingId(), prompt))
-    if (generation is RunningReply) contextLogs.recordRegexRewrite(capture.id, generation.sentRewrites)
+    capture.sent(sent)
+    if (generation is RunningReply) capture.rewritten(generation.sentRewrites)
     generation.sentAs(capture.id)
-    val sections = prompt.promptSections
-    val streamed = when (generation) {
-      is RunningReply -> stream.stream(sections, material.connection, generation.draft, generation.arrived)
-      is RunningImpersonation -> stream.read(sections, material.connection, generation.arrived)
-    }
-    streamed.reportedPromptTokens?.let {
-      runner.calibrate(material.connection.id, material.target.factor, prompt.total, it)
-    }
-    return when (val end = streamed.end) {
+    val request = ReplyRequest(prompt.promptSections, material.connection, material.target.factor, prompt.sent.total)
+    return when (val end = stream.collect(request, generation)) {
       is StreamEnd.Failed -> GenerationEnd.Failed(ReplyFailure.Host(end.error), capture.id)
       is StreamEnd.Finished -> finishedBy(end.reason, prompt.writes, capture.id)
     }
@@ -114,21 +81,3 @@ internal class GenerationRun(
     FinishReason.Unfinished -> GenerationEnd.Unfinished(UnfinishedWhy.StreamEnded)
   }
 }
-
-private fun RunningGeneration.sent(
-  source: PromptSource,
-  moment: MacroMoment,
-  greetingId: Uuid?,
-  assembled: AssembledPrompt,
-) = SentRequest(
-  chatId,
-  requestKind,
-  Instant.fromEpochMilliseconds(moment.clock.epochMillis),
-  material.connection.fields,
-  material.preset.name,
-  source,
-  greetingId,
-  assembled,
-)
-
-private fun List<ChatMessage>.greetingId(): Uuid? = firstOrNull { it.isGreeting }?.id

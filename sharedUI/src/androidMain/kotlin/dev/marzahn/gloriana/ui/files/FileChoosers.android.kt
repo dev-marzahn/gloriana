@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import dev.marzahn.gloriana.logic.app.FallbackLog
 import dev.marzahn.gloriana.logic.bulkimport.AndroidPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.AndroidExportDestination
@@ -54,11 +55,11 @@ actual fun rememberFileSaver(onChoose: (SaveTarget) -> Unit): FileSaver {
   val resolver = LocalContext.current.contentResolver
   val latest by rememberUpdatedState(onChoose)
   var proposed by rememberSaveable { mutableStateOf("") }
-  val chosen = { uri: Uri? ->
+  val chosen: (Uri?) -> Unit = { uri ->
     uri?.let { latest(SaveTarget(AndroidExportDestination(resolver, it), resolver.nameOf(it, proposed))) }
   }
   val launchers = SavedFileType.entries.associateWith { type ->
-    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type.mimeType)) { chosen(it) }
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type.mimeType), chosen)
   }
   return remember(launchers) {
     FileSaver { proposedName, type ->
@@ -71,5 +72,8 @@ actual fun rememberFileSaver(onChoose: (SaveTarget) -> Unit): FileSaver {
 private fun ContentResolver.nameOf(uri: Uri, fallback: String): String = runCatching {
   query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
     if (cursor.moveToFirst()) cursor.getString(0) else null
-  }
-}.getOrNull() ?: fallback
+  } ?: fallback
+}.getOrElse { cause ->
+  FallbackLog.record(cause)
+  fallback
+}

@@ -27,6 +27,8 @@ import dev.marzahn.gloriana.logic.storage.UUID_V7_ID_TIMESTAMP_PREFIX_SQL
 import dev.marzahn.gloriana.logic.tags.storage.ITEM_TAGS_TABLE
 import kotlin.uuid.Uuid
 
+private class LibraryPage(val limit: Int, val offset: Int)
+
 internal class LibrarySearchPlan(
   private val spec: LibraryKindSql,
   private val filter: LibraryFilterSpec,
@@ -37,11 +39,48 @@ internal class LibrarySearchPlan(
 
   val countTables: Array<String> = watchedTables(isCount = true)
 
-  fun pageQuery(limit: Int, offset: Int): RoomRawQuery =
-    buildLibraryQuery(spec, filter, useLastChattedJoin, orderBy, limit, offset)
+  fun pageQuery(limit: Int, offset: Int): RoomRawQuery = query(LibraryPage(limit, offset))
 
-  fun countQuery(): RoomRawQuery =
-    buildLibraryQuery(spec, filter, useLastChattedJoin = false, orderBy = null, limit = null, offset = null)
+  fun countQuery(): RoomRawQuery = query(page = null)
+
+  private fun query(page: LibraryPage?): RoomRawQuery {
+    val builder = SqlBuilder()
+    val parsed = parseSearchText(filter.text)
+    if (filter.folderId != null) {
+      builder.append(
+        "WITH RECURSIVE folder_tree(id) AS (" +
+          "SELECT ? UNION ALL " +
+          "SELECT f.id FROM $FOLDERS_TABLE f JOIN folder_tree ft ON f.parentId = ft.id" +
+          ") ",
+      )
+      builder.bindUuid(filter.folderId)
+    }
+    builder.append("SELECT ")
+    builder.append(if (page == null) "COUNT(*)" else spec.selectColumns)
+    builder.append(" FROM ${spec.table} ${spec.alias}")
+    if (parsed is ParsedSearchText.Fts) {
+      builder.append(" JOIN ${spec.ftsTable} ON ${spec.ftsTable}.docid = ${spec.alias}.rowid")
+    }
+    if (page != null && useLastChattedJoin) {
+      builder.append(" ${spec.lastChattedJoin}")
+    }
+    val conditions = mutableListOf<() -> Unit>()
+    appendTextCondition(conditions, builder, spec, parsed)
+    appendFilterConditions(conditions, builder, spec, filter)
+    if (conditions.isNotEmpty()) {
+      builder.append(" WHERE ")
+      conditions.forEachIndexed { index, write ->
+        if (index > 0) builder.append(" AND ")
+        write()
+      }
+    }
+    if (page != null) {
+      builder.append(" ORDER BY $orderBy LIMIT ? OFFSET ?")
+      builder.bindLong(page.limit.toLong())
+      builder.bindLong(page.offset.toLong())
+    }
+    return builder.build()
+  }
 
   private fun watchedTables(isCount: Boolean): Array<String> = buildSet {
     add(spec.table)
@@ -218,53 +257,6 @@ internal fun LorebookSearchQuery.toSearchPlan(): LibrarySearchPlan = LibrarySear
       "($LOREBOOK_LAST_AT_SQL IS NULL) ASC, $LOREBOOK_LAST_AT_SQL DESC, l.nameSortKey ASC, l.name ASC, l.id ASC"
   },
 )
-
-private fun buildLibraryQuery(
-  spec: LibraryKindSql,
-  filter: LibraryFilterSpec,
-  useLastChattedJoin: Boolean,
-  orderBy: String?,
-  limit: Int?,
-  offset: Int?,
-): RoomRawQuery {
-  val builder = SqlBuilder()
-  val parsed = parseSearchText(filter.text)
-  val isCount = limit == null
-  if (filter.folderId != null) {
-    builder.append(
-      "WITH RECURSIVE folder_tree(id) AS (" +
-        "SELECT ? UNION ALL " +
-        "SELECT f.id FROM $FOLDERS_TABLE f JOIN folder_tree ft ON f.parentId = ft.id" +
-        ") ",
-    )
-    builder.bindUuid(filter.folderId)
-  }
-  builder.append("SELECT ")
-  builder.append(if (isCount) "COUNT(*)" else spec.selectColumns)
-  builder.append(" FROM ${spec.table} ${spec.alias}")
-  if (parsed is ParsedSearchText.Fts) {
-    builder.append(" JOIN ${spec.ftsTable} ON ${spec.ftsTable}.docid = ${spec.alias}.rowid")
-  }
-  if (!isCount && useLastChattedJoin) {
-    builder.append(" ${spec.lastChattedJoin}")
-  }
-  val conditions = mutableListOf<() -> Unit>()
-  appendTextCondition(conditions, builder, spec, parsed)
-  appendFilterConditions(conditions, builder, spec, filter)
-  if (conditions.isNotEmpty()) {
-    builder.append(" WHERE ")
-    conditions.forEachIndexed { index, write ->
-      if (index > 0) builder.append(" AND ")
-      write()
-    }
-  }
-  if (!isCount && orderBy != null) {
-    builder.append(" ORDER BY $orderBy LIMIT ? OFFSET ?")
-    builder.bindLong(limit.toLong())
-    builder.bindLong((offset ?: 0).toLong())
-  }
-  return builder.build()
-}
 
 private fun appendTextCondition(
   conditions: MutableList<() -> Unit>,

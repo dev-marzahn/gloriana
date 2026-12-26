@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
-import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
@@ -13,7 +12,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private const val MODERN_EMULATOR_MIN_SDK = 36
 private const val HOSTILE_WEB_SCRIPT_FIXTURE = "hostile-web-script"
 private const val REMOTE_FONT_AND_SCRIPT_FIXTURE = "remote-font-and-script"
 private const val LOCAL_PROBE_SCRIPT_RESOURCE = "/rendering/hostile-local-probe.js"
@@ -25,16 +23,12 @@ class HostileHtmlWebViewDeviceTest {
   @Test
   fun hostileWebScriptFixtureAttacksAllFail() = runBlocking {
     withLiveWebViewEnvironment { env ->
-      val gateDecision = env.gate.evaluate()
-      if (Build.VERSION.SDK_INT >= MODERN_EMULATOR_MIN_SDK) {
-        assertEquals(JavaScriptGateStatus.Allowed, gateDecision.status)
-      }
-
+      val scriptsAllowed = env.cardScriptsAllowed()
       val page = buildWebPageFromMarkdown(fixtureGreeting(HOSTILE_WEB_SCRIPT_FIXTURE))
       env.pool.useRenderer { renderer ->
         renderer.withRecordedRequests { recorder ->
           renderer.load(page, javaScriptRequested = true)
-          if (gateDecision.status == JavaScriptGateStatus.Allowed) {
+          if (scriptsAllowed) {
             assertTrue(renderer.javaScriptEnabled)
             val results = renderer.webView.awaitNonPendingJsonText("probe-results")
             assertEquals(
@@ -174,7 +168,7 @@ class HostileHtmlWebViewDeviceTest {
     return listOf(
       "<style>@font-face{font-family:'TrapFont';src:url('$localOrigin/font.woff2') format('woff2');}",
       ".trap{font-family:'TrapFont',serif;}</style>",
-      "<div class=\"trap\"><pre id=\"trap-results\">pending</pre></div>",
+      """<div class="trap"><pre id="trap-results">pending</pre></div>""",
       "<script src=\"$localOrigin/remote.js\"></script>",
       "<script>$script</script>",
     ).joinToString("")

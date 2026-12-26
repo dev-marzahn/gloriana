@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.connections
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,8 +15,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
@@ -23,9 +25,12 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.NoKeychain
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
 
@@ -67,7 +72,7 @@ class HeaderRowsTest {
   }
 
   @Test
-  fun headerBlocksSit12dpApartWithTheLineInTheGap() = LiveLibrary.use { library ->
+  fun headerBlocksKeepAGapBetweenThem() = LiveLibrary.use { library ->
     runComposeUiTest {
       openConnection(
         library,
@@ -79,7 +84,9 @@ class HeaderRowsTest {
       waitFor(hasContentDescription("Remove X-Region"))
 
       val blocks = onAllNodesWithTag(HEADER_BLOCK_TAG)
-      assertEquals(12.dp, blocks[1].getUnclippedBoundsInRoot().top - blocks[0].getUnclippedBoundsInRoot().bottom)
+      val firstEnds = blocks[0].getUnclippedBoundsInRoot().bottom
+      val secondStarts = blocks[1].getUnclippedBoundsInRoot().top
+      assertTrue(secondStarts > firstEnds, "the first header ends at $firstEnds, the second starts at $secondStarts")
     }
   }
 
@@ -98,4 +105,36 @@ class HeaderRowsTest {
       }
     }
   }
+
+  @Test
+  fun aRenameRefusedByLockedKeysLeavesTheSavedNameInTheFocusedField() = LiveLibrary.use(NoKeychain) { library ->
+    library.protectWithPassphrase("correct horse")
+    val header = HeaderDraft("X-Team", HeaderValueInput.Entered("team-1"))
+    val saved = library.created("Work", KeyInput.Entered("sk-made-up"), listOf(header))
+    library.restart()
+    library.needKeys()
+    val page = library.viewModel<ConnectionViewModel>()
+    val focus = FocusRequesters()
+    runComposeUiTest {
+      setContent {
+        GlorianaTheme(WidthClass.Compact) {
+          val state by page.state.collectAsState()
+          (state as? ConnectionPageState.Shown)?.let { HeaderRows(it, FormEditing(it, focus, page::on)) }
+        }
+      }
+      page.show(ConnectionRoute.Saved(saved.id))
+      val savedName = hasSetTextAction() and hasText("X-Team")
+      waitFor(savedName)
+
+      onNode(savedName).performTextInput("s")
+      waitUntil(timeoutMillis = WAIT_MILLIS) { page.shownActivity() is PageActivity.Unlocking }
+      page.on(PageIntent.Passphrase(PassphraseIntent.Cancel))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { page.shownActivity() == PageActivity.Idle }
+
+      waitFor(savedName)
+      onNode(savedName).assertIsFocused()
+    }
+  }
+
+  private fun ConnectionViewModel.shownActivity() = (state.value as? ConnectionPageState.Shown)?.activity
 }

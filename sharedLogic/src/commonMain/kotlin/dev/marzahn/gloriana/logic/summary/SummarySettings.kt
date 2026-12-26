@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
@@ -22,8 +21,10 @@ import dev.marzahn.gloriana.logic.summary.storage.SummaryVerbatimTokensSetting
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
+@Serializable
 data class SummarySettings(
   val verbatimMessages: Int = DEFAULT_VERBATIM_MESSAGES,
   val verbatimTokens: Int? = null,
@@ -132,7 +133,7 @@ class SummarySettingsStore(
   suspend fun save(value: SummarySettings): SummarySettingsSave {
     val problems = value.problems()
     if (problems.isNotEmpty()) return SummarySettingsSave.Refused(problems)
-    return failingAs({ if (it.isStorageFull()) SummarySettingsSave.StorageFull else SummarySettingsSave.Failed }) {
+    return failingAs(SummarySettingsSave.Failed, storageFull = SummarySettingsSave.StorageFull) {
       database.writeTransaction {
         val chosenId = value.summaryConnection.chosenId
         if (chosenId != null && !connections.exists(chosenId)) {

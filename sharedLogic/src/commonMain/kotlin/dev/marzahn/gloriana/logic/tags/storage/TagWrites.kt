@@ -68,7 +68,7 @@ internal class TagWrites(
     if (dao.find(id) == null) return@writeTransaction false
     val links = dao.itemTagsOfTag(id)
     dao.deleteItemTagsOfTag(id)
-    tombstones.record(ItemTagsEntityType, *links.map { RowKey.JoinRow(it.tagId, it.itemId) }.toTypedArray())
+    tombstones.recordRemoved(links)
     dao.deleteTag(id)
     tombstones.record(TagsEntityType, RowKey.Row(id))
     sync.refreshTagsTextFor(links)
@@ -126,11 +126,14 @@ internal class TagWrites(
       val links = dao.itemTagsOfItem(kind, itemId)
       if (links.isEmpty()) return@writeTransaction
       dao.deleteItemTagsOfItem(kind, itemId)
-      tombstones.record(ItemTagsEntityType, *links.map { RowKey.JoinRow(it.tagId, it.itemId) }.toTypedArray())
+      tombstones.recordRemoved(links)
       sync.applyUnusedTags(links.map { it.tagId }, UnusedTags.Prune)
     }
   }
 }
+
+private suspend fun Tombstones.recordRemoved(links: List<ItemTagEntity>) =
+  record(ItemTagsEntityType, links.map { RowKey.JoinRow(it.tagId, it.itemId) })
 
 private enum class UnusedTags { Keep, Prune }
 
@@ -191,7 +194,7 @@ private class TagLinkSync(
     if (policy != UnusedTags.Prune) return
     val unused = candidateIds.filterNot { dao.hasAnyItem(it) }
     unused.forEach { dao.deleteTag(it) }
-    tombstones.record(TagsEntityType, *unused.map(RowKey::Row).toTypedArray())
+    tombstones.record(TagsEntityType, unused.map(RowKey::Row))
   }
 
   suspend fun refreshTagsTextFor(links: List<ItemTagEntity>) {
@@ -206,7 +209,7 @@ private class TagLinkSync(
 
   private suspend fun removeLinks(itemId: Uuid, removed: Set<Uuid>, unusedTags: UnusedTags) {
     removed.forEach { tagId -> dao.deleteItemTag(tagId, itemId) }
-    tombstones.record(ItemTagsEntityType, *removed.map { RowKey.JoinRow(it, itemId) }.toTypedArray())
+    tombstones.record(ItemTagsEntityType, removed.map { RowKey.JoinRow(it, itemId) })
     applyUnusedTags(removed, unusedTags)
   }
 }

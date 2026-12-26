@@ -8,6 +8,7 @@ import org.koin.plugin.module.dsl.viewModel
 
 @OptIn(KoinExperimentalAPI::class)
 internal val summaryUiModule = module {
+  single<SummaryRunSource>()
   single<SummaryPageSource>()
   viewModel<SummaryViewModel>()
   navigation<SummaryRoute> { route -> SummaryScreen(route) }

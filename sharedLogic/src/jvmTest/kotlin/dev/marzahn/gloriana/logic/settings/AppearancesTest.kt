@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.settings
 
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
+import dev.marzahn.gloriana.logic.storage.DATABASE_FILE_NAME
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,6 +38,13 @@ class AppearancesTest {
         assertEquals(choice, appearances.choice.first())
       }
     }
+  }
+
+  @Test
+  fun aDamagedLibraryReadsAsSystemDefault() = runBlocking {
+    directory.resolve(DATABASE_FILE_NAME).writeText("not a database ".repeat(100))
+
+    launched { appearances -> assertEquals(Appearance.SystemDefault, appearances.current()) }
   }
 
   @Test

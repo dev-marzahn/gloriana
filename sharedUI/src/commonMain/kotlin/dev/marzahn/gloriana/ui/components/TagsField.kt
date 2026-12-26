@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.resources.tags_field_add_new
 import dev.marzahn.gloriana.ui.resources.tags_field_hint
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
 import dev.marzahn.gloriana.ui.resources.tags_field_remove
+import dev.marzahn.gloriana.ui.state.ListChange
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
@@ -58,8 +59,8 @@ private val SuggestionIconSize = 18.dp
 fun TagsField(
   label: String,
   tags: List<String>,
-  knownTags: List<TagWithCount>,
-  onChange: (List<String>) -> Unit,
+  knownTags: KnownTags,
+  onChange: (ListChange<String>) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   hint: String? = null,
@@ -81,7 +82,7 @@ fun TagsField(
   label: String,
   tags: List<String>,
   vocabulary: TagVocabulary,
-  onChange: (List<String>) -> Unit,
+  onChange: (ListChange<String>) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   hint: String? = null,
@@ -90,30 +91,28 @@ fun TagsField(
   val unknownMessage = (vocabulary as? TagVocabulary.LibraryOnly)
     ?.takeIf { tags.any { tag -> !vocabulary.isKnown(tag) } }
     ?.unknownTagMessage
-  val hintText = hint ?: stringResource(Res.string.tags_field_hint)
-  LabelledField(label, modifier, hint = AnnotatedString(hintText), optional = true) {
-    WithoutHostedFieldLabel {
-      Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-        if (tags.isNotEmpty()) {
-          TagChipsRow(
-            tags = tags,
-            isSubtle = { tag -> !vocabulary.isKnown(tag) },
-            selectedLast = state.selectedLast,
-            enabled = enabled,
-            onRemove = { index ->
-              state.selectedLast = false
-              onChange(tags.filterIndexed { i, _ -> i != index })
-            },
-          )
-        }
-        TagsInputBox(state, tags, enabled, vocabulary, onChange)
-        if (unknownMessage != null) {
-          Text(
-            unknownMessage,
-            style = GlorianaTheme.type.material.bodySmall,
-            color = GlorianaTheme.colors.textSubtle,
-          )
-        }
+  val shownHint = AnnotatedString(hint ?: stringResource(Res.string.tags_field_hint))
+  LabelledField(label, modifier, hint = shownHint, optional = true, labelPlace = LabelPlace.Above) {
+    Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+      if (tags.isNotEmpty()) {
+        TagChipsRow(
+          tags = tags,
+          isSubtle = { tag -> !vocabulary.isKnown(tag) },
+          selectedLast = state.selectedLast,
+          enabled = enabled,
+          onRemove = { tag ->
+            state.selectedLast = false
+            onChange { it - tag }
+          },
+        )
+      }
+      TagsInputBox(state, tags, enabled, vocabulary, onChange)
+      if (unknownMessage != null) {
+        Text(
+          unknownMessage,
+          style = GlorianaTheme.type.material.bodySmall,
+          color = GlorianaTheme.colors.textSubtle,
+        )
       }
     }
   }
@@ -126,7 +125,7 @@ private fun TagChipsRow(
   isSubtle: (String) -> Boolean,
   selectedLast: Boolean,
   enabled: Boolean,
-  onRemove: (Int) -> Unit,
+  onRemove: (String) -> Unit,
 ) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
@@ -138,7 +137,7 @@ private fun TagChipsRow(
         highlighted = selectedLast && index == tags.lastIndex,
         subtle = isSubtle(tag),
         enabled = enabled,
-        onRemove = { onRemove(index) },
+        onRemove = { onRemove(tag) },
       )
     }
   }
@@ -150,13 +149,13 @@ private fun TagsInputBox(
   tags: List<String>,
   enabled: Boolean,
   vocabulary: TagVocabulary,
-  onChange: (List<String>) -> Unit,
+  onChange: (ListChange<String>) -> Unit,
 ) {
   val menu = remember(state.typing, tags, enabled, state.suggestionsDismissed, vocabulary) {
     tagMenuModel(state.typing, tags, enabled, state.suggestionsDismissed, vocabulary)
   }
 
-  fun commit(raw: String) = state.commit(raw, tags, vocabulary, onChange)
+  fun commit(raw: String) = state.commit(raw, vocabulary, onChange)
 
   fun pickOption(index: Int) {
     menu.optionAt(index)?.let(::commit)
@@ -170,7 +169,7 @@ private fun TagsInputBox(
   Box(Modifier.fillMaxWidth()) {
     GlorianaTextField(
       value = state.typing,
-      onValueChange = { next -> handleTypedTagValue(state, next, tags, vocabulary, onChange) },
+      onValueChange = { next -> handleTypedTagValue(state, next, vocabulary, onChange) },
       modifier = Modifier
         .fillMaxWidth()
         .onFocusChanged { focus ->
@@ -178,12 +177,13 @@ private fun TagsInputBox(
           state.hadFocus = focus.isFocused
         }
         .onPreviewKeyEvent { event ->
-          handleTagKeyEvent(event, enabled, state, tags, menu.activeOptions, ::onEnter, onChange)
+          enabled && state.onKeyEvent(event, tags, menu.activeOptions, ::onEnter, onChange)
         },
       enabled = enabled,
       placeholder = stringResource(Res.string.tags_field_placeholder),
       keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
       keyboardActions = KeyboardActions(onDone = { if (state.typing.isNotBlank()) commit(state.typing) }),
+      answer = PageAnswer.AtOnce,
     )
     TagSuggestionsMenu(
       expanded = menu.expanded,

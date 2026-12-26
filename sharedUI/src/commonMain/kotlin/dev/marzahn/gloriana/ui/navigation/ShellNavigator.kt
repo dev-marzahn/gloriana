@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,22 +40,26 @@ class ShellNavigator(
 
   val canLeaveToHome: Boolean get() = atRoot && current != Destination.Home
 
-  var reselections by mutableIntStateOf(0)
+  internal var unansweredReselect: Destination? by mutableStateOf(null)
     private set
 
   fun select(destination: Destination) {
     if (destination == current) {
-      reselections++
-      returnToRoot(current)
+      returnToRoot(destination) { unansweredReselect = destination }
     } else {
       current = destination
     }
+  }
+
+  internal fun answerReselect() {
+    unansweredReselect = null
   }
 
   fun showLibraryKind(kind: LibraryKind, then: () -> Unit = {}) {
     current = Destination.Library
     returnToRoot(Destination.Library) {
       libraryKind = kind
+      answerReselect()
       then()
     }
   }
@@ -100,10 +103,6 @@ class ShellNavigator(
     }
   }
 
-  fun leaveToHome() {
-    if (canLeaveToHome) current = Destination.Home
-  }
-
   private fun leaveAndForget(leave: () -> Unit) {
     leave()
     unsaved.keepOnly(stacks.values.flatten().toSet())
@@ -112,6 +111,10 @@ class ShellNavigator(
 
 fun ShellNavigator.show(destination: Destination) {
   if (current != destination) select(destination)
+}
+
+fun ShellNavigator.leaveToHome() {
+  if (canLeaveToHome) select(Destination.Home)
 }
 
 fun ShellNavigator.isAtRoot(destination: Destination): Boolean = stack(destination).size == 1

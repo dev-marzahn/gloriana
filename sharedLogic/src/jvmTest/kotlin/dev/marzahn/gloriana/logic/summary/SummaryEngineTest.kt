@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.connection.RequestConnections
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
@@ -24,12 +25,16 @@ import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.generation.ReplyCollector
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
+import dev.marzahn.gloriana.logic.generation.TextRequests
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.macros.ClockReading
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.regexscripts.ChatMacroContexts
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -149,7 +154,7 @@ class SummaryEngineTest {
       harness.awaitIdle(chat.id)
 
       val failure = harness.scheduler.observeFailure(chat.id).first()
-      assertIs<SummaryFailure.Host>(failure)
+      assertIs<ReplyFailure.Host>(assertIs<SummaryFailure.RequestFailed>(failure).why)
       assertTrue(harness.snippets.layers(chat.id).isEmpty())
       assertEquals(8, harness.snippets.observeVerbatimWindow(chat.id).first().countedSize)
 
@@ -210,7 +215,7 @@ class SummaryEngineTest {
 
       assertTrue(harness.snippets.layers(chat.id).isEmpty())
       assertEquals(8, harness.snippets.observeVerbatimWindow(chat.id).first().countedSize)
-      assertEquals(SummaryFailure.Interrupted, harness.scheduler.observeFailure(chat.id).first())
+      assertEquals(SummaryFailure.Interrupted, harness.warnings.find(chat.id))
     }
 
     SummaryHarness(directory).use { reopened ->
@@ -399,7 +404,7 @@ class SummaryEngineTest {
       assertNull(harness.scheduler.observeRegeneratingSnippet(chat.id).first())
       assertNull(harness.scheduler.observeFailure(chat.id).first())
       val regenFailures = harness.scheduler.observeRegenerationFailures(chat.id).first()
-      assertIs<SummaryFailure.Host>(regenFailures[snippet.id])
+      assertIs<ReplyFailure.Host>(assertIs<SummaryFailure.RequestFailed>(regenFailures[snippet.id]).why)
 
       assertEquals(
         SummarySettingsSave.Saved,
@@ -788,7 +793,9 @@ private class SummaryHarness(
     clock,
     ChatSummaryMessages(library.database.chatDao()),
   )
-  val windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens)
+  private val requestConnections =
+    RequestConnections(connections.repository, connections.tokenFactors, connections.vault)
+  val windowTokens = WindowTokenCounter(requestConnections, tokens)
   val snippets = SnippetRepository(
     library.database,
     library.database.snippetDao(),
@@ -797,30 +804,34 @@ private class SummaryHarness(
     settings,
     windowTokens,
   )
+  val warnings = SummaryWarnings(library.database, librarySettings, log)
+  private val setups =
+    SummarySetups(library.repository, settings, requestConnections, GlobalModelSettings(connections.settings))
   val scheduler = SummaryScheduler(
+    DueSummaries(library.repository, snippets, settings, windowTokens),
     SummaryJobRunner(
       chats = library.repository,
       snippets = snippets,
       writes = snippetWrites,
-      settings = settings,
+      setups = setups,
+      transcripts = SummaryTranscripts(library.characters.lookup, library.personas.prompts),
       requester = SummaryRequester(
-        characters = library.characters.lookup,
-        personas = library.personas.prompts,
-        connections = connections.repository,
-        tokenFactors = connections.tokenFactors,
-        api = api,
-        tokens = tokens,
-        windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens),
+        requests = TextRequests(ReplyCollector(api, connections.tokenFactors, log), tokens, clock),
         contextLogs = library.contextLogs,
         transform = transform,
-        moments = MacroMoments { MacroMoment(ClockReading(clock.now(), 0), 0L) },
-        variables = library.variables,
+        macroContexts = ChatMacroContexts(
+          library.repository,
+          library.characters.lookup,
+          library.personas.prompts,
+          MacroMoments { MacroMoment(ClockReading(clock.now(), 0), 0L) },
+          library.variables,
+        ),
         problems = log,
-        clock = clock,
       ),
     ),
+    setups,
     snippets,
-    SummaryWarnings(librarySettings, log),
+    warnings,
     tasks,
     log,
   )

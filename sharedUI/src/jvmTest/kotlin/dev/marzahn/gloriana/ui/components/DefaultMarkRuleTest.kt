@@ -71,7 +71,7 @@ class DefaultMarkRuleTest {
     runBlocking {
       val defaultPersona = library.createdPersona("Default")
       library.koin.get<PersonaRepository>().makeDefault(defaultPersona.id)
-      val page = library.koin.get<PersonaViewModel>()
+      val page = library.viewModel<PersonaViewModel>()
       val picker = library.koin.get<PersonaPickerItems>()
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(PersonaRoute.Saved(defaultPersona.id))
@@ -114,9 +114,9 @@ class DefaultMarkRuleTest {
     runBlocking {
       val defaultConnection = library.created("Default")
       library.koin.get<ConnectionRepository>().makeDefault(defaultConnection.id)
-      val settings = library.koin.get<SettingsViewModel>()
-      val connectionPage = library.koin.get<ConnectionViewModel>()
-      val setup = library.koin.get<SetupViewModel> { parametersOf(SavedStateHandle()) }
+      val settings = library.viewModel<SettingsViewModel>()
+      val connectionPage = library.viewModel<ConnectionViewModel>()
+      val setup = library.viewModel<SetupViewModel> { parametersOf(SavedStateHandle()) }
       launch(Dispatchers.Main) { connectionPage.state.collect {} }
       connectionPage.show(ConnectionRoute.Saved(defaultConnection.id))
 
@@ -165,7 +165,7 @@ class DefaultMarkRuleTest {
       val defaultConnection = library.created("Default")
       library.koin.get<ConnectionRepository>().makeDefault(defaultConnection.id)
       val defaultPreset = library.defaultPreset()
-      val summary = library.koin.get<SummarySettingsViewModel>()
+      val summary = library.viewModel<SummarySettingsViewModel>()
       val choices = library.koin.get<ChatChoices>()
 
       val soleSummary = withTimeout(WAIT_MILLIS) {

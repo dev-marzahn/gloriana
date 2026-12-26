@@ -54,9 +54,7 @@ internal fun PersonaFields.toEntity(
   id: Uuid,
   position: Long,
   updatedAt: Long,
-  folderId: Uuid? = null,
-  favourite: Boolean = false,
-  tagsText: String = "",
+  folderId: Uuid?,
 ) = PersonaEntity(
   id = id,
   name = name,
@@ -68,6 +66,7 @@ internal fun PersonaFields.toEntity(
   position = position,
   updatedAt = updatedAt,
   folderId = folderId,
-  favourite = favourite,
-  tagsText = tagsText,
 )
+
+internal fun PersonaEntity.withFields(fields: PersonaFields, updatedAt: Long): PersonaEntity =
+  fields.toEntity(id, position, updatedAt, folderId).copy(favourite = favourite, tagsText = tagsText)

@@ -1,11 +1,11 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
-import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
-  id("gloriana.kotlin-jvm")
+  id("conventions.kotlin-jvm")
   id("gloriana.compose")
   id("gloriana.detekt")
+  id("gloriana.test-jvm")
   id("gloriana.no-http-logging")
   id("gloriana.jcef")
 }
@@ -14,17 +14,18 @@ private val jbr = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()
 
 dependencies {
   implementation(projects.sharedUI)
-  implementation(compose.desktop.currentOs)
-  implementation(libs.compose.components.resources)
-  implementation(libs.kotlinx.coroutines.swing)
-  implementation(libs.kotlinx.serialization.json)
-  implementation(libs.java.keyring)
-  implementation(libs.jna)
+  implementation(conventions.compose.ui)
+  implementation(conventions.compose.foundation)
+  implementation(conventions.compose.components.resources)
+  implementation(conventions.kotlinx.coroutines.swing)
+  implementation(conventions.kotlinx.serialization.json)
+  implementation(conventions.java.keyring)
+  implementation(conventions.jna)
   testImplementation(projects.logicTesting)
-  testImplementation(libs.koin.test)
-  testImplementation(libs.kotlinx.coroutines.test)
-  testImplementation(libs.compose.ui.test)
-  testImplementation(libs.jetbrains.lifecycle.viewmodel.savedstate)
+  testImplementation(conventions.koin.test)
+  testImplementation(conventions.kotlinx.coroutines.test)
+  testImplementation(conventions.compose.ui.test)
+  testImplementation(conventions.jetbrains.lifecycle.viewmodel.savedstate)
 }
 
 compose.desktop {
@@ -32,11 +33,14 @@ compose.desktop {
     mainClass = "dev.marzahn.gloriana.desktop.MainKt"
     javaHome = jbr.javaHome.absolutePath
     jvmArgs.addAll(JbrProvisioner.JcefJvmArgs)
-    buildTypes.release.proguard.configurationFiles.from(layout.projectDirectory.file("proguard-rules.pro"))
+    buildTypes.release.proguard {
+      version = libs.versions.proguard
+      configurationFiles.from(layout.projectDirectory.file("proguard-rules.pro"))
+    }
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
       packageName = "Gloriana"
-      packageVersion = appVersion.toString()
+      packageVersion = providers.gradleProperty("conventionsPackageVersion").getOrElse("1.0.0")
       description = "Local-first roleplay chats with AI characters"
       vendor = "Leon Marzahn"
       copyright = "Copyright (C) 2026 Leon Marzahn"
@@ -81,13 +85,10 @@ tasks.withType<AbstractJLinkTask>().configureEach {
   doLast(CopyJcefRuntimeFilesAction(jbr.rootDir, destinationDir, jbr.platform))
 }
 
-tasks.withType<AbstractJPackageTask>()
-  .named { it == "createDistributable" || it == "createReleaseDistributable" }
-  .configureEach {
-    if (jbr.platform.isMac) {
-      doLast(CopyMacJcefFrameworksAction(jbr.rootDir, destinationDir, "Gloriana"))
-    }
-  }
+afterEvaluate {
+  addJcefFrameworksToMacApps(jbr)
+  registerPackageReleaseLzxMsi(jbr)
+}
 
 tasks.withType<JavaExec>().named { it == "run" }.configureEach {
   systemProperty("gloriana.debuggable", "true")

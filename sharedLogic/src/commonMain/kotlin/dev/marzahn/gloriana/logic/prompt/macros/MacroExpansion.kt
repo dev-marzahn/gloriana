@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.logic.prompt.macros
 
-import kotlin.random.Random
-
 private const val MAX_PASSES = 10
 private const val WHOLE_TEXT = ""
 
@@ -135,8 +133,10 @@ private class Expander(
   private fun evaluated(call: MacroPiece.Call, block: MacroPiece.Block?, site: String): Evaluated? {
     val macro = table[call.name]?.takeIf { it.accepts(call) }
     val arguments = when (macro?.body) {
-      is MacroBody.Block -> call.writtenArguments.map { EvaluatedArgument(raw = it, value = it.trim()) }
-      else -> call.arguments.withIndex().toList().mapAll { (index, pieces) -> argument(pieces, "$site.$index") }
+      is MacroBody.Block -> call.arguments.map { EvaluatedArgument(raw = it.written, value = it.written.trim()) }
+      else -> call.arguments.withIndex().toList().mapAll { (index, written) ->
+        argument(written.pieces, "$site.$index")
+      }
     } ?: return null
     val values = arguments.map { it.value } + listOfNotNull(block?.content)
     val expansion = macro?.takeIf { values.size in it.arity }
@@ -148,7 +148,7 @@ private class Expander(
 
   private fun expansionOf(body: MacroBody, values: List<String>, call: MacroPiece.Call, site: String): Expansion =
     when (body) {
-      is MacroBody.Inline -> body.expand(MacroCall(values, context) { pickRandom(site) })
+      is MacroBody.Inline -> body.expand(MacroCall(values, context) { context.occasion.pickRandom(original, site) })
       is MacroBody.Block -> {
         var resolutions = 0
         body.expand(
@@ -172,9 +172,6 @@ private class Expander(
     }
     return EvaluatedArgument(raw = texts.joinToString(""), value = value.joinToString(""))
   }
-
-  private fun pickRandom(site: String): Random =
-    Random("${context.pickSeed}-${original.hashCode()}-$site".hashCode())
 }
 
 private inline fun <T, R : Any> List<T>.mapAll(transform: (T) -> R?): List<R>? {

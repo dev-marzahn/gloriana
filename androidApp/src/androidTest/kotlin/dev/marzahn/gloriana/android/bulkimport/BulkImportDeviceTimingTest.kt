@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.android.di.androidAppModule
+import dev.marzahn.gloriana.logic.app.fallingBackTo
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportReport
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
@@ -18,6 +19,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.androidGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.koinApplication
@@ -40,9 +42,9 @@ class BulkImportDeviceTimingTest {
   @Test
   fun zipOf500ImportsWithinLowEndPhoneBudget() = runBlocking {
     val zipFile = File(CORPUS_PATH)
-    assertTrue(
-      zipFile.isFile && zipFile.canRead(),
+    assumeTrue(
       "Missing corpus zip at $CORPUS_PATH; push the generated 500 PNG Character Card zip before running this test.",
+      zipFile.isFile && zipFile.canRead(),
     )
     assertTrue(
       zipFile.length() >= MIN_CORPUS_BYTES,
@@ -82,7 +84,7 @@ class BulkImportDeviceTimingTest {
         assertEquals(EXPECTED_CARDS, completed.report.imported.size)
         assertEquals(EXPECTED_CARDS, characters.characters().first().size)
       } finally {
-        runCatching { koin.koin.get<GlorianaDatabase>().close() }
+        fallingBackTo(Unit) { koin.koin.get<GlorianaDatabase>().close() }
         koin.close()
         runDir.deleteRecursively()
       }

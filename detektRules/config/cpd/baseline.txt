@@ -1,0 +1,2 @@
+2e3149ea45f1d771548a0c79ecd46c37ea69be5efebd5f1c271743820e4afd49 18 src/main/kotlin/dev/marzahn/gloriana/detekt/RawAnimationDuration.kt, src/main/kotlin/dev/marzahn/gloriana/detekt/RawFontSize.kt
+8e524c88f4decb324aeb363638aa3ff5be38e5918dd95562a14f31f32a764461 19 src/main/kotlin/dev/marzahn/gloriana/detekt/HardcodedUiText.kt, src/main/kotlin/dev/marzahn/gloriana/detekt/RawAnimationDuration.kt, src/main/kotlin/dev/marzahn/gloriana/detekt/RawColor.kt

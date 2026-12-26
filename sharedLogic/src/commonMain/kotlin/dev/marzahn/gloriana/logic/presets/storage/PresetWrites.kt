@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.presets.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.folders.folderHolding
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -26,13 +26,14 @@ import kotlin.uuid.Uuid
 
 internal class PresetWrites(
   private val database: GlorianaDatabase,
-  private val dao: PresetDao,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
   private val faults: Faults,
   private val tags: TagLinkStore,
 ) : ShippedRows {
+  private val dao = database.presetDao()
+
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PresetWritePoint.MoveRowsWritten))
 
@@ -108,7 +109,7 @@ internal class PresetWrites(
     folderId: Uuid? = null,
   ) {
     val now = clock.now()
-    val validFolderId = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Preset, it) }
+    val validFolderId = database.folderHolding(LibraryItemKind.Preset, folderId)
     dao.insert(
       PresetEntity(
         id = id,
@@ -158,7 +159,7 @@ internal class PresetWrites(
     val groups = children.filterIsInstance<PresetGroupEntity>().map { it.id }
     dao.deleteEntries(entries)
     dao.deleteGroups(groups)
-    tombstones.record(PresetEntriesEntityType, *entries.map(RowKey::Row).toTypedArray())
-    tombstones.record(PresetGroupsEntityType, *groups.map(RowKey::Row).toTypedArray())
+    tombstones.record(PresetEntriesEntityType, entries.map(RowKey::Row))
+    tombstones.record(PresetGroupsEntityType, groups.map(RowKey::Row))
   }
 }

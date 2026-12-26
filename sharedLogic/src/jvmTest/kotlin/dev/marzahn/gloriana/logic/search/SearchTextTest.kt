@@ -19,7 +19,7 @@ class SearchTextTest {
       parseSearchText("Kestr"),
     )
     assertEquals(
-      ParsedSearchText.Fts("\"AND*\" \"OR*\" \"NOT*\" \"quoted*\" \"-quote:*\" \"(parentheses)*\""),
+      ParsedSearchText.Fts(""""AND*" "OR*" "NOT*" "quoted*" "-quote:*" "(parentheses)*""""),
       parseSearchText("AND OR NOT \"quoted\" -quote: (parentheses)"),
     )
   }
@@ -59,7 +59,7 @@ class SearchTextTest {
   @Test
   fun punctuationOnlyTokensAreDroppedWhileKeepingFtsForRemainingWords() {
     assertEquals(
-      ParsedSearchText.Fts("\"Oren*\" \"Holt*\""),
+      ParsedSearchText.Fts(""""Oren*" "Holt*""""),
       parseSearchText("Oren - Holt"),
     )
     assertEquals(
@@ -70,7 +70,7 @@ class SearchTextTest {
 
   @Test
   fun likePatternEscapesWildcardsAndBackslash() {
-    assertEquals("%100\\%\\_a\\\\b%", likePattern("100%_a\\b"))
+    assertEquals("""%100\%\_a\\b%""", likePattern("""100%_a\b"""))
   }
 
   @Test

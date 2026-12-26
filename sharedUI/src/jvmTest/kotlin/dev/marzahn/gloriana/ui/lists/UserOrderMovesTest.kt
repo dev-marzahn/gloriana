@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.lists
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.logic.storage.Reordering
+import dev.marzahn.gloriana.ui.state.StoredValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,7 +17,6 @@ import kotlinx.coroutines.test.runTest
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
@@ -44,6 +44,8 @@ class UserOrderMovesTest {
 
   private fun CoroutineScope.moves() = UserOrderMoves(this, reordering, stored) { it }
 
+  private fun shown(vararg ids: Uuid) = StoredValue.Found(ids.toList())
+
   @Test
   fun theMovedOrderShowsAtOnceAndEachMoveNamesTheRowItGoesBefore() = runTest {
     val moves = backgroundScope.moves()
@@ -52,7 +54,7 @@ class UserOrderMovesTest {
     moves.move(listOf(b, c, a), c, "C")
     runCurrent()
 
-    assertEquals(listOf(b, c, a), moves.arranged.first())
+    assertEquals(shown(b, c, a), moves.arranged.first())
     assertEquals(listOf(b goes Place.Before(a)), reordering.asked)
     reordering.answer(MoveResult.Moved)
     runCurrent()
@@ -63,17 +65,17 @@ class UserOrderMovesTest {
   @Test
   fun onceEveryMoveIsSavedTheNextStoredOrderShowsEvenFromAnotherWriter() = runTest {
     val moves = backgroundScope.moves()
-    val arranged = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    val arranged = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
 
     moves.move(listOf(b, a, c), b, "B")
     runCurrent()
     reordering.answer(MoveResult.Moved)
     runCurrent()
-    assertEquals(listOf(b, a, c), arranged.value)
+    assertEquals(shown(b, a, c), arranged.value)
 
     stored.value = listOf(c, a, b)
     runCurrent()
-    assertEquals(listOf(c, a, b), arranged.value)
+    assertEquals(shown(c, a, b), arranged.value)
   }
 
   @Test
@@ -87,11 +89,11 @@ class UserOrderMovesTest {
     stored.value = listOf(c, a, b)
     runCurrent()
 
-    val first = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
-    val second = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    val first = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
+    val second = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
     runCurrent()
-    assertEquals(listOf(c, a, b), first.value)
-    assertEquals(listOf(c, a, b), second.value)
+    assertEquals(shown(c, a, b), first.value)
+    assertEquals(shown(c, a, b), second.value)
   }
 
   @Test
@@ -99,10 +101,12 @@ class UserOrderMovesTest {
     var reads = 0
     val moves = UserOrderMoves(backgroundScope, reordering, stored.onStart { reads++ }) { it }
 
-    moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
-    moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    val first = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
+    val second = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
     runCurrent()
 
+    assertEquals(shown(a, b, c), first.value)
+    assertEquals(shown(a, b, c), second.value)
     assertEquals(1, reads)
   }
 
@@ -112,20 +116,20 @@ class UserOrderMovesTest {
     val readable = stored.onStart { if (failing) throw IOException("unreadable") }
     val moves = UserOrderMoves(backgroundScope, reordering, readable) { it }
     runCurrent()
-    assertFailsWith<IOException> { moves.arranged.first() }
+    assertEquals(StoredValue.CouldNotLoad, moves.arranged.first())
 
     failing = false
     moves.retry()
-    val arranged = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    val arranged = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, StoredValue.Loading)
     runCurrent()
-    assertEquals(listOf(a, b, c), arranged.value)
+    assertEquals(shown(a, b, c), arranged.value)
 
     moves.move(listOf(b, a, c), b, "B")
     runCurrent()
     reordering.answer(MoveResult.Moved)
     stored.value = listOf(c, a, b)
     runCurrent()
-    assertEquals(listOf(c, a, b), arranged.value)
+    assertEquals(shown(c, a, b), arranged.value)
   }
 
   @Test
@@ -148,7 +152,7 @@ class UserOrderMovesTest {
     reordering.answer(MoveResult.StorageFull)
     runCurrent()
 
-    assertEquals(listOf(a, b, c), moves.arranged.first())
+    assertEquals(shown(a, b, c), moves.arranged.first())
     assertEquals(NotMoved("B", storageFull = true), moves.notMoved.value)
     assertEquals(1, reordering.asked.size)
   }

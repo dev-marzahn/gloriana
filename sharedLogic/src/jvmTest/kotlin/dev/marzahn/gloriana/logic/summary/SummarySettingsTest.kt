@@ -162,7 +162,7 @@ class SummarySettingsTest {
   }
 
   @Test
-  fun defaultConnectionLeavingDoesNotRewriteSummaryConnection() = runTest {
+  fun movingChatsOffADeletedConnectionDoesNotRewriteSummaryConnection() = runTest {
     ConnectionLibrary(directory).use { library ->
       val first = library.created(draft(name = "First"))
       val second = library.created(draft(name = "Second"))
@@ -172,7 +172,7 @@ class SummarySettingsTest {
         library.summarySettings.save(SummarySettings(summaryConnection = ConnectionPick.Chosen(second.id))),
       )
 
-      assertEquals(first.id, library.default.leaving(second.id))
+      assertEquals(first.id, library.default.moveChatsOffDeleted(second.id))
       assertEquals(
         ConnectionPick.Chosen(second.id),
         library.summarySettings.current().summaryConnection,

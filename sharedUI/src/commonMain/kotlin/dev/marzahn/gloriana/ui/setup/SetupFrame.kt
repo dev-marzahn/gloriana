@@ -201,9 +201,9 @@ private fun Foot(
 ) {
   if (primary == null && secondary == null && onSkipStep == null) return
   val spacing = GlorianaTheme.spacing
-  val skip = @Composable { skipModifier: Modifier ->
-    onSkipStep?.let {
-      GlorianaButton(stringResource(Res.string.setup_skip_step), it, skipModifier, kind = ButtonKind.Ghost)
+  val skip: @Composable () -> Unit = {
+    if (onSkipStep != null) {
+      GlorianaButton(stringResource(Res.string.setup_skip_step), onSkipStep, kind = ButtonKind.Ghost)
     }
   }
   if (compact || secondary != null) {
@@ -216,14 +216,14 @@ private fun Foot(
       secondary?.let {
         SetupActionButton(it, ButtonKind.Secondary, Modifier.fillMaxWidth().heightIn(min = PrimaryHeight))
       }
-      skip(Modifier)
+      skip()
     }
   } else {
     Row(
       Modifier.fillMaxWidth().padding(vertical = spacing.s16),
       horizontalArrangement = Arrangement.spacedBy(spacing.s8, Alignment.End),
     ) {
-      skip(Modifier)
+      skip()
       primary?.let { PrimaryButton(it) }
     }
   }

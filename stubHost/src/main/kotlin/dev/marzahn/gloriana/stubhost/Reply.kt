@@ -38,7 +38,14 @@ internal data class Reply(val segments: List<Segment>, val hitLimit: Boolean = f
       Segment.Text("Hello again from the stub host."),
     )
     val withStatus = Reply(
-      Segment.Text("The scene goes on.\n\n<details><summary>Status</summary>Health: 10/10\nMood: calm</details>"),
+      Segment.Text(
+        """
+        The scene goes on.
+
+        <details><summary>Status</summary>Health: 10/10
+        Mood: calm</details>
+        """.trimIndent(),
+      ),
     )
     val refusal = Reply(Segment.Refusal("I can't help with that request."))
     val limited = Reply(listOf(Segment.Text("This reply stops at the token limit")), hitLimit = true)

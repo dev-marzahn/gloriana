@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.contextlog
 
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
+import dev.marzahn.gloriana.ui.testing.TestViewModels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,15 +26,19 @@ private const val WAIT_MILLIS = 10_000L
 class ContextLogViewModelTest {
   private val chatId = Uuid.random()
   private val stored = mutableMapOf<Uuid, MutableStateFlow<ContextLog?>>()
+  private val viewModels = TestViewModels()
   private val model by lazy {
-    ContextLogViewModel({ id -> stored.getValue(id) }, { flowOf(LogFailureWords.AfterRestart()) })
+    viewModels.keep(ContextLogViewModel({ id -> stored.getValue(id) }, { flowOf(LogFailureWords.AfterRestart()) }))
   }
 
   @BeforeTest
   fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
   @AfterTest
-  fun reset() = Dispatchers.resetMain()
+  fun reset() {
+    viewModels.stop()
+    Dispatchers.resetMain()
+  }
 
   private fun kept(log: ContextLog? = contextLog()): ContextLogRoute {
     val id = Uuid.random()

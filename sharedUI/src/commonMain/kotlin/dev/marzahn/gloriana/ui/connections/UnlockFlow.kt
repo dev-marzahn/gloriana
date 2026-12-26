@@ -132,7 +132,7 @@ internal class UnlockFlow(
       is UnlockPrompt.Unlocking -> if (!prompt.busy) {
         scope.launch {
           val counted = holding()
-          if (slot.prompt != prompt) return@launch
+          if (slot.prompt !== prompt) return@launch
           slot.show(
             counted?.let { UnlockPrompt.Resetting(NewPassphraseEntry(), it) }
               ?: UnlockPrompt.Unlocking(prompt.entry.couldNotCheck()),

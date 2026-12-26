@@ -5,9 +5,9 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,11 +15,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.resources.Res
@@ -47,10 +49,12 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 const val SEARCH_FIELD_TEST_TAG = "search-field"
+
 internal val KeyShortcuts = SemanticsPropertyKey<String>("KeyShortcuts")
 private const val SEARCH_SHORTCUT = "/"
 
 @Composable
+@ReadOnlyComposable
 internal fun searchShortcutHint(): String? = if (GlorianaTheme.widthClass.pointerDense) SEARCH_SHORTCUT else null
 
 @Composable
@@ -59,10 +63,10 @@ fun SearchField(
   onQueryChange: (String) -> Unit,
   placeholder: String,
   modifier: Modifier = Modifier,
-  @Suppress("UNUSED_PARAMETER") density: ListDensity = ListDensity.Screen,
   enabled: Boolean = true,
   onSearch: (() -> Unit)? = null,
   onEscapeWhenEmpty: (() -> Boolean)? = null,
+  answer: PageAnswer = PageAnswer.Later(),
   shortcutHint: String? = null,
 ) {
   val colors = GlorianaTheme.colors
@@ -71,7 +75,6 @@ fun SearchField(
   val keyboardController = LocalSoftwareKeyboardController.current
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
-  val hovered by interactionSource.collectIsHoveredAsState()
   ClearFocusWhenImeCloses(focused)
   val submitSearch = {
     if (onSearch != null) {
@@ -81,32 +84,36 @@ fun SearchField(
       clearFocus()
     }
   }
+  val text = rememberFieldText(query, onQueryChange, answer)
   BasicTextField(
-    value = query,
-    onValueChange = onQueryChange,
+    state = text.state,
     modifier = modifier
       .hoverable(interactionSource, enabled)
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(SEARCH_FIELD_TEST_TAG)
       .semantics { if (shortcutHint != null) this[KeyShortcuts] = shortcutHint }
-      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus),
+      .searchKeys(text, enabled, submitSearch, onEscapeWhenEmpty, clearFocus)
+      .reportingUndo(text, editable = enabled)
+      .noticingFocus(text),
     enabled = enabled,
-    singleLine = true,
+    inputTransformation = text.reportsTyping,
+    lineLimits = TextFieldLineLimits.SingleLine,
     textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),
     cursorBrush = SolidColor(colors.accent),
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
+    onKeyboardAction = { submitSearch() },
     interactionSource = interactionSource,
-    decorationBox = { field ->
-      SearchFieldFrame(query, placeholder, enabled, focused, hovered, shortcutHint, onQueryChange, field)
+    decorator = { field ->
+      SearchFieldFrame(query, placeholder, enabled, interactionSource, shortcutHint, text::clear, field)
     },
   )
 }
 
+private fun FieldText.clear() = enter(TextFieldValue())
+
 private fun Modifier.searchKeys(
-  query: String,
+  text: FieldText,
   enabled: Boolean,
-  onQueryChange: (String) -> Unit,
   onSearch: () -> Unit,
   onEscapeWhenEmpty: (() -> Boolean)?,
   onClearFocus: () -> Unit,
@@ -115,7 +122,7 @@ private fun Modifier.searchKeys(
   when (event.key) {
     Key.Escape -> {
       when {
-        query.isNotEmpty() -> onQueryChange("")
+        text.shown.text.isNotEmpty() -> text.clear()
         onEscapeWhenEmpty?.invoke() == true -> Unit
         else -> onClearFocus()
       }
@@ -131,24 +138,22 @@ private fun SearchFieldFrame(
   query: String,
   placeholder: String,
   enabled: Boolean,
-  focused: Boolean,
-  hovered: Boolean,
+  interactionSource: InteractionSource,
   shortcutHint: String?,
-  onQueryChange: (String) -> Unit,
+  onClear: () -> Unit,
   field: @Composable () -> Unit,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  val spacing = GlorianaTheme.spacing
-  val fadeSpec = if (GlorianaTheme.reducedMotion) snap<Float>() else GlorianaTheme.motion.fade { fast }
-  val lookState = FieldLookState(enabled = enabled, focused = focused, hovered = hovered, isError = false)
+  val focused by interactionSource.collectIsFocusedAsState()
+  val fade = if (GlorianaTheme.reducedMotion) snap<Float>() else GlorianaTheme.motion.fade { fast }
   Row(
     Modifier
-      .fieldSurface(lookState, shape = GlorianaTheme.shapes.pill)
+      .fieldSurface(interactionSource, GlorianaTheme.shapes.pill, enabled)
       .heightIn(min = ElizabethTokens.targetTouch)
       .padding(start = ElizabethTokens.space16, end = ElizabethTokens.space8),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
   ) {
     Icon(
       painterResource(Res.drawable.ic_search),
@@ -168,19 +173,13 @@ private fun SearchFieldFrame(
       }
       field()
     }
-    AnimatedVisibility(
-      visible = shortcutHint != null && enabled && query.isEmpty() && !focused,
-      enter = fadeIn(fadeSpec),
-      exit = fadeOut(fadeSpec),
-    ) {
-      if (shortcutHint != null) Kbd(shortcutHint)
+    if (shortcutHint != null) {
+      AnimatedVisibility(enabled && query.isEmpty() && !focused, enter = fadeIn(fade), exit = fadeOut(fade)) {
+        Kbd(shortcutHint)
+      }
     }
-    AnimatedVisibility(
-      visible = enabled && query.isNotEmpty(),
-      enter = fadeIn(fadeSpec),
-      exit = fadeOut(fadeSpec),
-    ) {
-      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), { onQueryChange("") })
+    AnimatedVisibility(enabled && query.isNotEmpty(), enter = fadeIn(fade), exit = fadeOut(fade)) {
+      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), onClear)
     }
   }
 }

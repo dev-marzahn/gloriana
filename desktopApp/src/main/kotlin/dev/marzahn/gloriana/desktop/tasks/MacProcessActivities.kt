@@ -50,5 +50,5 @@ class MacProcessActivities : ProcessActivities {
   }
 
   private fun call(receiver: Pointer, name: String, arguments: Array<out Any>): Array<Any> =
-    arrayOf(receiver, selector.invokePointer(arrayOf(name)), *arguments)
+    arrayOf<Any>(receiver, selector.invokePointer(arrayOf(name))).plus(elements = arguments)
 }

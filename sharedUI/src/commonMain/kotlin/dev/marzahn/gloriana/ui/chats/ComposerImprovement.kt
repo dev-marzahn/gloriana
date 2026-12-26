@@ -5,7 +5,6 @@ import androidx.compose.runtime.snapshotFlow
 import dev.marzahn.gloriana.logic.writing.LiveWritingImprovement
 import dev.marzahn.gloriana.logic.writing.WritingImprover
 import dev.marzahn.gloriana.logic.writing.WritingStartResult
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,22 +26,20 @@ private val ImproveWritingKeysNotReadyNotes = KeysNotReadyNotes(
 internal class ComposerImprovement(
   private val improver: WritingImprover,
   private val drafts: ChatDrafts,
-  private val prompts: ChatPrompts,
+  private val shown: ShownChat,
   private val keyUnlock: ChatKeyUnlock,
-  private val composer: ShownComposer,
-  private val scope: CoroutineScope,
 ) {
   private val held = MutableStateFlow<HeldImprovement?>(null)
   private val pendingUndo = mutableMapOf<Uuid, HeldImprovement>()
-  private val failedWhileAway = mutableMapOf<Uuid, ChatNote.ImproveWritingFailed>()
+  private val failures = NotesForReturn(shown)
 
   val offeringUndo: Flow<Boolean> = held.map { it != null }
 
   init {
-    scope.launch {
+    shown.scope.launch {
       improver.improvements.collect { live -> live.forEach { (chatId, run) -> seen(chatId, run) } }
     }
-    scope.launch {
+    shown.scope.launch {
       held.collectLatest { undo ->
         if (undo == null) return@collectLatest
         val field = drafts.field(undo.chatId)
@@ -57,17 +54,17 @@ internal class ComposerImprovement(
     if (page.generating || !page.canGoOn) return
     val draft = drafts.current(chatId)
     if (draft.isBlank()) return
-    prompts.note.value = null
-    scope.launch {
+    shown.note.value = null
+    shown.scope.launch {
       when (val result = improver.improve(chatId, draft)) {
         WritingStartResult.Started,
         WritingStartResult.NothingToImprove,
         WritingStartResult.GenerationRunning,
         WritingStartResult.ChatGone,
         -> Unit
-        WritingStartResult.NoConnection -> prompts.note.value = ChatNote.ImproveWritingNoConnection
+        WritingStartResult.NoConnection -> shown.note.value = ChatNote.ImproveWritingNoConnection
         WritingStartResult.ConnectionGone, WritingStartResult.ConnectionUnreadable ->
-          prompts.note.value = ChatNote.ImproveWritingNotStarted
+          shown.note.value = ChatNote.ImproveWritingNotStarted
         is WritingStartResult.KeysNotReady ->
           keyUnlock.notReady(result.connection, result.error, ImproveWritingKeysNotReadyNotes) { start(page) }
       }
@@ -78,16 +75,16 @@ internal class ComposerImprovement(
     val undo = held.value ?: return
     endUndo()
     drafts.field(undo.chatId).setTextAndPlaceCursorAtEnd(undo.originalDraft)
-    composer.focusIfShown(undo.chatId)
+    shown.focusComposerIfShown(undo.chatId)
   }
 
   fun endUndo() {
     held.value = null
   }
 
-  fun shown(chatId: Uuid) {
+  fun onChatShown(chatId: Uuid) {
     endUndo()
-    failedWhileAway.remove(chatId)?.let { prompts.note.value = it }
+    failures.onChatShown(chatId)
     pendingUndo.remove(chatId)?.let { pending ->
       if (drafts.current(chatId) == pending.improvedText) held.value = pending
     }
@@ -104,22 +101,17 @@ internal class ComposerImprovement(
         drafts.releaseAside(chatId)
         improver.dismiss(chatId)
         val undo = HeldImprovement(chatId, live.originalDraft, live.text)
-        if (composer.shows(chatId)) {
+        if (shown.shows(chatId)) {
           held.value = undo
-          composer.focusIfShown(chatId)
+          shown.focusComposerIfShown(chatId)
         } else {
           pendingUndo[chatId] = undo
         }
       }
       is LiveWritingImprovement.Stopped -> restoreDraft(chatId, live.originalDraft)
       is LiveWritingImprovement.Failed -> {
+        failures.showOrKeep(chatId, ChatNote.ImproveWritingFailed(live.failure, live.connection, live.logId))
         restoreDraft(chatId, live.originalDraft)
-        val note = ChatNote.ImproveWritingFailed(live.failure, live.connection, live.logId)
-        if (composer.shows(chatId)) {
-          prompts.note.value = note
-        } else {
-          failedWhileAway[chatId] = note
-        }
       }
     }
   }
@@ -128,6 +120,6 @@ internal class ComposerImprovement(
     drafts.field(chatId).setTextAndPlaceCursorAtEnd(originalDraft)
     drafts.releaseAside(chatId)
     improver.dismiss(chatId)
-    composer.focusIfShown(chatId)
+    shown.focusComposerIfShown(chatId)
   }
 }

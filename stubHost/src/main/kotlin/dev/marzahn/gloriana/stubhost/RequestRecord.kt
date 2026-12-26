@@ -42,7 +42,7 @@ internal class RequestRecord private constructor(
   suspend fun append(method: String, path: String, query: String, headers: Map<String, List<String>>, body: String) {
     val lowerCaseHeaders = headers.mapKeys { it.key.lowercase() }
     val request = RecordedRequest(clock.instant(), method, path, query, lowerCaseHeaders, bodyJson(body))
-    val line = Json.encodeToString(RecordedRequest.serializer(), request) + "\n"
+    val line = Json.encodeToString(request) + "\n"
     lock.withLock { withContext(io) { Files.writeString(file, line, APPEND) } }
   }
 
@@ -56,7 +56,7 @@ internal class RequestRecord private constructor(
 
     private fun bodyJson(body: String): JsonElement = when {
       body.isEmpty() -> JsonNull
-      else -> runCatching { Json.parseToJsonElement(body) }.getOrElse { JsonPrimitive(body) }
+      else -> parsedElement(body) ?: JsonPrimitive(body)
     }
   }
 }

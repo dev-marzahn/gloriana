@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -22,10 +21,7 @@ open class KeyedList internal constructor(val listState: LazyListState) {
 }
 
 @Composable
-fun rememberKeyedList(): KeyedList {
-  val listState = rememberLazyListState()
-  return remember(listState) { KeyedList(listState) }
-}
+fun rememberKeyedList(listState: LazyListState): KeyedList = remember(listState) { KeyedList(listState) }
 
 @Composable
 fun KeyedColumn(

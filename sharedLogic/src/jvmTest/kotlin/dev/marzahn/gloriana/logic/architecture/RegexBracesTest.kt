@@ -5,8 +5,8 @@ import com.lemonappdev.konsist.api.container.KoScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private val rawPattern = Regex("Regex\\(\\s*\"\"\"(.*?)\"\"\"", RegexOption.DOT_MATCHES_ALL)
-private val quotedPattern = Regex("Regex\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+private val rawPattern = Regex("""Regex\(\s*"{3}(.*?)"{3}""", RegexOption.DOT_MATCHES_ALL)
+private val quotedPattern = Regex("""Regex\(\s*"((?:[^"\\]|\\.)*)"""")
 
 private fun String.hasLoneClosingBrace(): Boolean {
   var escaped = false

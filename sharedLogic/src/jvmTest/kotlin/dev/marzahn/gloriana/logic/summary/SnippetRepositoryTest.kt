@@ -105,7 +105,6 @@ class SnippetRepositoryTest {
       assertEquals(0, countdownBefore.snippetCount)
       assertNull(countdownBefore.lastCoveredPosition)
       assertFalse(countdownBefore.cutDue)
-      assertFalse(countdownBefore.cutDueByCount)
 
       assertEquals(MessageActionResult.Done, library.messageActions.setHidden(chat.id, setOf(m4), hidden = false))
       val countdownDue = snippets.observeCountdown(chat.id).first()
@@ -114,7 +113,6 @@ class SnippetRepositoryTest {
       assertEquals(0, countdownDue.messagesUntilCut)
       assertEquals(1_500, countdownDue.tokenLimit)
       assertTrue(countdownDue.cutDue)
-      assertTrue(countdownDue.cutDueByCount)
 
       val l0 = library.savedLayer0(writes, chat.id, "Covered greeting through m2", MessageRange(0, 2))
       snippets.savedPromotion(writes, chat.id, layer = 1, sourceIds = listOf(l0.id), text = "Promoted")

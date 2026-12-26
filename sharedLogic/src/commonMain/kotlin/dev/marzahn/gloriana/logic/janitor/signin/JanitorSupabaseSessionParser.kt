@@ -1,9 +1,13 @@
 package dev.marzahn.gloriana.logic.janitor.signin
 
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
-import dev.marzahn.gloriana.logic.janitor.janitorJson
+import dev.marzahn.gloriana.logic.json.parsedElement
+import dev.marzahn.gloriana.logic.json.parsedObject
+import dev.marzahn.gloriana.logic.text.parsedOrNull
+import io.ktor.http.URLDecodeException
 import io.ktor.http.Url
 import io.ktor.http.decodeURLQueryComponent
+import io.ktor.http.parseUrl
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -65,16 +69,16 @@ object JanitorSupabaseSessionParser {
       ?.takeIf(::isAllowedNavigationScheme)
 
   fun isSettledSignedInUrl(url: String, apiBaseUrl: String): Boolean {
-    val parsed = runCatching { Url(url) }.getOrNull()
-    val base = runCatching { Url(apiBaseUrl) }.getOrNull()
+    val parsed = parseUrl(url)
+    val base = parseUrl(apiBaseUrl)
     return parsed != null && base != null && isSameOrigin(parsed, base) && isSignedInPath(parsed.encodedPath)
   }
 
   fun parseFromUrlFragment(url: String, apiBaseUrl: String): JanitorSession? {
-    val parsed = runCatching { Url(url) }.getOrNull()
-    val base = runCatching { Url(apiBaseUrl) }.getOrNull()
+    val parsed = parseUrl(url)
+    val base = parseUrl(apiBaseUrl)
     val fragment = parsed?.takeIf { base != null && isSameOrigin(it, base) }?.fragment?.takeIf(String::isNotBlank)
-    val params = fragment?.split('&')?.mapNotNull(::splitFragmentParam)?.toMap().orEmpty()
+    val params = fragment?.split('&')?.mapNotNull { splitPair(it, String::percentDecodedOrAsIs) }?.toMap().orEmpty()
     val token = params["access_token"]?.takeIf(String::isNotBlank)
     val expiresAt = token?.let { params["expires_at"]?.toLongOrNull()?.takeIf { exp -> exp > 0L } ?: extractJwtExp(it) }
     return if (token != null && expiresAt != null) JanitorSession(token, expiresAt) else null
@@ -84,7 +88,7 @@ object JanitorSupabaseSessionParser {
     val cookies = cookieHeader
       ?.takeIf(String::isNotBlank)
       ?.split(';')
-      ?.mapNotNull(::splitCookiePair)
+      ?.mapNotNull { splitPair(it) }
       ?.toMap()
       ?: return null
     return parseFromCookies(cookies)
@@ -102,14 +106,12 @@ object JanitorSupabaseSessionParser {
     val trimmed = rawResult?.trim()
       ?.takeIf { it.isNotEmpty() && it != "null" && it != "undefined" }
       ?: return null
-    val unwrapped = runCatching {
-      when (val element = janitorJson.parseToJsonElement(trimmed)) {
-        is JsonPrimitive -> element.contentOrNull
-        is JsonObject -> element.toString()
-        else -> null
-      }
-    }.getOrNull() ?: trimmed
-    return parseRawSessionValue(unwrapped)
+    val unwrapped = when (val element = parsedElement(trimmed)) {
+      is JsonPrimitive -> element.contentOrNull
+      is JsonObject -> element.toString()
+      else -> null
+    }
+    return parseRawSessionValue(unwrapped ?: trimmed)
   }
 }
 
@@ -123,22 +125,18 @@ private fun isSignedInPath(encodedPath: String): Boolean {
   return path !in SIGN_IN_PATHS && !path.startsWith("/login/") && !path.startsWith("/auth/")
 }
 
-private fun splitFragmentParam(part: String): Pair<String, String>? {
+private fun splitPair(part: String, decode: (String) -> String = { it }): Pair<String, String>? {
   val separator = part.indexOf('=')
   if (separator <= 0) return null
-  val rawKey = part.substring(0, separator)
-  val rawValue = part.substring(separator + 1)
-  val key = runCatching { rawKey.decodeURLQueryComponent(plusIsSpace = false) }.getOrDefault(rawKey).trim()
-  val value = runCatching { rawValue.decodeURLQueryComponent(plusIsSpace = false) }.getOrDefault(rawValue).trim()
-  return key.takeIf(String::isNotEmpty)?.let { it to value }
+  val name = decode(part.substring(0, separator)).trim()
+  val value = decode(part.substring(separator + 1)).trim()
+  return name.takeIf(String::isNotEmpty)?.let { it to value }
 }
 
-private fun splitCookiePair(part: String): Pair<String, String>? {
-  val separator = part.indexOf('=')
-  if (separator <= 0) return null
-  val name = part.substring(0, separator).trim()
-  val value = part.substring(separator + 1).trim()
-  return name.takeIf(String::isNotEmpty)?.let { it to value }
+private fun String.percentDecodedOrAsIs(): String = try {
+  decodeURLQueryComponent(plusIsSpace = false)
+} catch (_: URLDecodeException) {
+  this
 }
 
 private fun parseSupabaseCookieKey(name: String): Pair<String, Int>? {
@@ -165,19 +163,15 @@ private fun parseCookieChunks(chunks: List<Pair<Int, String>>): JanitorSession? 
 }
 
 private fun parseRawSessionValue(raw: String): JanitorSession? {
-  val decodedUrl = runCatching { raw.decodeURLQueryComponent(plusIsSpace = false) }.getOrDefault(raw)
-  return listOf(decodedUrl, raw).distinct().firstNotNullOfOrNull { candidate ->
+  return listOf(raw.percentDecodedOrAsIs(), raw).distinct().firstNotNullOfOrNull { candidate ->
     val jsonText = if (candidate.startsWith(BASE64_VALUE_PREFIX)) {
       decodeBase64Payload(candidate.removePrefix(BASE64_VALUE_PREFIX))
     } else {
       candidate
     }
-    jsonText?.let(::parseSessionJson)
+    jsonText?.let(::parsedElement)?.let(::extractSession)
   }
 }
-
-private fun parseSessionJson(jsonText: String): JanitorSession? =
-  runCatching { janitorJson.parseToJsonElement(jsonText) }.getOrNull()?.let(::extractSession)
 
 private fun extractSession(element: JsonElement): JanitorSession? = when (element) {
   is JsonObject -> {
@@ -197,7 +191,7 @@ private fun extractSession(element: JsonElement): JanitorSession? = when (elemen
 private fun extractJwtExp(jwt: String): Long? = jwt.split('.')
   .takeIf { it.size == JWT_PARTS_COUNT }
   ?.let { decodeBase64Payload(it[1]) }
-  ?.let { runCatching { janitorJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+  ?.let(::parsedObject)
   ?.let { (it["exp"] as? JsonPrimitive)?.longOrNull }
   ?.takeIf { it > 0L }
 
@@ -206,5 +200,5 @@ private fun decodeBase64Payload(encoded: String): String? {
   val normalized = encoded.trim().replace('-', '+').replace('_', '/')
   val remainder = normalized.length % 4
   val padded = if (remainder == 0) normalized else normalized + "=".repeat(4 - remainder)
-  return runCatching { Base64.decode(padded).decodeToString() }.getOrNull()
+  return parsedOrNull { Base64.decode(padded) }?.decodeToString()
 }

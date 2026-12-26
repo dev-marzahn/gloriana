@@ -146,7 +146,7 @@ class StartTabTest {
     runComposeUiTest {
       launchApp(library)
       awaitShown(Destination.Chats)
-      waitUntil(timeoutMillis = WAIT_MILLIS) { runCatching { store.read() }.getOrNull() == Tab.Chats }
+      waitUntil(timeoutMillis = WAIT_MILLIS) { lastTabFile.canRead() && store.read() == Tab.Chats }
     }
   }
 

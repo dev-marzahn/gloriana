@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.JanitorSessionLookup
 import dev.marzahn.gloriana.logic.janitor.JanitorSessionProvider
 import dev.marzahn.gloriana.logic.janitor.janitorJson
+import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.keys.KeyFileResult
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
@@ -38,10 +39,7 @@ class JanitorSessionStore(
   suspend fun hasStoredSession(): Boolean = vault.janitorSession.hasStoredSession()
 
   suspend fun save(session: JanitorSession): JanitorSessionSaveResult {
-    val payload = janitorJson.encodeToString(
-      StoredJanitorSessionPayload.serializer(),
-      StoredJanitorSessionPayload(session.accessToken, session.expiresAt),
-    )
+    val payload = janitorJson.encodeToString(StoredJanitorSessionPayload(session.accessToken, session.expiresAt))
     return when (val saved = vault.janitorSession.save(payload)) {
       SessionSaveResult.Saved -> JanitorSessionSaveResult.Saved
       SessionSaveResult.NeedsPassphrase -> JanitorSessionSaveResult.NeedsPassphrase
@@ -62,9 +60,7 @@ class JanitorSessionStore(
   suspend fun clear(): KeyFileResult = vault.janitorSession.erase()
 
   private suspend fun decodeSession(raw: String): JanitorSessionLookup {
-    val parsed = runCatching {
-      janitorJson.decodeFromString(StoredJanitorSessionPayload.serializer(), raw)
-    }.getOrNull()
+    val parsed = janitorJson.decodedOrNull<StoredJanitorSessionPayload>(raw)
     return if (parsed != null && parsed.accessToken.isNotBlank() && parsed.expiresAt > 0L) {
       JanitorSessionLookup.SignedIn(JanitorSession(parsed.accessToken, parsed.expiresAt))
     } else {

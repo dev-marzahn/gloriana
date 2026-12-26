@@ -3,23 +3,20 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
-import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
+import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.lorebooks.label
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_key
@@ -49,9 +46,6 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_sent_on_key
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_text
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_when_sent
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_where
-import dev.marzahn.gloriana.ui.resources.role_assistant
-import dev.marzahn.gloriana.ui.resources.role_system
-import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -97,7 +91,7 @@ internal fun WhenSentPanel(input: EntryInput, modifier: Modifier = Modifier) {
             stringResource(Res.string.lorebook_entry_keys_hint),
           ),
           fields.keys,
-          { keys -> input.edit { copy(keys = keys) } },
+          { change -> input.edit { copy(keys = change(keys)) } },
         )
       },
     ),
@@ -118,13 +112,18 @@ internal fun TextPanel(input: EntryInput, modifier: Modifier = Modifier) {
           hint = AnnotatedString(stringResource(Res.string.lorebook_entry_name_hint)),
           optional = true,
         ) {
-          GlorianaTextField(fields.comment, { name -> input.edit { copy(comment = name) } }, Modifier.fillMaxWidth())
+          EntryTextField(fields.comment, input) { copy(comment = it) }
         }
       },
       {
         val label = stringResource(Res.string.lorebook_entry_content)
         LabelledField(label, hint = AnnotatedString(stringResource(Res.string.lorebook_entry_content_hint))) {
-          LongTextField(label, fields.content, { content -> input.edit { copy(content = content) } })
+          LongTextField(
+            label,
+            fields.content,
+            { content -> input.edit { copy(content = content) } },
+            enabled = input.enabled,
+          )
         }
       },
     ),
@@ -149,11 +148,7 @@ internal fun WhereItGoesPanel(input: EntryInput, modifier: Modifier = Modifier) 
           when (fields.position) {
             EntryPosition.AtDepth -> DepthAndRole(input)
             EntryPosition.Outlet -> LabelledField(stringResource(Res.string.lorebook_entry_outlet_name)) {
-              GlorianaTextField(
-                fields.outletName,
-                { name -> input.edit { copy(outletName = name) } },
-                Modifier.fillMaxWidth(),
-              )
+              EntryTextField(fields.outletName, input) { copy(outletName = it) }
             }
             else -> Unit
           }
@@ -195,11 +190,6 @@ private fun PositionField(input: EntryInput) {
 
 @Composable
 private fun DepthAndRole(input: EntryInput) {
-  val roles = listOf(
-    Segment(DepthRole.System, stringResource(Res.string.role_system)),
-    Segment(DepthRole.User, stringResource(Res.string.role_user)),
-    Segment(DepthRole.Assistant, stringResource(Res.string.role_assistant)),
-  )
   SideBySideWhereBothFit(
     firstReadableWidth = DepthHintReadableWidth,
     first = {
@@ -214,7 +204,7 @@ private fun DepthAndRole(input: EntryInput) {
     },
     second = {
       LabelledField(stringResource(Res.string.lorebook_entry_role)) {
-        SegmentedControl(roles, input.fields.role, { role -> input.edit { copy(role = role) } })
+        SegmentedControl(promptRoleSegments(), input.fields.role, { role -> input.edit { copy(role = role) } })
       }
     },
   )

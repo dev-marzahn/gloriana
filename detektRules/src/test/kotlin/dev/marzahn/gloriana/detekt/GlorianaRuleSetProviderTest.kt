@@ -22,6 +22,7 @@ class GlorianaRuleSetProviderTest {
   fun bundledConfigSwitchesEveryRuleOnUnderTheRuleSetId() {
     val bundled = assertNotNull(javaClass.getResource("/config/config.yml")).readText()
     assertTrue(bundled.startsWith("${ruleSet.id.value}:\n"), bundled)
-    ruleNames.forEach { name -> assertTrue("\n  $name:\n    active: true\n" in bundled, name) }
+    val lines = bundled.lines()
+    ruleNames.forEach { name -> assertEquals("    active: true", lines[lines.indexOf("  $name:") + 1], name) }
   }
 }

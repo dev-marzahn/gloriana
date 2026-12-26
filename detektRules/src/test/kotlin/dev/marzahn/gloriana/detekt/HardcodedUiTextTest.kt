@@ -35,11 +35,11 @@ class HardcodedUiTextTest {
 
   @Test
   fun failsEachIfBranchThatIsALiteral() =
-    assertEquals(listOf("\"On\"", "\"Off\""), literalsFoundIn("Text(if (on) \"On\" else \"Off\")"))
+    assertEquals(listOf("\"On\"", "\"Off\""), literalsFoundIn("""Text(if (on) "On" else "Off")"""))
 
   @Test
   fun failsAWhenBranchThatIsALiteral() =
-    assertFound("\"One\"", "Text(when (count) { 1 -> \"One\"\n else -> stringResource(Res.string.many) })")
+    assertFound("\"One\"", """Text(when (count) { 1 -> "One"; else -> stringResource(Res.string.many) })""")
 
   @Test
   fun failsALiteralInAnAnnotatedString() = assertFound("\"Hello\"", "Text(AnnotatedString(\"Hello\"))")

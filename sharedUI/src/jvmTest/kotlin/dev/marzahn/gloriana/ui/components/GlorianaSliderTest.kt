@@ -221,7 +221,7 @@ class GlorianaSliderTest {
     track().dragAcross(to = 160.dp)
     assertEquals(1.0, value)
     width = 640.dp
-    track().assertWidthIsEqualTo(640.dp)
+    track().assertWidthIsEqualTo(width)
     track().dragAcross(to = 320.dp)
     assertEquals(1.0, value)
   }

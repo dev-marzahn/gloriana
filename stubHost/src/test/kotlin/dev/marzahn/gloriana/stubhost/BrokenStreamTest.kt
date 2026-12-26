@@ -25,10 +25,9 @@ class BrokenStreamTest {
     val last = events.last()
     assertEquals("error", last.name)
     assertEquals(BROKE_OFF, parseObject(last.data).obj("error").text("message"))
-    assertFalse(events.any { it.name == "message_delta" || it.name == "message_stop" })
-    assertEquals(PLAIN_REPLY, events.filter { it.name == "content_block_delta" }.joinToString("") {
-      parseObject(it.data).obj("delta").text("text")
-    })
+    assertFalse(events.any { event -> event.name == "message_delta" || event.name == "message_stop" })
+    val deltas = events.filter { event -> event.name == "content_block_delta" }
+    assertEquals(PLAIN_REPLY, deltas.joinToString("") { delta -> parseObject(delta.data).obj("delta").text("text") })
   }
 
   @Test
@@ -36,9 +35,9 @@ class BrokenStreamTest {
     val events = streamed("chat/completions")
 
     assertEquals(BROKE_OFF, parseObject(events.last().data).obj("error").text("message"))
-    assertFalse(events.any { it.data == "[DONE]" })
-    val text = events.dropLast(1).mapNotNull {
-      parseObject(it.data).objects("choices").single().obj("delta").textOrNull("content")
+    assertFalse(events.any { event -> event.data == "[DONE]" })
+    val text = events.dropLast(1).mapNotNull { chunk ->
+      parseObject(chunk.data).objects("choices").single().obj("delta").textOrNull("content")
     }
     assertEquals(PLAIN_REPLY, text.joinToString(""))
   }
@@ -52,7 +51,7 @@ class BrokenStreamTest {
     assertEquals("failed", failed.obj("response").text("status"))
     assertEquals(BROKE_OFF, failed.obj("response").obj("error").text("message"))
     assertEquals(events.lastIndex, failed.int("sequence_number"))
-    assertFalse(events.any { it.text("type") == "response.completed" })
+    assertFalse(events.any { event -> event.text("type") == "response.completed" })
   }
 
   @Test

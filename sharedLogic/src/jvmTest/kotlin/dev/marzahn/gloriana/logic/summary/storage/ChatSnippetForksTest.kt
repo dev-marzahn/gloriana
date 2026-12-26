@@ -6,9 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
 class ChatSnippetForksTest {
+  private val chatId = UuidV7IdFactory.newId()
+
   @Test
   fun maxCoveredPositionsHandlesRowsInReverseLayerOrder() {
-    val chatId = UuidV7IdFactory.newId()
     val l0aId = UuidV7IdFactory.newId()
     val l0bId = UuidV7IdFactory.newId()
     val l0cId = UuidV7IdFactory.newId()
@@ -17,12 +18,12 @@ class ChatSnippetForksTest {
     val l2Id = UuidV7IdFactory.newId()
 
     val reversed = listOf(
-      snippet(l2Id, chatId, layer = 2, position = 0, range = null, coveredBy = null),
-      snippet(l1bId, chatId, layer = 1, position = 1, range = null, coveredBy = l2Id),
-      snippet(l1aId, chatId, layer = 1, position = 0, range = null, coveredBy = l2Id),
-      snippet(l0cId, chatId, layer = 0, position = 2, range = 6L..8L, coveredBy = l1bId),
-      snippet(l0bId, chatId, layer = 0, position = 1, range = 3L..5L, coveredBy = l1aId),
-      snippet(l0aId, chatId, layer = 0, position = 0, range = 0L..2L, coveredBy = l1aId),
+      snippet(l2Id, layer = 2, position = 0, range = null, coveredBy = null),
+      snippet(l1bId, layer = 1, position = 1, range = null, coveredBy = l2Id),
+      snippet(l1aId, layer = 1, position = 0, range = null, coveredBy = l2Id),
+      snippet(l0cId, layer = 0, position = 2, range = 6L..8L, coveredBy = l1bId),
+      snippet(l0bId, layer = 0, position = 1, range = 3L..5L, coveredBy = l1aId),
+      snippet(l0aId, layer = 0, position = 0, range = 0L..2L, coveredBy = l1aId),
     )
 
     assertEquals(
@@ -40,7 +41,6 @@ class ChatSnippetForksTest {
 
   private fun snippet(
     id: Uuid,
-    chatId: Uuid,
     layer: Int,
     position: Long,
     range: LongRange?,

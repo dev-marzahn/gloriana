@@ -23,10 +23,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertPixelNear
@@ -80,7 +82,6 @@ private fun runChromeHarness(
   widthClass: WidthClass,
   boxModifier: Modifier,
   dark: Boolean = false,
-  safeArea: WindowInsets = WindowInsets(0),
   content: @Composable () -> Unit,
   verify: ComposeUiTest.(FocusManager, InputModeManager) -> Unit,
 ) = runComposeUiTest {
@@ -90,7 +91,7 @@ private fun runChromeHarness(
     focusManager = LocalFocusManager.current
     inputModeManager = LocalInputModeManager.current
     GlorianaTheme(widthClass, dark = dark, reducedMotion = true) {
-      CompositionLocalProvider(LocalSafeArea provides safeArea) {
+      CompositionLocalProvider(LocalSafeArea provides WindowInsets(0)) {
         Box(boxModifier.testTag(CHROME_TAG)) {
           content()
         }
@@ -134,23 +135,28 @@ private fun assertRailKeepsContentWidthBesideStartInset(
   content: @Composable () -> Unit,
 ) {
   var unclippedIndicatorWidth = 0.dp
+  var unclippedIndicatorCenter = 0.dp
+  var chromeWidthWithoutInset = 0.dp
   runChromeHarness(widthClass, Modifier.height(RailHeight), content = content) { _, _ ->
     waitForIdle()
     val columns = selectedIndicatorColumns("$surfaceLabel baseline")
     unclippedIndicatorWidth = with(density) { (columns.last() - columns.first() + 1).toDp() }
+    unclippedIndicatorCenter = with(density) { ((columns.first() + columns.last() + 1) / 2f).toDp() }
+    chromeWidthWithoutInset = onNodeWithTag(CHROME_TAG).getUnclippedBoundsInRoot().width
   }
   runChromeHarness(
     widthClass = widthClass,
     boxModifier = Modifier.height(RailHeight),
-    safeArea = WindowInsets(left = StartCutoutInset),
-    content = content,
+    content = {
+      CompositionLocalProvider(LocalSafeArea provides WindowInsets(left = StartCutoutInset), content)
+    },
   ) { focusManager, inputModeManager ->
     waitForIdle()
     val chromeBounds = onNodeWithTag(CHROME_TAG).fetchSemanticsNode().boundsInRoot
     val startInsetPx = with(density) { StartCutoutInset.toPx() }
     val dividerWidthPx = with(density) { DividerDefaults.Thickness.toPx() }
-    val actualContentWidth = with(density) { (chromeBounds.width - startInsetPx - dividerWidthPx).toDp() }
-    assertOn(RailWidth, actualContentWidth, "$surfaceLabel content width beside inset")
+    val widthBesideInset = with(density) { (chromeBounds.width - startInsetPx).toDp() }
+    assertOn(chromeWidthWithoutInset, widthBesideInset, "$surfaceLabel width beside inset")
 
     val indicatorColumns = selectedIndicatorColumns(surfaceLabel)
     val contentStart = startInsetPx.roundToInt()
@@ -163,7 +169,7 @@ private fun assertRailKeepsContentWidthBesideStartInset(
     val indicatorWidth = with(density) { (indicatorColumns.last() - indicatorColumns.first() + 1).toDp() }
     assertOn(unclippedIndicatorWidth, indicatorWidth, "$surfaceLabel selected indicator width")
     val indicatorCenter = with(density) { ((indicatorColumns.first() + indicatorColumns.last() + 1) / 2f).toDp() }
-    assertOn(StartCutoutInset + RailWidth / 2, indicatorCenter, "$surfaceLabel selected indicator centre")
+    assertOn(StartCutoutInset + unclippedIndicatorCenter, indicatorCenter, "$surfaceLabel selected indicator centre")
 
     assertAllDestinationsDrawWholeFocusOutline(focusManager, inputModeManager, LightLookColors.accent, surfaceLabel)
   }

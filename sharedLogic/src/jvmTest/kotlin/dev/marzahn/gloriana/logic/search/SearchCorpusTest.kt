@@ -4,7 +4,6 @@ import androidx.paging.testing.asSnapshot
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEntity
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -13,10 +12,10 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatCharacterEntity
 import dev.marzahn.gloriana.logic.chat.storage.ChatEntity
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
-import dev.marzahn.gloriana.logic.favourites.FavouriteKind
-import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.fixtures.ExpectedSearchQuery
+import dev.marzahn.gloriana.logic.fixtures.GeneratedCardEntry
 import dev.marzahn.gloriana.logic.fixtures.ImportSearchFixtures
+import dev.marzahn.gloriana.logic.fixtures.SpotlightCharacterSpec
 import dev.marzahn.gloriana.logic.folders.FolderCreateResult
 import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
@@ -25,13 +24,13 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
 import dev.marzahn.gloriana.logic.personas.PersonaSearch
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntity
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.buildGlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.libraryItemTables
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.storage.TagWrites
@@ -320,7 +319,7 @@ class SearchCorpusTest {
         creatorNotes = "",
         systemPrompt = "",
         postHistoryInstructions = "",
-        characterNote = CharacterNote("", 4, NoteRole.System),
+        characterNote = CharacterNote("", 4, PromptRole.System),
         pronouns = Pronouns(),
         avatarHash = null,
         keptFields = "{}",
@@ -367,7 +366,6 @@ class SearchCorpusTest {
     val tagWrites = TagWrites(database, database.tagDao(), tables, UuidV7IdFactory, clock, tombstones)
     val tags = TagRepository(database.tagDao(), tagWrites)
     val folders = FolderRepository(database, database.folderDao(), tables, UuidV7IdFactory, clock, tombstones)
-    val favourites = FavouriteRepository(database, tables, clock)
 
     val folderIds = seedFolders(folders, manifest)
     val characterIds = seedCharacters(database, tags, manifest, folderIds)
@@ -375,16 +373,11 @@ class SearchCorpusTest {
     seedLorebooks(database, tags, manifest, folderIds)
     seedChats(database, characterIds, personaIds.values.first())
 
-    val librarySearch = LibrarySearch(database, database.searchDao())
     return CorpusEnv(
       database = database,
       manifest = manifest,
-      librarySearch = librarySearch,
-      personaSearch = PersonaSearch(librarySearch, database.personaDao()),
-      chatSearch = ChatSearch(database, database.searchDao()),
       tags = tags,
       folders = folders,
-      favourites = favourites,
       folderIds = folderIds,
       characterIds = characterIds,
     )
@@ -428,7 +421,8 @@ class SearchCorpusTest {
             fillerIndex += 1
             fillerIndex.toLong()
           }
-          insertCorpusCharacter(database, id, card, spotlight, folderIds, importedAt)
+          database.characterDao().insert(corpusCharacter(id, card, spotlight, folderIds, importedAt))
+          if (card.hasEmbeddedLorebook) insertEmbeddedLorebook(database, id, card, importedAt)
         }
       }
     }
@@ -440,69 +434,69 @@ class SearchCorpusTest {
     return characterIds
   }
 
-  private suspend fun insertCorpusCharacter(
-    database: GlorianaDatabase,
+  private fun corpusCharacter(
     id: Uuid,
-    card: dev.marzahn.gloriana.logic.fixtures.GeneratedCardEntry,
-    spotlight: dev.marzahn.gloriana.logic.fixtures.SpotlightCharacterSpec?,
+    card: GeneratedCardEntry,
+    spotlight: SpotlightCharacterSpec?,
     folderIds: Map<Pair<LibraryItemKind, String>, Uuid>,
     importedAt: Long,
+  ) = CharacterEntity(
+    id = id,
+    name = card.name,
+    nickname = "",
+    description = card.description,
+    personality = "",
+    scenario = "",
+    firstMessage = "",
+    exampleMessages = "",
+    creator = card.creator,
+    characterVersion = "1.0",
+    creatorNotes = card.creatorNotes,
+    systemPrompt = "",
+    postHistoryInstructions = "",
+    characterNote = CharacterNote("", 4, PromptRole.System),
+    pronouns = Pronouns(),
+    avatarHash = null,
+    keptFields = "{}",
+    cardJson = "{}",
+    nameKey = card.name.trim(),
+    creatorKey = card.creator.trim(),
+    importedAt = importedAt,
+    updatedAt = importedAt,
+    cardLorebookNone = false,
+    folderId = spotlight?.folder?.let { folderIds.getValue(LibraryItemKind.Character to it) },
+    favourite = spotlight?.favourite ?: false,
+    tagsText = "",
+  )
+
+  private suspend fun insertEmbeddedLorebook(
+    database: GlorianaDatabase,
+    characterId: Uuid,
+    card: GeneratedCardEntry,
+    importedAt: Long,
   ) {
-    val folderId = spotlight?.folder?.let { folderIds.getValue(LibraryItemKind.Character to it) }
-    database.characterDao().insert(
-      CharacterEntity(
-        id = id,
-        name = card.name,
-        nickname = "",
-        description = card.description,
-        personality = "",
-        scenario = "",
-        firstMessage = "",
-        exampleMessages = "",
-        creator = card.creator,
-        characterVersion = "1.0",
-        creatorNotes = card.creatorNotes,
-        systemPrompt = "",
-        postHistoryInstructions = "",
-        characterNote = CharacterNote("", 4, NoteRole.System),
-        pronouns = Pronouns(),
-        avatarHash = null,
-        keptFields = "{}",
-        cardJson = "{}",
-        nameKey = card.name.trim(),
-        creatorKey = card.creator.trim(),
-        importedAt = importedAt,
+    val bookId = UuidV7IdFactory.newId()
+    database.lorebookDao().insert(
+      LorebookEntity(
+        id = bookId,
+        name = card.embeddedLorebookName.orEmpty(),
+        global = false,
+        extra = JsonObject(emptyMap()),
+        createdAt = importedAt,
         updatedAt = importedAt,
-        cardLorebookNone = false,
-        folderId = folderId,
-        favourite = spotlight?.favourite ?: false,
-        tagsText = "",
       ),
     )
-    if (card.hasEmbeddedLorebook) {
-      val bookId = UuidV7IdFactory.newId()
-      database.lorebookDao().insert(
-        LorebookEntity(
-          id = bookId,
-          name = card.embeddedLorebookName.orEmpty(),
-          global = false,
-          extra = JsonObject(emptyMap()),
-          createdAt = importedAt,
-          updatedAt = importedAt,
-        ),
-      )
-      database.lorebookAttachmentDao().insert(
-        LorebookAttachmentEntity(
-          lorebookId = bookId,
-          targetKind = "character",
-          targetId = id,
-          broughtByFile = true,
-          pickedForCard = false,
-          attachedAt = importedAt,
-          updatedAt = importedAt,
-        ),
-      )
-    }
+    database.lorebookAttachmentDao().insert(
+      LorebookAttachmentEntity(
+        lorebookId = bookId,
+        targetKind = "character",
+        targetId = characterId,
+        broughtByFile = true,
+        pickedForCard = false,
+        attachedAt = importedAt,
+        updatedAt = importedAt,
+      ),
+    )
   }
 
   private suspend fun seedPersonas(
@@ -665,15 +659,15 @@ class SearchCorpusTest {
   private class CorpusEnv(
     val database: GlorianaDatabase,
     val manifest: dev.marzahn.gloriana.logic.fixtures.SearchCorpusManifest,
-    val librarySearch: LibrarySearch,
-    val personaSearch: PersonaSearch,
-    val chatSearch: ChatSearch,
     val tags: TagRepository,
     val folders: FolderRepository,
-    val favourites: FavouriteRepository,
     private val folderIds: Map<Pair<LibraryItemKind, String>, Uuid>,
     val characterIds: Map<String, Uuid>,
   ) {
+    val librarySearch = LibrarySearch(database, database.searchDao())
+    val personaSearch = PersonaSearch(librarySearch, database.personaDao())
+    val chatSearch = ChatSearch(database, database.searchDao())
+
     suspend fun tagId(name: String): Uuid =
       tags.tags().first().first { it.name.equals(name, ignoreCase = true) }.id
 

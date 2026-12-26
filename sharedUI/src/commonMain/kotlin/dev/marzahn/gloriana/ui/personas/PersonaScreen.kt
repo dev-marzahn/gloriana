@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarImageFiles
 import dev.marzahn.gloriana.ui.components.AvatarSize
@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
@@ -38,11 +39,11 @@ import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
-import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.FavouriteHeaderToggle
@@ -61,8 +62,6 @@ import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.discard_new_persona
 import dev.marzahn.gloriana.ui.resources.discard_new_persona_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_persona_title
-import dev.marzahn.gloriana.ui.resources.folder_all_personas
-import dev.marzahn.gloriana.ui.resources.folder_at_top_personas
 import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.more_for
@@ -111,7 +110,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val avatarPicker = pickerFactory.rememberPicker(AvatarImageFiles) { files ->
     files.firstOrNull()?.let { viewModel.on(PersonaIntent.PickAvatar(it)) }
   }
-  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  SideEffect(viewModel, route) { viewModel.show(route) }
   LaunchedEffect(viewModel) { viewModel.focusName.collect { nameFocus.requestFocus() } }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
@@ -126,7 +125,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     shownRoute = shown?.route,
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.persona?.fields?.name, it.fields.name, NewPersonaLeaveCopy) },
-      losesEdits = viewModel::losesEditsOnLeave,
+      losesEdits = { sessions.current(route.edited).losesEditsOnLeave },
       discard = { sessions.discard(route.edited) },
     ),
     onClose = { sessions.closed(route.edited) },
@@ -137,7 +136,6 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     onIntent = viewModel::on,
     onAvatar = { enlarged = true },
     onChooseAvatar = avatarPicker::pick,
-    onToggleFavourite = { shown?.stored?.persona?.let { viewModel.toggleFavourite(it.id, it.fields.name) } },
     onMoveToFolder = { movingToFolder = true },
   )
   PersonaPageContent(
@@ -189,11 +187,10 @@ internal fun PersonaPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
   folderName: String? = null,
-  knownTags: List<TagWithCount> = emptyList(),
+  knownTags: KnownTags = KnownTags.Loading,
   isFavourite: Boolean = false,
   favouriteAnnouncement: String? = null,
 ) {
-  FocusOnceWhenNew(state.isNew, nameFocus)
   val back = if (from == LibraryPageFrom.Library && folderName != null) {
     PageBack(folderName, actions.onBack)
   } else {
@@ -202,12 +199,16 @@ internal fun PersonaPageContent(
   val shown = state as? PersonaPageState.Shown
   DetailPage(
     back = back,
-    modifier = modifier,
+    modifier = modifier.focusOnceWhenNew(state.isNew, nameFocus),
     header = shown?.let { page -> { Header(page, actions) } },
     headerActions = shown?.let { page ->
       {
         if (page.stored != null) {
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          FavouriteHeaderToggle(
+            isFavourite,
+            favouriteAnnouncement,
+            { actions.onIntent(PersonaIntent.ToggleFavourite) },
+          )
           PersonaMoreMenu(page, actions)
         }
       }

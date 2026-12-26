@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +36,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -63,8 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.ui.components.MenuGroup
+import dev.marzahn.gloriana.ui.components.isCommandPressed
+import dev.marzahn.gloriana.ui.components.isPress
 import dev.marzahn.gloriana.ui.components.rememberClearFocus
-import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
 import dev.marzahn.gloriana.ui.resources.ic_radio_button_unchecked_20
@@ -90,7 +91,7 @@ internal fun MessageRow(message: ShownMessage, context: BubbleContext, modifier:
       .fillMaxWidth()
       .then(
         if (selection != null) {
-          Modifier.selectionToggle(message.id, selected, context.actions.on)
+          Modifier.selectionToggle(message.id, selected, context.actions.chat.on)
         } else {
           Modifier
         },
@@ -215,7 +216,7 @@ private fun Modifier.bubbleGestures(
   val press = remember { MutableInteractionSource() }
   var height by remember { mutableIntStateOf(0) }
   val current by rememberUpdatedState(menu)
-  val on by rememberUpdatedState(context.actions.on)
+  val on by rememberUpdatedState(context.actions.chat.on)
   val showActions = stringResource(Res.string.message_show_actions)
   val direction = LocalLayoutDirection.current
   val open = { place: MenuPlace -> current.moveTo(place) }
@@ -237,7 +238,7 @@ private fun Modifier.bubbleGestures(
     .onKeyEvent { event ->
       when (event.messageKey(direction)) {
         MessageKey.Menu -> openBelow()
-        MessageKey.Copy -> context.copy(message)
+        MessageKey.Copy -> context.actions.copy(message)
         MessageKey.Previous -> return@onKeyEvent moves?.take(SwipeStep.Previous) != null
         MessageKey.Next -> return@onKeyEvent moves?.take(SwipeStep.Next) != null
         null -> return@onKeyEvent false
@@ -286,6 +287,7 @@ private fun PointerEvent.clicked(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun bubbleShape(message: ShownMessage): Shape =
   if (message.byUser) GlorianaTheme.chat.userBubble.shape else GlorianaTheme.chat.characterBubble.shape
 

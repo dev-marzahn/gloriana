@@ -11,7 +11,7 @@ enum class VariableOperation(
   internal val prefix: String,
   internal val arity: IntRange,
   internal val apply: ScopedVariables.(arguments: List<String>) -> String?,
-  private vararg val exampleValue: String,
+  private val exampleValue: String? = null,
 ) {
   Set("set", NameAndValue, { (name, value) -> "".takeIf { set(name, value) } }, "value"),
   Get("get", NameOnly, { (name) -> read(name) }),
@@ -21,7 +21,7 @@ enum class VariableOperation(
   ;
 
   internal fun example(name: String): MacroExample =
-    MacroExample.called(name, ARGUMENT_SEPARATOR, EXAMPLE_NAME, *exampleValue)
+    MacroExample.called(name, ARGUMENT_SEPARATOR, EXAMPLE_NAME, listOfNotNull(exampleValue))
 }
 
 private const val EXAMPLE_NAME = "name"

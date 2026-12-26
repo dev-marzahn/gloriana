@@ -13,17 +13,26 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import javax.swing.JFileChooser
-import javax.swing.filechooser.FileNameExtensionFilter
+import javax.swing.filechooser.FileFilter
+
+private class ExtensionsFilter(private val extensions: List<String>) : FileFilter() {
+  override fun accept(file: File): Boolean =
+    file.isDirectory || (file.nameWithoutExtension.isNotEmpty() && hasListedExtension(file))
+
+  private fun hasListedExtension(file: File): Boolean =
+    extensions.any { it.equals(file.extension, ignoreCase = true) }
+
+  override fun getDescription(): String = extensions.joinToString { ".$it" }
+}
 
 @Composable
 actual fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> Unit): FilePicker {
   val latest by rememberUpdatedState(onPick)
   return remember(choice) {
     FilePicker {
-      val extensions = choice.extensions.toTypedArray()
       val chooser = JFileChooser().apply {
         isMultiSelectionEnabled = choice.several
-        fileFilter = FileNameExtensionFilter(extensions.joinToString { ".$it" }, *extensions)
+        fileFilter = ExtensionsFilter(choice.extensions)
         isAcceptAllFileFilterUsed = true
       }
       if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {

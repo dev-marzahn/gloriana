@@ -14,16 +14,10 @@ val HTTP_LOGGER_MODULES = setOf(
 
 fun httpLoggersIn(modules: Collection<String>): List<String> = modules.filter { it in HTTP_LOGGER_MODULES }.sorted()
 
-fun ResolvedComponentResult.moduleIds(): Set<String> {
-  val seen = mutableSetOf<ResolvedComponentResult>()
-  val pending = ArrayDeque(listOf(this))
-  while (pending.isNotEmpty()) {
-    val component = pending.removeFirst()
-    if (!seen.add(component)) continue
-    component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { pending += it.selected }
-  }
-  return seen.mapNotNull { (it.id as? ModuleComponentIdentifier)?.let { id -> "${id.group}:${id.module}" } }.toSet()
-}
+fun ResolvedComponentResult.moduleIds(): Set<String> =
+  reachableFrom(listOf(this)) { it.dependencies.filterIsInstance<ResolvedDependencyResult>().map { found -> found.selected } }
+    .mapNotNull { (it.id as? ModuleComponentIdentifier)?.let { id -> "${id.group}:${id.module}" } }
+    .toSet()
 
 abstract class NoHttpLoggingTask : DefaultTask() {
   @get:Input

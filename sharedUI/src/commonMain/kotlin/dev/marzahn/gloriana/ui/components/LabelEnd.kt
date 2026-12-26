@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 
+enum class LabelPlace { InsideField, Above }
+
 @Stable
 internal class LabelEnd {
   var content: (@Composable () -> Unit)? by mutableStateOf(null)
@@ -31,11 +33,6 @@ private val LocalLabelEnd = staticCompositionLocalOf<LabelEnd?> { null }
 @Composable
 internal fun HostingLabelEnd(end: LabelEnd, content: @Composable () -> Unit) {
   CompositionLocalProvider(LocalLabelEnd provides end, content = content)
-}
-
-@Composable
-internal fun WithoutHostedFieldLabel(content: @Composable () -> Unit) {
-  CompositionLocalProvider(LocalLabelEnd provides null, content = content)
 }
 
 @Composable

@@ -117,6 +117,4 @@ object CardDiff {
 
   private fun JsonObject.isDefaultIcon() =
     this["type"] == JsonPrimitive("icon") && this["uri"] == JsonPrimitive("ccdefault:")
-
-  private fun Map<String, JsonElement>?.orEmpty(): JsonObject = JsonObject(this ?: emptyMap())
 }

@@ -11,8 +11,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +25,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.picker.PickerList
@@ -51,8 +55,6 @@ private val models = listOf(
   HostModel("llama-3-70b", "Llama 3 70B", null),
   HostModel("mistral-7b", null, null),
 )
-
-private val SpecDialogMaxHeight = 620.dp
 
 @OptIn(ExperimentalTestApi::class)
 class ModelPickerTest {
@@ -95,6 +97,9 @@ class ModelPickerTest {
     return with(density) { painted.coordinates.size.height.toDp() }
   }
 
+  private fun ComposeUiTest.windowHeight(): Dp =
+    onNode(isRoot() and hasAnyDescendant(hasText(text(Res.string.pick_model_title)))).getUnclippedBoundsInRoot().height
+
   private fun ancestry(node: LayoutInfo) = generateSequence(node) { it.parentInfo }
 
   @HeavyUi
@@ -102,8 +107,7 @@ class ModelPickerTest {
   fun `on compact the picker is a full-height page with back`() = runComposeUiTest {
     show()
     onNodeWithContentDescription(text(Res.string.close)).assertDoesNotExist()
-    val tall = pickerHeight()
-    assertTrue(tall > SpecDialogMaxHeight, "$tall tall")
+    assertEquals(windowHeight(), pickerHeight())
     onNodeWithContentDescription(text(Res.string.picker_back)).performClick()
     assertEquals(1, dismissed)
   }
@@ -116,7 +120,7 @@ class ModelPickerTest {
         show(width = width, height = 900.dp)
         onNodeWithContentDescription(text(Res.string.picker_back)).assertDoesNotExist()
         val tall = pickerHeight()
-        assertTrue(tall <= SpecDialogMaxHeight, "$width wide: $tall tall")
+        assertTrue(tall < windowHeight(), "$width wide: the dialog fills the window, $tall tall")
         onNodeWithContentDescription(text(Res.string.close)).performClick()
         assertEquals(1, dismissed, "$width wide")
         dismissed = 0

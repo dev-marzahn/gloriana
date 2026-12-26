@@ -50,7 +50,7 @@ internal class ModelReplies(private val host: HostCalls) {
 internal fun FormatAdapter.wholeReply(text: String, scrubber: Scrubber): List<ModelEvent> {
   val json = parsedObject(text)
   return if (json == null || isErrorReply(json)) {
-    listOf(ModelEvent.Failed(ModelApiError.HostError(status = null, body = scrubber.scrub(text))))
+    listOf(ModelEvent.Failed(scrubber.errorSaidIn(text)))
   } else {
     whole(json)
   }

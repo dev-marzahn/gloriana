@@ -3,9 +3,9 @@ package dev.marzahn.gloriana.logic.characters.card
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.characters.noteRoleOf
 import dev.marzahn.gloriana.logic.json.NoFields
 import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.json.objectAt
@@ -106,7 +106,7 @@ internal object CardJsonReader {
   private fun characterNote(depthPrompt: JsonObject) = CharacterNote(
     text = depthPrompt.string(DepthPromptKey.Prompt.key).orEmpty(),
     depth = depthPrompt.quotedOrBareInt(DepthPromptKey.Depth.key) ?: 0,
-    role = NoteRole.fromCard(depthPrompt.string(DepthPromptKey.Role.key)),
+    role = noteRoleOf(depthPrompt.string(DepthPromptKey.Role.key)),
   )
 
   private fun assetEntry(element: JsonElement): CardAssetEntry? = (element as? JsonObject)?.let { asset ->

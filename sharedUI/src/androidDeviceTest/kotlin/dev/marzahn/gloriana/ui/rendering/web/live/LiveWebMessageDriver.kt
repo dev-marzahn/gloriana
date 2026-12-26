@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.components.WindowFocusHost
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -47,8 +48,6 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -58,7 +57,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -79,33 +77,36 @@ internal class LiveWebMessageDriver(
 ) {
   private val height = MutableStateFlow(0)
   private val shownHeights = mutableListOf<Int>()
-  private val delegate = AndroidSnapshotRenderer(env.pool)
-  private val drawnHeight = MutableStateFlow(0)
-  private val renderer = object : SnapshotRenderer {
-    override suspend fun render(request: SnapshotRequest): SnapshotResult = delegate.render(request).also {
-      if (request.offsetYPx == 0) drawnHeight.value = assertIs<SnapshotResult.Ready>(it).bitmap.contentHeightPx
-    }
-  }
+  val snapshots = DrawnSnapshots(AndroidSnapshotRenderer(env.pool))
 
   fun goLive(
     markup: String,
     javaScript: JavaScriptPolicy,
     coordinator: LiveWebCoordinator,
+    reducedMotion: Boolean? = null,
     container: @Composable (@Composable () -> Unit) -> Unit = { message -> ScrollingColumn(message) },
   ): Int {
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     compose.setContent {
-      GlorianaTheme(WidthClass.of(400.dp)) {
-        val states = rememberLocalBlockStates()
-        container {
-          WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
-            height.value = it
-            shownHeights += it
+      GlorianaTheme(
+        WidthClass.of(400.dp),
+        reducedMotion = reducedMotion ?: dev.marzahn.gloriana.ui.theme.rememberReducedMotion(),
+      ) {
+        WindowFocusHost { hostModifier ->
+          androidx.compose.foundation.layout.Box(hostModifier) {
+            val states = rememberLocalBlockStates()
+            container {
+              WebMessage(env, rendered, javaScript, coordinator, snapshots, states) {
+                height.value = it
+                shownHeights += it
+              }
+            }
           }
         }
       }
     }
-    awaitHeight { it > 0 && it == drawnHeight.value }
+    compose.waitUntil(WAIT_MS) { compose.activity.hasWindowFocus() }
+    awaitHeight { it > 0 && it == snapshots.latestHeightPx }
     val snapshotHeight = messageHeight
     compose.onNode(hasClickAction() and hasTestTag("page")).performSemanticsAction(SemanticsActions.OnClick)
     awaitView { it?.shown == true }
@@ -119,7 +120,7 @@ internal class LiveWebMessageDriver(
     compose.waitForIdle()
   }
 
-  fun heightsWhile(action: () -> Unit): List<Int> {
+  fun shownHeightsWhile(action: () -> Unit): List<Int> {
     compose.runOnIdle {
       shownHeights.clear()
       shownHeights += height.value
@@ -162,7 +163,8 @@ internal class LiveWebMessageDriver(
     awaitView { it == null }
     compose.waitUntil(WAIT_MS) {
       val node = compose.onAllNodes(hasClickAction() and hasTestTag("page")).fetchSemanticsNodes().singleOrNull()
-      drawnHeight.value > baseline * OPEN_SECTION_GROWTH && node?.size?.height == drawnHeight.value
+      val drawnHeight = snapshots.latestHeightPx
+      drawnHeight > baseline * OPEN_SECTION_GROWTH && node?.size?.height == drawnHeight
     }
   }
 
@@ -184,10 +186,13 @@ internal class LiveWebMessageDriver(
   fun pressEnterOnSummary() {
     val page = livePage
     compose.runOnUiThread { page.requestFocus() }
+    awaitView { it?.focused == true }
     runBlocking(Dispatchers.Main) {
-      val reader = PageReader(page)
-      reader.read("document.querySelector('summary').focus()")
-      assertEquals("SUMMARY", reader.read("document.activeElement.tagName"))
+      val focused = PageReader(page).read(
+        "(() => { const s = document.querySelector('summary'); s.focus();" +
+          " return document.activeElement ? document.activeElement.tagName : null; })()",
+      )
+      assertEquals("SUMMARY", focused)
     }
     compose.runOnUiThread {
       val frame = page.parent as View
@@ -236,8 +241,8 @@ private fun WebView.summaryInWindow(at: SummaryTap): Offset = runBlocking(Dispat
 }
 
 internal fun WebView.atTheDocumentsExtent(heightPx: Int): Boolean = runBlocking(Dispatchers.Main) {
-  val extentCssPx = PageReader(this@atTheDocumentsExtent).read("String(${PageExtent.CSS_PX})")
-  heightPx == ceil(checkNotNull(extentCssPx).toFloat() * resources.displayMetrics.density).toInt()
+  val extent = PageReader(this@atTheDocumentsExtent).read(PageExtent.READ)
+  heightPx == PageExtent.devicePx(extent, resources.displayMetrics.density)
 }
 
 internal fun WebView.removeTheTallBlock() = runBlocking(Dispatchers.Main) {
@@ -264,6 +269,10 @@ internal fun WebView.everySectionOpen(): Boolean = runBlocking(Dispatchers.Main)
   awaitVisualState()
   val everyOpen = "String([...document.querySelectorAll('details')].every(d => d.open))"
   PageReader(this@everySectionOpen).read(everyOpen) == "true"
+}
+
+internal fun WebView.everySectionClosed(): Boolean = runBlocking(Dispatchers.Main) {
+  PageReader(this@everySectionClosed).read("String(document.querySelector('details[open]') === null)") == "true"
 }
 
 internal fun findWebView(view: View): WebView? = when (view) {

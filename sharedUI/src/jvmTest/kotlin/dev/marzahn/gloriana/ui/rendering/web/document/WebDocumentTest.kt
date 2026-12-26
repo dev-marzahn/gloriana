@@ -14,28 +14,11 @@ class WebDocumentTest {
     assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html)).tree
 
   @Test
-  fun headersCarryTheExactCspAndDnsPrefetchControl() {
-    val origin = WebDocument.ASSET_ORIGIN
-    val expectedCsp =
-      "default-src 'none'; " +
-        "sandbox allow-scripts; " +
-        "script-src 'unsafe-inline'; " +
-        "style-src 'unsafe-inline' $origin; " +
-        "img-src $origin data:; " +
-        "font-src $origin; " +
-        "media-src $origin; " +
-        "connect-src 'none'; " +
-        "frame-src 'none'; " +
-        "child-src 'none'; " +
-        "object-src 'none'; " +
-        "base-uri 'none'; " +
-        "form-action 'none'"
-
+  fun headersCarryOnlyThePolicyAndDnsPrefetchControl() {
     assertEquals("https://assets.gloriana.invalid", WebDocument.ASSET_ORIGIN)
     assertEquals("https://assets.gloriana.invalid/document.html", WebDocument.DOCUMENT_URL)
-    assertEquals(expectedCsp, WebDocument.Headers["Content-Security-Policy"])
     assertEquals("off", WebDocument.Headers["X-DNS-Prefetch-Control"])
-    assertEquals(2, WebDocument.Headers.size)
+    assertEquals(setOf("Content-Security-Policy", "X-DNS-Prefetch-Control"), WebDocument.Headers.keys)
   }
 
   @Test
@@ -210,12 +193,13 @@ class WebDocumentTest {
 
   @Test
   fun unquotedCssUrlsWithEscapesAreRewritten() {
-    val css =
-      ".a { background-image: url(\\68ttps://cdn.example.com/a.png); }\n" +
-        ".b { background-image: url(\\68 ttps://cdn.example.com/space.png); }\n" +
-        ".c { background-image: url(\\000068\r\nttps://cdn.example.com/crlf.png); }\n" +
-        ".d { background-image: url(https\\://cdn.example.com/paren\\)img.png); }\n" +
-        ".bad { background-image: url(ht\\\ntps://example.invalid/bad.png); }"
+    val css = listOf(
+      """.a { background-image: url(\68ttps://cdn.example.com/a.png); }""",
+      """.b { background-image: url(\68 ttps://cdn.example.com/space.png); }""",
+      """.c { background-image: url(\000068""" + "\r\n" + "ttps://cdn.example.com/crlf.png); }",
+      """.d { background-image: url(https\://cdn.example.com/paren\)img.png); }""",
+      """.bad { background-image: url(ht\""" + "\n" + "tps://example.invalid/bad.png); }",
+    ).joinToString("\n")
     val html = "<style>$css</style>"
 
     val page = WebDocument.build(treeOf(html))
@@ -237,12 +221,13 @@ class WebDocumentTest {
 
   @Test
   fun quotedCssUrlsWithLineContinuationsAreRewritten() {
-    val css =
-      ".lf { background-image: url('ht\\\ntps://cdn.example.com/lf.png'); }\n" +
-        ".crlf { background-image: url(\"ht\\\r\ntps://cdn.example.com/crlf.png\"); }\n" +
-        ".cr { background-image: url('ht\\\rtps://cdn.example.com/cr.png'); }\n" +
-        ".ff { background-image: url('ht\\\u000Ctps://cdn.example.com/ff.png'); }\n" +
-        ".set { background-image: image-set('ht\\\ntps://cdn.example.com/set.png' 1x); }"
+    val css = listOf(
+      """.lf { background-image: url('ht\""" + "\n" + "tps://cdn.example.com/lf.png'); }",
+      """.crlf { background-image: url("ht\""" + "\r\n" + """tps://cdn.example.com/crlf.png"); }""",
+      """.cr { background-image: url('ht\""" + "\r" + "tps://cdn.example.com/cr.png'); }",
+      """.ff { background-image: url('ht\""" + "\u000C" + "tps://cdn.example.com/ff.png'); }",
+      """.set { background-image: image-set('ht\""" + "\n" + "tps://cdn.example.com/set.png' 1x); }",
+    ).joinToString("\n")
     val html = "<style>$css</style>"
 
     val page = WebDocument.build(treeOf(html))

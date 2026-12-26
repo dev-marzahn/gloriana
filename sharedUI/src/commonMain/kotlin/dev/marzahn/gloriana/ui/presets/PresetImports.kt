@@ -2,13 +2,11 @@ package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.connection.ApiFormat
-import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SamplersUpdateResult
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.presets.DifferenceResult
+import dev.marzahn.gloriana.logic.presets.OfferChoice
+import dev.marzahn.gloriana.logic.presets.OfferChoices
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
@@ -27,22 +25,15 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.open
 import dev.marzahn.gloriana.ui.resources.preset_imported
 import dev.marzahn.gloriana.ui.resources.preset_not_imported
-import dev.marzahn.gloriana.ui.resources.samplers_copied
 import dev.marzahn.gloriana.ui.state.updateAndClaim
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
-
-data class OfferChoice(val id: Uuid, val name: String, val format: ApiFormat, val isDefault: Boolean)
 
 interface SamplerOfferPrompt {
   val presetName: String
@@ -85,23 +76,14 @@ data class PresetImportState(
   val busy: Boolean get() = running != null || offer != null
 }
 
-internal sealed interface OfferChoices {
-  data class Read(val choices: List<OfferChoice>) : OfferChoices
-
-  data object Unreadable : OfferChoices
-}
-
 class PresetImports(
   private val import: PresetImport,
-  connections: ConnectionRepository,
-  connectionLookup: ConnectionLookup,
   private val offers: SamplerOffer,
   private val sessions: PresetSessions,
   private val scope: ApplicationScope,
   private val messages: AppMessages,
   private val activeImports: ActiveImports,
 ) {
-  private val choices = OfferChoiceReads(connections, connectionLookup)
   private val mutableState = MutableStateFlow(PresetImportState())
   private val pages = PageOpener<ImportedPreset> { preset -> scope.launch { messages.showImported(preset) } }
 
@@ -166,20 +148,13 @@ class PresetImports(
     val difference = offer.difference ?: return
     mutableState.updateOffer { it.copy(copying = true) }
     scope.launch {
+      val connectionName = offer.picked.name
       val result = offers.copy(difference.connectionId, difference.changes)
-      val failure = when (result) {
-        SamplersUpdateResult.Updated, SamplersUpdateResult.Unchanged -> null
-        SamplersUpdateResult.StorageFull -> CopyFailure.Storage
-        SamplersUpdateResult.Gone -> CopyFailure.ConnectionDeleted
-        SamplersUpdateResult.Unreadable, SamplersUpdateResult.Failed, is SamplersUpdateResult.Refused ->
-          CopyFailure.Other
-      }
       mutableState.update { it.copy(offer = null) }
       if (result == SamplersUpdateResult.Updated) {
-        val count = difference.changes.size
-        messages.show(AppMessage(getPluralString(Res.plurals.samplers_copied, count, count, offer.picked.name)))
+        messages.showSamplersCopied(difference.changes.size, connectionName)
       }
-      val copyFailed = failure?.let { CopyFailed.OnConnection(it, offer.picked.name) }
+      val copyFailed = result.copyFailure?.let { CopyFailed.OnConnection(it, connectionName) }
       opened(offer.presetId, offer.presetName, offer.notes(copyFailed))
     }
   }
@@ -189,7 +164,7 @@ class PresetImports(
   private suspend fun imported(fileName: String, result: PresetImportResult.Imported, lease: ImportLease?) {
     val name = presetName(fileName)
     val notes = ImportNotes(fileName, result.credentialsSkipped, samplersDroppedNoConnection = false)
-    val read = if (result.samplers.isEmpty) null else choices.read()
+    val read = if (result.samplers.isEmpty) null else offers.choices()
     val offer = (read as? OfferChoices.Read)?.let { offerOf(result, name, fileName, it.choices) }
     when {
       offer != null -> {
@@ -289,16 +264,6 @@ private fun MutableStateFlow<PresetImportState>.closeOffer(where: (SamplerOfferS
 
 private fun SamplerOfferState.notes(copyFailed: CopyFailed? = null) =
   ImportNotes(fileName, credentialsSkipped, samplersDroppedNoConnection = false, copyFailed = copyFailed)
-
-internal class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
-  suspend fun read(): OfferChoices {
-    val default = lookup.default().catch { emit(null) }.first()
-    val read = connections.connections().map<List<Connection>, OfferChoices> { stored ->
-      OfferChoices.Read(stored.map { OfferChoice(it.id, it.fields.name, it.fields.format, it.id == default) })
-    }
-    return read.catch { emit(OfferChoices.Unreadable) }.first()
-  }
-}
 
 private fun MutableStateFlow<PresetImportState>.claimNext(): QueuedImport? = updateAndClaim { state ->
   val claimed = state.waiting.firstOrNull()?.takeUnless { state.busy }

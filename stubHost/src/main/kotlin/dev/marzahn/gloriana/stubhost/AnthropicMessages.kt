@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.stubhost
 
 import io.ktor.http.Headers
+import kotlinx.serialization.serializer
 
 private const val SIGNATURE = "stub-signature"
 private const val ERROR_EVENT = "error"
@@ -8,11 +9,12 @@ private val closingEvents = setOf("message_delta", "message_stop")
 
 internal data object AnthropicMessages : ApiFormat {
   override val path = "messages"
+  override val keyHeader = "x-api-key"
+  override val fixedHeaders = setOf(ANTHROPIC_VERSION_HEADER)
 
-  override fun key(headers: Headers): String? = headers["x-api-key"]?.takeIf(String::isNotEmpty)
+  override fun key(headers: Headers): String? = headers[keyHeader]?.takeIf(String::isNotEmpty)
 
   override fun whole(reply: Reply, request: ModelRequest): String = wireJson.encodeToString(
-    AnthropicMessage.serializer(),
     message(request, reply.segments.map { shape(it).full }, stopReason(reply), reply.tokens),
   )
 
@@ -22,7 +24,7 @@ internal data object AnthropicMessages : ApiFormat {
       reply.segments.flatMapIndexed { index, segment -> shape(segment).events(index) } +
       AnthropicEvent.MessageDelta(AnthropicStop(stopReason(reply)), AnthropicOutputUsage(reply.tokens.output)) +
       AnthropicEvent.MessageStop
-    return events.map { SseEvent.namedByType(AnthropicEvent.serializer(), it) }
+    return events.map { SseEvent.namedByType(serializer<AnthropicEvent>(), it) }
   }
 
   override fun unfinishedStream(reply: Reply, request: ModelRequest): List<SseEvent> =
@@ -32,7 +34,6 @@ internal data object AnthropicMessages : ApiFormat {
     SseEvent(ERROR_EVENT, error(failure))
 
   override fun modelList(models: List<StubModel>): String = wireJson.encodeToString(
-    AnthropicModelPage.serializer(),
     AnthropicModelPage(
       data = models.map { AnthropicModel(id = it.id, displayName = it.displayName, createdAt = CREATED_AT) },
       hasMore = false,
@@ -42,7 +43,6 @@ internal data object AnthropicMessages : ApiFormat {
   )
 
   override fun error(failure: Failure): String = wireJson.encodeToString(
-    AnthropicError.serializer(),
     AnthropicError(error = AnthropicErrorDetail(errorType(failure.kind), failure.message)),
   )
 

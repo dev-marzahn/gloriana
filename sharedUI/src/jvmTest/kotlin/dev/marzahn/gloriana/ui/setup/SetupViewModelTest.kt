@@ -36,7 +36,7 @@ class SetupViewModelTest {
     library: LiveLibrary,
     saved: SavedStateHandle = SavedStateHandle(),
   ): SetupViewModel {
-    val setup = library.koin.get<SetupViewModel> { parametersOf(saved) }
+    val setup = library.viewModel<SetupViewModel> { parametersOf(saved) }
     launch(Dispatchers.Main) { setup.keepImportsOnTheSetup() }
     return setup
   }

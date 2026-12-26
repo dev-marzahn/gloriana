@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,18 +19,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotActions
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTile
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotVariant
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.VariantSnapshots
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
 internal data class VisibleBand(
@@ -41,7 +34,7 @@ internal data class VisibleBand(
 )
 
 internal class SnapshotTiles(first: SnapshotBitmap) {
-  val slices = TileLayout.slicesFor(first.contentHeightPx)
+  val slices = TileLayout.slicesFor(first.content.px)
   val loaded = mutableStateMapOf<Int, SnapshotBitmap>()
 
   init {
@@ -52,20 +45,28 @@ internal class SnapshotTiles(first: SnapshotBitmap) {
     previousHeightPx: Int,
     visibleBand: VisibleBand?,
     variant: SnapshotVariant,
-    environment: SnapshotEnvironment,
-    renderer: SnapshotRenderer,
-    cache: SnapshotCache,
+    snapshots: VariantSnapshots,
   ): Boolean {
-    val key = variant.key
     val targets = requiredSliceRanges(slices, previousHeightPx, visibleBand)
-    if (targets.isEmpty()) return true
-    for (range in targets) {
-      syncActiveTiles(
-        slices, range, key.htmlHash, key.textColorArgb, key.javaScriptRequested, environment,
-        variant::page, renderer, cache, loaded, evictOutside = false,
-      )
-    }
+    for (range in targets) load(range, variant, snapshots)
     return targets.all { range -> range.all { it in loaded } }
+  }
+
+  suspend fun keepOnly(active: IntRange, variant: SnapshotVariant, snapshots: VariantSnapshots) {
+    loaded.keys.toList().filter { it !in active }.forEach { loaded.remove(it) }
+    load(active, variant, snapshots)
+  }
+
+  private suspend fun load(range: IntRange, variant: SnapshotVariant, snapshots: VariantSnapshots) {
+    for (index in range) {
+      val slice = slices.getOrNull(index) ?: continue
+      val cached = snapshots.cachedTile(variant, slice)
+      if (cached != null) {
+        loaded[index] = cached
+      } else if (loaded[index]?.heightPx != slice.heightPx) {
+        snapshots.renderTile(variant, slice)?.let { loaded[index] = it }
+      }
+    }
   }
 
   companion object {
@@ -113,37 +114,17 @@ internal class SnapshotTiles(first: SnapshotBitmap) {
 
 @Composable
 internal fun TiledSnapshotColumn(
-  htmlHash: String,
-  textColorArgb: Int,
-  javaScriptRequested: Boolean,
-  environment: SnapshotEnvironment,
+  variant: SnapshotVariant,
+  snapshots: VariantSnapshots,
   tiles: SnapshotTiles,
   actions: SnapshotActions?,
-  buildPage: suspend () -> WebPage,
-  renderer: SnapshotRenderer,
-  cache: SnapshotCache,
   modifier: Modifier = Modifier,
 ) {
-  val latestBuildPage by rememberUpdatedState(buildPage)
   val slices = tiles.slices
-  val loadedTiles = tiles.loaded
   var activeRange by remember(tiles) { mutableStateOf(IntRange.EMPTY) }
 
-  LaunchedEffect(activeRange, htmlHash, textColorArgb, javaScriptRequested, environment) {
-    if (!activeRange.isEmpty()) {
-      syncActiveTiles(
-        slices = slices,
-        activeRange = activeRange,
-        htmlHash = htmlHash,
-        textColorArgb = textColorArgb,
-        javaScriptRequested = javaScriptRequested,
-        environment = environment,
-        buildPage = latestBuildPage,
-        renderer = renderer,
-        cache = cache,
-        loadedTiles = loadedTiles,
-      )
-    }
+  LaunchedEffect(activeRange, variant.key, snapshots.environment) {
+    if (!activeRange.isEmpty()) tiles.keepOnly(activeRange, variant, snapshots)
   }
 
   Column(
@@ -164,7 +145,7 @@ internal fun TiledSnapshotColumn(
       },
   ) {
     for (slice in slices) {
-      TileSlot(slice, loadedTiles[slice.index], actions)
+      TileSlot(slice, tiles.loaded[slice.index], actions)
     }
   }
 }
@@ -178,7 +159,8 @@ private fun TileSlot(
   val tileHeightDp = with(LocalDensity.current) { slice.heightPx.toDp() }
   if (bitmap != null) {
     SnapshotTile(
-      bitmap, actions,
+      bitmap,
+      actions,
       modifier = Modifier
         .fillMaxWidth()
         .height(tileHeightDp)
@@ -192,51 +174,5 @@ private fun TileSlot(
         .background(GlorianaTheme.colors.surface2)
         .testTag("tile-placeholder-${slice.index}"),
     )
-  }
-}
-
-private suspend fun syncActiveTiles(
-  slices: List<TileSlice>,
-  activeRange: IntRange,
-  htmlHash: String,
-  textColorArgb: Int,
-  javaScriptRequested: Boolean,
-  environment: SnapshotEnvironment,
-  buildPage: suspend () -> WebPage,
-  renderer: SnapshotRenderer,
-  cache: SnapshotCache,
-  loadedTiles: MutableMap<Int, SnapshotBitmap>,
-  evictOutside: Boolean = true,
-) {
-  if (evictOutside) {
-    loadedTiles.keys.toList().filter { it !in activeRange }.forEach { loadedTiles.remove(it) }
-  }
-  var builtPage: WebPage? = null
-  for (index in activeRange) {
-    val slice = slices.getOrNull(index) ?: continue
-    val key = SnapshotKey(
-      htmlHash = htmlHash,
-      textColorArgb = textColorArgb,
-      tileIndex = slice.index,
-      javaScriptRequested = javaScriptRequested,
-    )
-    val cached = cache.get(key, environment)
-    if (cached != null && cached.heightPx == slice.heightPx && cached.offsetYPx == slice.offsetYPx) {
-      loadedTiles[slice.index] = cached
-    } else if (loadedTiles[slice.index]?.heightPx != slice.heightPx) {
-      val page = builtPage ?: buildPage().also { builtPage = it }
-      val request = SnapshotRequest(
-        page = page,
-        environment = environment,
-        javaScriptRequested = javaScriptRequested,
-        maxHeightPx = slice.heightPx,
-        offsetYPx = slice.offsetYPx,
-      )
-      val result = renderer.render(request)
-      if (result is SnapshotResult.Ready) {
-        cache.put(key, environment, result.bitmap)
-        loadedTiles[slice.index] = result.bitmap
-      }
-    }
   }
 }

@@ -75,17 +75,9 @@ class ConnectionSetupFoldsTest {
     onAllNodes(matcher).onFirst().performClick()
   }
 
-  private fun ComposeUiTest.tapInPage(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performScrollTo().performClick()
-  }
-
-  private suspend fun ComposeUiTest.tapInPage(text: StringResource) =
-    tapInPage(hasText(getString(text)) and hasClickAction())
-
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())
 
-  private suspend fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
+  private fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
     val matcher = hasSetTextAction() and (hasText(showing) or hasAnyDescendant(hasText(showing)))
     waitFor(matcher)
     return onAllNodes(matcher).onFirst()

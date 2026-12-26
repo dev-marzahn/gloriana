@@ -1,31 +1,37 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.SavedStateHandle
 import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.connection.KeysUnlock
+import dev.marzahn.gloriana.logic.connection.HeldSecrets
+import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.ReplyRequests
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
-import dev.marzahn.gloriana.logic.generation.ReplyStarts
+import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
-import dev.marzahn.gloriana.ui.connections.UnlockFlow
+import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 
-private class ScriptedStarts : ReplyStarts {
+private val KeysLocked = ModelApiError.KeysNotOpened(KeysBlocked.Locked, HeldSecrets.Key)
+
+private class ScriptedReplies : ReplyRequests {
   val sent = mutableListOf<String>()
   val answer = CompletableDeferred<ReplyStartResult>()
 
@@ -35,14 +41,22 @@ private class ScriptedStarts : ReplyStarts {
   }
 
   override suspend fun retry(chatId: Uuid): ReplyStartResult = ReplyStartResult.NothingToRetry
+
+  override suspend fun swipe(chatId: Uuid, messageId: Uuid): ReplyStartResult = ReplyStartResult.MessageNotLive
+
+  override suspend fun continueMessage(chatId: Uuid, messageId: Uuid): ReplyStartResult =
+    ReplyStartResult.MessageNotLive
+
+  override fun stop(chatId: Uuid) = Unit
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatSenderTest {
   private val job = SupervisorJob()
-  private val scope = CoroutineScope(job + Dispatchers.Unconfined)
+  private val scope = CoroutineScope(job + UnconfinedTestDispatcher())
   private val drafts = ChatDrafts()
-  private val prompts = ChatPrompts(AppMessages())
-  private val starts = ScriptedStarts()
+  private val shown = ShownChat(AppMessages(), drafts, SavedStateHandle(), scope)
+  private val starts = ScriptedReplies()
 
   private inline fun <T> sending(block: (LiveLibrary) -> T): T = LiveLibrary.use { library ->
     try {
@@ -52,18 +66,21 @@ class ChatSenderTest {
     }
   }
 
-  private fun LiveLibrary.sender(): ChatSender {
-    val keyUnlock = ChatKeyUnlock(prompts) { slot ->
-      UnlockFlow(koin.get(), koin.get<KeysUnlock>()::holding, scope, slot)
-    }
-    return ChatSender(koin.get(), starts, koin.get(), drafts, prompts, keyUnlock, scope)
-  }
+  private fun LiveLibrary.sender() = ChatSender(
+    starts,
+    drafts,
+    shown,
+    ChatKeyUnlock(shown, koin.get(), koin.get()),
+    ChatPicks(koin.get(), koin.get(), koin.get(), shown),
+  )
 
   private suspend fun LiveLibrary.page(id: Uuid): ChatPage = withTimeout(WAIT_MILLIS) {
     assertIs<ChatPageState.Shown>(koin.get<ChatPageSource>().of(id).first { it is ChatPageState.Shown }).page
   }
 
-  private suspend fun settled() = withTimeout(WAIT_MILLIS) { job.children.toList().joinAll() }
+  private suspend fun settled() = withTimeout(WAIT_MILLIS) {
+    generateSequence { job.children.firstOrNull() }.forEach { it.join() }
+  }
 
   private fun typed(id: Uuid, text: String) = drafts.field(id).setTextAndPlaceCursorAtEnd(text)
 
@@ -74,9 +91,9 @@ class ChatSenderTest {
     typed(id, "Hi")
     sender.send(page(id))
     settled()
-    assertEquals(ChatAsk.PickConnectionToSend, prompts.ask.value)
+    assertEquals(ChatAsk.PickConnectionToSend, shown.ask.value)
     typed(id, draftWhilePicking)
-    sender.sendWith(id, picked)
+    sender.answerConnection(id, ChatIntent.SendWith(picked), connectionBefore = null)
     settled()
     assertEquals(picked, koin.get<ChatRepository>().chat(id).first()?.connectionId)
     return id
@@ -111,7 +128,7 @@ class ChatSenderTest {
       typed(id, "  ")
       library.sender().send(library.page(id))
       settled()
-      assertEquals(null, prompts.ask.value)
+      assertEquals(null, shown.ask.value)
       assertEquals(emptyList(), starts.sent)
     }
   }
@@ -120,11 +137,11 @@ class ChatSenderTest {
   fun aBlankSendKeepsTheNoteThatIsShowing() = sending { library ->
     runBlocking {
       val id = library.startedChat()
-      prompts.note.value = ChatNote.StorageFull
+      shown.note.value = ChatNote.StorageFull
       typed(id, "  ")
       library.sender().send(library.page(id))
       settled()
-      assertEquals(ChatNote.StorageFull, prompts.note.value)
+      assertEquals(ChatNote.StorageFull, shown.note.value)
     }
   }
 
@@ -165,7 +182,7 @@ class ChatSenderTest {
       starts.answer.complete(ReplyStartResult.Failed)
       settled()
       assertEquals("Hi and then", drafts.current(id))
-      assertEquals(ChatNote.Failed, prompts.note.value)
+      assertEquals(ChatNote.Failed, shown.note.value)
     }
   }
 
@@ -198,6 +215,59 @@ class ChatSenderTest {
     job.cancelChildren()
     assertEquals(listOf("Hi"), starts.sent)
     return id
+  }
+
+  private suspend fun assertAQuestionWaitsForTheRenamePromptToClose() {
+    withTimeout(WAIT_MILLIS) { shown.ask.subscriptionCount.first { waiting -> waiting > 0 } }
+    assertEquals(ChatAsk.Rename(), shown.ask.value)
+  }
+
+  @Test
+  fun aSendThatFindsTheKeysLockedAsksForThePassphraseOnlyOnceTheRenamePromptIsClosed() = sending { library ->
+    runBlocking {
+      val id = library.startedChat()
+      typed(id, "Hi")
+      library.sender().send(library.page(id))
+      shown.ask.value = ChatAsk.Rename()
+
+      starts.answer.complete(ReplyStartResult.KeysNotReady(library.connections().single(), KeysLocked))
+      assertAQuestionWaitsForTheRenamePromptToClose()
+
+      shown.ask.value = null
+      settled()
+      assertEquals(ChatAsk.Unlock(UnlockPrompt.Unlocking()), shown.ask.value)
+    }
+  }
+
+  private suspend fun LiveLibrary.sendNeedingAConnectionWhileRenaming(): ChatSender {
+    val id = startedChat(connected = false)
+    val sender = sender()
+    typed(id, "Hi")
+    shown.ask.value = ChatAsk.Rename()
+    sender.send(page(id))
+    assertAQuestionWaitsForTheRenamePromptToClose()
+    return sender
+  }
+
+  @Test
+  fun aSendThatNeedsAConnectionAsksForItOnlyOnceTheRenamePromptIsClosed() = sending { library ->
+    runBlocking {
+      library.sendNeedingAConnectionWhileRenaming()
+      shown.ask.value = null
+      settled()
+      assertEquals(ChatAsk.PickConnectionToSend, shown.ask.value)
+    }
+  }
+
+  @Test
+  fun aSendForgottenWhileItWaitsForTheRenamePromptToCloseAsksForNoConnection() = sending { library ->
+    runBlocking {
+      val sender = library.sendNeedingAConnectionWhileRenaming()
+      sender.forgetPending()
+      shown.ask.value = null
+      settled()
+      assertNull(shown.ask.value)
+    }
   }
 
   @Test

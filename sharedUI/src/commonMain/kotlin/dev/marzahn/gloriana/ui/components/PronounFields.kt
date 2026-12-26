@@ -95,18 +95,17 @@ fun PronounFields(
   enabled: Boolean = true,
 ) {
   val spacing = GlorianaTheme.spacing
-  LabelledField(stringResource(Res.string.field_pronouns), modifier, optional = true) {
-    WithoutHostedFieldLabel {
-      BoxWithConstraints {
-        val layout = layoutFor(owner, maxWidth)
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-          layout.rows.forEach { forms ->
-            PronounGroup(forms, owner, layout.columns) { form, cell ->
-              PronounField(pronouns, form, owner, onForm, enabled, cell)
-            }
+  val label = stringResource(Res.string.field_pronouns)
+  LabelledField(label, modifier, optional = true, labelPlace = LabelPlace.Above) {
+    BoxWithConstraints {
+      val layout = layoutFor(owner, maxWidth)
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
+        layout.rows.forEach { forms ->
+          PronounGroup(forms, owner, layout.columns) { form, cell ->
+            PronounField(pronouns, form, owner, onForm, enabled, cell)
           }
-          FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null)
         }
+        FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null)
       }
     }
   }
@@ -193,8 +192,7 @@ private fun PronounField(
   val spoken = stringResource(form.copy.spoken, owner.macroName(form).replace('_', ' '))
   val empty = stringResource(Res.string.pronoun_empty)
   GlorianaTextField(
-    value,
-    { onForm(form, it) },
+    rememberFieldText(value, { onForm(form, it) }),
     modifier = modifier.fillMaxWidth().semantics {
       contentDescription = spoken
       if (value.isBlank()) stateDescription = empty

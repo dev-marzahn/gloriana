@@ -84,47 +84,90 @@ class AddTagsFoldersAndFavouritesMigrationTest {
     }
   }
 
+  @Test
+  fun tagsComeFromTheCardsOwnJsonOnlyWhereTheKeptOnesCannotBeRead() = runTest {
+    val card = """{"spec":"chara_card_v3","data":{"name":"A","tags":["In data"]},"tags":["At root"]}"""
+    val cases = listOf(
+      Triple("{}", card, emptyList()),
+      Triple("""{"tags":["Kept"],"source":["b"],"creationDate":5}""", card, listOf("Kept")),
+      Triple("""{"tags":["Kept",2]}""", card, listOf("In data")),
+      Triple("""{"tags":null}""", card, listOf("In data")),
+      Triple("", card, listOf("In data")),
+      Triple("", """{"data":{"name":"A","tags":["In data"]},"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"spec":null,"data":{"name":"A","tags":["In data"]},"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"spec":"x","data":{"name":5,"tags":["In data"]},"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"spec":"x","data":["name"],"tags":["At root"]}""", listOf("At root")),
+      Triple("", """{"tags":["One",2,null,["x"],"Two \"q\" é\u00e9"]}""", listOf("One", "Two \"q\" éé")),
+      Triple("", """{"tags":["One"],"depth":NaN}""", listOf("One")),
+      Triple("", """{"tags":"One"}""", emptyList()),
+      Triple("", """[{"tags":["One"]}]""", emptyList()),
+    )
+    val ids = cases.map { Uuid.random() }
+    val harness = MigrationHarness(dataDirectory)
+    harness.createAt(version = 19) { connection ->
+      cases.zip(ids).forEachIndexed { index, (case, id) ->
+        val (keptFields, cardJson) = case
+        insertCharacter(connection, CharacterAtNineteen(id, "A", keptFields, cardJson, importedAt = index.toLong()))
+      }
+    }
+
+    harness.migrateToLatest { database ->
+      cases.zip(ids).forEach { (case, id) ->
+        val (keptFields, cardJson, expected) = case
+        assertEquals(expected, characterTagsOf(database, id), "$keptFields $cardJson")
+      }
+    }
+  }
+
+  private suspend fun characterTagsOf(database: GlorianaDatabase, id: Uuid): List<String> =
+    database.useReaderConnection { connection ->
+      connection.usePrepared(
+        "SELECT name FROM item_tags JOIN tags ON tags.id = tagId " +
+          "WHERE itemKind = 'character' AND itemId = ? ORDER BY position",
+      ) { statement ->
+        statement.bindBlob(1, id.toByteArray())
+        buildList { while (statement.step()) add(statement.getText(0)) }
+      }
+    }
+
   private fun seedVersionNineteen(connection: SQLiteConnection) {
-    insertCharacter(
-      connection,
-      idHex = CHAR_1,
-      name = "Brannoc",
-      keptFields = """{"tags":["  Fantasy ","Dark","","   ","fantasy"]}""",
-      cardJson = """{"spec":"chara_card_v3","data":{"name":"Brannoc","tags":["Fantasy","Dark"]}}""",
-      importedAt = 10,
-    )
-    insertCharacter(
-      connection,
-      idHex = CHAR_2,
-      name = "Isolde",
-      keptFields = """{"tags":["fantasy","Sci-Fi"]}""",
-      cardJson = """{"spec":"chara_card_v3","data":{"name":"Isolde","tags":["fantasy","Sci-Fi"]}}""",
-      importedAt = 20,
-    )
-    insertCharacter(
-      connection,
-      idHex = CHAR_3,
-      name = "Empty",
-      keptFields = """{"tags":[]}""",
-      cardJson = """{"spec":"chara_card_v3","data":{"name":"Empty"}}""",
-      importedAt = 30,
-    )
-    insertCharacter(
-      connection,
-      idHex = CHAR_4,
-      name = "Fallback",
-      keptFields = """{"tags": 5}""",
-      cardJson = """{"spec":"chara_card_v3","data":{"name":"Fallback","tags":["Recovered"]}}""",
-      importedAt = 40,
-    )
-    insertCharacter(
-      connection,
-      idHex = CHAR_5,
-      name = "Broken",
-      keptFields = """not-json""",
-      cardJson = """not-json""",
-      importedAt = 50,
-    )
+    listOf(
+      CharacterAtNineteen(
+        id = Uuid.parseHex(CHAR_1),
+        name = "Brannoc",
+        keptFields = """{"tags":["  Fantasy ","Dark","","   ","fantasy"]}""",
+        cardJson = """{"spec":"chara_card_v3","data":{"name":"Brannoc","tags":["Fantasy","Dark"]}}""",
+        importedAt = 10,
+      ),
+      CharacterAtNineteen(
+        id = Uuid.parseHex(CHAR_2),
+        name = "Isolde",
+        keptFields = """{"tags":["fantasy","Sci-Fi"]}""",
+        cardJson = """{"spec":"chara_card_v3","data":{"name":"Isolde","tags":["fantasy","Sci-Fi"]}}""",
+        importedAt = 20,
+      ),
+      CharacterAtNineteen(
+        id = Uuid.parseHex(CHAR_3),
+        name = "Empty",
+        keptFields = """{"tags":[]}""",
+        cardJson = """{"spec":"chara_card_v3","data":{"name":"Empty"}}""",
+        importedAt = 30,
+      ),
+      CharacterAtNineteen(
+        id = Uuid.parseHex(CHAR_4),
+        name = "Fallback",
+        keptFields = """{"tags": 5}""",
+        cardJson = """{"spec":"chara_card_v3","data":{"name":"Fallback","tags":["Recovered"]}}""",
+        importedAt = 40,
+      ),
+      CharacterAtNineteen(
+        id = Uuid.parseHex(CHAR_5),
+        name = "Broken",
+        keptFields = """not-json""",
+        cardJson = """not-json""",
+        importedAt = 50,
+      ),
+    ).forEach { insertCharacter(connection, it) }
     connection.execSQL(
       "INSERT INTO personas (id, name, description, personaLabel, personaNote, avatarHash, position, updatedAt) " +
         "VALUES (x'$PERSONA', 'Aria', '', '', '', NULL, 0, 10)",
@@ -139,27 +182,28 @@ class AddTagsFoldersAndFavouritesMigrationTest {
     )
   }
 
-  private fun insertCharacter(
-    connection: SQLiteConnection,
-    idHex: String,
-    name: String,
-    keptFields: String,
-    cardJson: String,
-    importedAt: Long,
-  ) {
+  private class CharacterAtNineteen(
+    val id: Uuid,
+    val name: String,
+    val keptFields: String,
+    val cardJson: String,
+    val importedAt: Long,
+  )
+
+  private fun insertCharacter(connection: SQLiteConnection, character: CharacterAtNineteen) {
     connection.prepare(
       "INSERT INTO characters (id, name, nickname, description, personality, scenario, firstMessage, " +
         "exampleMessages, creator, characterVersion, creatorNotes, systemPrompt, postHistoryInstructions, " +
         "avatarHash, keptFields, cardJson, nameKey, creatorKey, importedAt, updatedAt, cardLorebookNone) " +
         "VALUES (?, ?, '', '', '', '', '', '', '', '', '', '', '', NULL, ?, ?, ?, '', ?, ?, 0)",
     ).use { statement ->
-      statement.bindBlob(1, Uuid.parseHex(idHex).toByteArray())
-      statement.bindText(2, name)
-      statement.bindText(3, keptFields)
-      statement.bindText(4, cardJson)
-      statement.bindText(5, name)
-      statement.bindLong(6, importedAt)
-      statement.bindLong(7, importedAt)
+      statement.bindBlob(1, character.id.toByteArray())
+      statement.bindText(2, character.name)
+      statement.bindText(3, character.keptFields)
+      statement.bindText(4, character.cardJson)
+      statement.bindText(5, character.name)
+      statement.bindLong(6, character.importedAt)
+      statement.bindLong(7, character.importedAt)
       statement.step()
     }
   }

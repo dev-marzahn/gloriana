@@ -24,7 +24,6 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
-import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
@@ -32,6 +31,7 @@ import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
@@ -72,6 +72,8 @@ import dev.marzahn.gloriana.ui.resources.show_all
 import dev.marzahn.gloriana.ui.resources.show_less
 import dev.marzahn.gloriana.ui.state.StoredValue
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.testing.hostSaying
+import dev.marzahn.gloriana.ui.testing.hostSayingNothing
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -163,12 +165,8 @@ class ContextLogScreensTest {
 
   @Test
   fun `a Swipe answering the Character's message names the Character, not You`() = runComposeUiTest {
-    val swiped = summary(
-      kind = RequestKind.Swipe,
-      latest = "Hello from the stub host",
-      latestBy = MessageRole.Character,
-      writesAs = "Ada",
-    )
+    val swiped = summary(kind = RequestKind.Swipe, latest = "Hello from the stub host", writesAs = "Ada")
+      .copy(latestMessageBy = MessageRole.Character)
     showList(StoredValue.Found(listOf(swiped)))
     onNode(hasContentDescription("Swipe, Answering Ada: Hello from the stub host, ", substring = true))
       .assertIsDisplayed()
@@ -256,7 +254,7 @@ class ContextLogScreensTest {
       placed(LogOrigin.NewChat, "[Start a new chat]"),
       placed(LogOrigin.Character(CharacterPart.Description), "Ada keeps the lighthouse."),
       placed(LogOrigin.Persona("Sam"), "Sam is lost at sea."),
-      placed(LogOrigin.Character(CharacterPart.CharacterNote), "Stay in the lamp room.", role = SectionRole.User),
+      placed(LogOrigin.Character(CharacterPart.CharacterNote), "Stay in the lamp room.", role = PromptRole.User),
       placed(LogOrigin.MarkedLore("World Info (before)", "Lighthouse"), "The lamp burns oil."),
     )
     showPage(shown(contextLog(sections = sections)))
@@ -398,7 +396,7 @@ class ContextLogScreensTest {
   @Test
   fun `a failed request's Result reads the chat's words with the host's whole message`() = runComposeUiTest {
     val message = "The model small-7b is not loaded. ".repeat(8).trim()
-    val error = ReplyFailure.Host(ModelApiError.HostError(500, """{"detail":"$message"}"""))
+    val error = ReplyFailure.Host(ModelApiError.HostError(500, hostSaying(message)))
     showPage(failedPage(LogFailureWords.Held(error, homeBox, hadText = false)))
     val result = listOf(
       text(Res.string.log_result_failed),
@@ -419,6 +417,19 @@ class ContextLogScreensTest {
     ).joinToString(" ")
     onNodeWithText(result).performScrollTo().assertIsDisplayed()
   }
+
+  @Test
+  fun `after a restart a failed summary's Result points to Summary settings and names no Connection`() =
+    runComposeUiTest {
+      val log = contextLog(summary(failure = RequestFailure.HostError, kind = RequestKind.Summarisation))
+      showPage(ContextLogPageState.Shown(LoggedPage(log, LogFailureWords.AfterRestart(homeBox)), folded = emptySet()))
+      val result = listOf(
+        text(Res.string.log_result_failed),
+        "The Snippet failed.",
+        "Retry, or check the Connection in Summary settings if it keeps happening.",
+      ).joinToString(" ")
+      onNodeWithText(result).performScrollTo().assertIsDisplayed()
+    }
 
   @Test
   fun `a log opened from the chat goes back to Chat`() = runComposeUiTest {
@@ -448,11 +459,11 @@ class ContextLogScreensTest {
     val log = contextLog(
       summary = logSummary,
       sections = listOf(
-        placed(LogOrigin.WritingPrompt, "Improve the writing.", role = SectionRole.System),
-        placed(LogOrigin.WritingDraft, draft, role = SectionRole.User),
+        placed(LogOrigin.WritingPrompt, "Improve the writing.", role = PromptRole.System),
+        placed(LogOrigin.WritingDraft, draft, role = PromptRole.User),
       ),
     )
-    val error = ReplyFailure.Host(ModelApiError.HostError(500, ""))
+    val error = ReplyFailure.Host(ModelApiError.HostError(500, hostSayingNothing))
     val page = LoggedPage(log, LogFailureWords.Held(error, homeBox, hadText = false))
     showPage(ContextLogPageState.Shown(page, emptySet()))
     onNodeWithText(text(Res.string.log_kind_improve_writing)).assertIsDisplayed()

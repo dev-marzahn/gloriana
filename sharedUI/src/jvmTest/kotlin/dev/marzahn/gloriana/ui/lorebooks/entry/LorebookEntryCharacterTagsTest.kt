@@ -6,7 +6,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,9 +22,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -37,7 +33,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.lorebooks.KnownTags
+import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.lorebooks.LorebookPageState
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookSession
@@ -48,6 +44,7 @@ import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.textLayout
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -87,15 +84,9 @@ class LorebookEntryCharacterTagsTest {
     lorebook: Lorebook,
     onColors: (subtle: Color, muted: Color) -> Unit = { _, _ -> },
   ) {
-    val pageStore = object : ViewModelStoreOwner {
-      override val viewModelStore = ViewModelStore()
-    }
     setContent {
       library.Show {
-        CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-          LocalViewModelStoreOwner provides pageStore,
-        ) {
+        CompositionLocalProvider(LocalShellNavigator provides rememberShellNavigator(Destination.Library)) {
           Box(Modifier.size(400.dp, 700.dp)) {
             GlorianaTheme(WidthClass.of(400.dp)) {
               onColors(GlorianaTheme.colors.textSubtle, GlorianaTheme.colors.textMuted)
@@ -114,12 +105,8 @@ class LorebookEntryCharacterTagsTest {
     waitForIdle()
   }
 
-  private fun ComposeUiTest.textColorOf(label: String): Color {
-    val node = onAllNodes(hasText(label)).onFirst().fetchSemanticsNode()
-    val results = mutableListOf<TextLayoutResult>()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-    return results.single().layoutInput.style.color
-  }
+  private fun ComposeUiTest.textColorOf(label: String): Color =
+    onAllNodes(hasText(label)).onFirst().fetchSemanticsNode().textLayout().layoutInput.style.color
 
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
@@ -250,6 +237,7 @@ class LorebookEntryCharacterTagsTest {
             LorebookEntryContent(
               page = page,
               actions = EntryPageActions(knownTags = KnownTags.Loading),
+              entryNow = { entry },
             )
           }
         }
