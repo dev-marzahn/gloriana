@@ -9,8 +9,8 @@ import kotlin.uuid.Uuid
 @Composable
 internal fun SettingsSheets(state: SettingsState, pageInDetail: Uuid?, onIntent: (SettingsIntent) -> Unit) {
   RowDeleteQuestions(state.rowsAtWork(pageInDetail), StoredConnections) { onIntent(SettingsIntent.Row(it)) }
-  state.unlock?.let { prompt -> UnlockPromptSheet(prompt) { onIntent(SettingsIntent.Passphrase(it)) } }
-  state.startOver?.let { sheet ->
+  state.keys.unlock?.let { prompt -> UnlockPromptSheet(prompt) { onIntent(SettingsIntent.Passphrase(it)) } }
+  state.keys.startOver?.let { sheet ->
     StartOverConfirmation(
       connections = sheet.holding,
       erasing = sheet.erasing,
@@ -18,29 +18,34 @@ internal fun SettingsSheets(state: SettingsState, pageInDetail: Uuid?, onIntent:
       onDismiss = { onIntent(SettingsIntent.CancelStartOver) },
     )
   }
-  state.appearanceChoice?.let { choice ->
+  PreferenceSheets(state.preferences, onIntent)
+}
+
+@Composable
+private fun PreferenceSheets(preferences: ShownPreferences, onIntent: (PreferenceIntent) -> Unit) {
+  preferences.appearance.sheet?.let { choice ->
     AppearanceChoiceSheet(
-      current = state.appearance,
+      current = preferences.appearance.current,
       choice = choice,
-      onPick = { onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Pick(it))) },
-      onDismiss = { onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Close)) },
+      onPick = { onIntent(PreferenceIntent.AppearanceSheet(ChoiceSheetIntent.Pick(it))) },
+      onDismiss = { onIntent(PreferenceIntent.AppearanceSheet(ChoiceSheetIntent.Close)) },
     )
   }
-  state.startTabChoice?.let { choice ->
+  preferences.startTab.sheet?.let { choice ->
     StartTabChoiceSheet(
-      current = state.startTab,
+      current = preferences.startTab.current,
       choice = choice,
-      onPick = { onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Pick(it))) },
-      onDismiss = { onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Close)) },
+      onPick = { onIntent(PreferenceIntent.StartTabSheet(ChoiceSheetIntent.Pick(it))) },
+      onDismiss = { onIntent(PreferenceIntent.StartTabSheet(ChoiceSheetIntent.Close)) },
     )
   }
-  state.javaScriptChoice?.let { choice ->
+  preferences.javaScriptLevel.sheet?.let { choice ->
     JavaScriptLevelChoiceSheet(
-      current = state.javaScriptLevel,
+      current = preferences.javaScriptLevel.current,
       choice = choice,
-      gateBlocked = state.javaScriptGateBlocked,
-      onPick = { onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Pick(it))) },
-      onDismiss = { onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Close)) },
+      gateBlocked = preferences.javaScriptGateBlocked,
+      onPick = { onIntent(PreferenceIntent.JavaScriptSheet(ChoiceSheetIntent.Pick(it))) },
+      onDismiss = { onIntent(PreferenceIntent.JavaScriptSheet(ChoiceSheetIntent.Close)) },
     )
   }
 }
