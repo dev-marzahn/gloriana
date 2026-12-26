@@ -53,7 +53,7 @@ import kotlin.test.assertTrue
 
 private const val FIELD = "field"
 private const val LABELLED = "field with its label"
-private const val WITH_SUFFIX= "field with a suffix"
+private const val WITH_SUFFIX ="field with a suffix"
 private const val WITH_TRAILING = "field with a trailing button"
 private const val BUTTON = "Show value"
 
