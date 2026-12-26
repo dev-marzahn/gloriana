@@ -452,6 +452,14 @@ how `ui/theme/` maps it.
   error. When you build a group of text fields, wrap it in a `LabelledField` with `labelPlace = LabelPlace.Above` too,
   or each field in it shows the group's label. `TagsField` and `PronounFields` do this themselves, so don't wrap them
   in another one.
+  - **Above the keyboard:** `LabelledField`, `SettingRow` and `GlorianaSlider` keep the `GlorianaTextField` being typed
+    in above the keyboard, with its label and its hint or error. If these don't fit together, only the caret's line
+    stays in view, as it always does for a `LongTextField` on a `DetailPage`.
+  - **`Modifier.keptInViewWhileTypedIn()`** (`ui/components/FieldInView.kt`) does the same for a field outside those
+    three: add it to the container that holds the field and its hint or error. If a group has several rows of fields and
+    the fields have no `LabelledField` or `SettingRow` of their own, as in `PronounFields`, add it to each row, around
+    the row's labels, fields and hints, even when a `LabelledField` wraps the whole group. A field uses the nearest one
+    around it, so its row comes into view rather than the whole group.
 - **Key hints.** Draw a keyboard key with `Kbd` (`ui/components/Kbd.kt`): `Kbd("/")` for a key that reads as written,
   `Kbd(Kbd.Modifier(symbol, spokenName))` for a symbol that screen readers need a name for.
 - **Width classes.** Drive responsive layout, navigation chrome, sheets and desktop pointer density from
@@ -680,8 +688,8 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
 - detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
   project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
   `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
-  file's allowlist; and `LongParameterList` lets a constructor have up to 23 parameters for now, while the long ones are
-  split. Functions follow the shared limit of 5. Existing detekt findings are recorded per module and source set in
+  file's allowlist; and `LongParameterList` lets a constructor have up to 23 parameters. Functions
+  follow the shared limit of 5. Existing detekt findings are recorded per module and source set in
   `<module>/detekt-baseline-*.xml`.
 - For a function over the `LongParameterList` limit, in tests too, group values that only make sense together into a
   type, or move the function to the type that holds them. Don't add a class only to get under the limit. The rule skips
