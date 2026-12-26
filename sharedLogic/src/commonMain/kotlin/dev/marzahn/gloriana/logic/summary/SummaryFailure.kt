@@ -21,6 +21,8 @@ sealed interface SummaryFailure {
 
   data class RequestFailed(val why: ReplyFailure, val connection: Connection, val logId: Uuid) : Live
 
+  data class CutOff(val setup: SummarySetupFingerprint) : Live
+
   data object Restored : SummaryFailure
 }
 

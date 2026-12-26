@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.ui.resources.summary_countdown_due
 import dev.marzahn.gloriana.ui.resources.summary_countdown_messages
 import dev.marzahn.gloriana.ui.resources.summary_countdown_messages_or_tokens
 import dev.marzahn.gloriana.ui.resources.summary_countdown_overdue
+import dev.marzahn.gloriana.ui.resources.summary_countdown_stopped
 import dev.marzahn.gloriana.ui.resources.summary_countdown_writing
 import dev.marzahn.gloriana.ui.resources.summary_divider_spoken
 import dev.marzahn.gloriana.ui.resources.summary_divider_title
@@ -133,7 +134,7 @@ private fun CountdownRow(countdown: SummaryCountdownState, text: String) {
       RunningDot()
       Text(text, style = style, color = colors.accentText, textAlign = TextAlign.Center)
     }
-    SummaryCountdownState.Overdue -> Row(
+    SummaryCountdownState.Overdue, SummaryCountdownState.Stopped -> Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
@@ -167,6 +168,7 @@ internal fun countdownLine(countdown: SummaryCountdownState): String = when (cou
   SummaryCountdownState.Writing -> stringResource(Res.string.summary_countdown_writing)
   SummaryCountdownState.Due -> stringResource(Res.string.summary_countdown_due)
   SummaryCountdownState.Overdue -> stringResource(Res.string.summary_countdown_overdue)
+  SummaryCountdownState.Stopped -> stringResource(Res.string.summary_countdown_stopped)
 }
 
 @Composable
@@ -180,7 +182,7 @@ internal fun summaryRowValue(summary: ChatSummaryUi): String =
         countdown.messagesUntilCut,
         countdown.messagesUntilCut,
       )
-      SummaryCountdownState.Writing -> countdownLine(countdown)
+      SummaryCountdownState.Writing, SummaryCountdownState.Stopped -> countdownLine(countdown)
       SummaryCountdownState.Due -> stringResource(Res.string.chat_settings_summary_first_due)
       SummaryCountdownState.Overdue -> stringResource(Res.string.chat_settings_summary_first_overdue)
     }

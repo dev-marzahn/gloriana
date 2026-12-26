@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
+import dev.marzahn.gloriana.logic.summary.SummarySetupFingerprint
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
@@ -107,6 +108,45 @@ class FailureCopyTest {
       assertEquals("The Snippet failed: $reason.", logged?.headline?.text)
       assertEquals(step, logged?.step)
     }
+
+  @Test
+  fun aCutOffSummaryNamesItsTokenLimitInTheWarningThatStoppedTheChat() = runComposeUiTest {
+    var warned: String? = null
+    setContent { warned = summaryFailureReason(SummaryFailure.CutOff(SummarySetupFingerprint("setup")))?.text }
+    waitForIdle()
+    assertEquals("the summary was too long for its token limit", warned)
+  }
+
+  @Test
+  fun aCutOffImproveWritingNamesItsTokenLimitAndTheConnectionThatSetsIt() {
+    assertShows(
+      ShownCopy(
+        "Improve writing failed: the reply was cut off at its token limit.",
+        "Shorten your draft, or set a higher token limit in Home box's custom body, then retry.",
+      ),
+      shown(ReplyFailure.WritingTooLong, testConnection(name = "Home box"), FailedRequest.ImproveWriting),
+    )
+  }
+
+  @Test
+  fun afterARestartSummariesAndImproveWritingPointToTheirOwnSettingsWithoutNamingAConnection() {
+    val steps = mapOf(
+      FailedRequest.Summarisation to
+        "Retry, or check the Connection in Summary settings if it keeps happening.",
+      FailedRequest.ImproveWriting to
+        "Retry, or check the Connection in Improve writing settings if it keeps happening.",
+    )
+    steps.forEach { (request, step) ->
+      listOf(testConnection(name = "Home box"), null).forEach { chatsConnection ->
+        runComposeUiTest {
+          var copy: FailureCopy? = null
+          setContent { copy = restartCopy(chatsConnection, hadText = false, request) }
+          waitForIdle()
+          assertEquals(step, copy?.step)
+        }
+      }
+    }
+  }
 
   @Test
   fun keysThatCannotBeOpenedAreNamedForASummaryAndGlorianasProblemForOtherRequests() {

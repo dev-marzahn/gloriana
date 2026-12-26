@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.RequestConnection
 import dev.marzahn.gloriana.logic.connection.RequestConnectionRead
-import dev.marzahn.gloriana.logic.connection.RequestConnections
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.SentSummaryRequest
@@ -23,11 +22,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal sealed interface SummaryReply {
   class Text(val text: String) : SummaryReply
 
+  class CutOff(val failure: SummaryFailure.RequestFailed) : SummaryReply
+
   class Failed(val failure: SummaryFailure.Live) : SummaryReply
 }
 
 internal class SummaryRequester(
-  private val connections: RequestConnections,
   private val requests: TextRequests,
   private val contextLogs: ContextLogs,
   private val transform: SummarySourceTransform,
@@ -37,15 +37,13 @@ internal class SummaryRequester(
   suspend fun request(
     chat: Chat,
     characterName: String,
-    settings: SummarySettings,
+    setup: SummarySetup,
     rawSource: String,
-  ): SummaryReply {
-    val connectionId = settings.summaryConnection.resolve(chat.connectionId)
-    return when (val read = connectionId?.let { connections.read(it) }) {
-      null, RequestConnectionRead.Gone -> SummaryReply.Failed(SummaryFailure.NoConnection)
-      RequestConnectionRead.Unreadable -> SummaryReply.Failed(SummaryFailure.ConnectionUnreadable)
-      is RequestConnectionRead.Readable -> send(chat, characterName, settings.summaryPrompt, rawSource, read.chosen)
-    }
+  ): SummaryReply = when (val read = setup.connection) {
+    null, RequestConnectionRead.Gone -> SummaryReply.Failed(SummaryFailure.NoConnection)
+    RequestConnectionRead.Unreadable -> SummaryReply.Failed(SummaryFailure.ConnectionUnreadable)
+    is RequestConnectionRead.Readable ->
+      send(chat, characterName, setup.settings.summaryPrompt, rawSource, read.chosen)
   }
 
   private suspend fun send(
@@ -69,7 +67,11 @@ internal class SummaryRequester(
     val text = arrived.value.text
     if (failure == null) return SummaryReply.Text(text.trim())
     capture.markFailed(LoggedFailure(failure, chosen.connection, hadText = text.isNotEmpty()))
-    return SummaryReply.Failed(SummaryFailure.RequestFailed(failure, chosen.connection, capture.id))
+    val requestFailed = SummaryFailure.RequestFailed(failure, chosen.connection, capture.id)
+    return when (failure) {
+      ReplyFailure.SummaryTooLong -> SummaryReply.CutOff(requestFailed)
+      else -> SummaryReply.Failed(requestFailed)
+    }
   }
 
   private fun failedByGloriana(cause: Exception): ReplyFailure {

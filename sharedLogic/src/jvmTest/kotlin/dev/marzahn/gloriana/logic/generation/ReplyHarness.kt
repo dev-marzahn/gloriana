@@ -42,6 +42,7 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryJobRunner
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummarySetups
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.summary.SummarySourceTransform
 import dev.marzahn.gloriana.logic.summary.SummaryTranscripts
@@ -198,16 +199,17 @@ internal class ReplyHarness(
     moments = fixedMoments,
     variables = library.variables,
   )
+  val globalModel = GlobalModelSettings(connections.settings)
+  private val summarySetups = SummarySetups(library.repository, summarySettings, requestConnections, globalModel)
   val summaryScheduler = SummaryScheduler(
     DueSummaries(library.repository, snippets, summarySettings, windowTokens),
     SummaryJobRunner(
       chats = library.repository,
       snippets = snippets,
       writes = snippetWrites,
-      settings = summarySettings,
+      setups = summarySetups,
       transcripts = SummaryTranscripts(library.characters.lookup, library.personas.prompts),
       requester = SummaryRequester(
-        connections = requestConnections,
         requests = TextRequests(collector, summaryTokens ?: tokenCounter, UpdatedAtClock()),
         contextLogs = library.contextLogs,
         transform = SummarySourceTransform.Identity,
@@ -215,8 +217,9 @@ internal class ReplyHarness(
         problems = log,
       ),
     ),
+    summarySetups,
     snippets,
-    SummaryWarnings(summaryLibrarySettings, log),
+    SummaryWarnings(library.database, summaryLibrarySettings, log),
     tasks,
     log,
   )

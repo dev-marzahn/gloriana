@@ -34,7 +34,7 @@ class SummaryWarningsTest {
     val db = guardedGlorianaDatabase(directory)
     try {
       val settings = LibrarySettings(db, UpdatedAtClock())
-      val warnings = SummaryWarnings(settings, ProblemLog { _, _ -> })
+      val warnings = SummaryWarnings(db, settings, ProblemLog { _, _ -> })
       block(settings, warnings)
     } finally {
       db.close()

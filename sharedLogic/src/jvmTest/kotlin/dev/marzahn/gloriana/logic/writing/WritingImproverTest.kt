@@ -198,6 +198,24 @@ class WritingImproverTest {
   }
 
   @Test
+  fun aReplyCutOffAtItsTokenLimitFailsAndLeavesTheDraftToRestore() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat("length")
+
+      assertEquals(WritingStartResult.Started, harness.writingImprover.improve(chat.id, "draft kept"))
+      val ended = withTimeout(5.seconds) {
+        harness.writingImprover.improvements.first { it[chat.id] is LiveWritingImprovement.Failed }
+          .getValue(chat.id)
+      }
+
+      val failed = assertIs<LiveWritingImprovement.Failed>(ended)
+      assertEquals(ReplyFailure.WritingTooLong, failed.failure)
+      assertEquals("draft kept", failed.originalDraft)
+      assertEquals(RequestFailure.WritingTooLong, harness.library.contextLogs.logs(chat.id).first().single().failure)
+    }
+  }
+
+  @Test
   fun oneGenerationPerChatBlocksOverlapWithRepliesAndImpersonation() = runBlocking {
     ReplyHarness(directory).use { harness ->
       val chat = harness.chat()

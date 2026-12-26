@@ -51,10 +51,11 @@ import dev.marzahn.gloriana.logic.roles.PromptRole
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.connection.ConnectionPick
+import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.summary.SummaryReply
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
 import dev.marzahn.gloriana.logic.summary.SummarySettings
+import dev.marzahn.gloriana.logic.summary.SummarySetup
 import dev.marzahn.gloriana.logic.summary.SummaryTranscripts
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ResourceEjsLibrary
@@ -238,7 +239,11 @@ class RegexScriptIntegrationTest {
       val reply = requester(recordingTo(sent)).request(
         chat,
         transcripts.speakers(chat).characterName,
-        SummarySettings(summaryConnection = ConnectionPick.Chosen(connectionId)),
+        SummarySetup(
+          SummarySettings(),
+          RequestConnections(connections.repository, connections.tokenFactors, connections.vault).read(connectionId),
+          Samplers(),
+        ),
         sample,
       )
       assertIs<SummaryReply.Text>(reply)
@@ -251,7 +256,6 @@ class RegexScriptIntegrationTest {
     }
 
     private fun requester(api: ModelApi) = SummaryRequester(
-      connections = RequestConnections(connections.repository, connections.tokenFactors, connections.vault),
       requests =
         TextRequests(ReplyCollector(api, connections.tokenFactors, ProblemLog { _, _ -> }), lengthCounter(), clock),
       contextLogs = chats.contextLogs,

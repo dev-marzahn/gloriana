@@ -41,8 +41,17 @@ class UnusableSummaryReplyTest {
     assertNotSaved("normal", ReplyFailure.GlorianaProblem, RequestFailure.GlorianaProblem, ModelApi::withoutText)
 
   @Test
-  fun aSummaryStoppedAtTheTokenLimitIsNotSaved() =
-    assertNotSaved("length", ReplyFailure.SummaryTooLong, RequestFailure.SummaryTooLong)
+  fun aSummaryStoppedAtTheTokenLimitIsNotSaved() = runBlocking {
+    ReplyHarness(directory).use { harness ->
+      val chat = harness.chat("length")
+      harness.summarised(chat)
+
+      assertEquals(emptyList(), harness.snippets.summary(chat.id))
+      assertIs<SummaryFailure.CutOff>(harness.summaryScheduler.observeFailure(chat.id).first())
+      val log = harness.library.contextLogs.logs(chat.id).first().single()
+      assertEquals(RequestFailure.SummaryTooLong, log.failure)
+    }
+  }
 
   @Test
   fun aSummaryWhoseStreamEndsEarlyIsNotSaved() =

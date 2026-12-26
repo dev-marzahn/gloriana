@@ -186,7 +186,7 @@ class TavoRegexImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
     )
     val failingOpener = object : TavoDatabaseOpener {
-      override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult =
+      override suspend fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult =
         when (val opened = harness.databaseOpener.open(archive)) {
           is TavoDatabaseOpenResult.Opened -> TavoDatabaseOpenResult.Opened(
             object : TavoDatabase by opened.database {

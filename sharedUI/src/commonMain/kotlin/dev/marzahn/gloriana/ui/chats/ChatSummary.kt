@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
+import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.coroutines.flow.Flow
@@ -18,11 +19,14 @@ sealed interface SummaryCountdownState {
   data object Due : SummaryCountdownState
 
   data object Overdue : SummaryCountdownState
+
+  data object Stopped : SummaryCountdownState
 }
 
-internal fun SummaryCountdown.stateWhen(running: Boolean, failed: Boolean): SummaryCountdownState = when {
+internal fun SummaryCountdown.stateWhen(running: Boolean, failure: SummaryFailure?): SummaryCountdownState = when {
   running -> SummaryCountdownState.Writing
-  cutDue && failed -> SummaryCountdownState.Overdue
+  failure is SummaryFailure.CutOff -> SummaryCountdownState.Stopped
+  cutDue && failure != null -> SummaryCountdownState.Overdue
   cutDue -> SummaryCountdownState.Due
   else -> SummaryCountdownState.Counting(messagesUntilCut, tokensUntilCut)
 }

@@ -26,6 +26,7 @@ val summaryModule = module {
   singleOf(::WindowTokenCounter)
   singleOf(::SnippetRepository)
   singleOf(::SummaryTranscripts)
+  singleOf(::SummarySetups)
   singleOf(::SummaryRequester)
   singleOf(::SummaryJobRunner)
   singleOf(::DueSummaries)

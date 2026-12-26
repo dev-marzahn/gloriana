@@ -79,7 +79,8 @@ private fun outcome(end: StreamEnd, text: String, logId: Uuid): WritingEnd = whe
   is StreamEnd.Finished -> when (end.reason) {
     FinishReason.Refused -> WritingEnd.Failed(ReplyFailure.Refused, logId)
     FinishReason.Unfinished -> WritingEnd.Failed(ReplyFailure.EndedEarly, logId)
-    FinishReason.Completed, FinishReason.MaxTokens ->
+    FinishReason.MaxTokens -> WritingEnd.Failed(ReplyFailure.WritingTooLong, logId)
+    FinishReason.Completed ->
       if (text.isBlank()) WritingEnd.Failed(ReplyFailure.GlorianaProblem, logId) else WritingEnd.Improved(text)
   }
 }

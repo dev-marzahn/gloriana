@@ -58,6 +58,8 @@ sealed interface ReplyFailure {
 
   data object SummaryTooLong : ReplyFailure
 
+  data object WritingTooLong : ReplyFailure
+
   data object EndedEarly : ReplyFailure
 
   data object GlorianaProblem : ReplyFailure
@@ -78,6 +80,7 @@ private fun ReplyFailure.toRequestFailure(): RequestFailure? = when (this) {
   is ReplyFailure.Host -> error.toRequestFailure()
   ReplyFailure.Refused -> RequestFailure.Refused
   ReplyFailure.SummaryTooLong -> RequestFailure.SummaryTooLong
+  ReplyFailure.WritingTooLong -> RequestFailure.WritingTooLong
   ReplyFailure.EndedEarly -> RequestFailure.EndedEarly
   ReplyFailure.GlorianaProblem -> RequestFailure.GlorianaProblem
   ReplyFailure.NotSaved, ReplyFailure.NotSavedStorageFull -> null

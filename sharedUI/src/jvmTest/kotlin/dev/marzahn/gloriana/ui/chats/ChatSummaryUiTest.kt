@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.SummarySetupFingerprint
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -72,6 +73,7 @@ class ChatSummaryUiTest {
   private val connectionId = Uuid.random()
   private val presetId = Uuid.random()
   private val chat = testChat(presetId = presetId, connectionId = connectionId)
+  private val cutOff = SummaryFailure.CutOff(SummarySetupFingerprint("setup"))
 
   private fun timedOut(logId: Uuid) =
     SummaryFailure.RequestFailed(ReplyFailure.Host(ModelApiError.Timeout), connection(), logId)
@@ -336,6 +338,35 @@ class ChatSummaryUiTest {
 
   @HeavyUi
   @Test
+  fun aStoppedChatSaysSoOnItsDividerAndOffersTryNowAndSummarySettings() = runComposeUiTest {
+    val recorded = Recorded()
+    show(
+      page(
+        messages = listOf(
+          message("Old", byUser = true, position = 1L),
+          message("New", byUser = false, position = 2L),
+        ),
+        summary = ChatSummaryUi(
+          snippetCount = 1,
+          lastCoveredPosition = 1L,
+          countdown = SummaryCountdownState.Stopped,
+          shownFailure = SummaryFailureOccurrence(1L, cutOff),
+          presetLeftOut = null,
+        ),
+      ),
+      recorded = recorded,
+    )
+
+    onNodeWithContentDescription("Older messages are summarised. Summarising has stopped.").assertIsDisplayed()
+    onNodeWithText("See the log").assertDoesNotExist()
+    onNodeWithText("Try now").performClick()
+    onNodeWithText("Open Summary settings").performClick()
+    assertEquals(listOf<ChatIntent>(ChatIntent.TrySummaryNow), recorded.intents)
+    assertEquals(listOf<ChatTarget>(ChatTarget.SummarySettings), recorded.opened)
+  }
+
+  @HeavyUi
+  @Test
   fun tryNowReadsTryingAndIsDisabledWhileSnippetIsBeingWritten() = runComposeUiTest {
     show(
       page(
@@ -427,6 +458,8 @@ class ChatSummaryUiTest {
       SummaryFailure.NoConnection to "Pick one in Summary settings.",
       SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,
+      cutOff to "Your messages stay word for word. Gloriana waits for Try now, or for your next message after you " +
+        "change Summary settings or the Connection.",
     )
     listOf(false, true).forEach { dark ->
       forms.forEach { (failure, detail) ->
