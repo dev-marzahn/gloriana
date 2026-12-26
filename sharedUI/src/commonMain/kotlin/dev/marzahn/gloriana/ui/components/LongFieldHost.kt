@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -82,6 +83,8 @@ internal class LongFieldDock {
 
 internal val LocalLongFieldDock = staticCompositionLocalOf<LongFieldDock?> { null }
 
+internal val LocalPageArea = staticCompositionLocalOf<PageArea?> { null }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LongFieldHost(
@@ -90,19 +93,24 @@ internal fun LongFieldHost(
   modifier: Modifier = Modifier,
   content: @Composable BoxScope.() -> Unit,
 ) {
+  val latestClearance by rememberUpdatedState(clearance)
+  val page = remember { PageArea { latestClearance } }
   val dock = remember { LongFieldDock() }
-  val viewport = remember { ViewportBox() }
   val held = remember(dock, clearance) { HeldWhileDocked(dock, clearance) }
   val clearancePx = with(LocalDensity.current) { CaretClearance.toPx() }
-  LaunchedEffect(dock, viewport, clearance, clearancePx, scroll) {
+  LaunchedEffect(dock, clearancePx, scroll) {
     dock.keepCaretClear(
-      distanceToClear = { field -> viewport.distanceToClear(field, clearance, clearancePx) },
+      distanceToClear = { field -> page.distanceToClear(field, clearancePx) },
       scrollBy = { distance -> scroll.animateScrollBy(distance) },
     )
   }
   Column(modifier.imePadding()) {
-    CompositionLocalProvider(LocalLongFieldDock provides dock, LocalBringIntoViewSpec provides held) {
-      Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().then(viewport.modifier), content = content)
+    CompositionLocalProvider(
+      LocalPageArea provides page,
+      LocalLongFieldDock provides dock,
+      LocalBringIntoViewSpec provides held,
+    ) {
+      Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().then(page.modifier), content = content)
     }
     DockedBar(dock.docked?.bar)
   }
@@ -142,8 +150,9 @@ private object ReachingAbove : Shape {
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Stable
-private class ViewportBox {
+internal class PageArea(private val clearance: () -> BringIntoViewSpec) {
   private var coordinates: LayoutCoordinates? = null
   var height by mutableIntStateOf(0)
     private set
@@ -152,10 +161,15 @@ private class ViewportBox {
     .onPlaced { coordinates = it }
     .onSizeChanged { height = it.height }
 
-  @OptIn(ExperimentalFoundationApi::class)
-  fun distanceToClear(field: DockedField, spec: BringIntoViewSpec, margin: Float): Float? {
+  fun holds(wantedHeight: Int): Boolean {
+    val topWhenRestingOnTheBottom = (height - wantedHeight).toFloat()
+    return clearance()
+      .calculateScrollDistance(topWhenRestingOnTheBottom, wantedHeight.toFloat(), height.toFloat()) == 0f
+  }
+
+  fun distanceToClear(field: DockedField, margin: Float): Float? {
     val caret = coordinates?.takeIf { it.isAttached && height > 0 }?.let(field.caretIn)
-    return caret?.let { spec.calculateScrollDistance(it.top - margin, it.height + 2 * margin, height.toFloat()) }
+    return caret?.let { clearance().calculateScrollDistance(it.top - margin, it.height + 2 * margin, height.toFloat()) }
   }
 }
 

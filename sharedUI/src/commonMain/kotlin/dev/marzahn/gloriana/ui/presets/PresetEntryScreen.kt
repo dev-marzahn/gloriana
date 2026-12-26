@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.FieldRule
+import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.Panel
@@ -295,15 +296,13 @@ private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enable
   val spacing = GlorianaTheme.spacing
   val error = if (depth.showsError) stringResource(Res.string.depth_error) else null
   val choiceTextIndent = GlorianaTheme.widthClass.controlTarget + spacing.s8
-  Column(
+  LabelledField(
+    stringResource(Res.string.depth),
     Modifier.padding(start = choiceTextIndent, top = spacing.s8),
-    verticalArrangement = Arrangement.spacedBy(spacing.s6),
+    hint = AnnotatedString(stringResource(Res.string.depth_hint)),
+    error = error,
+    labelPlace = LabelPlace.Above,
   ) {
-    Text(
-      stringResource(Res.string.depth),
-      style = GlorianaTheme.type.material.labelMedium,
-      color = GlorianaTheme.colors.textSubtle,
-    )
     GlorianaTextField(
       depth.text,
       onDepth,
@@ -312,7 +311,6 @@ private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enable
       error = error,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )
-    FieldNote(hint = AnnotatedString(stringResource(Res.string.depth_hint)), error = error)
   }
 }
 

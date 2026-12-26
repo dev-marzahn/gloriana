@@ -28,6 +28,7 @@ Compose:
       - LocalLongFieldDock
       - LocalLook
       - LocalMessageLinkTap
+      - LocalPageArea
       - LocalPageBack
       - LocalSafeArea
       - LocalSafeWindowHeightPx

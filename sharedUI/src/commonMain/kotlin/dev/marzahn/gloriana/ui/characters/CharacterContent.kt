@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -17,7 +18,6 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
-import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ImageLoad
@@ -89,8 +89,8 @@ class PageActions(
   val onDismissExportNote: () -> Unit = {},
 )
 
-class PageFocus(val name: FieldInView = FieldInView(), val depth: FieldInView = FieldInView()) {
-  fun of(target: FocusTarget): FieldInView = when (target) {
+class PageFocus(val name: FocusRequester = FocusRequester(), val depth: FocusRequester = FocusRequester()) {
+  fun of(target: FocusTarget): FocusRequester = when (target) {
     FocusTarget.Name -> name
     FocusTarget.Depth -> depth
   }
@@ -119,7 +119,7 @@ internal fun CharacterContent(
   val notices = shown?.visibleNotices()
   DetailPage(
     back = resolvedBack,
-    modifier = modifier.focusOnceWhenNew(state.isNew, focus.name.focus),
+    modifier = modifier.focusOnceWhenNew(state.isNew, focus.name),
     viewport = viewport,
     header = shown?.let { page -> { Header(page, actions) } },
     headerActions = shown?.let { page ->
