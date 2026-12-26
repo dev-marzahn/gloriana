@@ -70,7 +70,6 @@ import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.stringResource
 
-private val UnsetButtonSize = ElizabethTokens.targetDense
 private val UnsetBoxGap = ElizabethTokens.space4
 private val ValueBoxHeight = ElizabethTokens.targetDense
 
@@ -203,7 +202,7 @@ private fun SliderHeader(
 ) {
   val widthClass = GlorianaTheme.widthClass
   val spacing = GlorianaTheme.spacing
-  val slotSize = widthClass.targetBox(UnsetButtonSize)
+  val unsetSize = ButtonSize.XS.minHeight
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
       Text(
@@ -213,14 +212,14 @@ private fun SliderHeader(
       )
       FieldNote(hint?.let(::AnnotatedString), error, enabled = enabled)
     }
-    Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, spacing.s12)))
-    Box(Modifier.size(slotSize), contentAlignment = Alignment.Center) {
+    Spacer(Modifier.width(widthClass.gapPast(unsetSize, spacing.s12)))
+    Box(Modifier.size(widthClass.targetBox(unsetSize)), contentAlignment = Alignment.Center) {
       if (state !is SliderState.NotSent) {
         val unsetLabel = stringResource(Res.string.slider_unset, name)
-        GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
+        GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = unsetSize)
       }
     }
-    Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, UnsetBoxGap)))
+    Spacer(Modifier.width(widthClass.gapPast(unsetSize, UnsetBoxGap)))
     ValueBox(boxText, notSent, state, error != null, enabled)
   }
 }
