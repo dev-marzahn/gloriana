@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.COLOR_TOLERANCE
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
 import dev.marzahn.gloriana.ui.testing.sliderShowing
@@ -59,7 +61,6 @@ import kotlin.test.assertTrue
 
 private const val NAME = "Temperature"
 private const val TRACK = "track"
-private const val COLOR_TOLERANCE = 0.03f
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -408,10 +409,7 @@ class GlorianaSliderTest {
   }
 
   private fun Color.matches(target: Color): Boolean =
-    abs(red - target.red) < COLOR_TOLERANCE &&
-      abs(green - target.green) < COLOR_TOLERANCE &&
-      abs(blue - target.blue) < COLOR_TOLERANCE &&
-      abs(alpha - target.alpha) < COLOR_TOLERANCE
+    near(target) && abs(alpha - target.alpha) <= COLOR_TOLERANCE
 
   private fun ComposeUiTest.track() = onNodeWithTag(TRACK, useUnmergedTree = true)
 

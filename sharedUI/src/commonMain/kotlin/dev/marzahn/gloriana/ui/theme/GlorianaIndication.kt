@@ -84,6 +84,9 @@ fun animateControlAlpha(target: Float, label: String = "control-alpha"): State<F
 private val RingGap = ElizabethTokens.focusOffset
 private val RingWidth = ElizabethTokens.focusWidth
 
+internal val FocusRingExtent = RingGap + RingWidth
+internal val FocusRingCenterOffset = RingGap + RingWidth / 2
+
 private class IndicationNode(
   private val interactionSource: InteractionSource,
   private val shape: Shape,
@@ -174,7 +177,7 @@ private class IndicationNode(
     }
     if (feedback.drawsFocusRing && focusAlpha.value > 0f) {
       val ringColor = if (onInverse) colors.inverseAccent else colors.accent
-      val inset = (RingGap + RingWidth / 2).toPx()
+      val inset = FocusRingCenterOffset.toPx()
       val ringSize = Size(size.width + inset * 2, size.height + inset * 2)
       translate(-inset, -inset) {
         val ring = shape.createOutline(ringSize, layoutDirection, this)
