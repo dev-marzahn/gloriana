@@ -11,12 +11,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,8 +36,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -508,6 +518,62 @@ class ChoicesAndChipTest {
     }
 
   @Test
+  fun pressAndFocusOnAPhoneChipsClearButtonStayInsideTheChipAndOffItsName() =
+    assertClearButtonFeedbackStaysInsideTheChipAndOffItsName(WidthClass.Compact)
+
+  @Test
+  fun pressAndFocusOnADenseChipsClearButtonStayInsideTheChipAndOffItsName() =
+    assertClearButtonFeedbackStaysInsideTheChipAndOffItsName(WidthClass.Expanded)
+
+  private fun assertClearButtonFeedbackStaysInsideTheChipAndOffItsName(widthClass: WidthClass) =
+    runSkikoComposeUiTest(Size(260f, 120f), Density(1f)) {
+      lateinit var focusManager: FocusManager
+      lateinit var inputModeManager: InputModeManager
+      setContent {
+        focusManager = LocalFocusManager.current
+        inputModeManager = LocalInputModeManager.current
+        GlorianaTheme(widthClass, reducedMotion = true) {
+          Box(Modifier.background(GlorianaTheme.colors.canvas).padding(24.dp)) {
+            GlorianaFilterChip(
+              label = "Alice",
+              selected = true,
+              onClick = {},
+              leadingIcon = Res.drawable.ic_person,
+              clear = FilterChipClear("Clear character") {},
+              modifier = Modifier.testTag(CONTROL_TAG),
+              picker = true,
+            )
+          }
+        }
+      }
+      waitForIdle()
+      val chip = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+      val name = onNodeWithText("Alice", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+      val insideChipPastName = Rect(name.right, chip.top, chip.right, chip.bottom)
+      val clearButton = onNodeWithContentDescription("Clear character")
+      val atRest = onRoot().captureToImage().toPixelMap()
+
+      fun assertDrawsOnlyPastName(state: String) {
+        waitForIdle()
+        val changed = onRoot().captureToImage().toPixelMap().pixelsUnlike(atRest)
+        assertTrue(changed.isNotEmpty(), "$state draws nothing")
+        val outside = changed.filterNot { it in insideChipPastName }
+        assertTrue(outside.isEmpty(), "$state draws outside $insideChipPastName, at $outside")
+      }
+
+      runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+      clearButton.requestFocus()
+      assertDrawsOnlyPastName("focus")
+
+      runOnIdle {
+        focusManager.clearFocus()
+        inputModeManager.requestInputMode(InputMode.Touch)
+      }
+      clearButton.performTouchInput { down(center) }
+      assertDrawsOnlyPastName("press")
+    }
+
+  @Test
   fun toggleFilterChipExposesCheckboxRoleAndToggleableState() =
     runSkikoComposeUiTest(Size(220f, 100f), Density(1f)) {
       var selected by mutableStateOf(false)
@@ -577,6 +643,11 @@ class ChoicesAndChipTest {
     assertTrue(xs.isNotEmpty(), "Expected thumb pixels matching $target in $startX..$endX")
     return xs.first()..xs.last()
   }
+
+  private fun PixelMap.pixelsUnlike(other: PixelMap): List<Offset> =
+    (0 until height).flatMap { y ->
+      (0 until width).filter { x -> this[x, y] != other[x, y] }.map { x -> Offset(x.toFloat(), y.toFloat()) }
+    }
 
   private fun PixelMap.hasPixelCloseTo(target: Color): Boolean = countPixelsCloseTo(target) > 0
 

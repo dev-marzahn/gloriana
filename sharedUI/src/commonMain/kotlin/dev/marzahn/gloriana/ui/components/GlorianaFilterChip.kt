@@ -51,6 +51,8 @@ import org.jetbrains.compose.resources.stringResource
 private val ChipHeightRegular = ElizabethTokens.targetDense
 private val ChipHeightDense = ElizabethTokens.iconSmall + ElizabethTokens.space8
 private val ChipIconSize = ElizabethTokens.iconInline
+private val ClearCircleSize = ElizabethTokens.iconSmall
+private val ClearCircleInset = (ClearCircleSize - ChipIconSize) / 2
 private val WidthClass.chipHeight: Dp get() = if (pointerDense) ChipHeightDense else ChipHeightRegular
 
 class FilterChipClear(val description: String, val onClick: () -> Unit)
@@ -187,30 +189,42 @@ private fun ChipTrailing(
     label = "chip-arrow",
   )
   when {
-    clear != null -> {
-      Box(Modifier.size(ChipIconSize), contentAlignment = Alignment.Center) {
-        Box(
-          Modifier
-            .requiredSize(GlorianaTheme.widthClass.run { targetBox(min = chipHeight) })
-            .semantics { contentDescription = clear.description }
-            .clickable(
-              interactionSource = null,
-              indication = GlorianaIndication(GlorianaTheme.shapes.pill),
-              enabled = enabled,
-              role = Role.Button,
-              onClick = clear.onClick,
-            ),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(painterResource(Res.drawable.ic_close), null, Modifier.size(ChipIconSize), tint = contentColor)
-        }
-      }
-    }
+    clear != null -> ChipClearButton(clear, enabled, contentColor)
     trailingIcon != null -> {
       Icon(
         painterResource(trailingIcon),
         null,
         Modifier.size(ChipIconSize).graphicsLayer { rotationZ = arrowRotation.value },
+        tint = contentColor,
+      )
+    }
+  }
+}
+
+@Composable
+private fun ChipClearButton(clear: FilterChipClear, enabled: Boolean, contentColor: Color) {
+  val source = remember { MutableInteractionSource() }
+  Box(Modifier.size(ChipIconSize), contentAlignment = Alignment.Center) {
+    Box(
+      Modifier
+        .requiredSize(GlorianaTheme.widthClass.run { targetBox(min = chipHeight) })
+        .semantics { contentDescription = clear.description }
+        .clickable(
+          interactionSource = source,
+          indication = null,
+          enabled = enabled,
+          role = Role.Button,
+          onClick = clear.onClick,
+        ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        painterResource(Res.drawable.ic_close),
+        null,
+        Modifier
+          .indication(source, GlorianaIndication(GlorianaTheme.shapes.pill))
+          .padding(ClearCircleInset)
+          .size(ChipIconSize),
         tint = contentColor,
       )
     }
