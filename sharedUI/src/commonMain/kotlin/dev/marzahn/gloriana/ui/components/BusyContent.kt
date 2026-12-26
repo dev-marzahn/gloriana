@@ -9,20 +9,19 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.marzahn.gloriana.ui.theme.animateControlAlpha
-import kotlin.math.roundToInt
 
 @Composable
 internal fun BusyContent(
   busy: Boolean,
   spacing: Dp,
-  trailing: (@Composable () -> Unit)?,
+  trailing: @Composable () -> Unit,
   content: @Composable () -> Unit,
 ) {
   val progress = animateControlAlpha(if (busy) 1f else 0f, label = "busy")
   Layout(
     content = {
       Box { content() }
-      Box(Modifier.graphicsLayer { alpha = 1f - progress.value }) { trailing?.invoke() }
+      Box(Modifier.graphicsLayer { alpha = 1f - progress.value }) { trailing() }
       Box(Modifier.graphicsLayer { alpha = progress.value }) { RunningDot(color = LocalContentColor.current) }
     },
   ) { (labelMeasurable, trailingMeasurable, dotMeasurable), constraints ->
@@ -41,12 +40,9 @@ internal fun BusyContent(
     val width = rowWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
     val height = maxOf(labelPlaceable.height, trailingPlaceable.height, dotPlaceable.height)
       .coerceIn(constraints.minHeight, constraints.maxHeight)
-    val besideSlot = (width - rowWidth) / 2
-    val alone = (width - labelPlaceable.width) / 2
-    val slotCentre = besideSlot + labelPlaceable.width + gap + slotWidth / 2
+    val labelX = (width - rowWidth) / 2
+    val slotCentre = labelX + labelPlaceable.width + gap + slotWidth / 2
     layout(width, height) {
-      val atRest = if (trailing == null) alone else besideSlot
-      val labelX = (atRest + (besideSlot - atRest) * progress.value).roundToInt()
       labelPlaceable.placeRelative(labelX, (height - labelPlaceable.height) / 2)
       listOf(trailingPlaceable, dotPlaceable).forEach { slot ->
         slot.placeRelative(slotCentre - slot.width / 2, (height - slot.height) / 2)

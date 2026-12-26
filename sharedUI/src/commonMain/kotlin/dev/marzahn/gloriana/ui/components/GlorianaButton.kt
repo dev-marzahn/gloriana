@@ -74,7 +74,7 @@ fun GlorianaButton(
   size: ButtonSize = ButtonSize.S,
   enabled: Boolean = true,
   stateDescription: String? = null,
-  running: Boolean? = null,
+  running: Boolean = false,
   spokenLabel: String? = null,
   labelLines: Int = Int.MAX_VALUE,
   labelEdge: LabelEdge = LabelEdge.Padded,
@@ -83,13 +83,12 @@ fun GlorianaButton(
   opaqueSurface: Boolean = false,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
-  val busy = running == true
   val scale = size.scale()
   val visuals = rememberControlVisuals(buttonLook(kind, opaqueSurface), enabled, scale.round, interactionSource)
-  val spokenState = stateDescription ?: if (busy) stringResource(Res.string.in_progress) else null
+  val spokenState = stateDescription ?: if (running) stringResource(Res.string.in_progress) else null
   val press = Modifier
-    .describingState(spokenState, live = busy)
-    .pressTarget(interactionSource, enabled, takesFocus) { if (!busy) onClick() }
+    .describingState(spokenState, live = running)
+    .pressTarget(interactionSource, enabled, takesFocus) { if (!running) onClick() }
   val area = PressArea(press, targetPadding)
   val chipped = kind == ButtonKind.Primary && icon != null
   ControlSurface(
@@ -116,13 +115,15 @@ fun GlorianaButton(
           overflow = TextOverflow.Ellipsis,
         )
       }
-      if (icon == null && running == null) {
+      if (icon == null) {
         shownLabel()
       } else {
-        val shownIcon = icon?.let { drawable ->
-          @Composable { ButtonIcon(drawable, if (chipped) chipModifier(scale.insets.chip, enabled) else Modifier) }
-        }
-        BusyContent(busy, scale.insets.iconGap, shownIcon, shownLabel)
+        BusyContent(
+          running,
+          scale.insets.iconGap,
+          trailing = { ButtonIcon(icon, if (chipped) chipModifier(scale.insets.chip, enabled) else Modifier) },
+          content = shownLabel,
+        )
       }
     }
   }
