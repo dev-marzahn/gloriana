@@ -97,18 +97,18 @@ class RegexSetViewModel(
   private val jsonAppend: RegexSetJsonAppend,
   private val ids: IdFactory,
 ) : ViewModel() {
-  private val route = MutableStateFlow<RegexSetPageRoute?>(null)
+  private val part = MutableStateFlow<RegexSetPart?>(null)
   private val refusals = Channel<RegexSetSaveRefusal>(Channel.CONFLATED)
 
   val saveRefused: Flow<RegexSetSaveRefusal> = refusals.receiveAsFlow()
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  val state: StateFlow<RegexSetPageState> = route.filterNotNull()
-    .flatMapLatest(pages::of)
+  val state: StateFlow<RegexSetPageState> = part.filterNotNull()
+    .flatMapLatest { pages.of(it.page) }
     .stateIn(viewModelScope, WhileCollected, RegexSetPageState.Loading)
 
   fun show(route: RegexSetPart) {
-    this.route.value = route.page
+    part.value = route
   }
 
   fun scriptNow(scriptId: Uuid): RegexScript? = (state.value as? RegexSetPageState.Shown)?.let { page ->
@@ -141,12 +141,19 @@ class RegexSetViewModel(
       is RegexSetIntent.SetDepthValidity ->
         sessions.setDepthValidity(edited, intent.scriptId, intent.bound, intent.valid)
       RegexSetIntent.Save -> commands.save(edited, refusals::trySend)
-      is RegexSetIntent.AddFromJson -> viewModelScope.launch {
-        jsonAppend.append(edited, latestStored = { pages.latestStored(page) }, intent.file)
-      }
+      is RegexSetIntent.AddFromJson -> addFromJson(page, intent.file)
       RegexSetIntent.DismissSkippedImport -> sessions.importNotes.dismissSkippedImportFiles(edited)
       RegexSetIntent.DismissRejectedJson -> sessions.importNotes.dismissRejectedJsonFile(edited)
       is RegexSetIntent.OnStored -> page.stored?.let { onStored(it, sessions.current(edited).hasChanges, intent) }
+    }
+  }
+
+  private fun addFromJson(page: RegexSetPageState.Shown, file: PickedFile) {
+    when (val set = page.route.edited) {
+      is EditedRegexSet.New -> jsonAppend.appendToNew(set, file)
+      is EditedRegexSet.Stored -> viewModelScope.launch {
+        jsonAppend.appendToStored(set, latestStored = { pages.latestStored(page) }, file)
+      }
     }
   }
 

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.regexscripts
 
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.files.InMemoryPickedFile
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -17,6 +18,7 @@ import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.inLibraryWithMainOnItsOwnThread
 import dev.marzahn.gloriana.ui.testing.keepShowing
+import dev.marzahn.gloriana.ui.testing.textsQueuedOnceDone
 import dev.marzahn.gloriana.ui.testing.whenIt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -26,6 +28,8 @@ import org.jetbrains.compose.resources.getString
 import java.util.concurrent.CountDownLatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 class RegexSetJsonAppendTest {
@@ -51,21 +55,44 @@ class RegexSetJsonAppendTest {
 
   private val RegexSetPageState.Shown.scriptNames get() = draft.scripts.map(RegexScript::scriptName)
 
-  private suspend fun CoroutineScope.shownPage(library: LiveLibrary, route: RegexSetPageRoute): RegexSetViewModel {
+  private val newSet = NewRegexSetRoute(Opening(Uuid.random()))
+
+  private val savedSet = RegexSetRoute(newSet.opening.id)
+
+  private fun wavesFile() = file("waves.json", RegexScriptJson.toJson(script("Waves")))
+
+  private suspend fun harborSaved() = getString(Res.string.snack_saved, "Harbor")
+
+  private suspend fun wavesNotAdded() = getString(Res.string.regex_json_not_added_during_save, "waves.json")
+
+  private suspend fun CoroutineScope.shownStatusSet(library: LiveLibrary): RegexSetViewModel {
+    library.koin.get<RegexSetRepository>().save(statusSet)
     val page = library.viewModel<RegexSetViewModel>()
     keepShowing(page.state)
-    page.show(route)
+    page.show(RegexSetRoute(statusSet.id))
     page.state.whenIt<RegexSetPageState.Shown>()
     return page
   }
 
-  private suspend fun CoroutineScope.shownStatusSet(library: LiveLibrary): RegexSetViewModel {
-    library.koin.get<RegexSetRepository>().save(statusSet)
-    return shownPage(library, RegexSetRoute(statusSet.id))
+  private fun onNewSetPage(test: suspend (LiveLibrary, RegexSetPagesOnStack, RegexSetViewModel) -> Unit) =
+    LiveLibrary.use { library ->
+      library.withRegexSetPages { pages -> test(library, pages, pages.open(newSet)) }
+    }
+
+  private suspend fun RegexSetPagesOnStack.savedWhileReading(
+    page: RegexSetViewModel,
+    file: PickedFile,
+  ): RegexSetViewModel {
+    page.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Harbor")))
+    page.on(RegexSetIntent.AddFromJson(file))
+    return replacedBy(savedSet) { page.on(RegexSetIntent.Save) }
   }
 
   private suspend fun LiveLibrary.nextMessage(): String =
     withTimeout(HANG_LIMIT) { koin.get<AppMessages>().messages.first().text }
+
+  private suspend fun LiveLibrary.textsOnceDone(): List<String> =
+    koin.get<AppMessages>().textsQueuedOnceDone(koin.get<ApplicationScope>())
 
   @Test
   fun scriptsFromAFileJoinTheUnsavedEditsAndAnyOtherFileIsNamedAsRejected() =
@@ -90,24 +117,106 @@ class RegexSetJsonAppendTest {
     }
 
   @Test
-  fun aFileReadWhileANewSetWasSavedIsSaidNotToBeAdded() = inLibraryWithMainOnItsOwnThread { library ->
-    val page = shownPage(library, NewRegexSetRoute(Opening(Uuid.random())))
-    val slow = SlowFile(file("waves.json", RegexScriptJson.toJson(script("Waves"))))
-    page.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Harbor")))
+  fun aFileReadAfterANewSetWasFirstSavedIsSaidNotToBeAddedOnTheSavedPage() = onNewSetPage { library, pages, page ->
+    val slow = SlowFile(wavesFile())
 
-    page.on(RegexSetIntent.AddFromJson(slow))
-    page.on(RegexSetIntent.Save)
-    val saved = library.nextMessage()
+    val savedPage = pages.savedWhileReading(page, slow)
     slow.arrive()
 
-    assertEquals(getString(Res.string.snack_saved, "Harbor"), saved)
-    assertEquals(getString(Res.string.regex_json_not_added_during_save, "waves.json"), library.nextMessage())
+    val messages = library.textsOnceDone()
+    val shown = savedPage.state.whenIt<RegexSetPageState.Shown>()
+    assertEquals(listOf(harborSaved(), wavesNotAdded()), messages)
+    assertEquals(emptyList(), shown.scriptNames)
+    assertFalse(shown.hasChanges)
+  }
+
+  @Test
+  fun aFileThatIsNoRegexScriptReadAfterANewSetWasFirstSavedIsNamedOnTheSavedPage() =
+    onNewSetPage { library, pages, page ->
+      val slow = SlowFile(file("notes.json", "[1]"))
+
+      val savedPage = pages.savedWhileReading(page, slow)
+      slow.arrive()
+
+      library.textsOnceDone()
+      savedPage.state.whenIt<RegexSetPageState.Shown> { it.session.rejectedJsonFile == "notes.json" }
+    }
+
+  @Test
+  fun aFileReadWhileANewSetIsBeingSavedIsSaidNotToBeAdded() = onNewSetPage { library, pages, page ->
+    page.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Harbor")))
+    library.writes.hold()
+    try {
+      page.on(RegexSetIntent.Save)
+      library.writes.awaitCaught()
+      page.on(RegexSetIntent.AddFromJson(wavesFile()))
+      assertEquals(wavesNotAdded(), library.nextMessage())
+    } finally {
+      library.writes.release()
+    }
+    library.textsOnceDone()
+
+    assertEquals(emptyList(), library.koin.get<RegexSetRepository>().find(newSet.opening.id)?.scripts)
+  }
+
+  @Test
+  fun leavingANewSetsPageForGoodDropsTheFileBeingRead() = onNewSetPage { library, pages, page ->
+    val slow = SlowFile(wavesFile())
+    page.on(RegexSetIntent.AddFromJson(slow))
+
+    pages.goBack()
+    slow.arrive()
+
+    assertEquals(emptyList(), library.textsOnceDone())
+  }
+
+  @Test
+  fun leavingForGoodAfterAFirstSaveFromAReplacementsPageDropsTheFileBeingRead() =
+    onNewSetPage { library, pages, page ->
+      val slow = SlowFile(wavesFile())
+      page.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Harbor")))
+      val stars = script("Stars")
+      page.on(RegexSetIntent.Edit(RegexSetEdit.AppendScripts(listOf(stars))))
+      page.on(RegexSetIntent.AddFromJson(slow))
+      val replacementPage = pages.open(newSet.replacementRoute(stars.id))
+      pages.replacedBy(savedSet.replacementRoute(stars.id)) { replacementPage.on(RegexSetIntent.Save) }
+
+      pages.returnToRoot()
+      slow.arrive()
+
+      assertEquals(listOf(harborSaved()), library.textsOnceDone())
+    }
+
+  @Test
+  fun closingTheSavedSetsPageInChatsStillReportsTheFileOnItsPageInTheLibrary() =
+    onNewSetPage { library, pages, page ->
+      val slow = SlowFile(wavesFile())
+      pages.savedWhileReading(page, slow)
+      pages.open(RegexSetRoute(savedSet.id, RegexSetPageFrom.Chat))
+
+      pages.goBack()
+      slow.arrive()
+
+      assertEquals(listOf(harborSaved(), wavesNotAdded()), library.textsOnceDone())
+    }
+
+  @Test
+  fun leavingTheSavedPageForGoodDropsTheFileBeingRead() = onNewSetPage { library, pages, page ->
+    val slow = SlowFile(file("notes.json", "[1]"))
+    pages.savedWhileReading(page, slow)
+
+    pages.goBack()
+    slow.arrive()
+    library.textsOnceDone()
+
+    val session = library.koin.get<RegexSetSessions>().current(savedSet.edited)
+    assertNull(session.rejectedJsonFile)
   }
 
   @Test
   fun aFileReadWhileAStoredSetWasSavedJoinsTheSavedEdits() = inLibraryWithMainOnItsOwnThread { library ->
     val page = shownStatusSet(library)
-    val slow = SlowFile(file("waves.json", RegexScriptJson.toJson(script("Waves"))))
+    val slow = SlowFile(wavesFile())
     page.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Harbor")))
 
     page.on(RegexSetIntent.AddFromJson(slow))
