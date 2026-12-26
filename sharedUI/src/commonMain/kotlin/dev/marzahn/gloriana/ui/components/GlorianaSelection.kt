@@ -38,14 +38,14 @@ import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.focusRing
 
 private const val HALF = 0.5f
-private const val DASH_START_X = 0.24f
-private const val DASH_END_X = 0.76f
-private const val CHECK_START_X = 0.22f
-private const val CHECK_START_Y = 0.52f
-private const val CHECK_MID_X = 0.42f
-private const val CHECK_MID_Y = 0.72f
-private const val CHECK_END_X = 0.78f
-private const val CHECK_END_Y = 0.30f
+private const val DASH_START_X = 0.25f
+private const val DASH_END_X = 0.75f
+private const val CHECK_START_X = 5f / 24f
+private const val CHECK_START_Y = 12.5f / 24f
+private const val CHECK_MID_X = 9.5f / 24f
+private const val CHECK_MID_Y = 17f / 24f
+private const val CHECK_END_X = 19f / 24f
+private const val CHECK_END_Y = 7.5f / 24f
 
 @Composable
 fun SelectableRow(
