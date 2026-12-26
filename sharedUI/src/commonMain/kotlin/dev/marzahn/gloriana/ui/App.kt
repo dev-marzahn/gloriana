@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.platformHasSystemBack
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.regexscripts.RegexJsonReadsStopOnceTheirPagesClose
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
@@ -120,6 +121,7 @@ private fun OpenedApp(
           shell()
           OnceSetupEnded(setupGate) { OpenNoticeTaps(noticeTaps, navigator) }
           RowWorkClosesWhenListsHide(navigator)
+          RegexJsonReadsStopOnceTheirPagesClose(navigator)
         },
       )
     },

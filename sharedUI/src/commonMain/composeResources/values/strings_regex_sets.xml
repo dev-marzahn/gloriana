@@ -56,6 +56,7 @@
     </plurals>
     <string name="regex_json_not_added">%1$s wasn't added: it isn't a SillyTavern regex script.</string>
     <string name="regex_json_not_added_detail">Nothing was changed. Pick another file.</string>
+    <string name="regex_json_not_added_during_save">%1$s wasn't added: the Regex set was being saved. Add the file again.</string>
     <string name="regex_find_cant_run">Its Find can't run</string>
     <string name="regex_summaries_only_line">Summaries only</string>
     <string name="regex_line_with_timing">%1$s · %2$s</string>

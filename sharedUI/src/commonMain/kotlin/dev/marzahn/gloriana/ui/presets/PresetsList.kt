@@ -138,12 +138,20 @@ private val PresetFiles = FileChoice.byExtension(listOf("json"), several = false
 class PresetsActions(
   val onCreate: () -> Unit = {},
   val folders: FolderNavigationActions = FolderNavigationActions(),
-  val onImport: () -> Unit = {},
-  val onOpen: (Uuid) -> Unit = {},
+  val importNotes: PresetImportNoteActions = PresetImportNoteActions(),
   val onRetry: () -> Unit = {},
+  val rows: PresetRowActions = PresetRowActions(),
+)
+
+class PresetImportNoteActions(
+  val onImport: () -> Unit = {},
   val onDismissFailure: (ImportFailureNote) -> Unit = {},
+)
+
+class PresetRowActions(
+  val onOpen: (Uuid) -> Unit = {},
   val onRow: (RowAction) -> Unit = {},
-  val onMovePreset: (PresetSummary) -> Unit = {},
+  val onMove: (PresetSummary) -> Unit = {},
 )
 
 @Composable
@@ -173,12 +181,13 @@ fun PresetsLibrary(
   val actions = PresetsActions(
     onCreate = { creating = true },
     folders = folderNavigationActions(viewModel.folders, openFolder) { folderDialog = it },
-    onImport = picker::pick,
-    onOpen = navigator::pickPreset,
+    importNotes = PresetImportNoteActions(onImport = picker::pick, onDismissFailure = viewModel::dismissFailure),
     onRetry = viewModel::retry,
-    onDismissFailure = viewModel::dismissFailure,
-    onRow = viewModel.onStored::on,
-    onMovePreset = { folderDialog = FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id) },
+    rows = PresetRowActions(
+      onOpen = navigator::pickPreset,
+      onRow = viewModel.onStored::on,
+      onMove = { folderDialog = FolderDialog.MoveItem(FolderMoveItem(it.id, it.name), openFolder?.id) },
+    ),
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
@@ -194,7 +203,7 @@ fun PresetsLibrary(
     )
   }
   FolderOverlays(viewModel.folders, folderDialog) { folderDialog = it }
-  RowDeleteQuestions(state.listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
+  RowDeleteQuestions(state.listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.rows.onRow)
   state.imports.offer?.let { offer ->
     SamplerOfferSheet(offer, onPick = viewModel::pick, onCopy = viewModel::copy, onDecline = viewModel::decline)
   }
@@ -256,7 +265,7 @@ private val StoredPresets = StoredRows(
 private fun LazyListScope.importRows(
   imports: PresetImportState,
   otherImportRunning: Boolean,
-  actions: PresetsActions,
+  actions: PresetImportNoteActions,
   density: ListDensity,
 ) {
   items(imports.failures, key = { "failure-${it.importId}" }) { failure ->
@@ -303,15 +312,15 @@ private fun PresetRows(
         FolderBarParts(folderBar, density, gutter, actions.folders)
       }
     }
-    importRows(state.imports, state.otherImportRunning, actions, density)
+    importRows(state.imports, state.otherImportRunning, actions.importNotes, density)
     when (val listing = state.listing) {
       Listing.Loading -> loadingRows()
       Listing.CouldNotLoad ->
         couldNotLoadNote(Res.string.presets_error, Res.string.presets_error_detail, density, actions.onRetry)
       is Listing.Loaded -> {
-        rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
+        rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.rows.onRow)
         if (!reordering) folderRows(state.folders, LibraryItemKind.Preset, density, actions.folders)
-        presetRows(listing, shown.selected, density, actions, focusModifier)
+        presetRows(listing, shown.selected, density, actions.rows, focusModifier)
         presetsFooter(state, density, actions.onCreate, focusModifier)
       }
     }
@@ -322,7 +331,7 @@ private fun ReorderableListScope<PresetSummary>.presetRows(
   listing: Listing.Loaded<PresetSummary>,
   selected: Uuid?,
   density: ListDensity,
-  actions: PresetsActions,
+  actions: PresetRowActions,
   focusModifier: (String) -> Modifier,
 ) {
   val markedDefaultId = listing.items.markedDefaultId(listing.defaultId, PresetSummary::id, PresetSummary::name)
@@ -377,7 +386,7 @@ private fun PresetRow(
   state: RowState,
   density: ListDensity,
   row: ReorderRow,
-  actions: PresetsActions,
+  actions: PresetRowActions,
   modifier: Modifier = Modifier,
 ) {
   ListRow(
@@ -395,13 +404,13 @@ private fun PresetRow(
 }
 
 @Composable
-private fun PresetRowMenu(preset: PresetSummary, state: RowState, actions: PresetsActions) {
+private fun PresetRowMenu(preset: PresetSummary, state: RowState, actions: PresetRowActions) {
   val items = listOfNotNull(
     makeDefaultMenuItem(state.isDefault) { actions.onRow(RowAction.MakeDefault(preset.id, preset.name)) },
     MenuItem(
       stringResource(Res.string.folder_move_to),
       Res.drawable.ic_drive_file_move,
-      onClick = { actions.onMovePreset(preset) },
+      onClick = { actions.onMove(preset) },
     ),
     deleteMenuItem(PresetDeletion, state.isDefault) { actions.onRow(RowAction.AskToDelete(preset.id)) },
   )
@@ -416,7 +425,7 @@ fun entriesLine(entries: Int, on: Int): String =
 private fun FailureNote(
   failure: ImportFailureNote,
   otherImportRunning: Boolean,
-  actions: PresetsActions,
+  actions: PresetImportNoteActions,
   modifier: Modifier = Modifier,
 ) {
   val dismiss = { actions.onDismissFailure(failure) }
