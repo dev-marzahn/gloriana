@@ -56,11 +56,14 @@ import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.in_progress
+import dev.marzahn.gloriana.ui.testing.GRAPHIC_CONTRAST
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.assertContrast
 import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
+import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -374,6 +377,7 @@ class GlorianaButtonTest {
             label,
             { clicks += 1 },
             kind = kind,
+            icon = Res.drawable.ic_add,
             enabled = enabled,
             running = running,
             stateDescription = if (running) "Saving" else null,
@@ -414,16 +418,25 @@ class GlorianaButtonTest {
     assertColorNear(disabledFill, disabledPixels[fillX, fillY])
   }
 
+  private data class BusyCase(val kind: ButtonKind, val dark: Boolean, val fill: Color, val content: Color)
+
+  private fun busyCases(dark: Boolean, colors: LookColors) = listOf(
+    BusyCase(ButtonKind.Primary, dark, colors.accent, colors.accentFg),
+    BusyCase(ButtonKind.Danger, dark, colors.danger, colors.onDanger),
+    BusyCase(ButtonKind.Inverse, dark, colors.inverse, colors.inverseFg),
+    BusyCase(ButtonKind.Secondary, dark, colors.canvas, colors.text),
+  )
+
   @HeavyScreenshot
   @Test
   fun aBusyButtonShowsTheDotInItsIconsPlaceAndKeepsItsLabelAndWidth() = runComposeUiTest {
-    val canvas = LightLookColors.canvas
+    var dark by mutableStateOf(false)
     var kind by mutableStateOf(ButtonKind.Primary)
     var running by mutableStateOf(false)
     var clicks = 0
     setContent {
-      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
-        Box(Modifier.background(canvas).padding(24.dp)) {
+      GlorianaTheme(WidthClass.Compact, dark = dark, reducedMotion = true) {
+        Box(Modifier.background(GlorianaTheme.colors.canvas).padding(24.dp)) {
           GlorianaButton(label, { clicks += 1 }, kind = kind, icon = Res.drawable.ic_add, running = running)
         }
       }
@@ -438,11 +451,11 @@ class GlorianaButtonTest {
       return pixels to drawn.first()..drawn.last()
     }
 
-    listOf(
-      Triple(ButtonKind.Primary, LightLookColors.accent, LightLookColors.accentFg),
-      Triple(ButtonKind.Secondary, canvas, LightLookColors.text),
-    ).forEach { (candidate, fill, content) ->
+    val cases = busyCases(dark = false, LightLookColors) + busyCases(dark = true, DarkLookColors)
+    cases.forEach { case ->
+      val (candidate, inDark, fill, content) = case
       kind = candidate
+      dark = inDark
       running = false
       waitForIdle()
       val restLabel = labelBounds()
@@ -451,12 +464,16 @@ class GlorianaButtonTest {
 
       running = true
       waitForIdle()
-      assertEquals(restLabel, labelBounds(), "$candidate: the label moved")
-      assertEquals(restButton, buttonBounds(), "$candidate: the button changed size")
+      assertEquals(restLabel, labelBounds(), "$case: the label moved")
+      assertEquals(restButton, buttonBounds(), "$case: the button changed size")
       val (pixels, dot) = drawnAfterLabel(fill)
       val dotCentre = (dot.first + dot.last) / 2
-      assertTrue(abs(dotCentre - (icon.first + icon.last) / 2) <= 1, "$candidate: dot at $dot, icon at $icon")
-      assertColorNear(content, pixels[dotCentre, restButton.center.y.toInt()])
+      assertTrue(abs(dotCentre - (icon.first + icon.last) / 2) <= 1, "$case: dot at $dot, icon at $icon")
+      val dotColor = pixels[dotCentre, restButton.center.y.toInt()]
+      assertColorNear(content, dotColor)
+      assertContrast("$case: the dot", dotColor, fill, GRAPHIC_CONTRAST)
+      val halo = pixels[dot.last - 1, restButton.center.y.toInt()]
+      assertTrue(!halo.near(fill) && !halo.near(content), "$case: halo drawn as $halo")
       val spoken = onNode(hasClickAction()).fetchSemanticsNode().config
       assertEquals(
         runBlocking { getString(Res.string.in_progress) },
@@ -464,7 +481,7 @@ class GlorianaButtonTest {
       )
       assertEquals(LiveRegionMode.Polite, spoken.getOrNull(SemanticsProperties.LiveRegion))
       onNode(hasClickAction()).performClick()
-      assertEquals(0, clicks, "$candidate: a busy button took a tap")
+      assertEquals(0, clicks, "$case: a busy button took a tap")
     }
   }
 
