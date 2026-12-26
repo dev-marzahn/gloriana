@@ -145,7 +145,7 @@ internal fun FailureActions(
         retry.onRetry,
         kind = ButtonKind.Ghost,
         icon = Res.drawable.ic_refresh_20,
-        size = ButtonSize.Small,
+        size = ButtonSize.XS,
         enabled = !page.generating,
       )
     }
@@ -156,7 +156,7 @@ internal fun FailureActions(
         { targets.open(ChatTarget.Choice(PickerKind.Connection, id)) },
         kind = ButtonKind.Ghost,
         icon = Res.drawable.ic_arrow_forward_20,
-        size = ButtonSize.Small,
+        size = ButtonSize.XS,
       )
     }
     if (log != null) {
@@ -165,7 +165,7 @@ internal fun FailureActions(
         { targets.open(ChatTarget.Log(log)) },
         kind = ButtonKind.Ghost,
         icon = Res.drawable.ic_receipt_long,
-        size = ButtonSize.Small,
+        size = ButtonSize.XS,
       )
     }
   }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -26,12 +25,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.keys.HeaderName
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.iconButtonInset
 import dev.marzahn.gloriana.ui.components.onceLaidOut
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_header
@@ -64,7 +64,6 @@ private const val HEADER_NAME_EXAMPLE = "X-Title"
 private const val NAME_SHARE = 0.4f
 private const val VALUE_SHARE = 0.6f
 private val OneRowWidth = 560.dp
-private val RemoveButtonSize = 36.dp
 
 @Composable
 fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modifier = Modifier) {
@@ -98,7 +97,7 @@ fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: 
     AddRow(
       stringResource(Res.string.add_header),
       { added = editing.addHeader() },
-      density = ListDensity.Pane,
+      AddRowSize.S,
     )
     FieldNote(AnnotatedString(stringResource(Res.string.headers_hint)), null)
   }
@@ -162,7 +161,7 @@ private fun HeaderPart(
 ) {
   LabelledField(label, modifier, hint = hint, error = error, labelPlace = LabelPlace.Above) {
     Row(
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+      horizontalArrangement = Arrangement.spacedBy(iconButtonInset(GlorianaTheme.spacing.s8)),
       verticalAlignment = Alignment.CenterVertically,
       content = fields,
     )
@@ -181,7 +180,6 @@ private fun RemoveHeaderButton(editing: FormEditing, row: HeaderRow) {
     Res.drawable.ic_close,
     label,
     { editing.toggle { it.withoutHeader(row.id) } },
-    Modifier.size(RemoveButtonSize),
     enabled = editing.enabled,
   )
 }

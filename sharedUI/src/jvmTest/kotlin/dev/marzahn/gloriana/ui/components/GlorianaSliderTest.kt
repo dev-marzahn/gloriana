@@ -30,6 +30,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -38,12 +39,15 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -586,6 +590,17 @@ class GlorianaSliderTest {
       hasAddedColor(before = unfocusedSet, after = focusedSet, target = accent),
       "Thumb focus ring should be drawn in accent",
     )
+  }
+
+  @Test
+  fun unsetButtonShowsOneTooltipOnHover() = runComposeUiTest {
+    show(1.0)
+    val label = "Unset $NAME"
+    val opensTooltip = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and !hasSetTextAction()
+    onAllNodes(opensTooltip, useUnmergedTree = true).assertCountEquals(1)
+    onNodeWithContentDescription(label).performMouseInput { enter(center) }
+    mainClock.advanceTimeBy(1500)
+    onAllNodesWithText(label).assertCountEquals(1)
   }
 
   private fun hasAddedColor(before: PixelMap, after: PixelMap, target: Color): Boolean {

@@ -9,7 +9,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add
@@ -90,16 +89,17 @@ internal fun SwipeControlItems(moves: SwipeMoves) {
 private fun NextButton(moves: SwipeMoves) {
   val label = stringResource(if (moves.makesNew) Res.string.swipe_new else Res.string.swipe_next)
   val icon = if (moves.makesNew) Res.drawable.ic_add else Res.drawable.ic_chevron_right
-  val button = @Composable {
-    GlorianaIconButton(
-      icon,
-      label,
-      { moves.take(SwipeStep.Next) },
-      enabled = moves.can(SwipeStep.Next),
-      size = RowButtonSize,
-    )
+  val tooltip = if (moves.makesNew && !moves.can(SwipeStep.Next)) {
+    stringResource(Res.string.message_not_while_reply)
+  } else {
+    label
   }
-  if (!moves.makesNew) return button()
-  val tooltip = if (moves.can(SwipeStep.Next)) label else stringResource(Res.string.message_not_while_reply)
-  GlorianaTooltip(tooltip) { button() }
+  GlorianaIconButton(
+    icon,
+    label,
+    { moves.take(SwipeStep.Next) },
+    enabled = moves.can(SwipeStep.Next),
+    size = RowButtonSize,
+    tooltip = tooltip,
+  )
 }

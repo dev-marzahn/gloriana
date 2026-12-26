@@ -1,95 +1,69 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.edit_item
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.InteractionState
-import dev.marzahn.gloriana.ui.theme.LookColors
-import dev.marzahn.gloriana.ui.theme.animateLookColor
-import dev.marzahn.gloriana.ui.theme.disabled
-import dev.marzahn.gloriana.ui.theme.disabledUnless
-import dev.marzahn.gloriana.ui.theme.fillFor
-import dev.marzahn.gloriana.ui.theme.interactionState
-import dev.marzahn.gloriana.ui.theme.pick
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-internal val IconButtonSize = 40.dp
-private val TonalIconSize = 18.dp
-private const val TONAL_HOVER_OVERLAY_ALPHA = 0.08f
-private const val TONAL_PRESS_OVERLAY_ALPHA = 0.14f
+internal val IconButtonSize = ButtonSize.S.minHeight
 
 @Composable
+@ReadOnlyComposable
 internal fun iconButtonInset(desired: Dp): Dp = GlorianaTheme.widthClass.gapPast(IconButtonSize, desired)
 
-private class IconButtonLook(
-  val surface: ControlSurfaceSpec,
-  val disabledContainer: Color,
-  val iconModifier: Modifier = Modifier,
-)
-
-private fun LookColors.tonalContainer(state: InteractionState): Color = when (state) {
-  InteractionState.Rest -> surface3
-  InteractionState.Hovered -> text.copy(alpha = TONAL_HOVER_OVERLAY_ALPHA).compositeOver(surface3)
-  InteractionState.Pressed -> text.copy(alpha = TONAL_PRESS_OVERLAY_ALPHA).compositeOver(surface3)
+private fun buttonSizeFor(size: Dp): ButtonSize = when {
+  size <= ButtonSize.XS.minHeight -> ButtonSize.XS
+  size <= ButtonSize.S.minHeight -> ButtonSize.S
+  else -> ButtonSize.M
 }
 
 @Composable
-private fun iconButtonLook(kind: IconButtonKind, state: InteractionState, size: Dp): IconButtonLook {
+private fun iconButtonLook(kind: IconButtonKind): ControlLook {
   val colors = GlorianaTheme.colors
-  val shapes = GlorianaTheme.shapes
-  val pressedCircleRadius = if (size < IconButtonSize) shapes.pressed.smallCircle else shapes.pressed.circle
   return when (kind) {
-    IconButtonKind.Ghost -> IconButtonLook(
-      surface = ControlSurfaceSpec(
-        corners = shapes.control,
-        pressedRadius = shapes.pressed.control,
-        container = colors.fillFor(state),
-      ),
-      disabledContainer = Color.Transparent,
+    IconButtonKind.Ghost -> ControlLook(Color.Transparent, colors.text, hasContainer = false)
+    IconButtonKind.Filled -> ControlLook(colors.accent, colors.accentFg, hasContainer = true)
+    IconButtonKind.Tonal -> ControlLook(colors.accentContainer, colors.onAccentContainer, hasContainer = true)
+    IconButtonKind.Outlined -> ControlLook(
+      Color.Transparent,
+      colors.text,
+      hasContainer = false,
+      border = colors.borderStrong,
     )
-    IconButtonKind.Outlined -> IconButtonLook(
-      surface = ControlSurfaceSpec(
-        corners = shapes.pill,
-        pressedRadius = pressedCircleRadius,
-        container = state.pick(colors.raised, colors.fillFor(state)),
-        border = colors.borderStrong,
-        shadow = GlorianaTheme.shadows.soft,
-      ),
-      disabledContainer = colors.raised.disabled(),
-    )
-    IconButtonKind.Tonal -> IconButtonLook(
-      surface = ControlSurfaceSpec(
-        corners = shapes.pill,
-        pressedRadius = pressedCircleRadius,
-        container = colors.tonalContainer(state),
-      ),
-      disabledContainer = colors.surface3.disabled(),
-      iconModifier = Modifier.size(TonalIconSize),
-    )
+  }
+}
+
+@Composable
+private fun iconToggleLook(kind: IconButtonKind, checked: Boolean): ControlLook {
+  val colors = GlorianaTheme.colors
+  return when (kind) {
+    IconButtonKind.Ghost ->
+      ControlLook(Color.Transparent, if (checked) colors.accentText else colors.text, hasContainer = false)
+    IconButtonKind.Filled, IconButtonKind.Tonal ->
+      if (checked) iconButtonLook(kind) else ControlLook(colors.surface2, colors.text, hasContainer = true)
+    IconButtonKind.Outlined ->
+      if (checked) {
+        ControlLook(colors.inverse, colors.inverseFg, hasContainer = true, onInverse = true)
+      } else {
+        iconButtonLook(kind)
+      }
   }
 }
 
@@ -105,72 +79,28 @@ fun GlorianaIconButton(
   kind: IconButtonKind = IconButtonKind.Ghost,
   takesFocus: Boolean = true,
   targetPadding: PaddingValues? = null,
-) = GlorianaIconButton(
-  painterResource(icon),
-  contentDescription,
-  onClick,
-  modifier,
-  enabled,
-  stateDescription,
-  size,
-  kind,
-  takesFocus,
-  targetPadding,
-)
-
-@Composable
-fun GlorianaIconButton(
-  icon: Painter,
-  contentDescription: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  enabled: Boolean = true,
-  stateDescription: String? = null,
-  size: Dp = IconButtonSize,
-  kind: IconButtonKind = IconButtonKind.Ghost,
-  takesFocus: Boolean = true,
-  targetPadding: PaddingValues? = null,
+  width: IconButtonWidth = IconButtonWidth.Uniform,
+  tooltip: String = contentDescription,
+  edge: EdgeAlignment? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
-  val colors = GlorianaTheme.colors
-  val look = iconButtonLook(kind, interactionSource.interactionState(), size)
-  val surface = rememberControlSurface(interactionSource, look.surface, enabled)
-  val faceColor = if (enabled) surface.container else look.disabledContainer
-  val iconColor = colors.textMuted.disabledUnless(enabled)
-  val face = surface.shadowModifier
-    .size(size)
+  val painter = painterResource(icon)
+  val scale = buttonSizeFor(size).scale()
+  val press = Modifier
     .describingState(stateDescription)
-  val glyph: @Composable () -> Unit = { Icon(icon, contentDescription, look.iconModifier) }
-  if (targetPadding != null) {
-    val target = modifier.paddedTarget(interactionSource, targetPadding, enabled, takesFocus, onClick)
-    ControlFrame(interactionSource, surface.corners.drawShape, target) {
-      Surface(
-        face,
-        shape = surface.corners.clipShape,
-        color = faceColor,
-        contentColor = iconColor,
-        border = surface.border,
-      ) {
-        Box(contentAlignment = Alignment.Center) { glyph() }
+    .pressTarget(interactionSource, enabled, takesFocus, onClick)
+  val area = PressArea(press, targetPadding)
+  GlorianaTooltip(tooltip, modifier.inkOnEdge(painter, edge)) {
+    ControlSurface(
+      interactionSource,
+      rememberControlVisuals(iconButtonLook(kind), enabled, scale.round, interactionSource),
+      area.aroundFace,
+      Modifier.size(scale.iconWidths.of(size, width), size).then(area.onFace),
+    ) {
+      Box(contentAlignment = Alignment.Center) {
+        val drawn = if (kind == IconButtonKind.Tonal) Modifier.size(ButtonIconSize) else Modifier
+        Icon(painter, contentDescription, drawn)
       }
-    }
-  } else {
-    ControlFrame(interactionSource, surface.corners.drawShape, modifier) {
-      OutlinedIconButton(
-        onClick = onClick,
-        modifier = face.unfocusableUnless(takesFocus),
-        enabled = enabled,
-        shape = surface.corners.clipShape,
-        colors = IconButtonDefaults.outlinedIconButtonColors(
-          containerColor = faceColor,
-          contentColor = iconColor,
-          disabledContainerColor = faceColor,
-          disabledContentColor = iconColor,
-        ),
-        border = surface.border,
-        interactionSource = interactionSource,
-        content = glyph,
-      )
     }
   }
 }
@@ -180,9 +110,9 @@ fun EditPencil(
   name: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  size: Dp = IconButtonSize,
+  size: Dp = ButtonSize.XS.minHeight,
   enabled: Boolean = true,
-  kind: IconButtonKind = IconButtonKind.Ghost,
+  kind: IconButtonKind = IconButtonKind.Tonal,
 ) = GlorianaIconButton(
   Res.drawable.ic_edit,
   stringResource(Res.string.edit_item, name),
@@ -195,34 +125,39 @@ fun EditPencil(
 
 @Composable
 fun GlorianaIconToggle(
-  icon: Painter,
+  icon: DrawableResource,
   contentDescription: String,
   checked: Boolean,
   onCheckedChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
-  tint: Color = GlorianaTheme.colors.textMuted,
+  checkedIcon: DrawableResource = icon,
+  kind: IconButtonKind = IconButtonKind.Ghost,
+  size: Dp = IconButtonSize,
+  width: IconButtonWidth = IconButtonWidth.Uniform,
+  enabled: Boolean = true,
+  tooltip: String = contentDescription,
+  edge: EdgeAlignment? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
-  val colors = GlorianaTheme.colors
-  val shape = GlorianaTheme.shapes.control
-  val checkedFill by animateLookColor(if (checked) colors.accentSoft else colors.accentSoft.copy(alpha = 0f))
-  val interactionFill by animateLookColor(colors.fillFor(interactionSource.interactionState()))
-  ControlFrame(interactionSource, shape, modifier) {
-    Box(
-      Modifier
-        .size(IconButtonSize)
-        .background(checkedFill, shape)
-        .background(interactionFill, shape)
+  val painter = painterResource(if (checked) checkedIcon else icon)
+  val scale = buttonSizeFor(size).scale()
+  val corners = if (checked && kind != IconButtonKind.Ghost) scale.square else scale.round
+  GlorianaTooltip(tooltip, modifier.inkOnEdge(painter, edge)) {
+    ControlSurface(
+      interactionSource,
+      rememberControlVisuals(iconToggleLook(kind, checked), enabled, corners, interactionSource),
+      faceModifier = Modifier
+        .size(scale.iconWidths.of(size, width), size)
         .toggleable(
           checked,
           interactionSource,
           indication = null,
+          enabled = enabled,
           role = Role.Switch,
           onValueChange = onCheckedChange,
         ),
-      contentAlignment = Alignment.Center,
     ) {
-      Icon(icon, contentDescription, tint = tint)
+      Box(contentAlignment = Alignment.Center) { Icon(painter, contentDescription) }
     }
   }
 }

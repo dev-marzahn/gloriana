@@ -296,7 +296,7 @@ private fun BuiltFromSection(
       { expanded = !expanded },
       kind = ButtonKind.Ghost,
       icon = if (expanded) Res.drawable.ic_expand_less_20 else Res.drawable.ic_expand_more_20,
-      size = ButtonSize.Small,
+      size = ButtonSize.XS,
       labelEdge = LabelEdge.FlushStart,
     )
     val motion = GlorianaTheme.motion

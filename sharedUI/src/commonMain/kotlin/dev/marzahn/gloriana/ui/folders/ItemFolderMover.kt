@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
@@ -26,8 +27,12 @@ class ItemFolderMover(
   val dialogBusy: StateFlow<Boolean> = submission.busy
 
   fun currentFolderOf(storedItem: Flow<Uuid?>): StateFlow<Uuid?> = storedItem
-    .readOfStoredItem(whenNotStored = null) { id -> folders.folderOf(kind, id) }
+    .readOfStoredItem(whenNotStored = null, ::folderOf)
     .stateIn(scope, WhileCollected, null)
+
+  fun folderOf(itemId: Uuid): Flow<Uuid?> = folders.folderOf(kind, itemId)
+
+  fun folderName(folderId: Uuid): Flow<String?> = folders.folder(folderId).map { it?.name }
 
   fun moveTargets(currentFolderId: Uuid?): Flow<List<FolderMoveTarget>> =
     folders.moveTargets(kind, currentFolderId).fallingBackTo(emptyList())

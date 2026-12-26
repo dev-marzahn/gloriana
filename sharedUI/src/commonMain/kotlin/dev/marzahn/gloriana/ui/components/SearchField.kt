@@ -52,7 +52,6 @@ const val SEARCH_FIELD_TEST_TAG = "search-field"
 
 internal val KeyShortcuts = SemanticsPropertyKey<String>("KeyShortcuts")
 private const val SEARCH_SHORTCUT = "/"
-private val ClearButtonSize = ElizabethTokens.targetDense
 
 @Composable
 @ReadOnlyComposable
@@ -184,8 +183,8 @@ private fun SearchFieldFrame(
         Res.drawable.ic_close,
         stringResource(Res.string.search_clear),
         onClear,
-        Modifier.drawnAt(ClearButtonSize),
-        size = ClearButtonSize,
+        Modifier.drawnAt(ButtonSize.XS.minHeight),
+        size = ButtonSize.XS.minHeight,
       )
     }
   }

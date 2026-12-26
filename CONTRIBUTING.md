@@ -376,6 +376,16 @@ how `ui/theme/` maps it.
   outlines and shared interaction states. For custom interactive controls, use the shared helpers in
   `ui/theme/GlorianaIndication.kt`, `ui/components/Tappable.kt` and `ui/components/ControlFrame.kt` so hover, focus,
   press, disabled and reduced-motion states match the rest of the app.
+- **Buttons.** Keep the default `kind` and `size` unless a case here fits or the screen's design names another kind.
+  - **A label:** `GlorianaButton` (`Secondary`, `S`). `Primary` is a view's one main action (`SaveButton` on a
+    `DetailPage`), `Ghost` Cancel or a minor action, `Danger` confirms a destructive step, `DangerTonal` one the user
+    can undo. Use `XS` under a message or to fold text, `Shortcut` for chips that insert text or a long field's Preview.
+    While busy, pass `running = true`: it ignores taps, screen readers hear "In progress" and a dot replaces any `icon`.
+  - **Only an icon:** `GlorianaIconButton`, `GlorianaIconToggle` for on and off, `EditPencil` to edit a row's item. All
+    bring a tooltip. `Outlined` suits one over the chat or beside a `Primary` button. Use `ButtonSize.XS.minHeight` as
+    `size` to clear a search or slider, in the shortcut bar and under a message.
+  - **Back:** `BackButton`, labelled with where it leads. `DetailPage` draws its own.
+  - **Add:** `AddRow`, `M` after a page's list, `S` in a panel or form, `AddRowSize.forDensity` if a pane shows it too.
 - **Switches, checkboxes and radios with a label.** Wrap the label and its control in a row from
   `ui/components/GlorianaSelection.kt`: `SelectableRow` for one of several options, `ToggleableRow` for on or off. The
   row makes the label and control one click target and one item for screen readers. `SelectableRow` calls `onSelect` and

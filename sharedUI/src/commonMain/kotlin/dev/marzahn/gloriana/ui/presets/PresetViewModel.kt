@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.presets
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.fallingBackTo
-import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.MoveDirection
@@ -11,11 +10,8 @@ import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
-import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetRow
-import dev.marzahn.gloriana.logic.presets.PresetSummary
-import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.moved
 import dev.marzahn.gloriana.logic.presets.withEntry
@@ -24,41 +20,23 @@ import dev.marzahn.gloriana.logic.presets.withGroupRenamed
 import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
 import dev.marzahn.gloriana.logic.roles.PromptRole
-import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.ui.components.KnownTags
-import dev.marzahn.gloriana.ui.components.knownTagsIn
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
-import dev.marzahn.gloriana.ui.folders.ItemFolderMover
-import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
-import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.new_preset
-import dev.marzahn.gloriana.ui.state.DefaultMarked
+import dev.marzahn.gloriana.ui.folders.LibraryOrganiser
+import dev.marzahn.gloriana.ui.folders.readOfStoredItem
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.ListChange
-import dev.marzahn.gloriana.ui.state.StoredReads
-import dev.marzahn.gloriana.ui.state.StoredRow
-import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.changedBy
-import dev.marzahn.gloriana.ui.state.defaultIdsOf
-import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 sealed interface PresetIntent {
@@ -210,43 +188,37 @@ sealed interface PresetPageState {
 }
 
 class PresetViewModel(
+  private val pages: PresetPageStates,
   private val repository: PresetRepository,
-  private val lookup: PresetLookup,
   private val sessions: PresetSessions,
   private val commands: PresetCommands,
   private val exports: PresetExports,
-  tags: TagRepository,
-  folderRepository: FolderRepository,
-  messages: AppMessages,
+  organiser: LibraryOrganiser,
 ) : ViewModel() {
   private val route = MutableStateFlow<PresetPageRoute?>(null)
-  private val reads = StoredReads.rows<DefaultMarked<StoredPreset>>()
 
-  val folders = ItemFolderMover(LibraryItemKind.Preset, folderRepository, messages, viewModelScope)
+  val knownTags: StateFlow<KnownTags> = organiser.knownTags(viewModelScope)
 
-  val knownTags: StateFlow<KnownTags> = tags.knownTagsIn(viewModelScope)
+  val folders = organiser.itemMover(LibraryItemKind.Preset, viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderId: StateFlow<Uuid?> = route
     .flatMapLatest { current ->
       when (current) {
-        is PresetRoute -> folderRepository.folderOf(LibraryItemKind.Preset, current.presetId).fallingBackTo(null)
+        is PresetRoute -> folders.folderOf(current.presetId).fallingBackTo(null)
         is NewPresetRoute -> flowOf(current.targetFolderId)
         null -> flowOf(null)
       }
     }
     .stateIn(viewModelScope, WhileCollected, null)
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderName: StateFlow<String?> = currentFolderId
-    .flatMapLatest { folderId ->
-      if (folderId == null) flowOf(null) else folderRepository.folder(folderId).map { it?.name }.fallingBackTo(null)
-    }
+    .readOfStoredItem(whenNotStored = null, folders::folderName)
     .stateIn(viewModelScope, WhileCollected, null)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<PresetPageState> = route.filterNotNull()
-    .flatMapLatest(::pageState)
+    .flatMapLatest(pages::of)
     .stateIn(viewModelScope, WhileCollected, PresetPageState.Loading)
 
   fun show(part: PresetPart) {
@@ -268,7 +240,7 @@ class PresetViewModel(
 
   fun on(intent: PresetIntent) {
     when (intent) {
-      PresetIntent.Retry -> reads.retry()
+      PresetIntent.Retry -> pages.retry()
       is PresetIntent.OnPage -> (state.value as? PresetPageState.Shown)?.let { onPage(it, intent) }
     }
   }
@@ -276,18 +248,9 @@ class PresetViewModel(
   private fun presetNow(page: PresetPageState.Shown): Preset =
     sessions.current(page.route.edited).unsaved?.draft ?: page.preset
 
-  private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
-    reads.follow(id) {
-      val defaults = defaultIdsOf(repository.presets(), lookup.default(), PresetSummary::id, PresetSummary::name)
-      repository.preset(id).markedDefaultWhen(id, defaults)
-    }.onEach { row -> row.readablePreset()?.let { sessions.storedNow(id, it) } }
-
   private fun onPage(page: PresetPageState.Shown, intent: PresetIntent.OnPage) {
     val edited = page.route.edited
-    val latest = when (page) {
-      is PresetPageState.Shown.New -> page.preset
-      is PresetPageState.Shown.Stored -> reads.latest(page.stored.id)?.readablePreset() ?: page.stored
-    }
+    val latest = pages.latestStored(page)
     when (intent) {
       is PresetIntent.Edit -> sessions.edit(edited, latest, intent)
       is PresetIntent.ChangeTags -> presetNow(page).tags.changedBy(intent.change)
@@ -314,48 +277,6 @@ class PresetViewModel(
         if (!sessions.current(page.route.edited).hasChanges) exports.start(stored.id, intent.target)
     }
   }
-
-  private fun pageState(route: PresetPageRoute): Flow<PresetPageState> = when (route) {
-    is NewPresetRoute -> flow {
-      val defaultName = getString(Res.string.new_preset)
-      emitAll(
-        sessions.openNew(route.edited) {
-          Preset(route.opening.id, defaultName, repository.defaultContent())
-        }.newPageUntilSaved(
-          savedAs = { session -> PresetRoute(route.opening.id).takeIf { session.saved } },
-          savedPage = ::pageState,
-          newPage = { session ->
-            session.unsaved?.let { PresetPageState.Shown.New(route, it, session) } ?: PresetPageState.Loading
-          },
-        ),
-      )
-    }
-    is PresetRoute -> combine(
-      follow(route.presetId),
-      sessions.session(route.edited),
-      exports.runs.state(route.presetId),
-    ) { row, session, export ->
-      when (row) {
-        StoredValue.Loading -> PresetPageState.Loading
-        StoredValue.CouldNotLoad -> PresetPageState.CouldNotLoad
-        StoredRow.Gone -> PresetPageState.Gone
-        is StoredValue.Found -> when (val stored = row.value.row) {
-          StoredPreset.Unreadable -> PresetPageState.CouldNotLoad
-          is StoredPreset.Readable -> PresetPageState.Shown.Stored(
-            route,
-            stored.preset,
-            session,
-            export,
-            row.value.isDefault,
-            row.value.showDefaultMark,
-          )
-        }
-      }
-    }
-  }
 }
 
 private fun PresetContent.entry(id: Uuid): PresetEntry? = entries.firstOrNull { it.id == id }
-
-private fun StoredRow<DefaultMarked<StoredPreset>>.readablePreset(): Preset? =
-  ((this as? StoredValue.Found)?.value?.row as? StoredPreset.Readable)?.preset

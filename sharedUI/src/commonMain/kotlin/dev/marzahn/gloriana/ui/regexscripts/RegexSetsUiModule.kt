@@ -5,6 +5,7 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.dsl.navigation3.navigation
+import org.koin.plugin.module.dsl.factory
 import org.koin.plugin.module.dsl.single
 import org.koin.plugin.module.dsl.viewModel
 
@@ -14,6 +15,8 @@ val regexSetsUiModule = module {
   single<RegexSetCommands>()
   single<RegexSetExports>()
   single<RegexSetImports>()
+  single<RegexSetJsonAppend>()
+  factory<RegexSetPageStates>()
   single<ChatRegexSetEdits>()
   single<ChatRegexSetsSlot>() bind ChatRegexPanelSlot::class
   viewModel<RegexSetsViewModel>()

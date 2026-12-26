@@ -216,7 +216,7 @@ class TopLevelScreenTest {
           create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
           onNewFolder = { taps.add("folder") },
         ),
-        ButtonSize.Regular,
+        ButtonSize.S,
       )
     }
     val folder = onNodeWithContentDescription(string(Res.string.folder_new))
