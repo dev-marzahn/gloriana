@@ -2,15 +2,14 @@ package dev.marzahn.gloriana.ui.rendering.web.document
 
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import dev.marzahn.gloriana.ui.theme.LightLookColors
-import dev.marzahn.gloriana.ui.theme.LookFonts
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookType
 import kotlin.test.Test
@@ -102,7 +101,7 @@ class SectionStylesheetTest {
   @Test
   fun `the section look at a large text scale grows summary and detail by that scale`() {
     val density = Density(density = 2f, fontScale = 2f)
-    val type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace), WidthClass.of(400.dp))
+    val type = lookType(SystemLookFonts, WidthClass.of(400.dp))
 
     val large = SectionLook.of(LightLookColors, type, density)
     val normal = SectionLook.of(LightLookColors, type, Density(density = 2f, fontScale = 1f))

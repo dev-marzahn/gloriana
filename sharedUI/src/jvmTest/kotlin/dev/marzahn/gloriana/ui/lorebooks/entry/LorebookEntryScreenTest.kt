@@ -517,6 +517,24 @@ class LorebookEntryScreenTest {
   }
 
   @Test
+  fun aSaveDisablesEverySwitchOfTheEntry() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      val saves = library.koin.get<LorebookSessions>().saves(EditedLorebook.Stored(lorebook.id))
+      showEntry(library, lorebook)
+      tapNth(hasText("More settings") and hasClickAction())
+      replace("Docks", "Wharf")
+      val switches = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+      waitFor(switches and hasText("Vectorized") and isEnabled())
+
+      runOnIdle { assertNotNull(saves.start(ready = { _, _ -> true })) }
+
+      waitFor(switches and isNotEnabled())
+      onAllNodes(switches and isEnabled()).assertCountEquals(0)
+    }
+  }
+
+  @Test
   fun discardLeavesTheEntryAsItWas() = runComposeUiTest {
     LiveLibrary.use { library ->
       runBlocking {

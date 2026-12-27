@@ -1,19 +1,17 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.rendering.web.document.HighlightLook
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionLook
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.Highlights
 import dev.marzahn.gloriana.ui.theme.LightLookColors
-import dev.marzahn.gloriana.ui.theme.LookFonts
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookType
 
 private val PhoneWidth = 400.dp
-private val TestFonts = LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace)
 
 fun testSnapshotTheme(dark: Boolean, linkColorArgb: Int): SnapshotTheme {
   val colors = if (dark) DarkLookColors else LightLookColors
@@ -22,7 +20,7 @@ fun testSnapshotTheme(dark: Boolean, linkColorArgb: Int): SnapshotTheme {
     linkColorArgb = linkColorArgb,
     sections = SectionLook.of(
       colors = colors,
-      type = lookType(TestFonts, WidthClass.of(PhoneWidth)),
+      type = lookType(SystemLookFonts, WidthClass.of(PhoneWidth)),
       density = Density(density = 1f, fontScale = 1f),
     ),
     highlights = HighlightLook.of(

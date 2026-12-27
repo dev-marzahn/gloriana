@@ -98,7 +98,7 @@ internal fun EntryRow(
     modifier
       .fillMaxWidth()
       .heightIn(min = entryRowHeight)
-      .tappable(GlorianaTheme.shapes.control) { actions.onOpenEntry(entry.id) }
+      .tappable(GlorianaTheme.shapes.panelRow) { actions.onOpenEntry(entry.id) }
       .then(movesModifier)
       .padding(start = spacing.s8 + if (indented) GroupIndent else 0.dp, end = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
@@ -128,7 +128,7 @@ internal fun EntryRow(
         )
       }
     }
-    GlorianaSwitch(entry.enabled, { actions.onIntent(PresetIntent.SetOn(entry.id, it)) })
+    GlorianaSwitch(entry.enabled, { actions.onIntent(PresetIntent.SetOn(entry.id, it)) }, label = entry.name)
   }
 }
 

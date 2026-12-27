@@ -395,6 +395,26 @@ how `ui/theme/` maps it.
   - **Back:** `BackButton`, or on a `DetailPage` the `PageBack` you pass it. The label is the name of the page it leads
     to ("Settings"), without "Back to" or "From": the button itself tells screen readers "Back to Settings".
   - **Add:** `AddRow`, `M` after a page's list, `S` in a panel or form, `AddRowSize.forDensity` if a pane shows it too.
+- **Panels and setting rows.** Build a page's section with `Panel` (`ui/components/Panels.kt`): it draws the heading,
+  the frame, the padding of each of its `rows` and the dividers between them. Don't put a panel inside another.
+  - **A section that folds:** `FoldablePanel` with a `PanelFold`. Keep `unfolded` in the page and flip it in `onToggle`.
+    The panel animates the rows and tells screen readers whether it is expanded or collapsed.
+  - **Rows the page lays out itself, such as reorderable ones:** `PanelHeading` over a `PanelFrame`. The frame adds no
+    padding or dividers: put a `RowDivider` between the rows and pad each with `Modifier.panelRowPadding()`, except
+    `SwitchRow` and rows with `tappablePanelRow`, which pad themselves.
+  - **A small heading over a group of rows:** `GroupLabel`. Its `inset` is the space before the text:
+    `topLevelListInset` in a top-level list, `GlorianaTheme.spacing.s16` over a `PanelFrame`.
+  - **A setting with a switch:** `SwitchRow` (`ui/components/SettingRows.kt`). The whole row toggles, shows hover, focus
+    and press, and is one item for screen readers. For another layout, use `PanelSwitch` and place the `switch` it gives
+    its content.
+  - **A setting with a number field:** `SettingRow` with the field as `control`. Pass the error to both, and set
+    the field's width with `Modifier.widthForTextSize(width)` so that large text fits. The row puts the field under the
+    title and hint when there is too little room beside them.
+  - **A row that opens something:** `Modifier.tappablePanelRow(onClick)` (`ui/components/Tappable.kt`).
+  - **Padding:** `SwitchRow` and `tappablePanelRow` pad themselves. If you wrap one in another layout inside a `Panel`,
+    put `Modifier.padsItselfInPanel()` on the outermost one, or the row is padded twice. `PanelSwitch` adds no padding:
+    in a `Panel`, pass it `Modifier.padsItselfInPanel()` and put `Modifier.panelRowPadding()` on its content, so that
+    the whole row toggles up to its edges.
 - **Switches, checkboxes and radios with a label.** Wrap the label and its control in a row from
   `ui/components/GlorianaSelection.kt`: `SelectableRow` for one of several options, `ToggleableRow` for on or off. The
   row makes the label and control one click target and one item for screen readers. `SelectableRow` calls `onSelect` and
@@ -403,7 +423,8 @@ how `ui/theme/` maps it.
   - Inside the row, use `GlorianaRadioButton` with `onClick = null`, or `GlorianaSwitch` or `GlorianaCheckbox` with
     `onCheckedChange = null`, so that only the row handles clicks.
   - Pass the control the `MutableInteractionSource` that the row gives its content, as `interactionSource`. The control
-    then shows hover, focus and press for the whole row, and the row itself draws none.
+    then shows hover, focus and press for the whole row, and the row itself draws none. In a panel, `SwitchRow` and
+    `PanelSwitch` do the reverse: the row shows them, and the switch is passed `drawsStates = false`.
   - If the choice can be disabled, pass `enabled` to both the row and the control.
   - For a radio with a title and a line of text under it, use `GlorianaRadioRow` (`ui/components/ChoiceSheet.kt`), a
     ready-made `SelectableRow`. It can't be disabled.

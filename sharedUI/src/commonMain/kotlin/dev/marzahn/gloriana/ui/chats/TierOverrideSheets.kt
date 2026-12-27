@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -16,19 +15,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.ui.components.GlorianaRadioRow
-import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
+import dev.marzahn.gloriana.ui.components.PanelSwitch
 import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.SidePanelValueRowMinHeight
 import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
-import dev.marzahn.gloriana.ui.components.ToggleableRow
+import dev.marzahn.gloriana.ui.components.sidePanelRowText
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
@@ -62,7 +61,6 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val DisplayRowIconSize = 20.dp
-private val DisplayRowMinHeight = 52.dp
 private val TierChoices: List<RenderingTier?> = listOf(null, RenderingTier.Native, RenderingTier.Web)
 
 internal val RenderingTier?.chatChoiceLabel: StringResource
@@ -153,7 +151,7 @@ internal fun ColumnScope.DrawMessagesPicker(
 
 @Composable
 internal fun DisplayGroup(page: ChatPage, actions: PanelActions) {
-  GroupLabel(stringResource(Res.string.chat_settings_display), GlorianaTheme.spacing.s12)
+  GroupLabel(stringResource(Res.string.chat_settings_display), GlorianaTheme.spacing.s16)
   PanelFrame {
     PanelRow(
       Res.drawable.ic_wysiwyg_20,
@@ -182,22 +180,21 @@ private fun ScriptsInChatRow(allowed: Boolean, onToggle: (Boolean) -> Unit) {
   val line = stringResource(
     if (allowed) Res.string.scripts_in_this_chat_running_line else Res.string.scripts_in_this_chat_ask_line,
   )
-  ToggleableRow(allowed, Role.Switch, onToggle, Modifier.fillMaxWidth()) { source ->
+  PanelSwitch(allowed, enabled = true, onToggle, Modifier.fillMaxWidth()) { switch ->
     Row(
       Modifier
         .fillMaxWidth()
-        .heightIn(min = DisplayRowMinHeight)
-        .padding(horizontal = spacing.s16, vertical = spacing.s12),
+        .heightIn(min = SidePanelValueRowMinHeight)
+        .padding(horizontal = spacing.s16),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
     ) {
       Icon(painterResource(Res.drawable.ic_code_20), null, Modifier.size(DisplayRowIconSize), tint = colors.textMuted)
-      Column(Modifier.weight(1f)) {
+      Column(Modifier.weight(1f).padding(start = spacing.s12, end = spacing.s16).sidePanelRowText()) {
         Text(stringResource(Res.string.scripts_in_this_chat), style = type.bodyLarge, color = colors.text)
         Text(status, style = type.bodyMedium, color = colors.textMuted)
         Text(line, style = type.bodySmall, color = colors.textSubtle)
       }
-      GlorianaSwitch(allowed, onCheckedChange = null, interactionSource = source)
+      switch()
     }
   }
 }

@@ -33,7 +33,7 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
 import dev.marzahn.gloriana.ui.components.RowDivider
-import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.SwitchRow
 import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
@@ -101,18 +101,12 @@ private fun LorebookPanel(page: LorebookPageState.Shown, editing: LorebookEditin
     )
   }
   val everywhereRow: @Composable () -> Unit = {
-    SettingRow(
+    SwitchRow(
       stringResource(Res.string.lorebook_active_everywhere),
       AnnotatedString(stringResource(Res.string.lorebook_active_everywhere_hint)),
-      error = null,
+      lorebook.global,
       enabled = enabled,
-    ) {
-      GlorianaSwitch(
-        lorebook.global,
-        { onIntent(LorebookIntent.Edit(LorebookEdit.SetGlobal(it))) },
-        enabled = enabled,
-      )
-    }
+    ) { onIntent(LorebookIntent.Edit(LorebookEdit.SetGlobal(it))) }
   }
   val attachedRow: @Composable () -> Unit = { AttachedToRow(page) }
   Panel(
@@ -215,7 +209,7 @@ private fun EntryRow(entry: LorebookEntry, enabled: Boolean, editing: LorebookEd
     Modifier
       .fillMaxWidth()
       .heightIn(min = entryRowHeight)
-      .tappable(GlorianaTheme.shapes.control) { editing.onOpenEntry(entry.id) }
+      .tappable(GlorianaTheme.shapes.panelRow) { editing.onOpenEntry(entry.id) }
       .padding(horizontal = spacing.s16, vertical = spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),

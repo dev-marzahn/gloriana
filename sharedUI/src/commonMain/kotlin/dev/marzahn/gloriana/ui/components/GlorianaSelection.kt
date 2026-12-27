@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -68,10 +69,11 @@ fun ToggleableRow(
   onChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  indication: Indication? = null,
   content: @Composable (MutableInteractionSource) -> Unit,
 ) {
   val source = remember { MutableInteractionSource() }
-  Box(modifier.toggleable(checked, source, null, enabled, role, onChange)) {
+  Box(modifier.toggleable(checked, source, indication, enabled, role, onChange)) {
     content(source)
   }
 }

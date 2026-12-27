@@ -35,6 +35,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 private val AudienceIconSize = 14.dp
 
@@ -54,8 +55,14 @@ fun PanelHeading(
   val spoken = audience?.let { stringResource(it.spokenHeading, title) }
   val spacing = GlorianaTheme.spacing
   val titleStyle = GlorianaTheme.type.material.titleLarge
-  val policy = remember(spacing, titleStyle.lineHeight) {
-    PanelHeadingPolicy(gap = spacing.s8, tagUnderTitleGap = spacing.s4, titleLineHeight = titleStyle.lineHeight)
+  val capHeightShare = GlorianaTheme.fonts.displayCapHeightShare
+  val policy = remember(spacing, titleStyle.fontSize, capHeightShare) {
+    PanelHeadingPolicy(
+      gap = spacing.s8,
+      tagUnderTitleGap = spacing.s4,
+      titleFontSize = titleStyle.fontSize,
+      capHeightShare = capHeightShare,
+    )
   }
   Layout(
     content = {
@@ -74,7 +81,8 @@ fun PanelHeading(
 private class PanelHeadingPolicy(
   private val gap: Dp,
   private val tagUnderTitleGap: Dp,
-  private val titleLineHeight: TextUnit,
+  private val titleFontSize: TextUnit,
+  private val capHeightShare: Float,
 ) : MeasurePolicy {
   override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
     val (icon, title) = measurables
@@ -88,9 +96,11 @@ private class PanelHeadingPolicy(
       fitsOnOneLine(title, tag, textWidth) -> titleBesideTag(title, tag, free, textWidth)
       else -> titleAboveTag(title, tag, free.copy(maxWidth = textWidth))
     }
-    val iconTop = texts.titleTop + (titleLineHeight.roundToPx() - iconPlaced.height) / 2
-    return layout(constraints.maxWidth, maxOf(texts.height, iconPlaced.height)) {
-      iconPlaced.placeRelative(0, iconTop.coerceAtLeast(0))
+    val capHeight = titleFontSize.toPx() * capHeightShare
+    val capsCentre = texts.titleTop + texts.title[FirstBaseline] - capHeight / 2
+    val iconTop = (capsCentre - iconPlaced.height / 2f).roundToInt().coerceAtLeast(0)
+    return layout(constraints.maxWidth, maxOf(texts.height, iconTop + iconPlaced.height)) {
+      iconPlaced.placeRelative(0, iconTop)
       texts.title.placeRelative(titleStart, texts.titleTop)
       texts.tag?.let { it.placeable.placeRelative(titleStart + it.offset.x, it.offset.y) }
     }

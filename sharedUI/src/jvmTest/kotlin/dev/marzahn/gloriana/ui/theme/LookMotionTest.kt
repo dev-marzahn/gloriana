@@ -8,8 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.font.FontFamily
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -21,7 +21,7 @@ private const val COARSER_SETTLE = 10f
 
 @OptIn(ExperimentalTestApi::class)
 class LookMotionTest {
-  private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace)).motion
+  private val motion = defaultLookTokens(SystemLookFonts).motion
 
   @Test
   fun `fast springs settle before the default ones and slow springs after them`() {

@@ -4,13 +4,13 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -54,11 +54,9 @@ class LookTypeTest {
     }
   }
 
-  private val plainFonts = LookFonts(display = FontFamily.Serif, ui = FontFamily.SansSerif, mono = FontFamily.Monospace)
-
   @Test
   fun headingsAreInTheDisplayFamilyAndTheInterfaceInTheUiFamily() {
-    val fonts = plainFonts
+    val fonts = SystemLookFonts
     val type = lookType(fonts, WidthClass.Compact)
     val display = setOf(
       "displayLarge", "displayMedium", "displaySmall", "headlineLarge", "headlineMedium", "headlineSmall", "titleLarge",
@@ -72,15 +70,15 @@ class LookTypeTest {
 
   @Test
   fun denseTextIsNeverLargerThanTouchText() {
-    val touch = lookType(plainFonts, WidthClass.Compact).material.slots()
-    lookType(plainFonts, WidthClass.Expanded).material.slots().forEach { (name, dense) ->
+    val touch = lookType(SystemLookFonts, WidthClass.Compact).material.slots()
+    lookType(SystemLookFonts, WidthClass.Expanded).material.slots().forEach { (name, dense) ->
       assertTrue(dense.fontSize.value <= touch.getValue(name).fontSize.value, name)
     }
   }
 
   @Test
   fun messageTextKeepsOneSizeAtEveryWidth() {
-    val messages = WidthClass.entries.map { lookType(plainFonts, it).message }
+    val messages = WidthClass.entries.map { lookType(SystemLookFonts, it).message }
     assertEquals(1, messages.distinct().size, "$messages")
   }
 

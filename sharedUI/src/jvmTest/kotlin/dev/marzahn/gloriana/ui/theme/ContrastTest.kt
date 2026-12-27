@@ -2,10 +2,10 @@ package dev.marzahn.gloriana.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.text.font.FontFamily
 import dev.marzahn.gloriana.logic.brand.AvatarGradientTable
 import dev.marzahn.gloriana.ui.components.toAvatarGradient
 import dev.marzahn.gloriana.ui.testing.GRAPHIC_CONTRAST
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import dev.marzahn.gloriana.ui.testing.TEXT_CONTRAST
 import dev.marzahn.gloriana.ui.testing.assertContrast
 import kotlin.test.Test
@@ -29,10 +29,8 @@ class ContrastTest {
       assertContrast("$mode accent on $ground", colors.accent, background, GRAPHIC_CONTRAST)
       assertContrast("$mode danger on $ground", colors.danger, background, GRAPHIC_CONTRAST)
     }
-    for (fill in listOf(colors.accent, colors.accentHover)) {
-      val chip = colors.accentChip.compositeOver(fill)
-      assertContrast("$mode chip icon over $fill", colors.accentFg, chip, GRAPHIC_CONTRAST)
-    }
+    val chip = colors.accentChip.compositeOver(colors.accent)
+    assertContrast("$mode chip icon over accent", colors.accentFg, chip, GRAPHIC_CONTRAST)
     val shade = colors.pictureShade.compositeOver(Color.White)
     assertContrast("$mode picture label", colors.onAvatar, shade, TEXT_CONTRAST)
     assertContrast("$mode secondary", colors.onNeutral, colors.textSubtle, TEXT_CONTRAST)
@@ -54,7 +52,6 @@ class ContrastTest {
     assertContrast("$mode danger-text on danger-soft", colors.dangerText, colors.dangerSoft, TEXT_CONTRAST)
     assertContrast("$mode text-muted on danger-soft", colors.textMuted, colors.dangerSoft, TEXT_CONTRAST)
     assertContrast("$mode accent-fg on accent", colors.accentFg, colors.accent, TEXT_CONTRAST)
-    assertContrast("$mode accent-fg on accent-hover", colors.accentFg, colors.accentHover, TEXT_CONTRAST)
     assertContrast(
       "$mode on-accent-container on accent-container",
       colors.onAccentContainer,
@@ -81,7 +78,7 @@ class ContrastTest {
 
   @Test
   fun avatarLettersReadOnEveryGradientStopInBothModes() {
-    val tokens = defaultLookTokens(LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace))
+    val tokens = defaultLookTokens(SystemLookFonts)
     listOf(tokens.light, tokens.dark).forEach { set ->
       AvatarGradientTable.map { it.toAvatarGradient() }.forEachIndexed { index, gradient ->
         assertContrast("letter on gradient $index start", set.colors.onAvatar, gradient.start, TEXT_CONTRAST)

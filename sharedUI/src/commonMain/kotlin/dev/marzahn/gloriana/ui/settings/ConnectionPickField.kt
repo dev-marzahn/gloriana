@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.ui.chats.PickerItem
 import dev.marzahn.gloriana.ui.chats.PickerKind
@@ -21,7 +21,7 @@ import dev.marzahn.gloriana.ui.chats.PickerRowDisplay
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.components.tappablePanelRow
 import dev.marzahn.gloriana.ui.picker.PickerCurrent
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
@@ -29,7 +29,7 @@ import dev.marzahn.gloriana.ui.picker.PickerOptions
 import dev.marzahn.gloriana.ui.picker.PickerText
 import dev.marzahn.gloriana.ui.picker.SearchablePickerList
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.connection_pick_current_chat
@@ -40,8 +40,6 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
-private val ChevronSize = 24.dp
 
 private class ConnectionPickOption(
   val key: String,
@@ -61,7 +59,6 @@ internal fun ConnectionPickField(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
-  val shape = GlorianaTheme.shapes.control
   val (icon, title, subtitle) = when (selected) {
     ConnectionPick.CurrentChat -> Triple(
       Res.drawable.ic_forum,
@@ -77,12 +74,13 @@ internal fun ConnectionPickField(
       )
     }
   }
-  LabelledField(stringResource(Res.string.connection_pick_label), error = errorText) {
+  LabelledField(
+    stringResource(Res.string.connection_pick_label),
+    modifier.tappablePanelRow(onOpen),
+    error = errorText,
+  ) {
     Row(
-      modifier
-        .fillMaxWidth()
-        .tappable(shape, onClick = onOpen)
-        .padding(vertical = spacing.s6),
+      Modifier.fillMaxWidth().padding(vertical = spacing.s6),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
     ) {
@@ -100,9 +98,9 @@ internal fun ConnectionPickField(
         }
       }
       Icon(
-        painterResource(Res.drawable.ic_chevron_right),
+        painterResource(Res.drawable.ic_chevron_right_20),
         null,
-        Modifier.size(ChevronSize),
+        Modifier.size(ElizabethTokens.iconSmall),
         tint = colors.textMuted,
       )
     }
