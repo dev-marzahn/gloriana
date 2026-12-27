@@ -1,14 +1,18 @@
 package dev.marzahn.gloriana.ui.settings
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,8 +35,9 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
-import dev.marzahn.gloriana.ui.components.ToggleableRow
+import dev.marzahn.gloriana.ui.components.aboveOthersWhileFocused
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.rowInset
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportRoute
 import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
@@ -60,7 +65,6 @@ import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -82,7 +86,7 @@ import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_fix_high_20
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
-import dev.marzahn.gloriana.ui.resources.ic_image
+import dev.marzahn.gloriana.ui.resources.ic_image_20
 import dev.marzahn.gloriana.ui.resources.ic_password_20
 import dev.marzahn.gloriana.ui.resources.ic_settings
 import dev.marzahn.gloriana.ui.resources.ic_summarize_20
@@ -111,6 +115,7 @@ import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsRoute
 import dev.marzahn.gloriana.ui.settings.tavo.TavoBackupFileChoice
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportRoute
 import dev.marzahn.gloriana.ui.settings.writing.WritingSettingsRoute
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.DrawableResource
@@ -259,7 +264,7 @@ private fun SettingsList(
     if (inPane) topLevelListPadding(top = spacing.s8) else topLevelListPadding(),
     Modifier.fillMaxSize(),
   ) {
-    items(rows.before, key = { it.key }) { item -> Item(scope, item) }
+    items(rows.before, key = { it.key }) { item -> MovingItem(scope, item) }
     reorderableRows { connection, row ->
       ConnectionRow(
         connection,
@@ -271,15 +276,19 @@ private fun SettingsList(
         row.modifier.then(focus(connection.id.toString())),
       )
     }
-    items(rows.after, key = { it.key }) { item -> Item(scope, item) }
+    items(rows.after, key = { it.key }) { item -> MovingItem(scope, item) }
   }
 }
 
 @Composable
-private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scope) {
+private fun LazyItemScope.MovingItem(scope: ListScope, item: SettingsItem) =
+  Box(Modifier.listMotion(this).aboveOthersWhileFocused()) { Item(scope, item) }
+
+@Composable
+private fun Item(scope: ListScope, item: SettingsItem) = with(scope) {
   val spacing = GlorianaTheme.spacing
   when (item) {
-    is SettingsItem.Group -> GroupLabel(stringResource(item.title), topLevelListInset)
+    is SettingsItem.Group -> GroupLabel(stringResource(item.title), density.rowInset)
     SettingsItem.Notes -> ConnectionNotes(state, rows.pageInDetail, actions.onIntent)
     SettingsItem.Loading -> Skeleton { RowSkeletons() }
     SettingsItem.LoadFailed -> RetryNote(
@@ -290,8 +299,7 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
       stringResource(Res.string.create_connection),
       actions.onCreate,
       AddRowSize.forDensity(density),
-      Modifier.listMotion(this@Item)
-        .padding(top = spacing.s8)
+      Modifier.padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
         .then(focus(item.key)),
     )
@@ -380,16 +388,17 @@ private fun ListScope.RouteDestinationRow(
 
 @Composable
 private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
-  ToggleableRow(loads, Role.Switch, onChange) { source ->
-    ListRow(
-      name = stringResource(Res.string.load_images),
-      line = ExplanationCopy(Res.string.load_images_row, Res.string.load_images_row_short).line(density),
-      onClick = null,
-      density = density,
-      trailing = { GlorianaSwitch(loads, onCheckedChange = null, interactionSource = source) },
-      avatar = { RowTile(Res.drawable.ic_image, density) },
-    )
-  }
+  val source = remember { MutableInteractionSource() }
+  val indication = GlorianaIndication(GlorianaTheme.shapes.control)
+  ListRow(
+    name = stringResource(Res.string.load_images),
+    line = ExplanationCopy(Res.string.load_images_row, Res.string.load_images_row_short).line(density),
+    onClick = null,
+    modifier = Modifier.toggleable(loads, source, indication, role = Role.Switch, onValueChange = onChange),
+    density = density,
+    trailing = { GlorianaSwitch(loads, onCheckedChange = null, interactionSource = source, drawsStates = false) },
+    avatar = { RowTile(Res.drawable.ic_image_20, density) },
+  )
 }
 
 @Composable

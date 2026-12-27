@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.ui.bulkimport.icon
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
@@ -74,6 +75,7 @@ import dev.marzahn.gloriana.ui.resources.ic_folder
 import dev.marzahn.gloriana.ui.resources.import_announce
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.animateControlAlpha
 import dev.marzahn.gloriana.ui.theme.focusRing
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.painterResource
@@ -91,8 +93,6 @@ private val FolderIconPane = 24.dp
 private val FavouriteBadgeSize = 24.dp
 private val FavouriteIconSize = 16.dp
 private val FavouriteInset = 6.dp
-private val SelectedRing = 2.dp
-private val SelectedInnerLine = 1.dp
 private val PictureMatch = SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)
 
 class TileMetrics(val textInset: Dp, val fadeAbove: Dp, val inPane: Boolean)
@@ -124,6 +124,7 @@ fun CharacterTileView(
 ) {
   val shape = GlorianaTheme.shapes.control
   val colors = GlorianaTheme.colors
+  val outline by animateControlAlpha(if (selected) 1f else 0f, label = "selected-outline")
   val favouriteLabel = stringResource(Res.string.favourite_character_tile, tile.name)
   TileFrame(
     modifier
@@ -131,7 +132,9 @@ fun CharacterTileView(
         this.selected = selected
         if (tile.favourite) contentDescription = favouriteLabel
       }
-      .tappable(shape, onClick = onClick),
+      .tappable(shape, onClick = onClick)
+      .border(ElizabethTokens.focusWidth, colors.accent.copy(alpha = outline), shape)
+      .border(ElizabethTokens.focusWidth + ElizabethTokens.hairline, colors.raised.copy(alpha = outline), shape),
   ) {
     CharacterPicture(tile.id, tile.name, tile.avatarPath, Modifier.fillMaxSize())
     if (tile.favourite) {
@@ -152,10 +155,6 @@ fun CharacterTileView(
       }
     }
     TileName(tile.name, searchQuery, metrics, Modifier.align(Alignment.BottomStart))
-    if (selected) {
-      Box(Modifier.fillMaxSize().border(SelectedRing, colors.accent, shape))
-      Box(Modifier.fillMaxSize().padding(SelectedRing).border(SelectedInnerLine, colors.raised, shape))
-    }
   }
 }
 

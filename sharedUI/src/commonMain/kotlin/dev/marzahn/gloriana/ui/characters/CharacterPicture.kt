@@ -5,35 +5,33 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.DpSize
 import dev.marzahn.gloriana.ui.components.AvatarGradient
+import dev.marzahn.gloriana.ui.components.AvatarLetter
+import dev.marzahn.gloriana.ui.components.FadingImage
 import dev.marzahn.gloriana.ui.components.ImageLoad
+import dev.marzahn.gloriana.ui.components.avatarFrame
 import dev.marzahn.gloriana.ui.components.avatarGradient
 import dev.marzahn.gloriana.ui.components.avatarInitial
 import dev.marzahn.gloriana.ui.components.brushFromTopStart
-import dev.marzahn.gloriana.ui.components.rememberImageFile
+import dev.marzahn.gloriana.ui.components.rememberShownImage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import kotlin.uuid.Uuid
 
-private const val LETTER_SHARE = 0.4f
 private const val FACES_ALIGNMENT = -1f / 3f
 private val TopThird = BiasAlignment(horizontalBias = 0f, verticalBias = FACES_ALIGNMENT)
 
@@ -47,30 +45,37 @@ fun CharacterPicture(
   decodeSide: Dp? = null,
 ) {
   if (decodeSide != null) {
-    val maxSidePx = with(LocalDensity.current) { decodeSide.roundToPx() }
-    Box(modifier) { DecodedCharacterPicture(id, name, avatarPath, maxSidePx, contentScale) }
+    Box(modifier) {
+      ShownCharacterPicture(id, name, rememberShownImage(id, avatarPath, decodeSide), contentScale)
+    }
   } else {
     BoxWithConstraints(modifier) {
-      val maxSidePx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() }
-      DecodedCharacterPicture(id, name, avatarPath, maxSidePx, contentScale)
+      val shown = rememberShownImage(id, avatarPath, maxOf(maxWidth, maxHeight))
+      ShownCharacterPicture(id, name, shown, contentScale)
     }
   }
 }
 
 @Composable
-private fun DecodedCharacterPicture(
+internal fun FullScreenCharacterPicture(
   id: Uuid,
   name: String,
   avatarPath: String?,
-  maxSidePx: Int,
-  contentScale: ContentScale,
+  size: DpSize,
+  onOpenFullScreen: () -> Unit,
 ) {
-  val load by rememberImageFile(avatarPath, maxSidePx)
-  when (val current = load) {
-    is ImageLoad.Ready ->
-      Image(current.bitmap, null, Modifier.fillMaxSize(), alignment = TopThird, contentScale = contentScale)
-    ImageLoad.Loading -> Box(Modifier.fillMaxSize().background(GlorianaTheme.colors.surface2))
-    ImageLoad.Missing -> LetterPicture(id, name, Modifier.fillMaxSize())
+  val shown = rememberShownImage(id, avatarPath, maxOf(size.width, size.height))
+  Box(Modifier.size(size).avatarFrame(shown, name, GlorianaTheme.shapes.panel, onOpenFullScreen)) {
+    ShownCharacterPicture(id, name, shown, ContentScale.Crop)
+  }
+}
+
+@Composable
+private fun ShownCharacterPicture(id: Uuid, name: String, shown: ImageLoad, contentScale: ContentScale) {
+  key(id) {
+    FadingImage(shown, standIn = { LetterPicture(id, name, Modifier.fillMaxSize()) }) { bitmap ->
+      Image(bitmap, null, Modifier.fillMaxSize(), alignment = TopThird, contentScale = contentScale)
+    }
   }
 }
 
@@ -83,17 +88,13 @@ fun LetterPicture(id: Uuid, name: String, modifier: Modifier = Modifier) {
 fun LetterPicture(gradient: AvatarGradient, name: String, modifier: Modifier = Modifier) {
   val brush = gradient.brushFromTopStart(LocalLayoutDirection.current)
   BoxWithConstraints(modifier.background(brush)) {
-    val side = maxWidth * LETTER_SHARE
+    val side = maxWidth
     val initial = avatarInitial(name, LocalLocale.current)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       if (initial == null) {
         Icon(painterResource(Res.drawable.ic_person), null, tint = GlorianaTheme.colors.onAvatar)
       } else {
-        val letterSize = side.value.sp
-        val style = TextStyle(fontFamily = GlorianaTheme.fonts.display, fontSize = letterSize, lineHeight = letterSize)
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
-          Text(initial, style = style, color = GlorianaTheme.colors.onAvatar)
-        }
+        AvatarLetter(initial, side)
       }
     }
   }

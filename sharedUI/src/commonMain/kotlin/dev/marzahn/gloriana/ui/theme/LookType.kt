@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import dev.marzahn.elizabeth.ElizabethTokens
 
@@ -17,6 +18,10 @@ data class LookType(
 )
 
 fun TextStyle.withTabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+private val UntrimmedCentredLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+fun TextStyle.withFullLineHeight(): TextStyle = copy(lineHeightStyle = UntrimmedCentredLine)
 
 fun lookType(fonts: LookFonts, widthClass: WidthClass): LookType = TypeScale(fonts, widthClass.pointerDense).type
 

@@ -402,8 +402,8 @@ how `ui/theme/` maps it.
   - **Rows the page lays out itself, such as reorderable ones:** `PanelHeading` over a `PanelFrame`. The frame adds no
     padding or dividers: put a `RowDivider` between the rows and pad each with `Modifier.panelRowPadding()`, except
     `SwitchRow` and rows with `tappablePanelRow`, which pad themselves.
-  - **A small heading over a group of rows:** `GroupLabel`. Its `inset` is the space before the text:
-    `topLevelListInset` in a top-level list, `GlorianaTheme.spacing.s16` over a `PanelFrame`.
+  - **A small heading over a group of rows:** `GroupLabel`. Pass as `inset` the space before the rows' own content:
+    `density.rowInset` over `ListRow`s, `topLevelListInset` over picker rows, `GlorianaTheme.spacing.s16` over a panel.
   - **A setting with a switch:** `SwitchRow` (`ui/components/SettingRows.kt`). The whole row toggles, shows hover, focus
     and press, and is one item for screen readers. For another layout, use `PanelSwitch` and place the `switch` it gives
     its content.
@@ -415,6 +415,29 @@ how `ui/theme/` maps it.
     put `Modifier.padsItselfInPanel()` on the outermost one, or the row is padded twice. `PanelSwitch` adds no padding:
     in a `Panel`, pass it `Modifier.padsItselfInPanel()` and put `Modifier.panelRowPadding()` on its content, so that
     the whole row toggles up to its edges.
+- **Lists.** Build a list's rows with `ListRow` (`ui/components/ListRow.kt`). Pass `ListDensity.Pane` as `density` in a
+  list pane, `Screen` elsewhere, and the same `density` to the parts below that take one.
+  - **A row that can be selected:** pass `RowSelection.Selected` or `Unselected` as `selection`. The row draws the fill,
+    edge, start mark and name colour. It tells screen readers whether it is selected only if it has an `onClick`.
+  - **Text under the name:** a `RowLine` as `line` or `thirdLine`. `RowLine.Running` is for work in progress: it draws
+    the running mark and fades in and out. Outside a `ListRow`, use `RunningLine`, or `RunningDot` for the mark alone.
+  - **A row that lights up once for a live change:** pass a count as `liveChanges`, which only the `ListRow` with an
+    `AnnotatedString` name takes, and add one for each change. The count a row first appears with doesn't light it up,
+    and with reduced motion no change does. Count only while the list is on screen, as `ChatsScreen` does.
+  - **A tag beside the name:** in `nameMark`, `DefaultMark` for "Default", `FadingMark` for one that comes and goes,
+    `Mark` for a fixed one. Pass the first two their condition as `show` instead of using an `if`, so that they fade.
+  - **The picture at the start:** as `avatar`, `RowTile` for an icon, `ChatAvatar` for a chat, `Avatar` for a Persona.
+    Size the last two with `AvatarSize.ListPane` in a pane, else `AvatarSize.List`: `Avatar` takes it as `size`,
+    `ChatAvatar` its `side`. For a Character, use `CharacterPicture`, and size and clip it yourself.
+    `Avatar` and `CharacterPicture` fade a loaded image in, and without one draw the name's first letter or an icon.
+  - **The end of a row that opens a page:** `density.chevron()` as `trailing`, which is `null` in a pane. In a row that
+    isn't a `ListRow`, use `RowChevron`.
+  - **The add row:** `AddRow`, sized as under **Buttons**. In a `LazyColumn`, give it and the rows
+    `Modifier.listMotion(this)` and each item its own `key`, so that they fade and move when the list changes.
+    `ReorderRow.modifier` includes `listMotion`.
+  - **A picker:** `SearchablePickerList` with a `PickerRowFrame` for each row (both in `ui/picker/`). Pass whether the
+    row is the picked one as `current`: the frame then draws the fill, edge and name colour of a selected `ListRow`, and
+    a check at the end unless you pass another `trailing`.
 - **Switches, checkboxes and radios with a label.** Wrap the label and its control in a row from
   `ui/components/GlorianaSelection.kt`: `SelectableRow` for one of several options, `ToggleableRow` for on or off. The
   row makes the label and control one click target and one item for screen readers. `SelectableRow` calls `onSelect` and

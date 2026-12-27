@@ -19,6 +19,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -139,6 +141,31 @@ class ReplyWriterTest {
       messages(chat.id).shown(),
     )
     assertEquals(emptyList(), drafts())
+  }
+
+  @Test
+  fun aReplyThatFailsOrFinishesIsAnnouncedOnceAndAStoppedOneNever() = runBlocking {
+    val announced = async(start = CoroutineStart.UNDISPATCHED) { writer.finishedOrFailed.take(3).toList() }
+    val stoppedEmpty = harness.chat()
+    harness.gate.close()
+    harness.sent(stoppedEmpty.id)
+    writer.stop(stoppedEmpty.id)
+    harness.settled(stoppedEmpty.id)
+    val stoppedWithText = harness.chat()
+    harness.gate.close(textsLetThrough = 1)
+    harness.sent(stoppedWithText.id)
+    harness.arrivedSome(stoppedWithText.id)
+    writer.stop(stoppedWithText.id)
+    harness.settled(stoppedWithText.id)
+    harness.gate.open()
+
+    val ending = listOf(harness.chat("500"), harness.chat(), harness.chat("500")).map { it.id }
+    ending.forEach { chatId ->
+      harness.sent(chatId)
+      harness.settled(chatId)
+    }
+
+    assertEquals(ending, withTimeout(10.seconds) { announced.await() })
   }
 
   @Test

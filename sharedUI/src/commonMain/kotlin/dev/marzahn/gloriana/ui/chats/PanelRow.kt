@@ -21,13 +21,12 @@ import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.IconButtonKind
+import dev.marzahn.gloriana.ui.components.RowChevron
 import dev.marzahn.gloriana.ui.components.SidePanelValueRowMinHeight
 import dev.marzahn.gloriana.ui.components.centredOnFirstLineOf
 import dev.marzahn.gloriana.ui.components.fadeWhenDisabled
 import dev.marzahn.gloriana.ui.components.sidePanelRowText
 import dev.marzahn.gloriana.ui.components.tappable
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -95,14 +94,4 @@ private fun RowScope.PencilThenChevron(end: RowEnd.PencilAndChevron) {
   EditPencil(end.edits, end.onEdit, size = ButtonSize.XS.minHeight, kind = IconButtonKind.Tonal)
   Spacer(Modifier.width(gap))
   RowChevron()
-}
-
-@Composable
-private fun RowChevron(modifier: Modifier = Modifier) {
-  Icon(
-    painterResource(Res.drawable.ic_chevron_right_20),
-    null,
-    modifier.size(ElizabethTokens.iconSmall),
-    tint = GlorianaTheme.colors.textMuted,
-  )
 }

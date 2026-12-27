@@ -23,6 +23,8 @@ fun LookMotion.fadeOutLayout(): ExitTransition = fadeOut(fade { default })
 fun LookMotion.crossfadeLayout(): ContentTransform =
   ContentTransform(fadeInLayout(), fadeOutLayout(), sizeTransform = SizeTransform { _, _ -> spatial.default.spec() })
 
+fun LookMotion.resizeUnclipped(): SizeTransform = SizeTransform(clip = false) { _, _ -> spatial.default.spec() }
+
 fun LookMotion.crossfadeControl(): ContentTransform = ContentTransform(
   fadeIn(fade { fast }),
   fadeOut(fade { fast }),

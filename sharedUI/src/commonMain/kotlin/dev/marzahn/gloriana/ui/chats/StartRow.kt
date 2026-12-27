@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,16 +15,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.RowChevron
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.tappable
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 
 private val StartRowHeight = 64.dp
-private val ChevronSize = 20.dp
 private val LineTopGap = 2.dp
 internal const val PICKER_LINE_MAX_LINES = 2
 internal const val START_ROW_TILE_TAG = "start_row_tile"
@@ -81,11 +76,6 @@ internal fun StartRow(
         )
       }
     }
-    Icon(
-      painterResource(Res.drawable.ic_chevron_right),
-      null,
-      Modifier.padding(top = spacing.s10).size(ChevronSize).testTag(START_ROW_CHEVRON_TAG),
-      tint = colors.textSubtle,
-    )
+    RowChevron(Modifier.padding(top = spacing.s10).testTag(START_ROW_CHEVRON_TAG))
   }
 }

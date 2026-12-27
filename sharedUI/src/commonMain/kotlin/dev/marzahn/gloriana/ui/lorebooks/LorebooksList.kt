@@ -21,10 +21,10 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
+import dev.marzahn.gloriana.ui.components.FadingMark
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
-import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
@@ -290,7 +290,7 @@ private fun LorebookRow(
     density = density,
     nameMark = {
       FavouriteRowMark(favourite)
-      if (lorebook.global) Mark(stringResource(Res.string.everywhere_mark))
+      FadingMark(stringResource(Res.string.everywhere_mark), show = lorebook.global)
     },
     trailing = {
       GlorianaMoreMenu(

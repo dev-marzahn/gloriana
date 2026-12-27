@@ -2,16 +2,14 @@ package dev.marzahn.gloriana.ui.characters
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -20,7 +18,6 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
-import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.KnownTags
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.MetaText
@@ -39,8 +36,6 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
-import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
-import dev.marzahn.gloriana.ui.components.rememberImageFile
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.itempages.focusOnceWhenNew
@@ -76,7 +71,7 @@ import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
-private val HeaderAvatar = 56.dp
+private val HeaderAvatar = DpSize(56.dp, 56.dp)
 
 private val CharacterSaveFailures =
   NotSavedCopy.forANamedItem(Res.string.not_saved_storage_detail, Res.string.not_saved_detail)
@@ -220,7 +215,6 @@ private fun ShownBody(
 @Composable
 private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
   val onEnlarge = { actions.onShow(CharacterSheet.Avatar) }
-  val shape = GlorianaTheme.shapes.panel
   val name = page.copy.name
   val meta = if (page.stored == null) {
     null
@@ -229,12 +223,7 @@ private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
   }
   DetailHeader(
     tile = {
-      val maxSidePx = with(LocalDensity.current) { HeaderAvatar.roundToPx() }
-      val hasImage = rememberImageFile(page.avatarPath, maxSidePx).value is ImageLoad.Ready
-      val framed = Modifier.size(HeaderAvatar).let {
-        if (hasImage) it.opensFullScreenAvatar(name, shape, onEnlarge) else it.clip(shape)
-      }
-      CharacterPicture(page.edited.pictureId, name, page.avatarPath, framed)
+      FullScreenCharacterPicture(page.edited.pictureId, name, page.avatarPath, HeaderAvatar, onEnlarge)
     },
     name = PageName.of(name, stringResource(Res.string.new_character)),
     meta = {
