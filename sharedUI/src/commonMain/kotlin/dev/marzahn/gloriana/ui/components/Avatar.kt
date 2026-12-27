@@ -3,16 +3,16 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -100,32 +100,28 @@ fun Avatar(
   fullScreenName: String = name,
   onOpenFullScreen: (() -> Unit)? = null,
 ) {
-  val shape = personaMorphShape()
-  val maxSidePx = with(LocalDensity.current) { size.side.roundToPx() }
-  val load by rememberImageFile(avatarPath, maxSidePx)
-  when (val current = load) {
-    is ImageLoad.Ready -> {
-      val framed = if (onOpenFullScreen != null) {
-        modifier.size(size.side).opensFullScreenAvatar(fullScreenName, shape, onOpenFullScreen)
-      } else {
-        modifier.size(size.side).clip(shape)
-      }
-      Image(
-        current.bitmap,
-        null,
-        framed.semantics { this[HasAvatarImage] = Unit },
-        contentScale = ContentScale.Crop,
-      )
-    }
-    ImageLoad.Loading -> Box(modifier.size(size.side).clip(shape).background(GlorianaTheme.colors.surface2))
-    ImageLoad.Missing -> {
-      val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
-      val initial = avatarInitial(name, LocalLocale.current)
-      Box(modifier.size(size.side).clip(shape).background(brush), contentAlignment = Alignment.Center) {
-        val scaled = Modifier.scaleWithContainer(size.side)
-        if (initial == null) NoNameIcon(size.side / 2, scaled) else AvatarLetter(initial, size.side, scaled)
+  val shown = rememberShownImage(id, avatarPath, size.side)
+  Box(modifier.size(size.side).avatarFrame(shown, fullScreenName, personaMorphShape(), onOpenFullScreen)) {
+    key(id) {
+      FadingImage(shown, standIn = { AvatarStandIn(id, name, size.side) }) { bitmap ->
+        Image(
+          bitmap,
+          null,
+          Modifier.fillMaxSize().semantics { this[HasAvatarImage] = Unit },
+          contentScale = ContentScale.Crop,
+        )
       }
     }
+  }
+}
+
+@Composable
+private fun AvatarStandIn(id: Uuid, name: String, side: Dp) {
+  val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
+  val initial = avatarInitial(name, LocalLocale.current)
+  Box(Modifier.fillMaxSize().background(brush), contentAlignment = Alignment.Center) {
+    val scaled = Modifier.scaleWithContainer(side)
+    if (initial == null) NoNameIcon(side / 2, scaled) else AvatarLetter(initial, side, scaled)
   }
 }
 

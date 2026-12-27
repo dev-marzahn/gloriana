@@ -79,6 +79,18 @@ fun Modifier.opensFullScreenAvatar(
 }
 
 @Composable
+internal fun Modifier.avatarFrame(
+  shown: ImageLoad,
+  name: String,
+  shape: Shape,
+  onOpenFullScreen: (() -> Unit)?,
+): Modifier = if (onOpenFullScreen != null && shown is ImageLoad.Ready) {
+  opensFullScreenAvatar(name, shape, onOpenFullScreen)
+} else {
+  clip(shape)
+}
+
+@Composable
 fun FullScreenAvatar(name: String, avatarPath: String, onClose: () -> Unit) {
   FullScreenAvatarDialog(onClose) {
     Viewer(name, avatarPath, bitmap = null, onClose = onClose)

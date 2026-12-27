@@ -1,10 +1,10 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 
 enum class AvatarSize(val side: Dp) {
-  List(48.dp),
-  ListPane(36.dp),
-  Header(56.dp),
+  List(ElizabethTokens.avatarTouch),
+  ListPane(ElizabethTokens.avatarDense),
+  Header(ElizabethTokens.imageTile),
 }

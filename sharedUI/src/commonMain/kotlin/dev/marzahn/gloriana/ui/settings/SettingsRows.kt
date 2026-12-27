@@ -5,7 +5,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.components.LineTone
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
@@ -15,8 +15,8 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.bulk_count_files_failed
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
-import dev.marzahn.gloriana.ui.resources.ic_drive_folder_upload
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
+import dev.marzahn.gloriana.ui.resources.ic_drive_folder_upload_20
 import dev.marzahn.gloriana.ui.resources.ic_move_to_inbox_20
 import dev.marzahn.gloriana.ui.resources.ic_smart_button_20
 import dev.marzahn.gloriana.ui.resources.import_count_imported
@@ -40,30 +40,27 @@ import dev.marzahn.gloriana.ui.resources.tavo_import_row_reading
 import dev.marzahn.gloriana.ui.resources.tavo_import_row_short
 import dev.marzahn.gloriana.ui.resources.tavo_import_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val TrailingIconSize = 24.dp
-
 internal const val SETTINGS_CHEVRON_TAG = "settings-trailing-chevron"
 internal const val SETTINGS_DROPDOWN_TAG = "settings-trailing-dropdown"
 
 internal enum class SettingsRowEnd(val icon: DrawableResource, val tag: String) {
-  Page(Res.drawable.ic_chevron_right, SETTINGS_CHEVRON_TAG),
+  Page(Res.drawable.ic_chevron_right_20, SETTINGS_CHEVRON_TAG),
   Choice(Res.drawable.ic_arrow_drop_down, SETTINGS_DROPDOWN_TAG),
 }
 
 @Composable
-internal fun SettingsTrailingIcon(end: SettingsRowEnd, enabled: Boolean = true) {
+internal fun SettingsTrailingIcon(end: SettingsRowEnd) {
   Icon(
     painterResource(end.icon),
     contentDescription = null,
-    modifier = Modifier.size(TrailingIconSize).testTag(end.tag),
-    tint = GlorianaTheme.colors.textSubtle.disabledUnless(enabled),
+    modifier = Modifier.size(ElizabethTokens.iconSmall).testTag(end.tag),
+    tint = GlorianaTheme.colors.textMuted,
   )
 }
 
@@ -139,7 +136,7 @@ private val TavoImportCopy = ImportRowCopy(
 
 private val SillyTavernImportCopy = ImportRowCopy(
   title = Res.string.sillytavern_import_title,
-  icon = Res.drawable.ic_drive_folder_upload,
+  icon = Res.drawable.ic_drive_folder_upload_20,
   idle = ExplanationCopy(full = Res.string.sillytavern_import_row, inPane = Res.string.sillytavern_import_row_short),
   reading = Res.string.sillytavern_import_row_reading,
   finishedFailed = Res.string.sillytavern_import_row_last_failed,
@@ -194,8 +191,8 @@ private fun ImportSettingsRow(
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,
     thirdLine = thirdLine,
-    trailing = { SettingsTrailingIcon(SettingsRowEnd.Page, enabled = enabled) },
-    avatar = { RowTile(copy.icon, density, enabled = enabled) },
+    trailing = { SettingsTrailingIcon(SettingsRowEnd.Page) },
+    avatar = { RowTile(copy.icon, density) },
     enabled = enabled,
   )
 }
