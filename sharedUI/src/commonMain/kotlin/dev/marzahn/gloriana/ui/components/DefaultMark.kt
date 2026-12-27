@@ -18,16 +18,22 @@ import kotlin.uuid.Uuid
 private const val DEFAULT_NAME = "Default"
 
 @Composable
-fun DefaultMark(show: Boolean, modifier: Modifier = Modifier, growRowHeight: Boolean = true) {
+fun DefaultMark(show: Boolean, modifier: Modifier = Modifier, growRowHeight: Boolean = true) = FadingMark(
+  stringResource(Res.string.default_mark),
+  show,
+  if (growRowHeight) modifier else modifier.centeredWithoutGrowingRow(),
+)
+
+@Composable
+fun FadingMark(text: String, show: Boolean, modifier: Modifier = Modifier) {
   val motion = GlorianaTheme.motion
-  val markModifier = if (growRowHeight) modifier else modifier.centeredWithoutGrowingRow()
   AnimatedVisibility(
     show,
-    markModifier,
+    modifier,
     enter = fadeIn(motion.fade { fast }) + expandHorizontally(motion.spatial.default.spec()),
     exit = fadeOut(motion.fade { fast }) + shrinkHorizontally(motion.spatial.default.spec()),
   ) {
-    Mark(stringResource(Res.string.default_mark))
+    Mark(text)
   }
 }
 

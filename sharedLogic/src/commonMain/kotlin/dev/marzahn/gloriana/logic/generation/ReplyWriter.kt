@@ -15,6 +15,7 @@ class ReplyWriter internal constructor(
   private val summary: SummaryScheduler,
 ) : ReplyRequests {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
+  val finishedOrFailed: Flow<Uuid> = live.finishedOrFailed
   val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = live.summaryLeftOut
 
   fun failuresOf(chatId: Uuid): Flow<Map<Uuid, HeldFailure>> = live.heldFailures.of(chatId)

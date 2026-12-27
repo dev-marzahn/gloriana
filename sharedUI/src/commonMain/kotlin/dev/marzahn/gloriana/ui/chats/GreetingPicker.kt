@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,14 +25,15 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.NoSearchMatch
+import dev.marzahn.gloriana.ui.components.RowChevron
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.rangeOf
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
+import dev.marzahn.gloriana.ui.picker.PickerRowFrame
 import dev.marzahn.gloriana.ui.picker.PickerSearchField
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.greeting_no_match
@@ -41,7 +41,6 @@ import dev.marzahn.gloriana.ui.resources.greeting_picker_hint
 import dev.marzahn.gloriana.ui.resources.greeting_picker_subtitle
 import dev.marzahn.gloriana.ui.resources.greeting_search
 import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.resources.picker_picked
 import dev.marzahn.gloriana.ui.resources.start_chat_greeting
@@ -52,7 +51,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private val GreetingRowHeight = 72.dp
 private val CheckSize = 16.dp
-private val ChevronSize = 20.dp
 private const val GREETING_LINES = 2
 
 private class GreetingMatch(val position: Int, val match: IntRange?)
@@ -131,35 +129,30 @@ private fun ColumnScope.GreetingList(
 
 @Composable
 private fun GreetingRow(text: String, match: GreetingMatch, picked: Boolean, onOpen: (Int) -> Unit) {
-  val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
   val snippet = snippetAround(text, match.match)
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .tappable(GlorianaTheme.shapes.control) { onOpen(match.position) }
-      .heightIn(min = GreetingRowHeight)
-      .padding(horizontal = GlorianaTheme.gutter - spacing.s8, vertical = spacing.s10),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+  PickerRowFrame(
+    picked,
+    { onOpen(match.position) },
+    minHeight = GreetingRowHeight,
+    trailing = { RowChevron() },
   ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
-        Text(greetingName(greetingAt(match.position)), style = type.titleMedium, color = colors.text)
+        Text(greetingName(greetingAt(match.position)), style = type.titleMedium)
         if (picked) {
-          Icon(painterResource(Res.drawable.ic_check_20), null, Modifier.size(CheckSize), tint = colors.accentText)
-          Text(stringResource(Res.string.picker_picked), style = type.labelMedium, color = colors.accentText)
+          Icon(painterResource(Res.drawable.ic_check_20), null, Modifier.size(CheckSize))
+          Text(stringResource(Res.string.picker_picked), style = type.labelMedium)
         }
       }
       Text(
         highlighted(snippet.text, snippet.match),
         style = GlorianaTheme.type.readingSmall,
-        color = colors.textMuted,
+        color = GlorianaTheme.colors.textMuted,
         maxLines = GREETING_LINES,
         overflow = TextOverflow.Ellipsis,
       )
     }
-    Icon(painterResource(Res.drawable.ic_chevron_right), null, Modifier.size(ChevronSize), tint = colors.textSubtle)
   }
 }

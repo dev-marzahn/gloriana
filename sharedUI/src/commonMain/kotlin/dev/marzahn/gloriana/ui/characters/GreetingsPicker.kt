@@ -5,7 +5,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.Snippet
 import dev.marzahn.gloriana.ui.chats.snippetAround
 import dev.marzahn.gloriana.ui.components.highlighted
@@ -27,8 +26,6 @@ import dev.marzahn.gloriana.ui.resources.greetings_group_all
 import dev.marzahn.gloriana.ui.resources.greetings_group_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
-
-private val PickerRowHeight = 64.dp
 
 private class NamedGreeting(val greeting: Greeting, val name: String)
 
@@ -66,9 +63,9 @@ internal fun GreetingsPickerDialog(
 private fun GreetingRow(match: PickerMatch<NamedGreeting>, current: Boolean, onClick: () -> Unit) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  PickerRowFrame(current, PickerRowHeight, onClick) {
+  PickerRowFrame(current, onClick) {
     Column(Modifier.weight(1f)) {
-      Text(highlighted(match.item.name, match.inName), style = type.titleMedium, color = colors.text, maxLines = 1)
+      Text(highlighted(match.item.name, match.inName), style = type.titleMedium, maxLines = 1)
       val preview = previewOf(match.item.greeting.text, match.inLine)
       if (preview == null) {
         Text(stringResource(Res.string.greetings_empty_greeting), style = type.bodyMedium, color = colors.textSubtle)

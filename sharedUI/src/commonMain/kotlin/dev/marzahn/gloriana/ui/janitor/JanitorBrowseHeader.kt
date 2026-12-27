@@ -90,6 +90,7 @@ import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.crossfadeLayout
 import dev.marzahn.gloriana.ui.theme.fadeInLayout
 import dev.marzahn.gloriana.ui.theme.fadeOutLayout
+import dev.marzahn.gloriana.ui.theme.resizeUnclipped
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -346,7 +347,7 @@ private fun JanitorTopBarLeading(
       if (reducedMotion) {
         EnterTransition.None togetherWith ExitTransition.None using SizeTransform(clip = false)
       } else {
-        motion.crossfadeLayout() using SizeTransform(clip = false) { _, _ -> motion.spatial.default.spec() }
+        motion.crossfadeLayout() using motion.resizeUnclipped()
       }
     },
     label = "janitor-bar-title",

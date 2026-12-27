@@ -20,9 +20,9 @@ import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
+import dev.marzahn.gloriana.ui.components.FadingMark
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.KnownTags
-import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
@@ -289,7 +289,7 @@ private fun Header(page: LorebookPageState.Shown) {
       } else {
         Text(entriesOnLine(lorebook.entries.size, lorebook.entriesOn), style = style, color = muted)
       }
-      if (lorebook.global) Mark(stringResource(Res.string.everywhere_mark))
+      FadingMark(stringResource(Res.string.everywhere_mark), show = lorebook.global)
     },
   )
 }

@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.picker.PickerMatch
 import dev.marzahn.gloriana.ui.picker.PickerOptions
+import dev.marzahn.gloriana.ui.picker.PickerRowMinHeight
 import dev.marzahn.gloriana.ui.picker.PickerText
 import dev.marzahn.gloriana.ui.picker.SearchablePickerList
 import dev.marzahn.gloriana.ui.resources.Res
@@ -60,7 +61,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private val AvatarSide = 40.dp
-private val PickerRowHeight = 64.dp
 private const val LINE_SEPARATOR = " · "
 
 private val PickText = PickerText(
@@ -187,7 +187,7 @@ private fun PickerRow(match: PickerMatch<FilterCharacter>, picked: Boolean, onPi
     Modifier
       .fillMaxWidth()
       .tappable(GlorianaTheme.shapes.control, enabled = !picked) { onPick(character.id) }
-      .heightIn(min = PickerRowHeight)
+      .heightIn(min = PickerRowMinHeight)
       .padding(horizontal = spacing.s8, vertical = spacing.s10),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),

@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
 import dev.marzahn.gloriana.ui.components.DefaultMark
@@ -65,6 +64,7 @@ import dev.marzahn.gloriana.ui.resources.setup_you_text
 import dev.marzahn.gloriana.ui.resources.setup_you_title
 import dev.marzahn.gloriana.ui.resources.setup_your_name
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.withFullLineHeight
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -72,7 +72,6 @@ import org.jetbrains.compose.resources.stringResource
 private val WelcomeMarkSize = 56.dp
 private val NumberSize = 28.dp
 private val WelcomeTextOffset = 2.dp
-private val UntrimmedCentredLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 private class WelcomeRow(val title: StringResource, val line: StringResource, val done: Boolean)
 
@@ -141,7 +140,7 @@ private fun WelcomeRowView(number: Int, row: WelcomeRow) {
     Column(Modifier.padding(top = WelcomeTextOffset)) {
       Text(
         stringResource(row.title),
-        style = type.titleMedium.copy(lineHeightStyle = UntrimmedCentredLine),
+        style = type.titleMedium.withFullLineHeight(),
         color = colors.text,
       )
       Text(stringResource(row.line), style = type.bodyMedium, color = colors.textMuted)

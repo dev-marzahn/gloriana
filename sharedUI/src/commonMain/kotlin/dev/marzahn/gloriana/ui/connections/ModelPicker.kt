@@ -101,14 +101,19 @@ private fun ModelRow(match: PickerMatch<HostModel>, current: Boolean, onPick: (H
   val model = match.item
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type
-  PickerRowFrame(current, RowHeight, { onPick(model) }, verticalPadding = GlorianaTheme.spacing.s6) {
+  PickerRowFrame(
+    current,
+    { onPick(model) },
+    minHeight = RowHeight,
+    verticalPadding = GlorianaTheme.spacing.s6,
+  ) {
     Column(Modifier.weight(1f)) {
       val name = model.shownName
       val id = highlighted(model.id, match.inLine)
       if (name == null) {
-        Text(id, style = type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono), color = colors.text)
+        Text(id, style = type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono))
       } else {
-        Text(highlighted(name, match.inName), style = type.material.bodyLarge, color = colors.text)
+        Text(highlighted(name, match.inName), style = type.material.bodyLarge)
         Text(id, style = type.material.bodySmall.copy(fontFamily = GlorianaTheme.fonts.mono), color = colors.textSubtle)
       }
     }
