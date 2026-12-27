@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
@@ -17,6 +16,8 @@ import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.SidePanelLine
+import dev.marzahn.gloriana.ui.components.SidePanelNoteUnderPanel
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
@@ -57,7 +58,7 @@ internal fun ColumnScope.ChatLorebooksPage(shown: ChatLorebooksShown, actions: C
       .verticalScroll(rememberScrollState())
       .padding(start = spacing.s16, end = spacing.s16, bottom = spacing.s16),
   ) {
-    SubtleLine(stringResource(Res.string.chat_lorebooks_line))
+    SidePanelLine(stringResource(Res.string.chat_lorebooks_line))
     lorebooks.failure?.let { FailureNote(it) }
     ThisChatsGroup(lorebooks.thisChat, actions)
     lorebooks.fromCharacters.forEach { group ->
@@ -73,7 +74,7 @@ internal fun ColumnScope.ChatLorebooksPage(shown: ChatLorebooksShown, actions: C
       actions.onEdit,
     )
     ReadOnlyGroup(stringResource(Res.string.chat_lorebooks_everywhere), lorebooks.everywhere, actions.onEdit)
-    SubtleLine(stringResource(Res.string.chat_lorebooks_footer), Modifier.padding(top = spacing.s12))
+    SidePanelNoteUnderPanel(stringResource(Res.string.chat_lorebooks_footer))
   }
 }
 
@@ -82,7 +83,11 @@ private fun ThisChatsGroup(attached: List<LorebookItem>, actions: ChatLorebooksA
   GroupLabel(stringResource(Res.string.chat_lorebooks_this_chat), GlorianaTheme.spacing.s16)
   PanelFrame {
     attached.forEach { lorebook ->
-      FramedRow(lorebook, onEdit = { actions.onEdit(lorebook.id) }, onDetach = { actions.onDetach(lorebook.id) })
+      ChatLorebookRow(
+        lorebook,
+        onEdit = { actions.onEdit(lorebook.id) },
+        onDetach = { actions.onDetach(lorebook.id) },
+      )
       RowDivider()
     }
     AddRow(
@@ -101,16 +106,8 @@ private fun ReadOnlyGroup(label: String, lorebooks: List<LorebookItem>, onEdit: 
   PanelFrame {
     lorebooks.forEachIndexed { index, lorebook ->
       if (index > 0) RowDivider()
-      FramedRow(lorebook, onEdit = { onEdit(lorebook.id) }, onDetach = null)
+      ChatLorebookRow(lorebook, onEdit = { onEdit(lorebook.id) }, onDetach = null)
     }
-  }
-}
-
-@Composable
-private fun FramedRow(lorebook: LorebookItem, onEdit: () -> Unit, onDetach: (() -> Unit)?) {
-  val spacing = GlorianaTheme.spacing
-  Column(Modifier.padding(horizontal = spacing.s16, vertical = spacing.s12)) {
-    ChatLorebookRow(lorebook, onEdit = onEdit, onDetach = onDetach)
   }
 }
 
@@ -120,7 +117,7 @@ private fun FailureNote(failure: LorebookChangeFailure) {
     LorebookChange.Attach -> Res.string.chat_lorebook_not_attached
     LorebookChange.Detach -> Res.string.chat_lorebook_not_detached
   }
-  NoteCard(Modifier.padding(top = GlorianaTheme.spacing.s12)) {
+  NoteCard(Modifier.padding(top = GlorianaTheme.spacing.s8)) {
     NoteLine(
       boldThenPlain(
         stringResource(headline, failure.lorebookName),
@@ -128,14 +125,4 @@ private fun FailureNote(failure: LorebookChangeFailure) {
       ),
     )
   }
-}
-
-@Composable
-private fun SubtleLine(text: String, modifier: Modifier = Modifier) {
-  Text(
-    text,
-    modifier.padding(horizontal = GlorianaTheme.spacing.s12),
-    style = GlorianaTheme.type.material.bodySmall,
-    color = GlorianaTheme.colors.textSubtle,
-  )
 }

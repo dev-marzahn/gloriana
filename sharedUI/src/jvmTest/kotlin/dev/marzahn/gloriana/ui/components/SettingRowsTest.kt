@@ -10,7 +10,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,11 +37,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_tune
 import dev.marzahn.gloriana.ui.testing.assertSideBySide
 import dev.marzahn.gloriana.ui.testing.assertStacked
+import dev.marzahn.gloriana.ui.testing.near
+import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -79,6 +86,26 @@ class SettingRowsTest {
       row.performKeyInput { pressKey(Key.Spacebar) }
       row.assertIsOff()
       assertEquals(4, changes)
+    }
+
+  @Test
+  fun aFocusedRowShowsItsWholeOutlineInsideThePanelsBorder() =
+    runSkikoComposeUiTest(Size(400f, 300f), Density(1f)) {
+      lateinit var inputModeManager: InputModeManager
+      setContent {
+        inputModeManager = LocalInputModeManager.current
+        InPanel { SwitchRow(TITLE, AnnotatedString("Hint"), checked = false, enabled = true) {} }
+      }
+      runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+      val row = onNode(isToggleable())
+      row.requestFocus()
+      waitForIdle()
+
+      val pixels = row.captureToImage().toPixelMap()
+      val outline = (0 until pixels.width).filter { x -> pixels[x, pixels.height / 2].near(DarkLookColors.accent) }
+      val focusWidth = ElizabethTokens.focusWidth.value.toInt()
+      assertEquals(focusWidth, outline.count { it < pixels.width / 2 }, "outline at the start")
+      assertEquals(focusWidth, outline.count { it >= pixels.width / 2 }, "outline at the end")
     }
 
   @Test

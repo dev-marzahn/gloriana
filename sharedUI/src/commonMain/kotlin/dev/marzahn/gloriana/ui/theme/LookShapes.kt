@@ -28,7 +28,7 @@ class LookShapes(base: Dp) {
   val tag = RoundedCornerShape(tagRadius)
   val small = RoundedCornerShape(radiusSmall)
   val medium = RoundedCornerShape(radiusMedium)
-  val panelRow: Shape = InsetShape(radiusMedium, ElizabethTokens.space4)
+  val panelRow: Shape = InsetShape(radiusMedium, ElizabethTokens.space4 + ElizabethTokens.hairline)
   val pill = CircleShape
   val sheet = RoundedCornerShape(topStart = panelRadius, topEnd = panelRadius)
 

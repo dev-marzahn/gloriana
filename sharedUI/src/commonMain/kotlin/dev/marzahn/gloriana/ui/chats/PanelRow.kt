@@ -22,18 +22,17 @@ import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.RowChevron
+import dev.marzahn.gloriana.ui.components.SidePanelValueRowMinHeight
 import dev.marzahn.gloriana.ui.components.centredOnFirstLineOf
 import dev.marzahn.gloriana.ui.components.fadeWhenDisabled
+import dev.marzahn.gloriana.ui.components.sidePanelRowText
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 private val RowMinHeight = 52.dp
-private val ValueRowMinHeight = 64.dp
 private const val VALUE_MAX_LINES = 2
-
-internal enum class RowTone { Normal, Danger }
 
 internal sealed interface RowEnd {
   data object Bare : RowEnd
@@ -51,35 +50,26 @@ internal fun PanelRow(
   onClick: () -> Unit,
   enabled: Boolean = true,
   end: RowEnd = RowEnd.Chevron,
-  tone: RowTone = RowTone.Normal,
   valueMaxLines: Int = VALUE_MAX_LINES,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val tint = when (tone) {
-    RowTone.Normal -> colors.text
-    RowTone.Danger -> colors.dangerText
-  }
-  val iconTint = when (tone) {
-    RowTone.Normal -> colors.textMuted
-    RowTone.Danger -> colors.dangerText
-  }
   val hasValue = !value.isNullOrEmpty()
   Row(
     Modifier
       .fillMaxWidth()
-      .heightIn(min = if (hasValue) ValueRowMinHeight else RowMinHeight)
+      .heightIn(min = if (hasValue) SidePanelValueRowMinHeight else RowMinHeight)
       .fadeWhenDisabled(enabled)
       .tappable(GlorianaTheme.shapes.panelRow, enabled = enabled, onClick = onClick)
       .padding(horizontal = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(painterResource(icon), null, Modifier.size(ElizabethTokens.iconSmall), tint = iconTint)
+    Icon(painterResource(icon), null, Modifier.size(ElizabethTokens.iconSmall), tint = colors.textMuted)
     Spacer(Modifier.width(spacing.s12))
-    Column(Modifier.weight(1f).padding(vertical = spacing.s10)) {
+    Column(Modifier.weight(1f).sidePanelRowText()) {
       Row(horizontalArrangement = Arrangement.spacedBy(spacing.s12)) {
         val labelStyle = GlorianaTheme.type.material.bodyLarge
-        Text(label, Modifier.weight(1f), style = labelStyle, color = tint)
+        Text(label, Modifier.weight(1f), style = labelStyle, color = colors.text)
         if (end == RowEnd.Chevron) RowChevron(Modifier.centredOnFirstLineOf(labelStyle))
       }
       if (hasValue) {

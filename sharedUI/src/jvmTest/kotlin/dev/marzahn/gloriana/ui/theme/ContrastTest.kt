@@ -2,10 +2,10 @@ package dev.marzahn.gloriana.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.text.font.FontFamily
 import dev.marzahn.gloriana.logic.brand.AvatarGradientTable
 import dev.marzahn.gloriana.ui.components.toAvatarGradient
 import dev.marzahn.gloriana.ui.testing.GRAPHIC_CONTRAST
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import dev.marzahn.gloriana.ui.testing.TEXT_CONTRAST
 import dev.marzahn.gloriana.ui.testing.assertContrast
 import kotlin.test.Test
@@ -78,7 +78,7 @@ class ContrastTest {
 
   @Test
   fun avatarLettersReadOnEveryGradientStopInBothModes() {
-    val tokens = defaultLookTokens(LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace))
+    val tokens = defaultLookTokens(SystemLookFonts)
     listOf(tokens.light, tokens.dark).forEach { set ->
       AvatarGradientTable.map { it.toAvatarGradient() }.forEachIndexed { index, gradient ->
         assertContrast("letter on gradient $index start", set.colors.onAvatar, gradient.start, TEXT_CONTRAST)

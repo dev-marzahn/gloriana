@@ -52,8 +52,12 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.RowTile
+import dev.marzahn.gloriana.ui.components.SidePanelLine
+import dev.marzahn.gloriana.ui.components.SidePanelNoteUnderPanel
+import dev.marzahn.gloriana.ui.components.SidePanelValueRowMinHeight
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.highlighted
+import dev.marzahn.gloriana.ui.components.sidePanelRowText
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
 import dev.marzahn.gloriana.ui.lists.ReorderHandle
@@ -296,9 +300,9 @@ internal fun ColumnScope.ChatRegexSetsListContent(
       .verticalScroll(reorder.scroll)
       .padding(start = spacing.s16, end = spacing.s16, bottom = spacing.s16),
   ) {
-    SubtleLine(stringResource(Res.string.chat_regex_sets_line))
+    SidePanelLine(stringResource(Res.string.chat_regex_sets_line))
     failure?.let { ChatRegexFailureNote(it) }
-    PanelFrame(Modifier.padding(top = spacing.s12)) {
+    PanelFrame(Modifier.padding(top = spacing.s8)) {
       shownSets.forEach { set ->
         key(set.id) {
           val lifted = lift.lifted == set.id || lift.settling == set.id
@@ -316,7 +320,7 @@ internal fun ColumnScope.ChatRegexSetsListContent(
       }
       AddRow(stringResource(Res.string.attach_a_regex_set), onAttach, AddRowSize.S, Modifier.padding(spacing.s8))
     }
-    SubtleLine(stringResource(Res.string.chat_regex_sets_footer), Modifier.padding(top = spacing.s12))
+    SidePanelNoteUnderPanel(stringResource(Res.string.chat_regex_sets_footer))
   }
 }
 
@@ -335,13 +339,13 @@ private fun AttachedRegexSetRow(
   val actionSize = ButtonSize.XS.minHeight
   val endPadding = widthClass.gapPast(actionSize, spacing.s12)
   Row(
-    modifier.fillMaxWidth().padding(end = endPadding, top = spacing.s8, bottom = spacing.s8),
+    modifier.fillMaxWidth().heightIn(min = SidePanelValueRowMinHeight).padding(end = endPadding),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     ReorderHandle(rows, set.id)
     RowTile(Res.drawable.ic_find_replace, ListDensity.Screen)
-    Column(Modifier.weight(1f)) {
+    Column(Modifier.weight(1f).sidePanelRowText()) {
       Text(set.name, style = type.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
       Text(
         pluralStringResource(Res.plurals.regex_set_replacements_on, set.scripts.size, set.scripts.size, set.scriptsOn),
@@ -447,17 +451,7 @@ private fun ChatRegexFailureNote(failure: ChatRegexChangeFailure) {
     ChatRegexChange.Detach -> stringResource(Res.string.chat_regex_not_detached, failure.setName)
     ChatRegexChange.Reorder -> stringResource(Res.string.chat_regex_not_reordered)
   }
-  NoteCard(Modifier.padding(top = GlorianaTheme.spacing.s12)) {
+  NoteCard(Modifier.padding(top = GlorianaTheme.spacing.s8)) {
     NoteLine(boldThenPlain(headline, stringResource(Res.string.chat_regex_nothing_changed)))
   }
-}
-
-@Composable
-private fun SubtleLine(text: String, modifier: Modifier = Modifier) {
-  Text(
-    text,
-    modifier.padding(horizontal = GlorianaTheme.spacing.s12),
-    style = GlorianaTheme.type.material.bodySmall,
-    color = GlorianaTheme.colors.textSubtle,
-  )
 }

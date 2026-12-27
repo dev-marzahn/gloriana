@@ -89,6 +89,8 @@ private fun spatial(dampingRatio: Float, stiffness: Float) = MotionSpring(dampin
 
 private fun effects(dampingRatio: Float, stiffness: Float) = MotionSpring(dampingRatio, stiffness, mayOvershoot = false)
 
+private const val LITERATA_CAP_HEIGHT_SHARE = 0.7f
+
 @Composable
 fun bundledLookFonts(): LookFonts = LookFonts(
   display = FontFamily(
@@ -97,6 +99,7 @@ fun bundledLookFonts(): LookFonts = LookFonts(
     Font(Res.font.literata_bold, FontWeight.Bold, FontStyle.Normal),
     Font(Res.font.literata_bold_italic, FontWeight.Bold, FontStyle.Italic),
   ),
+  displayCapHeightShare = LITERATA_CAP_HEIGHT_SHARE,
   ui = FontFamily(
     Font(Res.font.inter_regular, FontWeight.Normal),
     Font(Res.font.inter_medium, FontWeight.Medium),
@@ -112,8 +115,8 @@ fun rememberDefaultLookTokens(): LookTokens {
 }
 
 fun defaultLookTokens(fonts: LookFonts): LookTokens = LookTokens(
-  light = defaultLookSet(LightLookColors),
-  dark = defaultLookSet(DarkLookColors),
+  light = defaultLookSet(LightLookColors, LIGHT_SOFT_SHADOW_ALPHA),
+  dark = defaultLookSet(DarkLookColors, DARK_SOFT_SHADOW_ALPHA),
   fonts = fonts,
   baseRadius = Tokens.radiusBrandLg,
   spacing = DefaultSpacing,
@@ -122,14 +125,17 @@ fun defaultLookTokens(fonts: LookFonts): LookTokens = LookTokens(
   states = DefaultStates,
 )
 
-private fun defaultLookSet(colors: LookColors): LookSet {
+private const val LIGHT_SOFT_SHADOW_ALPHA = 0.15f
+private const val DARK_SOFT_SHADOW_ALPHA = 1f
+
+private fun defaultLookSet(colors: LookColors, softShadowAlpha: Float): LookSet {
   val scheme = colors.scheme
   val bubbleShape = RoundedCornerShape(Tokens.radiusBrandLg)
   val bubblePadding = PaddingValues(horizontal = Tokens.space16, vertical = Tokens.space12)
   return LookSet(
     colors = colors,
     shadows = LookShadows(
-      soft = LookShadow(Tokens.elevationSoft, scheme.shadowSoft.single().color),
+      soft = LookShadow(Tokens.elevationSoft, scheme.shadowInk.copy(alpha = softShadowAlpha)),
       overlay = LookShadow(Tokens.elevationElev, scheme.shadowInk),
       popupElevation = Tokens.elevationElevPopup,
     ),
