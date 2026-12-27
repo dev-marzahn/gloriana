@@ -24,9 +24,8 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.ScrollsFocusClearOfEdges
 import dev.marzahn.gloriana.ui.components.awaitFocus
 import dev.marzahn.gloriana.ui.components.tappable
@@ -84,7 +83,7 @@ private fun MacroList(
         .padding(start = spacing.s8, end = spacing.s8, bottom = spacing.s16),
     ) {
       groups.forEach { group ->
-        MacroHeading(stringResource(group.heading))
+        GroupLabel(stringResource(group.heading), inset = spacing.s8)
         group.macros.forEach { macro ->
           MacroPickerRow(macro, { onInsert(macro) }, Modifier.macroRowFocus(rows, macro))
         }
@@ -121,17 +120,6 @@ private fun Modifier.macroRowFocus(rows: MacroRowsFocus, macro: FieldMacro): Mod
   focusRequester(rows.requesterOf(macro)).onKeyEvent { event ->
     event.type == KeyEventType.KeyDown && rows.moveFocus(macro, event.key)
   }
-
-@Composable
-private fun MacroHeading(text: String) {
-  val spacing = GlorianaTheme.spacing
-  Text(
-    text,
-    Modifier.padding(start = spacing.s8, top = spacing.s14, bottom = spacing.s6).semantics { heading() },
-    style = GlorianaTheme.type.material.labelMedium,
-    color = GlorianaTheme.colors.textSubtle,
-  )
-}
 
 @Composable
 private fun MacroPickerRow(macro: FieldMacro, onClick: () -> Unit, modifier: Modifier = Modifier) {

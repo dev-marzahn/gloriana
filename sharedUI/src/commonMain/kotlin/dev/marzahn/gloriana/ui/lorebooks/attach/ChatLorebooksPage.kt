@@ -79,7 +79,7 @@ internal fun ColumnScope.ChatLorebooksPage(shown: ChatLorebooksShown, actions: C
 
 @Composable
 private fun ThisChatsGroup(attached: List<LorebookItem>, actions: ChatLorebooksActions) {
-  GroupLabel(stringResource(Res.string.chat_lorebooks_this_chat), GlorianaTheme.spacing.s12)
+  GroupLabel(stringResource(Res.string.chat_lorebooks_this_chat), GlorianaTheme.spacing.s16)
   PanelFrame {
     attached.forEach { lorebook ->
       FramedRow(lorebook, onEdit = { actions.onEdit(lorebook.id) }, onDetach = { actions.onDetach(lorebook.id) })
@@ -97,7 +97,7 @@ private fun ThisChatsGroup(attached: List<LorebookItem>, actions: ChatLorebooksA
 @Composable
 private fun ReadOnlyGroup(label: String, lorebooks: List<LorebookItem>, onEdit: (Uuid) -> Unit) {
   if (lorebooks.isEmpty()) return
-  GroupLabel(label, GlorianaTheme.spacing.s12)
+  GroupLabel(label, GlorianaTheme.spacing.s16)
   PanelFrame {
     lorebooks.forEachIndexed { index, lorebook ->
       if (index > 0) RowDivider()

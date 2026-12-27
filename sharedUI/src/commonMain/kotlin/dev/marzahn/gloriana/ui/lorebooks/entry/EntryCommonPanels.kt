@@ -1,8 +1,8 @@
 package dev.marzahn.gloriana.ui.lorebooks.entry
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -16,6 +16,8 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
+import dev.marzahn.gloriana.ui.components.SwitchRow
+import dev.marzahn.gloriana.ui.components.Unfolded
 import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.lorebooks.label
 import dev.marzahn.gloriana.ui.resources.Res
@@ -64,8 +66,9 @@ internal fun WhenSentPanel(input: EntryInput, modifier: Modifier = Modifier) {
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_on),
-          stringResource(Res.string.lorebook_entry_on_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_on_hint)),
           !fields.disabled,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(disabled = !on) } }
       },
       {
@@ -140,17 +143,13 @@ internal fun WhereItGoesPanel(input: EntryInput, modifier: Modifier = Modifier) 
     stringResource(Res.string.lorebook_entry_where),
     listOf(
       {
-        Column(
-          Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
-          verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16),
-        ) {
+        Column {
           PositionField(input)
-          when (fields.position) {
-            EntryPosition.AtDepth -> DepthAndRole(input)
-            EntryPosition.Outlet -> LabelledField(stringResource(Res.string.lorebook_entry_outlet_name)) {
+          PositionDetail(fields.position == EntryPosition.AtDepth) { DepthAndRole(input) }
+          PositionDetail(fields.position == EntryPosition.Outlet) {
+            LabelledField(stringResource(Res.string.lorebook_entry_outlet_name)) {
               EntryTextField(fields.outletName, input) { copy(outletName = it) }
             }
-            else -> Unit
           }
         }
       },
@@ -185,6 +184,13 @@ private fun PositionField(input: EntryInput) {
       onSelect = { position -> input.edit { copy(position = position) } },
       placeholder = "",
     )
+  }
+}
+
+@Composable
+private fun PositionDetail(shown: Boolean, field: @Composable () -> Unit) {
+  Unfolded(shown) {
+    Box(Modifier.padding(top = GlorianaTheme.spacing.s16)) { field() }
   }
 }
 

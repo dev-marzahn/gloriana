@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,7 +15,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
-import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
@@ -24,9 +22,9 @@ import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
-import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.components.focusWhenAsked
+import dev.marzahn.gloriana.ui.components.widthForTextSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_no
@@ -69,15 +67,6 @@ internal fun EntryTextField(
   )
 }
 
-@Composable
-internal fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  ToggleableRow(checked, Role.Switch, onChange) { source ->
-    SettingRow(title, AnnotatedString(hint), null) {
-      GlorianaSwitch(checked, onCheckedChange = null, interactionSource = source)
-    }
-  }
-}
-
 internal enum class TriChoice(val value: Boolean?) {
   Default(null),
   Yes(true),
@@ -118,11 +107,12 @@ internal fun <V> NumberField(
 ) {
   val number = entry.number
   val error = if (number.showsError) stringResource(Res.string.lorebook_entry_not_number) else null
+  val width = if (text.suffix == null) NumberWidth else NumberWithSuffixWidth
   LabelledField(text.label, modifier, AnnotatedString(text.hint), error, text.optional, LabelPlace.Above) {
     GlorianaTextField(
       number.text,
       { input.type(entry, it) },
-      Modifier.width(if (text.suffix == null) NumberWidth else NumberWithSuffixWidth).focusWhenAsked(number),
+      Modifier.widthForTextSize(width).focusWhenAsked(number),
       enabled = input.enabled,
       placeholder = text.placeholder,
       error = error,

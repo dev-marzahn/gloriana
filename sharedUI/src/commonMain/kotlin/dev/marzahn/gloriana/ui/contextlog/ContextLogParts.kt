@@ -1,8 +1,5 @@
 package dev.marzahn.gloriana.ui.contextlog
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
 import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.Unfolded
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
@@ -50,8 +48,6 @@ import dev.marzahn.gloriana.ui.resources.log_row_spoken
 import dev.marzahn.gloriana.ui.resources.log_row_spoken_with_ejs_error
 import dev.marzahn.gloriana.ui.resources.log_unfold_all
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.collapseOut
-import dev.marzahn.gloriana.ui.theme.expandIn
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -113,7 +109,7 @@ private fun FoldRow(row: PromptRow, folded: Boolean, characterName: String, onTo
       Modifier
         .fillMaxWidth()
         .heightIn(min = FoldHeadHeight)
-        .tappable(GlorianaTheme.shapes.control, onClick = onToggle)
+        .tappable(GlorianaTheme.shapes.panelRow, onClick = onToggle)
         .clearAndSetSemantics {
           contentDescription = spoken
           stateDescription = state
@@ -161,17 +157,6 @@ private fun EjsErrorLine(text: String) {
     Icon(painterResource(Res.drawable.ic_error), null, Modifier.size(ErrorIconSize), tint = colors.dangerText)
     Text(text, style = GlorianaTheme.type.material.labelSmall, color = colors.dangerText)
   }
-}
-
-@Composable
-private fun Unfolded(shown: Boolean, content: @Composable () -> Unit) {
-  val reduced = GlorianaTheme.reducedMotion
-  val motion = GlorianaTheme.motion
-  AnimatedVisibility(
-    shown,
-    enter = if (reduced) EnterTransition.None else motion.expandIn(),
-    exit = if (reduced) ExitTransition.None else motion.collapseOut(),
-  ) { content() }
 }
 
 @Composable

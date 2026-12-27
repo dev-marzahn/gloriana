@@ -1,8 +1,9 @@
 package dev.marzahn.gloriana.ui.lorebooks.entry
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.components.Unfolded
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.lorebooks.LorebookEdit
 import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
@@ -162,12 +164,13 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
     WhenSentPanel(input)
     TextPanel(input)
     WhereItGoesPanel(input)
-    Column(
-      Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
-      verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24),
-    ) {
+    Column {
       MoreSettingsFold(unfolded, { unfolded = !unfolded })
-      if (unfolded) OtherSettings(input, actions.filterCharacters, actions.knownTags)
+      Unfolded(unfolded) {
+        Box(Modifier.padding(top = GlorianaTheme.spacing.s24)) {
+          OtherSettings(input, actions.filterCharacters, actions.knownTags)
+        }
+      }
     }
   }
 }

@@ -165,6 +165,7 @@ fun GlorianaSwitch(
   label: String? = null,
   icons: Boolean = false,
   interactionSource: MutableInteractionSource? = null,
+  drawsStates: Boolean = true,
 ) {
   val source = interactionSource ?: remember { MutableInteractionSource() }
   val pressed by source.collectIsPressedAsState()
@@ -193,7 +194,7 @@ fun GlorianaSwitch(
     Box(
       Modifier
         .size(sizes.switchWidth, sizes.switchHeight)
-        .focusRing(source, pill)
+        .then(if (drawsStates) Modifier.focusRing(source, pill) else Modifier)
         .background(trackColor, pill)
         .border(ElizabethTokens.focusWidth, borderColor, pill),
       contentAlignment = Alignment.CenterStart,
@@ -207,7 +208,7 @@ fun GlorianaSwitch(
         },
         contentAlignment = Alignment.Center,
       ) {
-        ChoiceHalo(source, palette.halo)
+        if (drawsStates) ChoiceHalo(source, palette.halo)
         SwitchThumb(
           checked = checked,
           pressed = enabled && pressed,

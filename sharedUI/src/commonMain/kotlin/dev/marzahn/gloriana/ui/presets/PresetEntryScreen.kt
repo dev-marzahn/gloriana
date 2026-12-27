@@ -1,13 +1,11 @@
 package dev.marzahn.gloriana.ui.presets
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -33,7 +31,6 @@ import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
-import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.FieldRule
 import dev.marzahn.gloriana.ui.components.LabelPlace
@@ -46,14 +43,16 @@ import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SelectableRow
 import dev.marzahn.gloriana.ui.components.SettingLabel
-import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
+import dev.marzahn.gloriana.ui.components.SwitchRow
 import dev.marzahn.gloriana.ui.components.TypedField
+import dev.marzahn.gloriana.ui.components.Unfolded
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.components.focusWhenAsked
 import dev.marzahn.gloriana.ui.components.promptRoleSegments
 import dev.marzahn.gloriana.ui.components.rememberTypedField
+import dev.marzahn.gloriana.ui.components.widthForTextSize
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.depth
@@ -237,8 +236,8 @@ private fun HowItsSent(
     listOf(
       {
         val onHint = AnnotatedString(stringResource(Res.string.entry_on_hint))
-        SettingRow(stringResource(Res.string.entry_on), onHint, null) {
-          GlorianaSwitch(entry.enabled, { onIntent(PresetIntent.SetOn(entry.id, it)) })
+        SwitchRow(stringResource(Res.string.entry_on), onHint, entry.enabled, enabled = true) {
+          onIntent(PresetIntent.SetOn(entry.id, it))
         }
       },
       {
@@ -255,7 +254,7 @@ private fun HowItsSent(
         }
       },
       {
-        Column(Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec())) {
+        Column {
           Text(stringResource(Res.string.entry_where), style = type.bodyLarge, color = colors.text)
           PlacementChoice(
             stringResource(Res.string.entry_in_order_title),
@@ -269,7 +268,7 @@ private fun HowItsSent(
             selected = entry.placement is EntryPlacement.InChat,
             enabled = placeable,
           ) { onIntent(PresetIntent.SetPlacement(entry.id, EntryPlacement.InChat(inChatDepth()))) }
-          if (entry.placement is EntryPlacement.InChat) DepthField(depth, onDepth, placeable)
+          Unfolded(entry.placement is EntryPlacement.InChat) { DepthField(depth, onDepth, placeable) }
         }
       },
     ),
@@ -306,7 +305,7 @@ private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enable
     GlorianaTextField(
       depth.text,
       onDepth,
-      Modifier.width(DepthFieldWidth).focusWhenAsked(depth),
+      Modifier.widthForTextSize(DepthFieldWidth).focusWhenAsked(depth),
       enabled = enabled,
       error = error,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

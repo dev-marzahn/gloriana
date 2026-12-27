@@ -16,19 +16,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.ui.components.GlorianaRadioRow
-import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
+import dev.marzahn.gloriana.ui.components.PanelSwitch
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
-import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
@@ -153,7 +151,7 @@ internal fun ColumnScope.DrawMessagesPicker(
 
 @Composable
 internal fun DisplayGroup(page: ChatPage, actions: PanelActions) {
-  GroupLabel(stringResource(Res.string.chat_settings_display), GlorianaTheme.spacing.s12)
+  GroupLabel(stringResource(Res.string.chat_settings_display), GlorianaTheme.spacing.s16)
   PanelFrame {
     PanelRow(
       Res.drawable.ic_wysiwyg_20,
@@ -182,7 +180,7 @@ private fun ScriptsInChatRow(allowed: Boolean, onToggle: (Boolean) -> Unit) {
   val line = stringResource(
     if (allowed) Res.string.scripts_in_this_chat_running_line else Res.string.scripts_in_this_chat_ask_line,
   )
-  ToggleableRow(allowed, Role.Switch, onToggle, Modifier.fillMaxWidth()) { source ->
+  PanelSwitch(allowed, enabled = true, onToggle, Modifier.fillMaxWidth()) { switch ->
     Row(
       Modifier
         .fillMaxWidth()
@@ -197,7 +195,7 @@ private fun ScriptsInChatRow(allowed: Boolean, onToggle: (Boolean) -> Unit) {
         Text(status, style = type.bodyMedium, color = colors.textMuted)
         Text(line, style = type.bodySmall, color = colors.textSubtle)
       }
-      GlorianaSwitch(allowed, onCheckedChange = null, interactionSource = source)
+      switch()
     }
   }
 }

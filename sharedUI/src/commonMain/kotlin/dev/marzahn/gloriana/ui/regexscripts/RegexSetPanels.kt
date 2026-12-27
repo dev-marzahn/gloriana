@@ -58,6 +58,7 @@ import dev.marzahn.gloriana.ui.lists.RowMoves
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.ScrollWhileDragging
 import dev.marzahn.gloriana.ui.lists.Step
+import dev.marzahn.gloriana.ui.lists.reorderHandleWidth
 import dev.marzahn.gloriana.ui.lists.shown
 import dev.marzahn.gloriana.ui.lists.stepped
 import dev.marzahn.gloriana.ui.lists.trackRow
@@ -321,36 +322,36 @@ private fun ReplacementRow(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
+  val name = script.scriptName.trim().ifEmpty { stringResource(Res.string.regex_replacement_new) }
   val on = !script.disabled
   val nameColor = if (on) colors.text else colors.textSubtle
   val lineColor = if (on) colors.textMuted else colors.textSubtle
-  Row(
-    modifier
-      .fillMaxWidth()
-      .heightIn(min = replacementRowHeight)
-      .padding(end = spacing.s12, top = spacing.s6, bottom = spacing.s6),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s6),
-  ) {
-    ReorderHandle(rows, script.id)
-    Column(
+  Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+    ReorderHandle(rows, script.id, Modifier.zIndex(1f))
+    Row(
       Modifier
-        .weight(1f)
-        .fadeWhenDisabled(enabled)
-        .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onOpen)
-        .padding(vertical = spacing.s6),
-      verticalArrangement = Arrangement.spacedBy(spacing.s6),
+        .fillMaxWidth()
+        .heightIn(min = replacementRowHeight)
+        .tappable(GlorianaTheme.shapes.panelRow, enabled = enabled, onClick = onOpen)
+        .padding(start = reorderHandleWidth + spacing.s6, end = spacing.s12, top = spacing.s6, bottom = spacing.s6),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s6),
     ) {
-      Text(
-        script.scriptName.trim().ifEmpty { stringResource(Res.string.regex_replacement_new) },
-        style = type.titleMedium,
-        color = nameColor,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      ReplacementSubtitle(script, invalidFind, lineColor)
+      Column(
+        Modifier.weight(1f).fadeWhenDisabled(enabled).padding(vertical = spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(spacing.s6),
+      ) {
+        Text(
+          name,
+          style = type.titleMedium,
+          color = nameColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        ReplacementSubtitle(script, invalidFind, lineColor)
+      }
+      GlorianaSwitch(checked = on, onCheckedChange = onToggle, enabled = enabled, label = name)
     }
-    GlorianaSwitch(checked = on, onCheckedChange = onToggle, enabled = enabled)
   }
 }
 

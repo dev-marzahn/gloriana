@@ -18,7 +18,6 @@ import dev.marzahn.gloriana.logic.regexscripts.FindRegexProblem
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
-import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
@@ -26,7 +25,7 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SettingLabel
-import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.SwitchRow
 import dev.marzahn.gloriana.ui.components.ToggleableRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_name
@@ -84,14 +83,12 @@ internal fun FindAndReplacePanel(
 
 @Composable
 private fun OnSettingRow(script: RegexScript, enabled: Boolean, onUpdate: (ScriptChange) -> Unit) {
-  SettingRow(
+  SwitchRow(
     stringResource(Res.string.regex_field_on),
     AnnotatedString(stringResource(Res.string.regex_field_on_hint)),
-    error = null,
+    !script.disabled,
     enabled = enabled,
-  ) {
-    GlorianaSwitch(!script.disabled, { on -> onUpdate { it.copy(disabled = !on) } }, enabled = enabled)
-  }
+  ) { on -> onUpdate { it.copy(disabled = !on) } }
 }
 
 @Composable

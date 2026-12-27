@@ -17,20 +17,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.centredOnFirstLineOf
+import dev.marzahn.gloriana.ui.components.fadeWhenDisabled
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
-import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-private val RowIconSize = 20.dp
-private val ChevronSize = 20.dp
 private val RowMinHeight = 52.dp
 private val ValueRowMinHeight = 64.dp
 private const val VALUE_MAX_LINES = 2
@@ -58,7 +57,6 @@ internal fun PanelRow(
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val alpha = if (enabled) 1f else DISABLED_ALPHA
   val tint = when (tone) {
     RowTone.Normal -> colors.text
     RowTone.Danger -> colors.dangerText
@@ -72,16 +70,17 @@ internal fun PanelRow(
     Modifier
       .fillMaxWidth()
       .heightIn(min = if (hasValue) ValueRowMinHeight else RowMinHeight)
-      .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onClick)
+      .fadeWhenDisabled(enabled)
+      .tappable(GlorianaTheme.shapes.panelRow, enabled = enabled, onClick = onClick)
       .padding(horizontal = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(painterResource(icon), null, Modifier.size(RowIconSize), tint = iconTint.copy(alpha = alpha))
+    Icon(painterResource(icon), null, Modifier.size(ElizabethTokens.iconSmall), tint = iconTint)
     Spacer(Modifier.width(spacing.s12))
     Column(Modifier.weight(1f).padding(vertical = spacing.s10)) {
       Row(horizontalArrangement = Arrangement.spacedBy(spacing.s12)) {
         val labelStyle = GlorianaTheme.type.material.bodyLarge
-        Text(label, Modifier.weight(1f), style = labelStyle, color = tint.copy(alpha = alpha))
+        Text(label, Modifier.weight(1f), style = labelStyle, color = tint)
         if (end == RowEnd.Chevron) RowChevron(Modifier.centredOnFirstLineOf(labelStyle))
       }
       if (hasValue) {
@@ -89,7 +88,7 @@ internal fun PanelRow(
           value,
           Modifier.fillMaxWidth(),
           style = GlorianaTheme.type.material.bodyMedium,
-          color = colors.textMuted.copy(alpha = alpha),
+          color = colors.textMuted,
           maxLines = valueMaxLines,
           overflow = TextOverflow.Ellipsis,
         )
@@ -111,9 +110,9 @@ private fun RowScope.PencilThenChevron(end: RowEnd.PencilAndChevron) {
 @Composable
 private fun RowChevron(modifier: Modifier = Modifier) {
   Icon(
-    painterResource(Res.drawable.ic_chevron_right),
+    painterResource(Res.drawable.ic_chevron_right_20),
     null,
-    modifier.size(ChevronSize),
+    modifier.size(ElizabethTokens.iconSmall),
     tint = GlorianaTheme.colors.textMuted,
   )
 }

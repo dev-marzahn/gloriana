@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -162,12 +161,10 @@ private fun ColumnScope.PanelMain(
       .padding(start = spacing.s16, end = spacing.s16, bottom = spacing.s16),
   ) {
     PanelHeading(stringResource(Res.string.chat_settings), Modifier.fillMaxWidth().height(spacing.s16))
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      CharacterBlock(page, times, onOpenCharacter = { id -> actions.closeThenOpen(ChatTarget.Character(id)) })
-      if (page.canGoOn) ThisChatGroup(page, actions, regexSlot)
-      DisplayGroup(page, actions)
-      ChatGroup(page, actions)
-    }
+    CharacterBlock(page, times, onOpenCharacter = { id -> actions.closeThenOpen(ChatTarget.Character(id)) })
+    if (page.canGoOn) ThisChatGroup(page, actions, regexSlot)
+    DisplayGroup(page, actions)
+    ChatGroup(page, actions)
   }
 }
 
@@ -232,7 +229,7 @@ private fun characterLine(page: ChatPage, times: ChatTimes): String = when (page
 
 @Composable
 private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: ChatRegexPanelSlot) {
-  GroupLabel(stringResource(Res.string.chat_settings_this_chat), GlorianaTheme.spacing.s12)
+  GroupLabel(stringResource(Res.string.chat_settings_this_chat), GlorianaTheme.spacing.s16)
   PanelFrame {
     PickerKind.entries.forEachIndexed { index, kind ->
       if (index > 0) RowDivider()
@@ -265,7 +262,7 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: Chat
 @Composable
 private fun ChatGroup(page: ChatPage, actions: PanelActions) {
   val enabled = !page.writing
-  GroupLabel(stringResource(Res.string.chat_settings_chat), GlorianaTheme.spacing.s12)
+  GroupLabel(stringResource(Res.string.chat_settings_chat), GlorianaTheme.spacing.s16)
   PanelFrame {
     PanelRow(
       Res.drawable.ic_edit,
@@ -317,9 +314,10 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
 
 @Composable
 private fun PanelLine(text: String) {
+  val spacing = GlorianaTheme.spacing
   Text(
     text,
-    Modifier.padding(horizontal = GlorianaTheme.spacing.s12),
+    Modifier.padding(start = spacing.s12, top = spacing.s8, end = spacing.s12),
     style = GlorianaTheme.type.material.bodySmall,
     color = GlorianaTheme.colors.textSubtle,
   )
