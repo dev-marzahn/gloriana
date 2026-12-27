@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -26,7 +25,9 @@ import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelSwitch
 import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.SidePanelValueRowMinHeight
 import dev.marzahn.gloriana.ui.components.SingleChoiceSheet
+import dev.marzahn.gloriana.ui.components.sidePanelRowText
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
@@ -60,7 +61,6 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val DisplayRowIconSize = 20.dp
-private val DisplayRowMinHeight = 52.dp
 private val TierChoices: List<RenderingTier?> = listOf(null, RenderingTier.Native, RenderingTier.Web)
 
 internal val RenderingTier?.chatChoiceLabel: StringResource
@@ -184,13 +184,12 @@ private fun ScriptsInChatRow(allowed: Boolean, onToggle: (Boolean) -> Unit) {
     Row(
       Modifier
         .fillMaxWidth()
-        .heightIn(min = DisplayRowMinHeight)
-        .padding(horizontal = spacing.s16, vertical = spacing.s12),
+        .heightIn(min = SidePanelValueRowMinHeight)
+        .padding(horizontal = spacing.s16),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
     ) {
       Icon(painterResource(Res.drawable.ic_code_20), null, Modifier.size(DisplayRowIconSize), tint = colors.textMuted)
-      Column(Modifier.weight(1f)) {
+      Column(Modifier.weight(1f).padding(start = spacing.s12, end = spacing.s16).sidePanelRowText()) {
         Text(stringResource(Res.string.scripts_in_this_chat), style = type.bodyLarge, color = colors.text)
         Text(status, style = type.bodyMedium, color = colors.textMuted)
         Text(line, style = type.bodySmall, color = colors.textSubtle)

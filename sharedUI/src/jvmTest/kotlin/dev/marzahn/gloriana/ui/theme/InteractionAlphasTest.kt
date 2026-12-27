@@ -7,7 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.font.FontFamily
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.runCurrent
@@ -20,7 +20,7 @@ private const val SETTLE_FRAMES = 60
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InteractionAlphasTest {
-  private val tokens = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace))
+  private val tokens = defaultLookTokens(SystemLookFonts)
   private val press = PressInteraction.Press(Offset.Zero)
 
   private fun layerAfterQuickTap(end: Interaction, vararg before: Interaction): Float {

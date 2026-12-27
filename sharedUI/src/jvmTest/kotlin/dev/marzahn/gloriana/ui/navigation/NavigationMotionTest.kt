@@ -37,7 +37,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -67,9 +66,9 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.setup.SetupGate
+import dev.marzahn.gloriana.ui.testing.SystemLookFonts
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.LookFonts
 import dev.marzahn.gloriana.ui.theme.LookShapes
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.defaultLookTokens
@@ -96,7 +95,7 @@ private const val CONTAINER_MID_BACK_MILLIS = 144L
 
 @OptIn(ExperimentalTestApi::class)
 class NavigationMotionSpecTest {
-  private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace)).motion
+  private val motion = defaultLookTokens(SystemLookFonts).motion
 
   @Test
   fun sharedItemKeysFollowKindIdPartFormat() {

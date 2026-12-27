@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.SidePanelNoteUnderPanel
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachLorebookPicker
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksActions
@@ -62,6 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private val PanelAvatarSize = 72.dp
+private val PickerRows = listOf(PickerKind.Persona, PickerKind.Connection, PickerKind.Preset)
 
 data class PanelActions(
   val onOpen: () -> Unit,
@@ -231,7 +233,7 @@ private fun characterLine(page: ChatPage, times: ChatTimes): String = when (page
 private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: ChatRegexPanelSlot) {
   GroupLabel(stringResource(Res.string.chat_settings_this_chat), GlorianaTheme.spacing.s16)
   PanelFrame {
-    PickerKind.entries.forEachIndexed { index, kind ->
+    PickerRows.forEachIndexed { index, kind ->
       if (index > 0) RowDivider()
       val picked = page.choices.picked(kind, page.chat.picks)
       PanelRow(
@@ -256,7 +258,7 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: Chat
       regexSlot.Row(page) { actions.onShow(PanelSubpage.RegexSets) }
     }
   }
-  PanelLine(stringResource(Res.string.chat_settings_change_line))
+  SidePanelNoteUnderPanel(stringResource(Res.string.chat_settings_change_line))
 }
 
 @Composable
@@ -306,19 +308,7 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
       onClick = { actions.chat.on(ChatIntent.AskToDelete) },
       enabled = enabled,
       end = RowEnd.Bare,
-      tone = RowTone.Danger,
     )
   }
-  if (!enabled) PanelLine(stringResource(Res.string.not_while_writing))
-}
-
-@Composable
-private fun PanelLine(text: String) {
-  val spacing = GlorianaTheme.spacing
-  Text(
-    text,
-    Modifier.padding(start = spacing.s12, top = spacing.s8, end = spacing.s12),
-    style = GlorianaTheme.type.material.bodySmall,
-    color = GlorianaTheme.colors.textSubtle,
-  )
+  if (!enabled) SidePanelNoteUnderPanel(stringResource(Res.string.not_while_writing))
 }
