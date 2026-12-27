@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +15,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSlider
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.SliderAmount
+import dev.marzahn.gloriana.ui.components.widthForTextSize
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -43,7 +43,7 @@ fun SamplerRow(
         GlorianaTextField(
           value = text,
           onValueChange = onChange,
-          modifier = controlModifier.width(SamplerFieldWidth),
+          modifier = controlModifier.widthForTextSize(SamplerFieldWidth),
           enabled = enabled,
           error = errorText,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

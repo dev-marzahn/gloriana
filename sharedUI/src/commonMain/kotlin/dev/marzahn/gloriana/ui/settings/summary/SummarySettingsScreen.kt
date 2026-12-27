@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.settings.summary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +40,7 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.notSavedText
+import dev.marzahn.gloriana.ui.components.widthForTextSize
 import dev.marzahn.gloriana.ui.itempages.GuardLeaving
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.fixedLeaveCopy
@@ -355,7 +355,7 @@ private fun NumberSettingRow(
     GlorianaTextField(
       value = value,
       onValueChange = onChange,
-      modifier = modifier.width(NumberFieldWidth),
+      modifier = modifier.widthForTextSize(NumberFieldWidth),
       error = errorText,
       suffix = suffix,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

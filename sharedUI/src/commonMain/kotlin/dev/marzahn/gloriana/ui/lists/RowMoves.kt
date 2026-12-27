@@ -12,6 +12,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
@@ -55,6 +57,10 @@ import kotlin.math.hypot
 private val TouchHandle = 48.dp
 private val PointerHandleWidth = 32.dp
 private val HandleIcon = 20.dp
+internal val reorderHandleWidth: Dp
+  @Composable @ReadOnlyComposable
+  get() = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandle
+
 internal val ScrollEdge = 56.dp
 internal val FastestScrollPerSecond = 1200.dp
 
@@ -145,12 +151,11 @@ internal fun <K> ReorderCue(rows: RowMoves<K>, key: K, modifier: Modifier = Modi
   LaunchedEffect(liftedByKeys, rows.shown.indexOf(key)) { if (liftedByKeys) bringIntoView.bringIntoView() }
   val label = stringResource(Res.string.reorder_move_row, rows.name(key))
   val actions = moveActions(rows, key)
-  val width = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandle
   val pointer = if (rows.enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier
   Box(
     modifier
       .then(pointer)
-      .size(width, TouchHandle)
+      .size(reorderHandleWidth, TouchHandle)
       .bringIntoViewRequester(bringIntoView)
       .focusRing(interaction, GlorianaTheme.shapes.control)
       .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && current.handleKey(key, event.key) }

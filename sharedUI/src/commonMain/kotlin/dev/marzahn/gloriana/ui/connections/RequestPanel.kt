@@ -1,10 +1,7 @@
 package dev.marzahn.gloriana.ui.connections
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,13 +10,16 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.api.reportsUsageOnRequest
-import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelPlace
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
-import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.RowDivider
+import dev.marzahn.gloriana.ui.components.SwitchRow
+import dev.marzahn.gloriana.ui.components.Unfolded
+import dev.marzahn.gloriana.ui.components.padsItselfInPanel
 import dev.marzahn.gloriana.ui.components.textWithCode
+import dev.marzahn.gloriana.ui.components.widthForTextSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.custom_body_hint
 import dev.marzahn.gloriana.ui.resources.field_custom_body
@@ -49,26 +49,22 @@ internal fun requestRows(page: ConnectionPageState.Shown, editing: FormEditing):
 @Composable
 private fun StreamingRows(editing: FormEditing) {
   val form = editing.form
-  Column(
-    Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
-    verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s14),
-  ) {
-    val streamingHint = AnnotatedString(stringResource(Res.string.streaming_hint))
-    SettingRow(stringResource(Res.string.field_streaming), streamingHint, null, enabled = editing.enabled) {
-      GlorianaSwitch(form.streaming, { on -> editing.toggle { it.copy(streaming = on) } }, enabled = editing.enabled)
-    }
-    if (form.streaming && form.format?.reportsUsageOnRequest == true) {
-      SettingRow(
-        stringResource(Res.string.field_include_usage),
-        textWithCode(Res.string.include_usage_hint, INCLUDE_USAGE_KEY),
-        null,
-        enabled = editing.enabled,
-      ) {
-        GlorianaSwitch(
+  Column(Modifier.padsItselfInPanel()) {
+    SwitchRow(
+      stringResource(Res.string.field_streaming),
+      AnnotatedString(stringResource(Res.string.streaming_hint)),
+      form.streaming,
+      enabled = editing.enabled,
+    ) { on -> editing.toggle { it.copy(streaming = on) } }
+    Unfolded(form.streaming && form.format?.reportsUsageOnRequest == true) {
+      Column {
+        RowDivider()
+        SwitchRow(
+          stringResource(Res.string.field_include_usage),
+          textWithCode(Res.string.include_usage_hint, INCLUDE_USAGE_KEY),
           form.includeUsage,
-          { on -> editing.toggle { it.copy(includeUsage = on) } },
           enabled = editing.enabled,
-        )
+        ) { on -> editing.toggle { it.copy(includeUsage = on) } }
       }
     }
   }
@@ -86,7 +82,7 @@ private fun TimeoutRow(editing: FormEditing) {
     GlorianaTextField(
       value = editing.form.timeout,
       onValueChange = { text -> editing.edit(FormField.Timeout) { it.copy(timeout = text) } },
-      modifier = Modifier.width(TimeoutFieldWidth).focusRequester(editing.focus(FormField.Timeout)),
+      modifier = Modifier.widthForTextSize(TimeoutFieldWidth).focusRequester(editing.focus(FormField.Timeout)),
       enabled = editing.enabled,
       error = error,
       suffix = stringResource(Res.string.seconds),

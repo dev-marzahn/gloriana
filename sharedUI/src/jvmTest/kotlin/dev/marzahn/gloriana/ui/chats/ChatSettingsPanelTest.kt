@@ -206,6 +206,15 @@ class ChatSettingsPanelTest {
     }
 
   @Test
+  fun `This chat lists the Persona, then the Connection, then the Preset`() = runComposeUiTest {
+    show(ada)
+    val rows = listOf(PickerKind.Persona, PickerKind.Connection, PickerKind.Preset).map { kind ->
+      kind.name to onNode(hasText(text(kind.title)) and hasClickAction()).getUnclippedBoundsInRoot()
+    }
+    assertStacked(*rows.toTypedArray())
+  }
+
+  @Test
   fun `a pencil shows on picked persona, preset and connection rows and opens the item without opening the picker`() =
     runComposeUiTest {
       val personaId = Uuid.random()

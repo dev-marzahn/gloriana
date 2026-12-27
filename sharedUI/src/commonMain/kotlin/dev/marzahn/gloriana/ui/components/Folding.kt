@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -7,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -21,9 +25,22 @@ import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
 import dev.marzahn.gloriana.ui.resources.show_all
 import dev.marzahn.gloriana.ui.resources.show_less
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.collapseOut
+import dev.marzahn.gloriana.ui.theme.expandIn
 import org.jetbrains.compose.resources.stringResource
 
 private const val FADING_LINES = 2
+
+@Composable
+internal fun Unfolded(shown: Boolean, content: @Composable () -> Unit) {
+  val reduced = GlorianaTheme.reducedMotion
+  val motion = GlorianaTheme.motion
+  AnimatedVisibility(
+    shown,
+    enter = if (reduced) EnterTransition.None else motion.expandIn(from = Alignment.Top),
+    exit = if (reduced) ExitTransition.None else motion.collapseOut(towards = Alignment.Top),
+  ) { content() }
+}
 
 @Composable
 fun Folding(

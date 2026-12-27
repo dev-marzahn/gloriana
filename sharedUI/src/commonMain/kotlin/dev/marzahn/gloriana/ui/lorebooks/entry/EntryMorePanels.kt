@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.SliderAmount
 import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
+import dev.marzahn.gloriana.ui.components.SwitchRow
 import dev.marzahn.gloriana.ui.components.TagVocabulary
 import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.focusWhenAsked
@@ -274,16 +275,18 @@ private fun ChancePanel(input: EntryInput) {
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_use_chance),
-          stringResource(Res.string.lorebook_entry_use_chance_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_use_chance_hint)),
           fields.useProbability,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(useProbability = on) } }
       },
       { ChanceSlider(input) },
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_ignore_budget),
-          stringResource(Res.string.lorebook_entry_ignore_budget_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_ignore_budget_hint)),
           fields.ignoreBudget,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(ignoreBudget = on) } }
       },
     ),
@@ -326,15 +329,17 @@ private fun RecursionPanel(input: EntryInput) {
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_not_found),
-          stringResource(Res.string.lorebook_entry_not_found_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_not_found_hint)),
           fields.excludeRecursion,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(excludeRecursion = on) } }
       },
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_finds_none),
-          stringResource(Res.string.lorebook_entry_finds_none_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_finds_none_hint)),
           fields.preventRecursion,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(preventRecursion = on) } }
       },
       {
@@ -375,8 +380,9 @@ private fun InclusionGroupPanel(input: EntryInput) {
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_prioritise),
-          stringResource(Res.string.lorebook_entry_prioritise_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_prioritise_hint)),
           fields.groupOverride,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(groupOverride = on) } }
       },
       {
@@ -430,8 +436,9 @@ private fun FiltersPanel(
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_leave_out),
-          stringResource(Res.string.lorebook_entry_leave_out_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_leave_out_hint)),
           filter.exclude,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(characterFilter = characterFilter.withExclude(on)) } }
       },
       {
@@ -476,8 +483,9 @@ private fun FromSillyTavernPanel(input: EntryInput) {
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_vectorized),
-          stringResource(Res.string.lorebook_entry_vectorized_hint),
+          AnnotatedString(stringResource(Res.string.lorebook_entry_vectorized_hint)),
           fields.vectorized,
+          enabled = input.enabled,
         ) { on -> input.edit { copy(vectorized = on) } }
       },
     ),

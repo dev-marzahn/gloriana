@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.theme
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -76,6 +77,14 @@ fun animateControlAlpha(target: Float, label: String = "control-alpha"): State<F
   animateFloatAsState(
     targetValue = target,
     animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.fade { fast },
+    label = label,
+  )
+
+@Composable
+internal fun animateLookColor(target: Color, label: String = "fill"): State<Color> =
+  animateColorAsState(
+    targetValue = target,
+    animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.effects.fast.spec(),
     label = label,
   )
 

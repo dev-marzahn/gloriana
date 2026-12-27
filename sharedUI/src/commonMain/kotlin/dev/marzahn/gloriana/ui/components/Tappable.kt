@@ -1,10 +1,12 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
 fun Modifier.tappable(
   shape: Shape,
@@ -20,3 +22,7 @@ fun Modifier.tappable(
   role = role,
   onClick = onClick,
 )
+
+@Composable
+internal fun Modifier.tappablePanelRow(onClick: () -> Unit): Modifier =
+  padsItselfInPanel().tappable(GlorianaTheme.shapes.panelRow, onClick = onClick).panelRowPadding()

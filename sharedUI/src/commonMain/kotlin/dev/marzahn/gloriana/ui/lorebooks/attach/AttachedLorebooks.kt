@@ -3,9 +3,8 @@ package dev.marzahn.gloriana.ui.lorebooks.attach
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +23,8 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
+import dev.marzahn.gloriana.ui.components.SidePanelValueRowMinHeight
+import dev.marzahn.gloriana.ui.components.sidePanelRowText
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.attach_a_lorebook
 import dev.marzahn.gloriana.ui.resources.attach_detach
@@ -65,8 +66,8 @@ internal fun LorebookAttachments(
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
       attachments.attached.forEach { lorebook ->
-        LorebookRow(lorebook, attachments.fromItsFile(lorebook)) {
-          DetachButton(lorebook.name, enabled) { onEdit(AttachEdit.Detach(lorebook.id)) }
+        AttachedLorebookRow(lorebook, attachments.fromItsFile(lorebook), enabled) {
+          onEdit(AttachEdit.Detach(lorebook.id))
         }
       }
       AddRow(stringResource(Res.string.attach_a_lorebook), { picking = true }, AddRowSize.S, enabled = enabled)
@@ -81,38 +82,45 @@ internal fun LorebookAttachments(
 internal fun ChatLorebookRow(lorebook: LorebookItem, onEdit: () -> Unit, onDetach: (() -> Unit)?) {
   val spacing = GlorianaTheme.spacing
   val detachGap = if (GlorianaTheme.widthClass.pointerDense) spacing.s8 else 0.dp
-  LorebookRow(lorebook, fromItsFile = false) {
-    EditPencil(lorebook.name, onEdit)
-    if (onDetach != null) {
-      Spacer(Modifier.width(detachGap))
-      DetachButton(lorebook.name, enabled = true, onDetach = onDetach)
+  Row(
+    Modifier.heightIn(min = SidePanelValueRowMinHeight).padding(horizontal = spacing.s16),
+    Arrangement.spacedBy(spacing.s12),
+    Alignment.CenterVertically,
+  ) {
+    RowTile(Res.drawable.ic_menu_book, ListDensity.Screen)
+    LorebookText(lorebook.name, entriesText(lorebook.entryCount), Modifier.weight(1f).sidePanelRowText())
+    Row(horizontalArrangement = Arrangement.spacedBy(detachGap), verticalAlignment = Alignment.CenterVertically) {
+      EditPencil(lorebook.name, onEdit)
+      onDetach?.let { DetachButton(lorebook.name, enabled = true, onDetach = it) }
     }
   }
 }
 
 @Composable
-private fun LorebookRow(
+private fun AttachedLorebookRow(
   lorebook: LorebookItem,
   fromItsFile: Boolean,
-  trailing: @Composable RowScope.() -> Unit,
+  enabled: Boolean,
+  onDetach: () -> Unit,
 ) {
-  val colors = GlorianaTheme.colors
-  val type = GlorianaTheme.type.material
-  val spacing = GlorianaTheme.spacing
   val entries = entriesText(lorebook.entryCount)
-  Row(verticalAlignment = Alignment.CenterVertically) {
+  val line = if (fromItsFile) stringResource(Res.string.attach_from_its_file, entries) else entries
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     RowTile(Res.drawable.ic_menu_book, ListDensity.Screen)
-    Spacer(Modifier.width(spacing.s12))
-    Column(Modifier.weight(1f)) {
-      Text(lorebook.name, style = type.bodyLarge, color = colors.text)
-      Text(
-        if (fromItsFile) stringResource(Res.string.attach_from_its_file, entries) else entries,
-        style = type.bodyMedium,
-        color = colors.textMuted,
-      )
-    }
-    Spacer(Modifier.width(spacing.s12))
-    trailing()
+    LorebookText(lorebook.name, line, Modifier.weight(1f))
+    DetachButton(lorebook.name, enabled, onDetach)
+  }
+}
+
+@Composable
+private fun LorebookText(name: String, line: String, modifier: Modifier = Modifier) {
+  val type = GlorianaTheme.type.material
+  Column(modifier) {
+    Text(name, style = type.bodyLarge, color = GlorianaTheme.colors.text)
+    Text(line, style = type.bodyMedium, color = GlorianaTheme.colors.textMuted)
   }
 }
 

@@ -31,7 +31,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.SheetButtons
-import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.components.tappablePanelRow
 import dev.marzahn.gloriana.ui.library.CreateRow
 import dev.marzahn.gloriana.ui.library.SheetTitle
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
@@ -53,7 +53,7 @@ import dev.marzahn.gloriana.ui.resources.group_name_empty
 import dev.marzahn.gloriana.ui.resources.group_prompt_text
 import dev.marzahn.gloriana.ui.resources.group_starts_above
 import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.resources.ic_edit_note_20
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_wrap_text
@@ -264,7 +264,7 @@ private fun WrapperRow(prompt: WrapperPrompt, text: String, onClick: () -> Unit)
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type
   Row(
-    Modifier.fillMaxWidth().tappable(GlorianaTheme.shapes.control, onClick = onClick),
+    Modifier.tappablePanelRow(onClick),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f)) {
@@ -281,6 +281,6 @@ private fun WrapperRow(prompt: WrapperPrompt, text: String, onClick: () -> Unit)
         )
       }
     }
-    Icon(painterResource(Res.drawable.ic_chevron_right), null, Modifier.size(ChevronSize), tint = colors.textMuted)
+    Icon(painterResource(Res.drawable.ic_chevron_right_20), null, Modifier.size(ChevronSize), tint = colors.textMuted)
   }
 }
