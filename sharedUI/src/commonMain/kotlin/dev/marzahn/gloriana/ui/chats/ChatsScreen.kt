@@ -8,7 +8,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,7 +26,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.flowWithLifecycle
 import dev.marzahn.gloriana.ui.characters.showLibrary
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.EmptyAction
@@ -39,11 +43,11 @@ import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.rangeOf
+import dev.marzahn.gloriana.ui.components.rowInset
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.couldNotLoadNote
 import dev.marzahn.gloriana.ui.lists.loadingRows
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -82,7 +86,7 @@ import dev.marzahn.gloriana.ui.resources.ic_pending
 import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
-import org.jetbrains.compose.resources.StringResource
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
@@ -108,7 +112,9 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
       onRetrySearch = viewModel::retrySearch,
     ),
   )
-  ChatsContent(state, actions, navigator.shownChat()?.takeIf { onWorkbench }, rememberChatTimes(), modifier)
+  val selected = navigator.shownChat()?.takeIf { onWorkbench }
+  val liveChanges = countWhileShown(viewModel.finishedOrFailed)
+  ChatsContent(state, actions, selected, rememberChatTimes(), modifier, liveChanges)
   val loaded = state as? ChatsState.Loaded
   if (characterPickerOpen && loaded != null) {
     ChatCharacterFilterPicker(
@@ -121,12 +127,23 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun countWhileShown(chatIds: Flow<Uuid>): Map<Uuid, Int> {
+  val counts = remember { mutableStateMapOf<Uuid, Int>() }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(chatIds, lifecycle) {
+    chatIds.flowWithLifecycle(lifecycle).collect { counts[it] = (counts[it] ?: 0) + 1 }
+  }
+  return counts
+}
+
+@Composable
 internal fun ChatsContent(
   state: ChatsState,
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
   modifier: Modifier = Modifier,
+  liveChanges: Map<Uuid, Int> = emptyMap(),
 ) {
   val searchFocus = remember { FocusRequester() }
   val content = if (state is ChatsState.Loaded && state.totalChats == 0) {
@@ -158,7 +175,7 @@ internal fun ChatsContent(
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
       scroll = listState,
     ) {
-      ChatRows(state, actions, selected, times, listState, searchFocus)
+      ChatRows(state, actions, selected, times, liveChanges, listState, searchFocus)
     }
   }
   TopLevelScreen(Destination.Chats, content, modifier)
@@ -170,6 +187,7 @@ private fun ChatRows(
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
+  liveChanges: Map<Uuid, Int>,
   listState: LazyListState,
   searchFocus: FocusRequester,
 ) {
@@ -190,7 +208,9 @@ private fun ChatRows(
         couldNotLoadNote(Res.string.chats_error, Res.string.chats_error_detail, density, actions.onRetry)
       is ChatsState.Loaded -> {
         chatSearchRows(state, actions.search, density, searchFocus)
-        foundChatRows(state, actions, selected, times, density)
+        foundChatRows(state, actions, times, density) {
+          ChatListRow(it, it.id == selected, density, times, liveChanges[it.id] ?: 0, actions, state.activeQuery)
+        }
       }
     }
   }
@@ -199,9 +219,9 @@ private fun ChatRows(
 private fun LazyListScope.foundChatRows(
   state: ChatsState.Loaded,
   actions: ChatsActions,
-  selected: Uuid?,
   times: ChatTimes,
   density: ListDensity,
+  row: @Composable LazyItemScope.(ChatRow) -> Unit,
 ) {
   val noMatchReason = state.noMatchReason
   if (noMatchReason != null) {
@@ -210,23 +230,12 @@ private fun LazyListScope.foundChatRows(
     }
   } else {
     val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }
-    group(Res.string.chats_today, today) {
-      ChatListRow(it, it.id == selected, density, times, actions, state.activeQuery)
-    }
-    group(Res.string.chats_earlier, earlier) {
-      ChatListRow(it, it.id == selected, density, times, actions, state.activeQuery)
+    for ((label, rows) in listOf(Res.string.chats_today to today, Res.string.chats_earlier to earlier)) {
+      if (rows.isEmpty()) continue
+      item(key = label.key, contentType = "group") { GroupLabel(stringResource(label), density.rowInset) }
+      items(rows, key = { it.id.toString() }) { row(it) }
     }
   }
-}
-
-private fun LazyListScope.group(
-  label: StringResource,
-  rows: List<ChatRow>,
-  row: @Composable LazyItemScope.(ChatRow) -> Unit,
-) {
-  if (rows.isEmpty()) return
-  item(key = label.key, contentType = "group") { GroupLabel(stringResource(label), topLevelListInset) }
-  items(rows, key = { it.id.toString() }) { row(it) }
 }
 
 @Composable
@@ -235,6 +244,7 @@ private fun LazyItemScope.ChatListRow(
   selected: Boolean,
   density: ListDensity,
   times: ChatTimes,
+  liveChanges: Int,
   actions: ChatsActions,
   searchQuery: String,
 ) {
@@ -256,6 +266,7 @@ private fun LazyItemScope.ChatListRow(
     density = density,
     time = times.rowTime(row.activeAt),
     shared = SharedItem.chat(row.id),
+    liveChanges = liveChanges,
   )
 }
 

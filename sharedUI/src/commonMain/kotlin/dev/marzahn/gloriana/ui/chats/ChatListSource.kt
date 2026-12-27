@@ -17,6 +17,7 @@ interface ChatListSource {
   val chats: Flow<List<ChatSummary>>
   val characters: Flow<List<CharacterSummary>>
   val replies: Flow<Map<Uuid, LiveReply>>
+  val finishedOrFailed: Flow<Uuid>
 
   suspend fun textBefore(chatId: Uuid, position: Long): LatestText?
 
@@ -32,6 +33,7 @@ class LibraryChatList(
   override val chats = chatRepository.chats()
   override val characters = characterRepository.characters()
   override val replies = replyWriter.replies
+  override val finishedOrFailed = replyWriter.finishedOrFailed
 
   override suspend fun textBefore(chatId: Uuid, position: Long): LatestText? =
     chatRepository.textBefore(chatId, position)

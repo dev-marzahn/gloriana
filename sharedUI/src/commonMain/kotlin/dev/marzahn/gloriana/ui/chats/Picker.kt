@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
@@ -24,8 +23,6 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
-
-private val PickerRowHeight = 64.dp
 
 class PickerChoices(
   val kind: PickerKind,
@@ -75,10 +72,9 @@ internal fun PickerRow(
   current: Boolean,
   onClick: () -> Unit,
 ) {
-  val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
-  PickerRowFrame(current, PickerRowHeight, onClick) {
+  PickerRowFrame(current, onClick) {
     RowTile(icon, ListDensity.Screen)
     Column(Modifier.weight(1f)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
@@ -86,7 +82,6 @@ internal fun PickerRow(
           highlighted(item.name, inName),
           Modifier.weight(1f, fill = false),
           style = type.titleMedium,
-          color = colors.text,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -97,7 +92,7 @@ internal fun PickerRow(
         Text(
           highlighted(line, inLine),
           style = type.bodyMedium,
-          color = colors.textMuted,
+          color = GlorianaTheme.colors.textMuted,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )

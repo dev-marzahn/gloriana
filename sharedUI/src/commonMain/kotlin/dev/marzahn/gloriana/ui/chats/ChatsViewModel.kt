@@ -160,6 +160,8 @@ class ChatsViewModel(
   drafts: ChatDrafts,
   excerpting: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+  val finishedOrFailed: Flow<Uuid> = source.finishedOrFailed
+
   private val reads = StoredReads.states<ChatsState>(ChatsState.Loading, ChatsState.CouldNotLoad)
   private val searches =
     StoredReads.states<ChatSearchOutcome>(ChatSearchOutcome.Searching, ChatSearchOutcome.Failed)

@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Mark
@@ -27,6 +26,7 @@ import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.picker.PickerMatch
 import dev.marzahn.gloriana.ui.picker.PickerOptions
+import dev.marzahn.gloriana.ui.picker.PickerRowMinHeight
 import dev.marzahn.gloriana.ui.picker.PickerText
 import dev.marzahn.gloriana.ui.picker.SearchablePickerList
 import dev.marzahn.gloriana.ui.resources.Res
@@ -45,8 +45,6 @@ import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
-
-private val PickerRowHeight = 64.dp
 
 private val AttachText = PickerText(
   search = Res.plurals.attach_picker_search,
@@ -112,7 +110,7 @@ private fun AttachRow(match: PickerMatch<LorebookItem>, attached: Boolean, onAtt
       .fillMaxWidth()
       .tappable(GlorianaTheme.shapes.control, enabled = !attached) { onAttach(lorebook.id) }
       .then(if (attached) Modifier.semantics { disabled() } else Modifier)
-      .heightIn(min = PickerRowHeight)
+      .heightIn(min = PickerRowMinHeight)
       .padding(horizontal = spacing.s8, vertical = spacing.s10),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),

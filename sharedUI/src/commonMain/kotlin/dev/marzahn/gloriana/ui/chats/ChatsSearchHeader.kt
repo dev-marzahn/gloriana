@@ -278,13 +278,12 @@ internal fun ChatCharacterFilterPicker(
 
 @Composable
 private fun AnyCharacterPickerRow(current: Boolean, onClick: () -> Unit) {
-  PickerRowFrame(current, FilterRowMinHeight, onClick) {
+  PickerRowFrame(current, onClick, minHeight = FilterRowMinHeight) {
     RowTile(Res.drawable.ic_person, ListDensity.Screen)
     Text(
       text = stringResource(Res.string.chats_filter_any_character),
       modifier = Modifier.weight(1f),
       style = GlorianaTheme.type.material.titleMedium,
-      color = GlorianaTheme.colors.text,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
@@ -298,8 +297,7 @@ private fun CharacterFilterPickerRow(
   current: Boolean,
   onClick: () -> Unit,
 ) {
-  val colors = GlorianaTheme.colors
-  PickerRowFrame(current, FilterRowMinHeight, onClick) {
+  PickerRowFrame(current, onClick, minHeight = FilterRowMinHeight) {
     ChatAvatar(
       picture = ChatRowPicture.Of(character.id, character.name, character.avatarPath),
       side = AvatarSize.List.side,
@@ -308,14 +306,13 @@ private fun CharacterFilterPickerRow(
       Text(
         text = highlighted(character.name, match),
         style = GlorianaTheme.type.material.titleMedium,
-        color = colors.text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
       Text(
         text = pluralStringResource(Res.plurals.chats_filter_chat_count, character.chatCount, character.chatCount),
         style = GlorianaTheme.type.material.bodyMedium,
-        color = colors.textMuted,
+        color = GlorianaTheme.colors.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

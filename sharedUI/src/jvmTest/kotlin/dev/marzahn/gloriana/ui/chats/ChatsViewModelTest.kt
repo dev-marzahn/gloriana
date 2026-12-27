@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -275,6 +276,7 @@ private class FakeChatList : ChatListSource {
   override val chats = MutableStateFlow(emptyList<ChatSummary>())
   override val characters = MutableStateFlow(emptyList<CharacterSummary>())
   override val replies = MutableStateFlow(emptyMap<Uuid, LiveReply>())
+  override val finishedOrFailed = emptyFlow<Uuid>()
   val earlier = mutableMapOf<Pair<Uuid, Long>, LatestText>()
 
   override suspend fun textBefore(chatId: Uuid, position: Long): LatestText? = earlier[chatId to position]

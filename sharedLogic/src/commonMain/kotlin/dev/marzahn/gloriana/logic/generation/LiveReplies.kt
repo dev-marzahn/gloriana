@@ -10,7 +10,9 @@ import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +25,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
+
+private const val UNREAD_ENDS = 16
 
 internal enum class Interruption { Stopped, Discarded }
 
@@ -189,6 +193,8 @@ internal class LiveReplies(
   val settledByChat = SettledRegistry()
   val settledReplies = settledByChat.register<LiveReply>()
   val settledImpersonations = settledByChat.register<LiveImpersonation>()
+  val finishedOrFailed =
+    MutableSharedFlow<Uuid>(extraBufferCapacity = UNREAD_ENDS, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   private val inUse = MutableStateFlow(ChatsInUse())
 
   val replies: Flow<Map<Uuid, LiveReply>> = withWriting(settledReplies.flow) { (it as? RunningReply)?.writing }

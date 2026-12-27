@@ -55,6 +55,8 @@ internal class ReplyRun(
       live.heldFailures.remember(reply.chatId, reply.draft.messageId, reply.draft.id, saving.failure)
     }
     live.settledReplies.change { shown -> shownAfter(shown, reply, end, saving) }
+    val stoppedByUser = end is GenerationEnd.Unfinished && end.why == UnfinishedWhy.Stopped
+    if (!stoppedByUser && saving != Saving.MessageGone) live.finishedOrFailed.emit(reply.chatId)
     val savedMessage = saving is Saving.Done &&
       (saving.settled == DraftSettled.SwipeAdded || saving.settled == DraftSettled.SwipeExtended)
     val canSchedule = end is GenerationEnd.Completed ||
