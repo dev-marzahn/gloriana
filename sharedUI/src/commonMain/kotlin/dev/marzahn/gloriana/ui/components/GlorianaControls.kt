@@ -104,7 +104,9 @@ private fun IconControl(
       area.aroundFace,
       Modifier.size(width, face.height).then(area.onFace),
     ) {
-      Box(contentAlignment = Alignment.Center) { Icon(painter, face.contentDescription, Modifier.size(drawnIcon)) }
+      Box(contentAlignment = Alignment.Center) {
+        Icon(painter, face.contentDescription, Modifier.markingIconEdge().size(drawnIcon))
+      }
     }
   }
 }

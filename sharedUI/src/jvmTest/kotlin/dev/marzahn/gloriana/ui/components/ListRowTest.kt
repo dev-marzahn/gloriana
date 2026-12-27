@@ -30,6 +30,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
+import dev.marzahn.gloriana.ui.picker.PickerRowFrame
 import dev.marzahn.gloriana.ui.testing.assertColorNear
 import dev.marzahn.gloriana.ui.testing.channelDistance
 import dev.marzahn.gloriana.ui.testing.near
@@ -66,13 +67,21 @@ class ListRowTest {
   }
 
   @Test
-  fun `the next row leaves the focus outline whole`() = runComposeUiTest {
+  fun `the next row leaves the focus outline whole`() = assertOutlineWhole {
+    Row(Modifier.testTag(ROW_TAG))
+    Row()
+  }
+
+  @Test
+  fun `the current row of a picker leaves the focus outline above it whole`() = assertOutlineWhole {
+    PickerRowFrame(current = false, onClick = {}, Modifier.testTag(ROW_TAG).width(240.dp)) {}
+    PickerRowFrame(current = true, onClick = {}, Modifier.width(240.dp)) {}
+  }
+
+  private fun assertOutlineWhole(rows: @Composable () -> Unit) = runComposeUiTest {
     setContent {
       Theme(reducedMotion = true) {
-        Column(Modifier.background(GlorianaTheme.colors.canvas).padding(16.dp)) {
-          Row(Modifier.testTag(ROW_TAG))
-          Row()
-        }
+        Column(Modifier.background(GlorianaTheme.colors.canvas).padding(16.dp)) { rows() }
       }
     }
     onNodeWithTag(ROW_TAG).requestFocus()

@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +14,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.resizeUnclipped
+import dev.marzahn.gloriana.ui.theme.withFullLineHeight
 
 @Composable
 fun RunningLine(text: String, modifier: Modifier = Modifier) =
-  RunningWords(text, GlorianaTheme.type.material.bodySmall, modifier)
+  RunningWords(text, GlorianaTheme.type.material.bodySmall.withFullLineHeight(), modifier)
 
 @Composable
 internal fun RunningWords(
@@ -47,14 +47,11 @@ internal fun RunningWords(
 internal fun <S> FadingRunningLine(
   state: S,
   isRunning: (S) -> Boolean,
-  modifier: Modifier = Modifier,
   content: @Composable (S) -> Unit,
 ) {
   val motion = GlorianaTheme.motion
-  val transition = updateTransition(state, label = "running line")
-  if (transition.currentState == null && transition.targetState == null) return
-  transition.AnimatedContent(
-    modifier,
+  AnimatedContent(
+    state,
     transitionSpec = {
       val startsOrStops = isRunning(initialState) != isRunning(targetState)
       ContentTransform(
@@ -63,6 +60,7 @@ internal fun <S> FadingRunningLine(
         sizeTransform = motion.resizeUnclipped().takeIf { startsOrStops },
       )
     },
+    label = "running line",
     contentKey = isRunning,
   ) { shown -> content(shown) }
 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
+import dev.marzahn.gloriana.ui.components.aboveOthersWhileFocused
 import dev.marzahn.gloriana.ui.components.rowLook
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
@@ -45,6 +46,7 @@ internal fun PickerRowFrame(
   CompositionLocalProvider(LocalContentColor provides look.name) {
     Row(
       modifier
+        .aboveOthersWhileFocused()
         .fillMaxWidth()
         .tappable(shape, enabled = enabled, onClick = onClick)
         .semantics { selected = current }

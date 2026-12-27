@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -132,11 +133,17 @@ private fun NoNameIcon(side: Dp, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AvatarLetter(initial: String, side: Dp, modifier: Modifier = Modifier) {
-  val letterSize = (side.value * LETTER_SHARE).sp
-  val style = TextStyle(fontFamily = GlorianaTheme.fonts.display, fontSize = letterSize, lineHeight = letterSize)
+internal fun AvatarLetter(initial: String, side: Dp, modifier: Modifier = Modifier) {
+  val fonts = GlorianaTheme.fonts
+  val letterSide = side * LETTER_SHARE
+  val style = TextStyle(fontFamily = fonts.display, fontSize = letterSide.value.sp)
+  val croppedToCapitals = modifier.layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val capHeight = (letterSide * fonts.displayCapHeightShare).roundToPx()
+    layout(placeable.width, capHeight) { placeable.place(0, capHeight - placeable[FirstBaseline]) }
+  }
   val withoutFontScale = Density(LocalDensity.current.density, fontScale = 1f)
   CompositionLocalProvider(LocalDensity provides withoutFontScale) {
-    Text(initial, modifier, style = style, color = GlorianaTheme.colors.onAvatar)
+    Text(initial, croppedToCapitals, style = style, color = GlorianaTheme.colors.onAvatar)
   }
 }

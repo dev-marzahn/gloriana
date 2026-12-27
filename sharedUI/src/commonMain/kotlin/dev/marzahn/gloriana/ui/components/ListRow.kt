@@ -43,10 +43,9 @@ import dev.marzahn.gloriana.ui.navigation.sharedContainerRow
 import dev.marzahn.gloriana.ui.navigation.sharedName
 import dev.marzahn.gloriana.ui.navigation.sharedPicture
 import dev.marzahn.gloriana.ui.navigation.tileMorphShape
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right_20
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.withFullLineHeight
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -73,14 +72,7 @@ enum class LineTone { Muted, Subtle, Danger }
 
 fun ListDensity.chevron(): (@Composable () -> Unit)? = when (this) {
   ListDensity.Screen -> {
-    {
-      Icon(
-        painterResource(Res.drawable.ic_chevron_right_20),
-        null,
-        Modifier.size(ElizabethTokens.iconSmall),
-        tint = GlorianaTheme.colors.textMuted,
-      )
-    }
+    { RowChevron() }
   }
   ListDensity.Pane -> null
 }
@@ -219,7 +211,7 @@ internal fun ListRow(
             Text(
               name,
               Modifier.weight(1f, fill = false).sharedName(shared),
-              style = type.titleMedium,
+              style = type.titleMedium.withFullLineHeight(),
               color = look.name,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
@@ -227,10 +219,10 @@ internal fun ListRow(
             nameMark?.invoke()
           }
           RowLineSlot(line, type.bodyMedium, plainTone = LineTone.Muted)
-          RowLineSlot(thirdLine, type.bodySmall, plainTone = LineTone.Subtle)
+          RowLineSlot(thirdLine, type.bodySmall, plainTone = LineTone.Subtle, minHeight = ElizabethTokens.iconInline)
         }
         if (time != null) Text(time, style = type.labelSmall.withTabularFigures(), color = colors.textSubtle)
-        trailing?.invoke()
+        trailing?.let { Box(Modifier.centeredWithoutGrowingRow().endingAtIcon()) { it() } }
       }
     }
   }
@@ -250,9 +242,10 @@ fun Mark(text: String, modifier: Modifier = Modifier) {
     modifier
       .background(colors.surface2, GlorianaTheme.shapes.tag)
       .padding(horizontal = GlorianaTheme.spacing.s8, vertical = ElizabethTokens.space2),
-    style = GlorianaTheme.type.material.labelMedium,
+    style = GlorianaTheme.type.material.labelMedium.withFullLineHeight(),
     color = colors.textMuted,
     maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
   )
 }
 
@@ -306,9 +299,13 @@ private fun LineTone.color(): Color {
 }
 
 @Composable
-private fun RowLineSlot(line: RowLine?, style: TextStyle, plainTone: LineTone) =
+private fun RowLineSlot(line: RowLine?, style: TextStyle, plainTone: LineTone, minHeight: Dp = 0.dp) =
   FadingRunningLine(line, { it is RowLine.Running }) { shown ->
-    if (shown != null) RowLineText(shown, style, plainTone)
+    if (shown != null) {
+      Box(Modifier.heightIn(min = minHeight), contentAlignment = Alignment.CenterStart) {
+        RowLineText(shown, style.withFullLineHeight(), plainTone)
+      }
+    }
   }
 
 @Composable
