@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.characters.fields.CssColor
 import dev.marzahn.gloriana.ui.characters.fields.parseCssColor
 
 private const val HTML_DEFAULT_FONT_SIZE = 3
@@ -21,8 +22,7 @@ private val MonoKeywords = listOf("mono", "courier", "consolas")
 private val SerifKeywords = listOf("georgia", "times")
 private val SansKeywords = listOf("sans", "arial", "helvetica")
 
-internal fun parseColor(value: String): Color? =
-  parseCssColor(value)?.let { Color(it.toInt()) }
+internal fun parseColor(value: String): Color? = (parseCssColor(value) as? CssColor.Fixed)?.color
 
 internal fun parseFontFace(face: String?): FontFamily? {
   val first = face?.split(',')?.firstOrNull()?.trim()?.trim('"', '\'')?.lowercase().orEmpty()

@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import dev.marzahn.gloriana.ui.components.TextDecorationKind
 import dev.marzahn.gloriana.ui.components.TextDecorationSpan
-import dev.marzahn.gloriana.ui.components.contrastRatio
 import dev.marzahn.gloriana.ui.components.drawTextDecorations
+import dev.marzahn.gloriana.ui.components.readsOn
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_open_in_new_20
 import dev.marzahn.gloriana.ui.resources.image_not_loaded
@@ -56,7 +56,6 @@ private const val SCRIPT = 0.75f
 private const val SCRIPT_SHIFT = 0.33f
 private const val CODE = 0.9f
 private const val RUBY_ANNOTATION = 0.5f
-private const val MIN_CONTRAST = 3f
 private const val LINK_ICON = "link-icon"
 private const val RUBY_PREFIX = "ruby-"
 private const val LINK_ICON_EM = 0.875f
@@ -73,6 +72,7 @@ private class FieldTextBuilder(
   val decorations = mutableListOf<TextDecorationSpan>()
   val rubies = mutableListOf<Inline.Ruby>()
   val builder = AnnotatedString.Builder()
+  private var textColor = colors.text
 
   fun build(inlines: List<Inline>): AnnotatedString {
     inlines.forEach(::append)
@@ -109,7 +109,7 @@ private class FieldTextBuilder(
 
   private fun link(link: Inline.Link) {
     val start = builder.length
-    val plain = TextLinkStyles(SpanStyle(color = colors.text))
+    val plain = TextLinkStyles(SpanStyle(color = textColor))
     builder.withLink(LinkAnnotation.Url(link.url, plain)) { link.children.forEach(::append) }
     decorations += TextDecorationSpan(TextDecorationKind.Link, start, builder.length)
     builder.append(" ")
@@ -117,12 +117,11 @@ private class FieldTextBuilder(
   }
 
   private fun colored(colored: Inline.Colored) {
-    val color = Color(colored.argb.toInt())
-    if (contrastRatio(color, panel) >= MIN_CONTRAST) {
-      builder.withStyle(SpanStyle(color = color)) { colored.children.forEach(::append) }
-    } else {
-      colored.children.forEach(::append)
-    }
+    val around = textColor
+    val color = colored.color.resolve(around)
+    if (color.readsOn(panel)) textColor = color
+    builder.withStyle(SpanStyle(color = textColor)) { colored.children.forEach(::append) }
+    textColor = around
   }
 
   private fun quoted(quoted: Inline.Quoted) {

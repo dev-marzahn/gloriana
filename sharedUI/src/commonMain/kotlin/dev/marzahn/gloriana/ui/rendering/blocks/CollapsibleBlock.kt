@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -49,6 +50,8 @@ fun CollapsibleBlock(
   onToggle: () -> Unit,
   summary: @Composable RowScope.() -> Unit,
   modifier: Modifier = Modifier,
+  fill: Color = GlorianaTheme.colors.surface2,
+  chevronTint: Color = GlorianaTheme.colors.textMuted,
   content: @Composable () -> Unit,
 ) {
   val shape = GlorianaTheme.shapes.control
@@ -59,9 +62,9 @@ fun CollapsibleBlock(
       .fillMaxWidth()
       .focusRing(rowSource, shape)
       .clip(shape)
-      .background(GlorianaTheme.colors.surface2),
+      .background(fill),
   ) {
-    SummaryRow(open, onToggle, rowSource, summary)
+    SummaryRow(open, onToggle, rowSource, chevronTint, summary)
     val body = @Composable {
       Column(Modifier.fillMaxWidth().padding(start = spacing.s12, end = spacing.s12, bottom = spacing.s12)) {
         content()
@@ -85,6 +88,7 @@ private fun SummaryRow(
   open: Boolean,
   onToggle: () -> Unit,
   source: MutableInteractionSource,
+  chevronTint: Color,
   summary: @Composable RowScope.() -> Unit,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -110,12 +114,12 @@ private fun SummaryRow(
       horizontalArrangement = Arrangement.spacedBy(spacing.s8),
       content = summary,
     )
-    Chevron(open)
+    Chevron(open, chevronTint)
   }
 }
 
 @Composable
-private fun Chevron(open: Boolean) {
+private fun Chevron(open: Boolean, tint: Color) {
   val reduced = GlorianaTheme.reducedMotion
   val motion = GlorianaTheme.motion
   AnimatedContent(
@@ -125,6 +129,6 @@ private fun Chevron(open: Boolean) {
     },
   ) { expanded ->
     val icon = if (expanded) Res.drawable.ic_expand_more else Res.drawable.ic_chevron_right
-    Icon(painterResource(icon), null, Modifier.size(ChevronSize), tint = GlorianaTheme.colors.textMuted)
+    Icon(painterResource(icon), null, Modifier.size(ChevronSize), tint = tint)
   }
 }

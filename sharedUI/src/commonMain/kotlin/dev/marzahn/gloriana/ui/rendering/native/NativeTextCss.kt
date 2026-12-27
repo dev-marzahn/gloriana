@@ -7,6 +7,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
+import dev.marzahn.gloriana.ui.characters.fields.CssColor
+import dev.marzahn.gloriana.ui.characters.fields.parseCssColor
 import dev.marzahn.gloriana.ui.rendering.pipeline.CssDeclaration
 import dev.marzahn.gloriana.ui.rendering.pipeline.CssDeclarations
 
@@ -26,9 +28,16 @@ private val DecorationLines = mapOf(
   "line-through" to TextDecoration.LineThrough,
 )
 
+private val NoFill: CssColor = CssColor.Fixed(Color.Transparent)
+
 private val TextProperties: CssProperties<InlineCss> = mapOf(
-  "color" to CssProperty(::parseColor) { copy(color = it) },
-  "background-color" to CssProperty(::parseBackground) { copy(background = it?.takeIf { paint -> paint.alpha > 0f }) },
+  "color" to CssProperty(::parseTextColor, initial = TextColor.App) { copy(color = it) },
+  "background-color" to CssProperty(
+    ::parseCssColor,
+    initial = NoFill,
+    unset = NoFill,
+    takesInherit = false,
+  ) { copy(background = it) },
   "font-weight" to CssProperty(::parseFontWeight, initial = FontWeight.Normal) { copy(fontWeight = it) },
   "font-style" to CssProperty(::parseFontStyle, initial = FontStyle.Normal) { copy(fontStyle = it) },
   "font-size" to CssProperty(
@@ -48,9 +57,15 @@ enum class FontSizeStart { Element, Parent, Message }
 
 data class FontSize(val start: FontSizeStart, val factor: Float = 1f)
 
+sealed interface TextColor {
+  data object App : TextColor
+
+  data class Written(val color: CssColor) : TextColor
+}
+
 data class InlineCss(
-  val color: Color? = null,
-  val background: Color? = null,
+  val color: TextColor? = null,
+  val background: CssColor? = null,
   val fontWeight: FontWeight? = null,
   val fontStyle: FontStyle? = null,
   val fontSize: FontSize? = null,
@@ -66,6 +81,8 @@ internal fun parseInlineCss(style: String, tagStyles: InlineCss): InlineCss =
   CssDeclarations.parse(style).orEmpty().fold(tagStyles) { css, declaration -> css.with(declaration) ?: css }
 
 internal fun InlineCss.with(declaration: CssDeclaration): InlineCss? = TextProperties.applyTo(this, declaration)
+
+internal fun parseTextColor(value: String): TextColor? = parseCssColor(value)?.let(TextColor::Written)
 
 internal fun TextStyle.startingFontSize(css: InlineCss, message: TextUnit, parent: TextStyle): TextStyle =
   when (css.fontSize?.start) {
@@ -88,9 +105,6 @@ internal fun parseTextAlign(value: String): TextAlign? = when (value.trim().lowe
   "justify" -> TextAlign.Justify
   else -> null
 }
-
-private fun parseBackground(value: String): Color? =
-  if (value.equals("transparent", ignoreCase = true)) Color.Transparent else parseColor(value)
 
 private fun parseFontWeight(value: String): FontWeight? = when (val lower = value.lowercase()) {
   "bold", "bolder" -> FontWeight.Bold

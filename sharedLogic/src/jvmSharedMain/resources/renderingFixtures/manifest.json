@@ -8,5 +8,6 @@
   "broken-ejs",
   "invalid-regex",
   "hostile-web-script",
-  "remote-font-and-script"
+  "remote-font-and-script",
+  "styled-messages"
 ]

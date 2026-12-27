@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.native
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -47,7 +49,7 @@ internal fun ItemListBlockView(
   val colors = GlorianaTheme.colors
   val numbers = list.itemNumbers()
   Column(
-    Modifier.fillMaxWidth().blockBox(list.css, colors.border),
+    Modifier.fillMaxWidth().blockBox(list.css, context.paint.fill, colors.border),
     verticalArrangement = Arrangement.spacedBy(listItemGap(context.listLook)),
   ) {
     list.items.forEachIndexed { index, item ->
@@ -56,7 +58,7 @@ internal fun ItemListBlockView(
         ordered = list.ordered,
         number = numbers[index],
         type = list.listType,
-        context = context.startingFontSize(item.css.inline, tagStyle = context.baseStyle),
+        context = context.inside(item.css.inline),
         appendCursor = appendCursor && index == list.items.lastIndex,
       )
     }
@@ -74,19 +76,21 @@ private fun ListItemRow(
   appendCursor: Boolean,
 ) {
   val task = item.task
+  val paint = context.paint
+  val markerColor = if (item.css.inline.color == null) paint.appColor(GlorianaTheme.colors.textMuted) else paint.drawn
   if (task != null) {
-    TaskItemRow(task, item.blocks, context, appendCursor)
+    TaskItemRow(task, item.blocks, context, markerColor, appendCursor)
     return
   }
   val marker = if (ordered) formatOrderedMarker(number, type) else "•"
-  Row(Modifier.fillMaxWidth()) {
-    ListMarker(marker, context)
+  Row(Modifier.fillMaxWidth().background(paint.fill)) {
+    ListMarker(marker, context, markerColor)
     NativeBlocksColumn(item.blocks, context, appendCursor = appendCursor, modifier = Modifier.weight(1f))
   }
 }
 
 @Composable
-private fun ListMarker(marker: String, context: NativeRenderContext) {
+private fun ListMarker(marker: String, context: NativeRenderContext, color: Color) {
   val (slot, align) = when (context.listLook) {
     ListLook.Message -> Modifier.padding(end = GlorianaTheme.spacing.s8) to TextAlign.Start
     ListLook.Section -> Modifier.widthIn(min = SectionListIndent) to TextAlign.Center
@@ -95,7 +99,7 @@ private fun ListMarker(marker: String, context: NativeRenderContext) {
     marker,
     slot,
     style = context.baseStyle,
-    color = GlorianaTheme.colors.textMuted,
+    color = color,
     textAlign = align,
     softWrap = false,
   )
@@ -113,13 +117,14 @@ private fun TaskItemRow(
   task: TaskCheckbox,
   blocks: List<NativeBlock>,
   context: NativeRenderContext,
+  color: Color,
   appendCursor: Boolean,
 ) {
   val checked = task == TaskCheckbox.Checked
   val spoken = stringResource(if (checked) Res.string.task_done else Res.string.task_not_done)
   val icon = if (checked) Res.drawable.ic_check_box else Res.drawable.ic_check_box_outline_blank
   Row(
-    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    Modifier.fillMaxWidth().background(context.paint.fill).semantics(mergeDescendants = true) {},
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
     verticalAlignment = Alignment.Top,
   ) {
@@ -127,7 +132,7 @@ private fun TaskItemRow(
       painter = painterResource(icon),
       contentDescription = spoken,
       modifier = Modifier.padding(top = TaskIconTopOffset).size(TaskCheckboxSize),
-      tint = GlorianaTheme.colors.textMuted,
+      tint = color,
     )
     NativeBlocksColumn(blocks, context, appendCursor = appendCursor, modifier = Modifier.weight(1f))
   }
@@ -141,7 +146,6 @@ internal fun DetailsBlockView(
 ) {
   val kind = BlockKind.Html(detailsSummaryKey(details.summary))
   val open = context.blockStates.isOpen(kind, details.openByDefault)
-  val surface = GlorianaTheme.colors.surface2
   CollapsibleBlock(
     open = open,
     onToggle = { context.blockStates.toggle(kind, details.openByDefault) },
@@ -151,8 +155,7 @@ internal fun DetailsBlockView(
         inlines = summary,
         style = context.summaryStyle,
         messageFontSize = context.messageFontSize,
-        color = context.baseColor,
-        surface = surface,
+        paint = context.paint,
         highlights = context.highlights,
         textAlign = null,
         onLinkClick = context.onLinkClick,
@@ -160,10 +163,12 @@ internal fun DetailsBlockView(
       )
     },
     modifier = Modifier.marginOf(details.css.margin),
+    fill = context.paint.fill,
+    chevronTint = context.paint.appColor(GlorianaTheme.colors.textMuted),
   ) {
     NativeBlocksColumn(
       blocks = details.blocks,
-      context = context.copy(baseStyle = context.sectionStyle, surface = surface, listLook = ListLook.Section),
+      context = context.copy(baseStyle = context.sectionStyle, listLook = ListLook.Section),
       appendCursor = appendCursor,
     )
   }

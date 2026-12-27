@@ -44,8 +44,7 @@ internal fun NativeTableView(
         inlines = caption,
         style = GlorianaTheme.type.material.labelMedium,
         messageFontSize = context.messageFontSize,
-        color = colors.textMuted,
-        surface = context.surface,
+        paint = context.paint.copy(drawn = context.paint.appColor(colors.textMuted)),
         highlights = context.highlights,
         textAlign = TextAlign.Center,
         onLinkClick = context.onLinkClick,
@@ -72,33 +71,19 @@ private fun TableCellView(
   cell: TableCell?,
   context: NativeRenderContext,
 ) {
-  val colors = GlorianaTheme.colors
-  val css = cell?.css ?: BlockCss.Empty
+  val css = cell?.css?.inline ?: InlineCss.Empty
   val isHeader = cell?.header == true
-  val background = css.inline.background ?: if (isHeader) colors.surface2 else Color.Unspecified
-  val surface = if (background != Color.Unspecified) background else context.surface
-  val textColor = textColorOn(css.inline, background, surface, context.baseColor)
-  val cellContext = context.startingFontSize(css.inline, tagStyle = context.baseStyle)
-  val cellStyle = cellContext.baseStyle.copy(
-    fontWeight = css.inline.fontWeight ?: if (isHeader) FontWeight.SemiBold else FontWeight.Normal,
-    fontStyle = css.inline.fontStyle ?: context.baseStyle.fontStyle,
-    textAlign = css.inline.textAlign ?: TextAlign.Start,
+  val cellContext = context.inside(
+    css,
+    tagStyle = if (isHeader) context.baseStyle.copy(fontWeight = FontWeight.SemiBold) else context.baseStyle,
+    appFill = if (isHeader) GlorianaTheme.colors.surface2 else Color.Transparent,
   )
   val cellModifier = Modifier
-    .then(if (background != Color.Unspecified) Modifier.background(background) else Modifier)
+    .background(cellContext.paint.fill)
     .padding(horizontal = CellPaddingHorizontal, vertical = CellPaddingVertical)
   Box(cellModifier) {
     if (cell != null && cell.blocks.isNotEmpty()) {
-      NativeBlocksColumn(
-        blocks = cell.blocks,
-        context = cellContext.copy(
-          baseStyle = cellStyle,
-          baseColor = textColor,
-          surface = surface,
-          defaultAlign = css.inline.textAlign,
-        ),
-        appendCursor = false,
-      )
+      NativeBlocksColumn(cell.blocks, cellContext, appendCursor = false)
     }
   }
 }

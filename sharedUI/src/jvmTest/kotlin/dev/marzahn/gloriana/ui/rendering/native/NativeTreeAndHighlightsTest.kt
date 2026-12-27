@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.characters.fields.CssColor
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.testing.SentinelMono
@@ -24,7 +25,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val LightColors = LightLookColors
-private val Surface = LightLookColors.raised
 private val DialogueColor = Color(0xFF9E1F58)
 private val NarrationColor = Color(0xFF5A524C)
 private val MessageStyle = TextStyle(fontSize = 16.sp)
@@ -37,12 +37,11 @@ class NativeTreeAndHighlightsTest {
   private fun htmlTree(html: String): RenderTree =
     assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html)).tree
 
-  private fun buildText(inlines: List<NativeInline>, surface: Color = Surface): BuiltNativeText = buildNativeText(
+  private fun buildText(inlines: List<NativeInline>): BuiltNativeText = buildNativeText(
     inlines = inlines,
     config = NativeTextConfig(
       colors = LightColors,
-      surface = surface,
-      baseColor = LightColors.text,
+      paint = TextPaint(LightColors.text, LightColors.raised),
       messageFontSize = MessageStyle.fontSize,
       highlights = TestHighlights,
       opensInBrowser = "Opens in browser",
@@ -132,15 +131,15 @@ class NativeTreeAndHighlightsTest {
     val built = buildText(paragraph.inlines)
 
     assertEquals(Color(0xFF0B5394), built.text.colorOf("\"Blue quote\""))
-    assertNull(built.text.colorOf("too light"))
+    assertEquals(LightColors.text, built.text.colorOf("too light"))
   }
 
   @Test
   fun blockBackgroundUsesHighContrastFallbackWhenTagColorFailsThreeToOne() {
-    val darkGreen = Color(0xFF1B5E20)
-    assertEquals(Color.White, resolveBlockTextColor(Color(0xFF1F6A24), darkGreen))
-    assertEquals(Color(0xFFF9FAFB), resolveBlockTextColor(Color(0xFFF9FAFB), darkGreen))
-    assertEquals(Color.Black, resolveBlockTextColor(null, Color(0xFFF5F5F5)))
+    fun drawn(style: String) = TextPaint(LightColors.text, LightColors.raised).inside(parseBlockCss(style).inline).drawn
+    assertEquals(Color.White, drawn("background-color: #1b5e20; color: #1f6a24"))
+    assertEquals(Color(0xFFF9FAFB), drawn("background-color: #1b5e20; color: #f9fafb"))
+    assertEquals(LightColors.text, drawn("background-color: #f5f5f5"))
   }
 
   @Test
@@ -206,8 +205,8 @@ class NativeTreeAndHighlightsTest {
         "border: 1px solid #4b5563; border-radius: ${radius}px; text-align: center; " +
         "font-weight: bold; font-style: italic; font-size: 0.95em; text-decoration: underline line-through;",
     )
-    assertEquals(Color(0xFF1F2937), blockCss.inline.background)
-    assertEquals(Color(0xFFF9FAFB), blockCss.inline.color)
+    assertEquals(CssColor.Fixed(Color(0xFF1F2937)), blockCss.inline.background)
+    assertEquals(TextColor.Written(CssColor.Fixed(Color(0xFFF9FAFB))), blockCss.inline.color)
     assertEquals(CssEdges(12.dp, 8.dp, 12.dp, 8.dp), blockCss.padding)
     assertEquals(CssEdges(4.dp, 4.dp, 4.dp, 4.dp), blockCss.margin)
     assertEquals(CssBorder(1.dp, Color(0xFF4B5563)), blockCss.border)
@@ -222,7 +221,7 @@ class NativeTreeAndHighlightsTest {
     val fontBlocks = walkNativeTree(htmlTree("""<p><font color="red" face="Courier New" size="5">Alert</font></p>"""))
     val fontParagraph = assertIs<NativeBlock.TextBlock>(fontBlocks.single())
     val span = assertIs<NativeInline.Span>(fontParagraph.inlines.single())
-    assertEquals(Color(0xFFFF0000), span.style.css.color)
+    assertEquals(TextColor.Written(CssColor.Fixed(Color.Red)), span.style.css.color)
     assertEquals(FontFamily.Monospace, span.style.fontFamily)
     assertEquals(1.5f, span.style.css.fontSize?.factor)
   }
