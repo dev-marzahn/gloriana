@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -48,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.task_not_done
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Highlights
 import dev.marzahn.gloriana.ui.theme.LookColors
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -55,21 +57,28 @@ private const val CODE_EM = 0.9f
 private const val LINK_ICON_EM = 0.875f
 private const val CHECKBOX_ICON_EM = 1.125f
 private const val OBJECT_REPLACEMENT = '\uFFFC'
-private const val LINK_ICON_ID = "native-link-icon"
-private const val CHECKBOX_CHECKED_ID = "native-checkbox-checked"
-private const val CHECKBOX_UNCHECKED_ID = "native-checkbox-unchecked"
 private const val CURSOR_ID = "native-cursor"
 private val CursorPlaceholderWidth = 4.dp
+
+internal enum class InlineIcon(val drawable: DrawableResource, val em: Float) {
+  Link(Res.drawable.ic_open_in_new_20, LINK_ICON_EM),
+  Checked(Res.drawable.ic_check_box, CHECKBOX_ICON_EM),
+  Unchecked(Res.drawable.ic_check_box_outline_blank, CHECKBOX_ICON_EM),
+}
+
+internal data class TintedIcon(val icon: InlineIcon, val tint: Color) {
+  val id: String get() = "native-$icon-${tint.value}"
+}
 
 internal data class BuiltNativeText(
   val text: AnnotatedString,
   val decorations: List<TextDecorationSpan>,
+  val icons: Set<TintedIcon>,
 )
 
 internal data class NativeTextConfig(
   val colors: LookColors,
-  val surface: Color,
-  val baseColor: Color,
+  val paint: TextPaint,
   val messageFontSize: TextUnit,
   val highlights: Highlights,
   val opensInBrowser: String,
@@ -80,7 +89,13 @@ internal data class NativeTextConfig(
   val appendCursor: Boolean = false,
 )
 
-private data class ColorOverride(val start: Int, val end: Int, val color: Color)
+private data class TextRun(val start: Int, val end: Int, val paint: TextPaint, val takesHighlights: Boolean)
+
+private data class InheritedStyle(
+  val paint: TextPaint,
+  val inNarration: Boolean = false,
+  val insideFilledSpan: Boolean = false,
+)
 
 internal fun buildNativeText(inlines: List<NativeInline>, config: NativeTextConfig): BuiltNativeText {
   val scan = buildScanText(inlines)
@@ -88,7 +103,7 @@ internal fun buildNativeText(inlines: List<NativeInline>, config: NativeTextConf
   val dialogue = dialogueSpans(scan)
   val hiddenScan = hiddenNarrationMarks(narration)
   val builder = NativeAnnotatedBuilder(config, scan.length, hiddenScan)
-  builder.appendAll(inlines, surface = config.surface, inNarration = false)
+  builder.appendAll(inlines, InheritedStyle(config.paint))
   return builder.finish(narration, dialogue)
 }
 
@@ -100,143 +115,144 @@ private class NativeAnnotatedBuilder(
   private val out = AnnotatedString.Builder()
   private val decorations = mutableListOf<TextDecorationSpan>()
   private val narrationRanges = mutableListOf<IntRange>()
-  private val colorOverrides = mutableListOf<ColorOverride>()
+  private val runs = mutableListOf<TextRun>()
+  private val icons = mutableSetOf<TintedIcon>()
   private val scanToOut = IntArray(scanLength + 1)
   private var scanPos = 0
 
-  fun appendAll(inlines: List<NativeInline>, surface: Color, inNarration: Boolean) {
-    inlines.forEach { appendInline(it, surface, inNarration) }
+  fun appendAll(inlines: List<NativeInline>, inherited: InheritedStyle) {
+    inlines.forEach { appendInline(it, inherited) }
   }
 
   fun finish(narration: List<IntRange>, dialogue: List<IntRange>): BuiltNativeText {
     scanToOut[scanPos] = out.length
-    val narrationColor = resolveTextColor(config.highlights.narration, config.surface, config.baseColor)
-    val narrationStyle = SpanStyle(color = narrationColor, fontStyle = FontStyle.Italic)
-    narrationRanges.forEach { range ->
-      if (range.first < range.last) out.addStyle(narrationStyle, range.first, range.last)
+    runs.filter { it.start < it.end && it.paint != config.paint }.forEach { run ->
+      out.addStyle(SpanStyle(color = run.paint.drawn), run.start, run.end)
     }
-    narration.forEach { range ->
-      val start = scanToOut[range.first]
-      val end = scanToOut[range.last]
-      if (start < end) out.addStyle(narrationStyle, start, end)
+    (narrationRanges + narration.map { scanToOut[it.first]..scanToOut[it.last] }).forEach { range ->
+      if (range.first < range.last) out.addStyle(SpanStyle(fontStyle = FontStyle.Italic), range.first, range.last)
+      highlight(range, config.highlights.narration)
     }
-    val dialogueColor = resolveTextColor(config.highlights.dialogue, config.surface, config.baseColor)
-    val dialogueStyle = SpanStyle(color = dialogueColor)
-    dialogue.forEach { range ->
-      val start = scanToOut[range.first]
-      val end = scanToOut[range.last + 1]
-      if (start < end) out.addStyle(dialogueStyle, start, end)
-    }
-    colorOverrides.forEach { override ->
-      if (override.start < override.end) {
-        out.addStyle(SpanStyle(color = override.color), override.start, override.end)
-      }
-    }
+    dialogue.forEach { highlight(scanToOut[it.first]..scanToOut[it.last + 1], config.highlights.dialogue) }
     if (config.appendCursor) out.appendInlineContent(CURSOR_ID)
-    return BuiltNativeText(out.toAnnotatedString(), decorations.toList())
+    return BuiltNativeText(out.toAnnotatedString(), decorations.toList(), icons)
   }
 
-  private fun appendInline(inline: NativeInline, surface: Color, inNarration: Boolean) {
+  private fun highlight(range: IntRange, color: Color) {
+    runs.filter { it.takesHighlights && it.paint.written.isUnspecified }.forEach { run ->
+      val start = maxOf(range.first, run.start)
+      val end = minOf(range.last, run.end)
+      if (start < end) out.addStyle(SpanStyle(color = run.paint.appColor(color)), start, end)
+    }
+  }
+
+  private fun appendInline(inline: NativeInline, inherited: InheritedStyle) {
+    val paint = inherited.paint
     when (inline) {
-      is NativeInline.Text -> appendText(inline.text, inNarration)
+      is NativeInline.Text -> appendText(inline.text, inherited)
       NativeInline.LineBreak -> {
         scanToOut[scanPos++] = out.length
         out.append('\n')
       }
-      is NativeInline.Code -> appendCode(inline.text)
-      is NativeInline.Checkbox -> appendCheckbox(inline.checked)
+      is NativeInline.Code -> appendCode(inline.text, inherited)
+      is NativeInline.Checkbox -> {
+        scanToOut[scanPos++] = out.length
+        val icon = if (inline.checked) InlineIcon.Checked else InlineIcon.Unchecked
+        val spoken = if (inline.checked) config.taskDone else config.taskNotDone
+        appendIcon(TintedIcon(icon, paint.appColor(config.colors.textMuted)), spoken)
+      }
       is NativeInline.AsWritten -> {
         scanToOut[scanPos++] = out.length
         val start = out.length
         out.append(inline.text)
-        colorOverrides += ColorOverride(start, out.length, config.colors.textMuted)
+        val muted = paint.copy(drawn = paint.appColor(config.colors.textMuted))
+        addRun(start, muted, takesHighlights = false)
       }
-      is NativeInline.Span -> appendSpan(inline, surface, inNarration)
+      is NativeInline.Span -> appendSpan(inline, inherited)
     }
   }
 
-  private fun appendText(text: String, inNarration: Boolean) {
+  private fun appendText(text: String, inherited: InheritedStyle) {
     val start = out.length
     text.forEach { ch ->
       scanToOut[scanPos] = out.length
       if (scanPos !in hiddenScan) out.append(ch)
       scanPos++
     }
-    if (inNarration && start < out.length) narrationRanges += start..out.length
+    addRun(start, inherited.paint, takesHighlights = true)
+    if (inherited.inNarration && start < out.length) narrationRanges += start..out.length
   }
 
-  private fun appendCode(text: String) {
+  private fun addRun(start: Int, paint: TextPaint, takesHighlights: Boolean) {
+    val run = TextRun(start, out.length, paint, takesHighlights)
+    val last = runs.lastOrNull()
+    if (last != null && last.copy(start = start, end = run.end) == run && last.end == start) {
+      runs[runs.lastIndex] = last.copy(end = run.end)
+    } else {
+      runs += run
+    }
+  }
+
+  private fun appendCode(text: String, inherited: InheritedStyle) {
     scanToOut[scanPos++] = out.length
     val start = out.length
+    val codePaint = inherited.paint.inside(InlineCss.Empty, appFill = config.colors.surface2)
     out.withStyle(
       SpanStyle(
         fontFamily = config.mono,
         fontSize = CODE_EM.em,
         fontStyle = FontStyle.Normal,
+        background = if (inherited.insideFilledSpan) codePaint.surface else Color.Unspecified,
       ),
     ) {
       append("\u2009$text\u2009")
     }
-    colorOverrides += ColorOverride(start, out.length, config.colors.text)
+    addRun(start, codePaint, takesHighlights = false)
     decorations += TextDecorationSpan(TextDecorationKind.Code, start, out.length)
   }
 
-  private fun appendCheckbox(checked: Boolean) {
-    scanToOut[scanPos++] = out.length
-    val id = if (checked) CHECKBOX_CHECKED_ID else CHECKBOX_UNCHECKED_ID
-    val alt = if (checked) config.taskDone else config.taskNotDone
-    out.appendInlineContent(id, alt)
+  private fun appendIcon(icon: TintedIcon, spoken: String) {
+    icons += icon
+    out.appendInlineContent(icon.id, spoken)
   }
 
-  private fun appendSpan(span: NativeInline.Span, surface: Color, inNarration: Boolean) {
+  private fun appendSpan(span: NativeInline.Span, around: InheritedStyle) {
     val style = span.style
-    val css = style.css
-    val effectiveSurface = css.background ?: surface
-    val spanStyle = toSpanStyle(style, config)
+    val paint = around.paint.inside(style.css, appFill = if (style.mark) config.colors.surface3 else Color.Transparent)
+    val filled = paint.fill.alpha > 0f
+    val background = if (filled) paint.surface else Color.Unspecified
+    val spanStyle = toSpanStyle(style, config, background)
     val start = out.length
-    val nextNarration = inNarration || style.isNarration
+    val inner = InheritedStyle(
+      paint = paint,
+      inNarration = around.inNarration || style.isNarration,
+      insideFilledSpan = around.insideFilledSpan || filled,
+    )
 
     fun emitBody() {
-      if (style.quoted) {
-        scanToOut[scanPos++] = out.length
-        out.append('“')
-      }
-      appendAll(span.children, effectiveSurface, nextNarration)
-      if (style.quoted) {
-        scanToOut[scanPos++] = out.length
-        out.append('”')
-      }
+      if (style.quoted) appendText("“", inner)
+      appendAll(span.children, inner)
+      if (style.quoted) appendText("”", inner)
     }
 
     val linkUrl = style.linkUrl
     if (linkUrl != null) {
-      val linkStyles = TextLinkStyles(SpanStyle(color = config.baseColor))
+      val linkStyles = TextLinkStyles(SpanStyle(color = config.paint.drawn))
       val annotation = LinkAnnotation.Clickable(tag = linkUrl, styles = linkStyles) {
         config.onLinkClick(linkUrl)
       }
       out.withLink(annotation) { out.withStyle(spanStyle) { emitBody() } }
       decorations += TextDecorationSpan(TextDecorationKind.Link, start, out.length)
       out.append('\u00A0')
-      out.appendInlineContent(LINK_ICON_ID, config.opensInBrowser)
+      appendIcon(TintedIcon(InlineIcon.Link, around.paint.appColor(config.colors.textSubtle)), config.opensInBrowser)
     } else {
       out.withStyle(spanStyle) { emitBody() }
-    }
-
-    val resolvedColor = when {
-      css.background != null -> resolveBlockTextColor(css.color, css.background)
-      style.mark -> resolveBlockTextColor(css.color, config.colors.surface3)
-      css.color != null -> resolveTextColor(css.color, effectiveSurface, Color.Unspecified)
-      else -> Color.Unspecified
-    }
-    if (resolvedColor != Color.Unspecified) {
-      colorOverrides += ColorOverride(start, out.length, resolvedColor)
     }
   }
 }
 
-private fun toSpanStyle(style: NativeInlineStyle, config: NativeTextConfig): SpanStyle {
+private fun toSpanStyle(style: NativeInlineStyle, config: NativeTextConfig, background: Color): SpanStyle {
   val css = style.css
-  val background = css.background ?: if (style.mark) config.colors.surface3 else Color.Unspecified
   return SpanStyle(
     fontWeight = css.fontWeight,
     fontStyle = css.fontStyle,
@@ -266,8 +282,7 @@ internal fun NativeRichText(
   inlines: List<NativeInline>,
   style: TextStyle,
   messageFontSize: TextUnit,
-  color: Color,
-  surface: Color,
+  paint: TextPaint,
   highlights: Highlights,
   textAlign: TextAlign?,
   onLinkClick: (String) -> Unit,
@@ -283,8 +298,7 @@ internal fun NativeRichText(
     mono,
     inlines,
     colors,
-    surface,
-    color,
+    paint,
     messageFontSize,
     highlights,
     opensInBrowser,
@@ -298,8 +312,7 @@ internal fun NativeRichText(
       NativeTextConfig(
         mono = mono,
         colors = colors,
-        surface = surface,
-        baseColor = color,
+        paint = paint,
         messageFontSize = messageFontSize,
         highlights = highlights,
         opensInBrowser = opensInBrowser,
@@ -311,11 +324,11 @@ internal fun NativeRichText(
     )
   }
   var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-  val inlineContent = nativeInlineContent(style, colors, appendCursor)
+  val inlineContent = nativeInlineContent(style, built.icons, appendCursor)
   Text(
     text = built.text,
     modifier = modifier.drawBehind { layout?.let { drawTextDecorations(it, built.decorations, colors) } },
-    style = style.copy(color = color, textAlign = textAlign ?: style.textAlign),
+    style = style.copy(color = paint.drawn, textAlign = textAlign ?: style.textAlign),
     inlineContent = inlineContent,
     onTextLayout = { layout = it },
   )
@@ -324,30 +337,16 @@ internal fun NativeRichText(
 @Composable
 private fun nativeInlineContent(
   style: TextStyle,
-  colors: LookColors,
+  icons: Set<TintedIcon>,
   appendCursor: Boolean,
 ): Map<String, InlineTextContent> {
   val density = LocalDensity.current
-  val base = mapOf(
-    LINK_ICON_ID to InlineTextContent(Placeholder(LINK_ICON_EM.em, LINK_ICON_EM.em, PlaceholderVerticalAlign.Center)) {
-      Icon(painterResource(Res.drawable.ic_open_in_new_20), null, Modifier.fillMaxSize(), tint = colors.textSubtle)
-    },
-    CHECKBOX_CHECKED_ID to InlineTextContent(
-      Placeholder(CHECKBOX_ICON_EM.em, CHECKBOX_ICON_EM.em, PlaceholderVerticalAlign.Center),
-    ) {
-      Icon(painterResource(Res.drawable.ic_check_box), null, Modifier.fillMaxSize(), tint = colors.textMuted)
-    },
-    CHECKBOX_UNCHECKED_ID to InlineTextContent(
-      Placeholder(CHECKBOX_ICON_EM.em, CHECKBOX_ICON_EM.em, PlaceholderVerticalAlign.Center),
-    ) {
-      Icon(
-        painterResource(Res.drawable.ic_check_box_outline_blank),
-        null,
-        Modifier.fillMaxSize(),
-        tint = colors.textMuted,
-      )
-    },
-  )
+  val base = icons.associate { tinted ->
+    val size = tinted.icon.em.em
+    tinted.id to InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.Center)) {
+      Icon(painterResource(tinted.icon.drawable), null, Modifier.fillMaxSize(), tint = tinted.tint)
+    }
+  }
   if (!appendCursor) return base
   val cursorPlaceholder = with(density) {
     Placeholder(CursorPlaceholderWidth.toPx().toSp(), style.lineHeight, PlaceholderVerticalAlign.TextCenter)

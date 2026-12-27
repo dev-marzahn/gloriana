@@ -41,6 +41,7 @@ class RenderingFixturesTest {
       "invalid-regex",
       "hostile-web-script",
       "remote-font-and-script",
+      "styled-messages",
     )
     assertEquals(expectedNames, RenderingFixtures.names)
 

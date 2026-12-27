@@ -1,0 +1,9 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "styled-messages",
+  "expectedTier": "native",
+  "greetingHtml": "<div style=\"background-color: rgba(30, 64, 175, 0.25); padding: 12px; border: 1px solid rgba(30, 64, 175, 0.5); border-radius: 8px;\"><h3 style=\"color: #1e40af;\">Night log</h3><p>A blue layer over the bubble. <q>\"The lamp is lit.\"</q></p><div style=\"background-color: rgba(255, 255, 255, 0.05); padding: 8px;\"><p style=\"color: rgba(255, 255, 255, 0.9);\">A faint white layer over the blue one.</p></div><div style=\"background-color: rgba(0, 0, 0, 0.6); padding: 8px;\"><p>A dark layer with no text colour of its own.</p></div></div>",
+  "greetingText": "Night log\n\nA blue layer over the bubble. \"The lamp is lit.\"\n\nA faint white layer over the blue one.\n\nA dark layer with no text colour of its own.",
+  "regexOutputs": [],
+  "pageErrors": []
+}

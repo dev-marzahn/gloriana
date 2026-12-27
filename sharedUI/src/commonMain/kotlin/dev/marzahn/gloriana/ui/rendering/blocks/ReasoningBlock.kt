@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.chats.StreamingCursor
 import dev.marzahn.gloriana.ui.rendering.native.NativeInline
 import dev.marzahn.gloriana.ui.rendering.native.NativeRichText
+import dev.marzahn.gloriana.ui.rendering.native.TextPaint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_psychology
 import dev.marzahn.gloriana.ui.resources.reasoning_streaming
@@ -55,8 +56,7 @@ fun ReasoningBlock(
       inlines = inlines,
       style = GlorianaTheme.type.readingSmall,
       messageFontSize = GlorianaTheme.type.readingSmall.fontSize,
-      color = color,
-      surface = colors.surface2,
+      paint = TextPaint(color, colors.surface2),
       highlights = highlights,
       textAlign = null,
       onLinkClick = {},

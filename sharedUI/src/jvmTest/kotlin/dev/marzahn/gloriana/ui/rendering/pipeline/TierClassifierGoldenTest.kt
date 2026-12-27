@@ -278,8 +278,6 @@ class TierClassifierGoldenTest {
       "border: red",
       "border-radius: 50%",
       "border-radius: 8px 0",
-      "color: hsl(120, 50%, 50%)",
-      "color: transparent",
       "background-color: nocolour",
       "font-weight: 1000",
       "font-style: oblique 10deg",
@@ -310,7 +308,8 @@ class TierClassifierGoldenTest {
       "border",
       "border-radius",
     )
-    val styles = properties.flatMap { listOf("$it: inherit", "$it: INITIAL", "$it: unset") } +
+    val styles = properties.flatMap { listOf("$it: inherit", "$it: INITIAL", "$it: unset") } -
+      "background-color: inherit" +
       listOf("background-color: transparent", "border: none", "border: 0", "border: 0 none", "text-decoration: none")
 
     styles.forEach { style ->

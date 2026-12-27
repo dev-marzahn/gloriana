@@ -33,7 +33,7 @@ sealed interface Inline {
 
   data class Link(val url: String, val children: List<Inline>) : Inline
 
-  data class Colored(val argb: Long, val children: List<Inline>) : Inline
+  data class Colored(val color: CssColor, val children: List<Inline>) : Inline
 
   data class Quoted(val children: List<Inline>) : Inline
 

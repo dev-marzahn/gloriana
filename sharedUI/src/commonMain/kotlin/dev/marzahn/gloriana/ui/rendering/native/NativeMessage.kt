@@ -36,9 +36,8 @@ private val QuoteInset = 12.dp
 
 internal data class NativeRenderContext(
   val baseStyle: TextStyle,
-  val baseColor: Color,
+  val paint: TextPaint,
   val messageFontSize: TextUnit,
-  val surface: Color,
   val highlights: Highlights,
   val onLinkClick: (String) -> Unit,
   val defaultAlign: TextAlign? = null,
@@ -46,7 +45,22 @@ internal data class NativeRenderContext(
   val sectionStyle: TextStyle,
   val summaryStyle: TextStyle,
   val listLook: ListLook = ListLook.Message,
-)
+) {
+  fun inside(
+    css: InlineCss,
+    tagStyle: TextStyle = baseStyle,
+    appFill: Color = Color.Transparent,
+  ): NativeRenderContext = copy(
+    baseStyle = tagStyle.inside(css, parent = baseStyle),
+    paint = paint.inside(css, appFill),
+    defaultAlign = css.textAlign ?: defaultAlign,
+    sectionStyle = sectionStyle.inside(css, parent = sectionStyle),
+    summaryStyle = summaryStyle.inside(css, parent = summaryStyle),
+  )
+
+  private fun TextStyle.inside(css: InlineCss, parent: TextStyle): TextStyle =
+    startingFontSize(css, messageFontSize, parent).styledBy(css)
+}
 
 internal enum class ListLook { Message, Section }
 
@@ -65,9 +79,8 @@ fun NativeMessage(
   val blocks = remember(tree) { walkNativeTree(tree) }
   val context = NativeRenderContext(
     baseStyle = style,
-    baseColor = color,
+    paint = TextPaint(color, panel),
     messageFontSize = style.fontSize,
-    surface = panel,
     highlights = highlights,
     onLinkClick = onLinkClick,
     blockStates = blockStates,
@@ -102,7 +115,10 @@ private fun NativeBlockView(
   context: NativeRenderContext,
   appendCursor: Boolean,
 ) {
-  val blockContext = context.startingFontSize(block.css.inline, tagStyle = tagStyle(block, context.baseStyle))
+  val onAppFill = block is NativeBlock.Preformatted || block is NativeBlock.Details
+  val appFill = if (onAppFill) GlorianaTheme.colors.surface2 else Color.Transparent
+  val blockContext = context.inside(block.css.inline, tagStyle(block, context.baseStyle), appFill)
+  val paint = blockContext.paint
   when (block) {
     is NativeBlock.TextBlock -> TextBlockView(block, blockContext, appendCursor)
     is NativeBlock.Container -> ContainerBlockView(block, blockContext, appendCursor)
@@ -112,17 +128,17 @@ private fun NativeBlockView(
     is NativeBlock.Preformatted -> LeafBlockWithCursor(appendCursor) { PreformattedBlockView(block, blockContext) }
     is NativeBlock.Rule -> LeafBlockWithCursor(appendCursor) {
       HorizontalDivider(
-        modifier = Modifier.blockBox(block.css, GlorianaTheme.colors.border),
+        modifier = Modifier.blockBox(block.css, paint.fill, GlorianaTheme.colors.border),
         thickness = 1.dp,
         color = GlorianaTheme.colors.border,
       )
     }
     is NativeBlock.Table -> LeafBlockWithCursor(appendCursor) {
-      NativeTableView(block, blockContext, Modifier.blockBox(block.css, GlorianaTheme.colors.border))
+      NativeTableView(block, blockContext, Modifier.blockBox(block.css, paint.fill, GlorianaTheme.colors.border))
     }
     is NativeBlock.Image -> LeafBlockWithCursor(appendCursor) { ImageBlockView(block) }
     is NativeBlock.AsWritten -> LeafBlockWithCursor(appendCursor) {
-      Text(block.text, style = blockContext.baseStyle, color = GlorianaTheme.colors.textMuted)
+      Text(block.text, style = blockContext.baseStyle, color = paint.appColor(GlorianaTheme.colors.textMuted))
     }
   }
 }
@@ -139,19 +155,16 @@ private fun TextBlockView(
   context: NativeRenderContext,
   appendCursor: Boolean,
 ) {
-  val blockBg = block.css.inline.background
-  val surface = blockBg ?: context.surface
-  val textColor = textColorOn(block.css.inline, blockBg ?: Color.Unspecified, surface, context.baseColor)
-  val align = block.css.inline.textAlign ?: context.defaultAlign
+  val fill = context.paint.fill
+  val align = context.defaultAlign
   val boxModifier = Modifier
-    .then(if (align != null || blockBg != null || block.css.border != null) Modifier.fillMaxWidth() else Modifier)
-    .blockBox(block.css, GlorianaTheme.colors.border)
+    .then(if (align != null || fill.alpha > 0f || block.css.border != null) Modifier.fillMaxWidth() else Modifier)
+    .blockBox(block.css, fill, GlorianaTheme.colors.border)
   NativeRichText(
     inlines = block.inlines,
-    style = context.baseStyle.styledBy(block.css.inline),
+    style = context.baseStyle,
     messageFontSize = context.messageFontSize,
-    color = textColor,
-    surface = surface,
+    paint = context.paint,
     highlights = context.highlights,
     textAlign = align,
     onLinkClick = context.onLinkClick,
@@ -166,21 +179,11 @@ private fun ContainerBlockView(
   context: NativeRenderContext,
   appendCursor: Boolean,
 ) {
-  val blockBg = block.css.inline.background
-  val nextSurface = blockBg ?: context.surface
-  val nextColor = textColorOn(block.css.inline, blockBg ?: Color.Unspecified, nextSurface, context.baseColor)
-  val nextContext = context.copy(
-    baseStyle = context.baseStyle.styledBy(block.css.inline),
-    summaryStyle = context.summaryStyle.styledBy(block.css.inline),
-    baseColor = nextColor,
-    surface = nextSurface,
-    defaultAlign = block.css.inline.textAlign ?: context.defaultAlign,
-  )
   NativeBlocksColumn(
     blocks = block.blocks,
-    context = nextContext,
+    context = context,
     appendCursor = appendCursor,
-    modifier = Modifier.fillMaxWidth().blockBox(block.css, GlorianaTheme.colors.border),
+    modifier = Modifier.fillMaxWidth().blockBox(block.css, context.paint.fill, GlorianaTheme.colors.border),
   )
 }
 
@@ -198,7 +201,7 @@ private fun QuoteBlockView(
     appendCursor = appendCursor,
     modifier = Modifier
       .fillMaxWidth()
-      .blockBox(block.css, colors.border)
+      .blockBox(block.css, context.paint.fill, colors.border)
       .then(bar)
       .padding(start = QuoteInset),
   )
@@ -211,18 +214,16 @@ private fun PreformattedBlockView(
 ) {
   val colors = GlorianaTheme.colors
   val shape = block.css.borderRadius?.let(::RoundedCornerShape) ?: GlorianaTheme.shapes.tag
-  val bg = block.css.inline.background ?: colors.surface2
-  val textColor = textColorOn(block.css.inline, bg, bg, colors.text)
   Box(
     Modifier
       .fillMaxWidth()
       .marginOf(block.css.margin)
-      .background(bg, shape)
+      .background(context.paint.fill, shape)
       .border(1.dp, block.css.border?.color ?: colors.borderSubtle, shape)
       .horizontalScroll(rememberScrollState())
       .padding(GlorianaTheme.spacing.s10),
   ) {
-    Text(text = block.text, style = context.baseStyle, color = textColor, softWrap = false)
+    Text(text = block.text, style = context.baseStyle, color = context.paint.drawn, softWrap = false)
   }
 }
 
@@ -234,8 +235,3 @@ private fun ImageBlockView(image: NativeBlock.Image) {
     .then(image.height?.let { Modifier.heightIn(max = it) } ?: Modifier)
   WrittenImage(image.src, image.alt, sizeModifier)
 }
-
-internal fun NativeRenderContext.startingFontSize(css: InlineCss, tagStyle: TextStyle): NativeRenderContext = copy(
-  baseStyle = tagStyle.startingFontSize(css, messageFontSize, parent = baseStyle),
-  summaryStyle = summaryStyle.startingFontSize(css, messageFontSize, parent = summaryStyle),
-)

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
+import androidx.compose.ui.graphics.Color
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock.AsWritten
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock.Details
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock.Heading
@@ -161,8 +162,8 @@ class Cuj2FieldGoldenTest {
       Keyboard("Ctrl"), Text(", "),
       Quoted(listOf(Text("quoted"))), Text(", "),
       Ruby("漢", "kan"), Text("."), LineBreak,
-      Colored(0xFFDC143CL, listOf(Text("Crimson"))), Text(" and "),
-      Colored(0xFF1A5FB4L, listOf(Text("blue"))), Text(". "),
+      Colored(CssColor.Fixed(Color(0xFFDC143C)), listOf(Text("Crimson"))), Text(" and "),
+      Colored(CssColor.Fixed(Color(0xFF1A5FB4)), listOf(Text("blue"))), Text(". "),
       Link("https://example.com", listOf(Text("Example"))), Text("."),
     ),
   )

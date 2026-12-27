@@ -15,10 +15,9 @@ internal fun Modifier.marginOf(margin: CssEdges?): Modifier = if (margin == null
   padding(start = margin.start, top = margin.top, end = margin.end, bottom = margin.bottom)
 }
 
-internal fun Modifier.blockBox(css: BlockCss, defaultBorderColor: Color): Modifier {
+internal fun Modifier.blockBox(css: BlockCss, fill: Color, defaultBorderColor: Color): Modifier {
   val shape = css.borderRadius?.let(::RoundedCornerShape) ?: RectangleShape
-  val withMargin = marginOf(css.margin)
-  val withBg = css.inline.background?.let { withMargin.background(it, shape) } ?: withMargin
+  val withBg = marginOf(css.margin).background(fill, shape)
   val withBorder = css.border?.takeIf { it.width > 0.dp }?.let {
     withBg.border(it.width, it.color ?: defaultBorderColor, shape)
   } ?: withBg

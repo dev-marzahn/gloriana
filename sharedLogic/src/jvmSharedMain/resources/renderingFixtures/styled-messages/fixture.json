@@ -1,0 +1,30 @@
+{
+  "name": "styled-messages",
+  "expectedTier": "native",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Styled messages",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A lamp keeper who writes the night log <span style=\"color: rgba(200, 40, 40, 0.85)\">in faded red ink</span>.",
+      "personality": "Patient and exact.",
+      "scenario": "The lamp room, after dark.",
+      "first_mes": "<div style=\"background-color: rgba(30, 64, 175, 0.25); padding: 12px; border: 1px solid rgba(30, 64, 175, 0.5); border-radius: 8px;\"><h3 style=\"color: #1e40af;\">Night log</h3><p>A blue layer over the bubble. \"The lamp is lit.\"</p><div style=\"background-color: rgba(255, 255, 255, 0.05); padding: 8px;\"><p style=\"color: rgba(255, 255, 255, 0.9);\">A faint white layer over the blue one.</p></div><div style=\"background-color: rgba(0, 0, 0, 0.6); padding: 8px;\"><p>A dark layer with no text colour of its own.</p></div></div>",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: see-through colours in style attributes. The last greeting needs the web page.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [
+        "<p><span style=\"background-color: rgb(220 38 38 / 40%)\">rgb with a slash</span> <span style=\"background-color: #16a34a66\">eight digits</span> <span style=\"background-color: hsla(45, 90%, 50%, 0.4)\">hsla</span> <span style=\"background-color: color-mix(in srgb, rebeccapurple 40%, transparent)\">color-mix</span></p><p style=\"color: teal;\">Teal, then <span style=\"color: rgba(190, 24, 93, 0.8);\">rose inside it, <span style=\"color: initial;\">the bubble's own</span></span>, <span style=\"background-color: color-mix(in srgb, currentColor 20%, transparent)\">a tint of teal</span>.</p><p><mark>Marked</mark> and <mark style=\"background-color: initial;\">mark taken away</mark>.</p>",
+        "<blockquote style=\"color: #0e7490;\"><p>A coloured quote.</p></blockquote><ul style=\"color: #0e7490;\"><li>A coloured list</li><li style=\"color: #be185d;\">One item in its own colour</li></ul><details open style=\"color: #0e7490; background-color: rgba(14, 116, 144, 0.15);\"><summary>A coloured section</summary><p>The text inside it.</p></details>",
+        "<div style=\"background-color: oklch(70% 0.1 200 / 40%); padding: 12px;\"><p>A colour that needs the web page.</p></div>"
+      ],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "native"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

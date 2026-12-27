@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
+import androidx.compose.ui.graphics.Color
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock.Paragraph
 import dev.marzahn.gloriana.ui.characters.fields.Inline.AsWritten
 import dev.marzahn.gloriana.ui.characters.fields.Inline.Styled
@@ -54,11 +55,11 @@ class FieldMarkupTest {
   @Test
   fun `font and span colours are read, other styles are not`() {
     assertEquals(
-      paragraph(Inline.Colored(0xFFFF0000, listOf(Text("red")))),
+      paragraph(Inline.Colored(CssColor.Fixed(Color.Red), listOf(Text("red")))),
       parseFieldMarkup("<font color=\"red\">red</font>"),
     )
     assertEquals(
-      paragraph(Inline.Colored(0xFF336699, listOf(Text("blue")))),
+      paragraph(Inline.Colored(CssColor.Fixed(Color(0xFF336699)), listOf(Text("blue")))),
       parseFieldMarkup("<span style=\"font-size: 40px; color: #369\">blue</span>"),
     )
     assertEquals(paragraph(Text("big")), parseFieldMarkup("<span style=\"font-size: 40px\">big</span>"))

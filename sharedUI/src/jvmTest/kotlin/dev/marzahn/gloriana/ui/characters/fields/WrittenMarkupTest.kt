@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
+import androidx.compose.ui.graphics.Color
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock.Paragraph
 import dev.marzahn.gloriana.ui.characters.fields.Inline.AsWritten
 import dev.marzahn.gloriana.ui.characters.fields.Inline.Styled
@@ -77,7 +78,7 @@ class WrittenMarkupTest {
   fun `tag and attribute names are read in any case`() {
     assertEquals(paragraph(bold(Text("x")), Text(" y")), parseFieldMarkup("<B>x</b> y"))
     assertEquals(
-      paragraph(Inline.Colored(0xFFFF0000, listOf(Text("red")))),
+      paragraph(Inline.Colored(CssColor.Fixed(Color.Red), listOf(Text("red")))),
       parseFieldMarkup("<Font Color=\"red\">red</Font>"),
     )
   }

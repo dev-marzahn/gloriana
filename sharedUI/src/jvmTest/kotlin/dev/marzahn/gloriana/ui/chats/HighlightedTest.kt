@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.rendering.native.NativeBlock
 import dev.marzahn.gloriana.ui.rendering.native.NativeTextConfig
+import dev.marzahn.gloriana.ui.rendering.native.TextPaint
 import dev.marzahn.gloriana.ui.rendering.native.buildNativeText
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
@@ -31,8 +32,7 @@ class HighlightedTest {
       inlines = block.inlines,
       config = NativeTextConfig(
         colors = LightLookColors,
-        surface = LightLookColors.raised,
-        baseColor = LightLookColors.text,
+        paint = TextPaint(LightLookColors.text, LightLookColors.raised),
         messageFontSize = 16.sp,
         highlights = Colours,
         opensInBrowser = "Opens in browser",

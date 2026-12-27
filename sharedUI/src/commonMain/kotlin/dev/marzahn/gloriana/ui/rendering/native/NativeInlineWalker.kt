@@ -115,7 +115,7 @@ private fun linkStyle(element: Element): NativeInlineStyle {
 
 private fun fontStyle(element: Element): NativeInlineStyle = NativeInlineStyle(
   InlineCss(
-    color = parseColor(element.attr("color")),
+    color = parseTextColor(element.attr("color")),
     fontSize = parseHtmlFontSize(element.attr("size"))?.let { FontSize(FontSizeStart.Parent, it) },
   ),
   fontFamily = parseFontFace(element.attr("face")),
