@@ -2,13 +2,15 @@ package dev.marzahn.gloriana.ui.rendering.pipeline
 
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
+import dev.marzahn.gloriana.ui.rendering.native.BlockCss
+import dev.marzahn.gloriana.ui.rendering.native.InlineCss
+import dev.marzahn.gloriana.ui.rendering.native.isReadOnlyCheckbox
+import dev.marzahn.gloriana.ui.rendering.native.with
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 
 private const val EVENT_HANDLER_PREFIX = "on"
 private const val STYLE_ATTRIBUTE = "style"
-private const val FONT_SIZE_PROPERTY = "font-size"
 private const val INPUT_TAG = "input"
-private const val CHECKBOX_TYPE = "checkbox"
 private const val MAX_TRACKED_ERRORS = 64
 private val DocumentRootTags = setOf("html", "head", "body", "frameset")
 private val RootTagError = Regex("""\b(?:html|head|body|frameset)\b""", RegexOption.IGNORE_CASE)
@@ -53,9 +55,6 @@ private fun isTier1Element(element: Element): Boolean {
   }
 }
 
-private fun isReadOnlyCheckbox(element: Element): Boolean =
-  element.attr("type").trim().equals(CHECKBOX_TYPE, ignoreCase = true) && element.hasAttr("disabled")
-
 private fun isTier1Attribute(
   key: String,
   value: String,
@@ -71,9 +70,8 @@ private fun isTier1Attribute(
 
 private fun isTier1Style(style: String, isBlock: Boolean): Boolean {
   val declarations = CssDeclarations.parse(style) ?: return false
-  return declarations.all { decl ->
-    val propertyAllowed = Tier1Subset.isAllowedCssProperty(decl.property, isBlock)
-    val valueAllowed = decl.property != FONT_SIZE_PROPERTY || CssDeclarations.isRelativeFontSize(decl.value)
-    propertyAllowed && valueAllowed
+  return declarations.all { declaration ->
+    val styles = if (isBlock) BlockCss.Empty.with(declaration) else InlineCss.Empty.with(declaration)
+    styles != null
   }
 }

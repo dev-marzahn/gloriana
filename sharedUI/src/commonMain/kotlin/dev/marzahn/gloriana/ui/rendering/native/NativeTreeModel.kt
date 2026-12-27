@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.native
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 
 enum class TextBlockRole {
@@ -47,29 +44,31 @@ data class TableRow(
 )
 
 sealed interface NativeBlock {
+  val css: BlockCss
+
   data class TextBlock(
     val inlines: List<NativeInline>,
     val role: TextBlockRole = TextBlockRole.Paragraph,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Container(
     val blocks: List<NativeBlock>,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Quote(
     val blocks: List<NativeBlock>,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Preformatted(
     val text: String,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Rule(
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class ItemList(
@@ -77,20 +76,20 @@ sealed interface NativeBlock {
     val start: Int = 1,
     val listType: OrderedListType = OrderedListType.Decimal,
     val items: List<ListItem>,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Table(
     val caption: List<NativeInline>?,
     val rows: List<TableRow>,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Details(
     val summary: List<NativeInline>,
     val openByDefault: Boolean,
     val blocks: List<NativeBlock>,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class Image(
@@ -98,12 +97,14 @@ sealed interface NativeBlock {
     val alt: String,
     val width: Dp? = null,
     val height: Dp? = null,
-    val css: BlockCss = BlockCss.Empty,
+    override val css: BlockCss = BlockCss.Empty,
   ) : NativeBlock
 
   data class AsWritten(
     val text: String,
-  ) : NativeBlock
+  ) : NativeBlock {
+    override val css: BlockCss get() = BlockCss.Empty
+  }
 }
 
 internal fun NativeBlock.containsDetails(): Boolean = when (this) {
@@ -117,34 +118,14 @@ internal fun NativeBlock.containsDetails(): Boolean = when (this) {
 }
 
 data class NativeInlineStyle(
-  val fontWeight: FontWeight? = null,
-  val fontStyle: FontStyle? = null,
+  val css: InlineCss = InlineCss.Empty,
   val isNarration: Boolean = false,
-  val underline: Boolean? = null,
-  val lineThrough: Boolean? = null,
   val mark: Boolean = false,
-  val fontSizeFactor: Float? = null,
   val baselineShift: Float? = null,
   val fontFamily: FontFamily? = null,
-  val color: Color? = null,
-  val background: Color? = null,
   val quoted: Boolean = false,
   val linkUrl: String? = null,
-) {
-  fun withCss(css: InlineCss): NativeInlineStyle = copy(
-    fontWeight = css.fontWeight ?: fontWeight,
-    fontStyle = css.fontStyle ?: fontStyle,
-    underline = css.underline ?: underline,
-    lineThrough = css.lineThrough ?: lineThrough,
-    fontSizeFactor = css.fontSizeFactor ?: fontSizeFactor,
-    color = css.color ?: color,
-    background = css.background ?: background,
-  )
-
-  companion object {
-    val Empty = NativeInlineStyle()
-  }
-}
+)
 
 sealed interface NativeInline {
   data class Text(val text: String) : NativeInline

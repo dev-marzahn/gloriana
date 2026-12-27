@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -39,12 +38,12 @@ internal fun NativeTableView(
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val tableStyle = GlorianaTheme.type.material.bodyMedium
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
     table.caption?.let { caption ->
       NativeRichText(
         inlines = caption,
         style = GlorianaTheme.type.material.labelMedium,
+        messageFontSize = context.messageFontSize,
         color = colors.textMuted,
         surface = context.surface,
         highlights = context.highlights,
@@ -60,7 +59,7 @@ internal fun NativeTableView(
       TableGrid(rowCount = table.rows.size, columnCount = columnCount, borderColor = colors.border) {
         table.rows.forEach { row ->
           for (col in 0 until columnCount) {
-            TableCellView(cell = row.cells.getOrNull(col), tableStyle = tableStyle, context = context)
+            TableCellView(cell = row.cells.getOrNull(col), context = context)
           }
         }
       }
@@ -71,7 +70,6 @@ internal fun NativeTableView(
 @Composable
 private fun TableCellView(
   cell: TableCell?,
-  tableStyle: TextStyle,
   context: NativeRenderContext,
 ) {
   val colors = GlorianaTheme.colors
@@ -80,10 +78,11 @@ private fun TableCellView(
   val background = css.inline.background ?: if (isHeader) colors.surface2 else Color.Unspecified
   val surface = if (background != Color.Unspecified) background else context.surface
   val textColor = textColorOn(css.inline, background, surface, context.baseColor)
-  val cellStyle = tableStyle.copy(
+  val cellContext = context.startingFontSize(css.inline, tagStyle = context.baseStyle)
+  val cellStyle = cellContext.baseStyle.copy(
     fontWeight = css.inline.fontWeight ?: if (isHeader) FontWeight.SemiBold else FontWeight.Normal,
-    fontStyle = css.inline.fontStyle ?: tableStyle.fontStyle,
-    textAlign = css.textAlign ?: TextAlign.Start,
+    fontStyle = css.inline.fontStyle ?: context.baseStyle.fontStyle,
+    textAlign = css.inline.textAlign ?: TextAlign.Start,
   )
   val cellModifier = Modifier
     .then(if (background != Color.Unspecified) Modifier.background(background) else Modifier)
@@ -92,11 +91,11 @@ private fun TableCellView(
     if (cell != null && cell.blocks.isNotEmpty()) {
       NativeBlocksColumn(
         blocks = cell.blocks,
-        context = context.copy(
+        context = cellContext.copy(
           baseStyle = cellStyle,
           baseColor = textColor,
           surface = surface,
-          defaultAlign = css.textAlign,
+          defaultAlign = css.inline.textAlign,
         ),
         appendCursor = false,
       )

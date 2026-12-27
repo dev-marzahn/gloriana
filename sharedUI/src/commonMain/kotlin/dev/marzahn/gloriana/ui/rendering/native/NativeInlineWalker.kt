@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.native
 
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import com.fleeksoft.ksoup.nodes.CDataNode
 import com.fleeksoft.ksoup.nodes.Comment
 import com.fleeksoft.ksoup.nodes.Element
@@ -15,23 +16,30 @@ private const val SMALL_FACTOR = 0.85f
 private const val SCRIPT_FACTOR = 0.75f
 private const val SCRIPT_SHIFT = 0.33f
 
+private val BoldText = InlineCss(fontWeight = FontWeight.Bold)
+private val ItalicText = InlineCss(fontStyle = FontStyle.Italic)
+private val UnderlinedText = InlineCss(textDecoration = TextDecoration.Underline)
+private val StruckText = InlineCss(textDecoration = TextDecoration.LineThrough)
+private val SmallText = InlineCss(fontSize = FontSize(FontSizeStart.Parent, SMALL_FACTOR))
+private val ScriptText = InlineCss(fontSize = FontSize(FontSizeStart.Parent, SCRIPT_FACTOR))
+
 private val InlineTagStyles: Map<String, NativeInlineStyle> = mapOf(
-  "b" to NativeInlineStyle(fontWeight = FontWeight.Bold),
-  "strong" to NativeInlineStyle(fontWeight = FontWeight.Bold),
-  "i" to NativeInlineStyle(fontStyle = FontStyle.Italic),
-  "em" to NativeInlineStyle(fontStyle = FontStyle.Italic, isNarration = true),
-  "cite" to NativeInlineStyle(fontStyle = FontStyle.Italic),
-  "u" to NativeInlineStyle(underline = true),
-  "ins" to NativeInlineStyle(underline = true),
-  "s" to NativeInlineStyle(lineThrough = true),
-  "del" to NativeInlineStyle(lineThrough = true),
+  "b" to NativeInlineStyle(BoldText),
+  "strong" to NativeInlineStyle(BoldText),
+  "i" to NativeInlineStyle(ItalicText),
+  "em" to NativeInlineStyle(ItalicText, isNarration = true),
+  "cite" to NativeInlineStyle(ItalicText),
+  "u" to NativeInlineStyle(UnderlinedText),
+  "ins" to NativeInlineStyle(UnderlinedText),
+  "s" to NativeInlineStyle(StruckText),
+  "del" to NativeInlineStyle(StruckText),
   "mark" to NativeInlineStyle(mark = true),
-  "small" to NativeInlineStyle(fontSizeFactor = SMALL_FACTOR),
-  "sub" to NativeInlineStyle(fontSizeFactor = SCRIPT_FACTOR, baselineShift = -SCRIPT_SHIFT),
-  "sup" to NativeInlineStyle(fontSizeFactor = SCRIPT_FACTOR, baselineShift = SCRIPT_SHIFT),
+  "small" to NativeInlineStyle(SmallText),
+  "sub" to NativeInlineStyle(ScriptText, baselineShift = -SCRIPT_SHIFT),
+  "sup" to NativeInlineStyle(ScriptText, baselineShift = SCRIPT_SHIFT),
   "q" to NativeInlineStyle(quoted = true),
-  "abbr" to NativeInlineStyle.Empty,
-  "span" to NativeInlineStyle.Empty,
+  "abbr" to NativeInlineStyle(),
+  "span" to NativeInlineStyle(),
 )
 
 internal fun isReadOnlyCheckbox(element: Element): Boolean =
@@ -94,32 +102,33 @@ private fun collectInlineElement(
     }
     name == "a" -> collectStyledInline(element, linkStyle(element), target, blockOut, flush)
     name == "font" -> collectStyledInline(element, fontStyle(element), target, blockOut, flush)
-    name in InlineTagStyles -> {
-      val style = InlineTagStyles.getValue(name).withCss(parseInlineCss(element.attr("style")))
-      collectStyledInline(element, style, target, blockOut, flush)
-    }
+    name in InlineTagStyles ->
+      collectStyledInline(element, InlineTagStyles.getValue(name), target, blockOut, flush)
     else -> target += NativeInline.AsWritten(element.outerHtml())
   }
 }
 
 private fun linkStyle(element: Element): NativeInlineStyle {
   val safeUrl = MessageLinkUrl.parse(element.attr("href"))?.raw
-  return NativeInlineStyle(linkUrl = safeUrl).withCss(parseInlineCss(element.attr("style")))
+  return NativeInlineStyle(linkUrl = safeUrl)
 }
 
 private fun fontStyle(element: Element): NativeInlineStyle = NativeInlineStyle(
-  color = parseColor(element.attr("color")),
+  InlineCss(
+    color = parseColor(element.attr("color")),
+    fontSize = parseHtmlFontSize(element.attr("size"))?.let { FontSize(FontSizeStart.Parent, it) },
+  ),
   fontFamily = parseFontFace(element.attr("face")),
-  fontSizeFactor = parseHtmlFontSize(element.attr("size")),
-).withCss(parseInlineCss(element.attr("style")))
+)
 
 private fun collectStyledInline(
   element: Element,
-  style: NativeInlineStyle,
+  tagStyle: NativeInlineStyle,
   target: MutableList<NativeInline>,
   blockOut: MutableList<NativeBlock>,
   flush: () -> Unit,
 ) {
+  val style = tagStyle.copy(css = parseInlineCss(element.attr("style"), tagStyle.css))
   val children = mutableListOf<NativeInline>()
   element.childNodes().forEach { child ->
     collectInlineNode(child, children, blockOut) {

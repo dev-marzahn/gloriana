@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.rendering.native.NativeBlock
 import dev.marzahn.gloriana.ui.rendering.native.NativeTextConfig
 import dev.marzahn.gloriana.ui.rendering.native.buildNativeText
@@ -32,6 +33,7 @@ class HighlightedTest {
         colors = LightLookColors,
         surface = LightLookColors.raised,
         baseColor = LightLookColors.text,
+        messageFontSize = 16.sp,
         highlights = Colours,
         opensInBrowser = "Opens in browser",
         taskDone = "Done",
