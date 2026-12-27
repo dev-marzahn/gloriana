@@ -54,6 +54,7 @@ fun ReasoningBlock(
     NativeRichText(
       inlines = inlines,
       style = GlorianaTheme.type.readingSmall,
+      messageFontSize = GlorianaTheme.type.readingSmall.fontSize,
       color = color,
       surface = colors.surface2,
       highlights = highlights,

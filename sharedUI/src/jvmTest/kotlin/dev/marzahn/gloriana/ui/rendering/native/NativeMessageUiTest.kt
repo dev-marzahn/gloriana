@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.native
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -34,6 +36,8 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.tree.ParseFailureReason
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
@@ -41,6 +45,7 @@ import dev.marzahn.gloriana.ui.resources.render_error_html
 import dev.marzahn.gloriana.ui.resources.task_done
 import dev.marzahn.gloriana.ui.resources.task_not_done
 import dev.marzahn.gloriana.ui.testing.allRenderedTexts
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -106,6 +111,40 @@ class NativeMessageUiTest {
 
     onNode(button and hasStateDescription(expanded)).assertExists()
     onNodeWithText("Hidden clause").assertExists()
+  }
+
+  @HeavyUi
+  @Test
+  fun fontSizeKeywordsDrawTheParentsOrTheMessagesSize() = runComposeUiTest {
+    val message = """
+      <p>message</p>
+      <div style="font-size: 2em">
+        <p>parent</p>
+        <h1 style="font-size: inherit">heading inherit</h1>
+        <pre style="font-size: unset">pre unset</pre>
+        <h1 style="font-size: initial">heading initial</h1>
+        <p style="font-size: initial">paragraph initial</p>
+        <blockquote style="font-size: initial">quote initial</blockquote>
+        <ul style="font-size: initial"><li>list initial</li></ul>
+        <ul><li style="font-size: initial">item initial</li></ul>
+        <pre style="font-size: initial">pre initial</pre>
+        <table><tr><td style="font-size: initial">cell initial</td></tr></table>
+        <table style="font-size: inherit"><tr><td>table inherit</td></tr></table>
+        <details style="font-size: initial"><summary>summary initial</summary></details>
+      </div>
+    """.trimIndent()
+    val tree = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(message)).tree
+    setContent {
+      GlorianaTheme(WidthClass.of(400.dp)) {
+        NativeMessage(tree, onLinkClick = {}, Modifier.verticalScroll(rememberScrollState()))
+      }
+    }
+
+    fun sizeOf(text: String) = textLayoutOf(text).layoutInput.style.fontSize
+    listOf("heading inherit", "pre unset", "table inherit").forEach { assertEquals(sizeOf("parent"), sizeOf(it), it) }
+    listOf("heading", "paragraph", "quote", "list", "item", "pre", "cell", "summary").forEach {
+      assertEquals(sizeOf("message"), sizeOf("$it initial"), it)
+    }
   }
 
   @HeavyUi

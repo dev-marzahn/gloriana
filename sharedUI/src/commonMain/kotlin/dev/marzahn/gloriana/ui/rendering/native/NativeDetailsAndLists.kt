@@ -56,7 +56,7 @@ internal fun ItemListBlockView(
         ordered = list.ordered,
         number = numbers[index],
         type = list.listType,
-        context = context,
+        context = context.startingFontSize(item.css.inline, tagStyle = context.baseStyle),
         appendCursor = appendCursor && index == list.items.lastIndex,
       )
     }
@@ -150,6 +150,7 @@ internal fun DetailsBlockView(
       NativeRichText(
         inlines = summary,
         style = context.summaryStyle,
+        messageFontSize = context.messageFontSize,
         color = context.baseColor,
         surface = surface,
         highlights = context.highlights,

@@ -267,6 +267,58 @@ class TierClassifierGoldenTest {
   }
 
   @Test
+  fun `a listed property with a value the drawing cannot read sends the message to tier 2`() {
+    val styles = listOf(
+      "margin: 0 auto",
+      "margin: -4px",
+      "margin: 1px 2px 3px 4px 5px",
+      "padding: 5%",
+      "border: 1px solid currentColor",
+      "border: 1px 2px solid red",
+      "border: red",
+      "border-radius: 50%",
+      "border-radius: 8px 0",
+      "color: hsl(120, 50%, 50%)",
+      "color: transparent",
+      "background-color: nocolour",
+      "font-weight: 1000",
+      "font-style: oblique 10deg",
+      "font-size: 0em",
+      "text-align: match-parent",
+      "text-decoration: underline wavy red",
+      "text-decoration: overline",
+      "color: red; margin: 0 auto",
+    )
+
+    styles.forEach { style ->
+      assertEquals(Tier.Web, classifyHtml("<div style=\"$style\">x</div>"), style)
+    }
+  }
+
+  @Test
+  fun `values that only take a style away stay in tier 1`() {
+    val properties = listOf(
+      "color",
+      "background-color",
+      "font-weight",
+      "font-style",
+      "font-size",
+      "text-align",
+      "text-decoration",
+      "padding",
+      "margin",
+      "border",
+      "border-radius",
+    )
+    val styles = properties.flatMap { listOf("$it: inherit", "$it: INITIAL", "$it: unset") } +
+      listOf("background-color: transparent", "border: none", "border: 0", "border: 0 none", "text-decoration: none")
+
+    styles.forEach { style ->
+      assertEquals(Tier.Native, classifyHtml("<div style=\"$style\">x</div>"), style)
+    }
+  }
+
+  @Test
   fun `typical markdown roleplay message stays in tier 1`() {
     val markdown = """
       *She glances over her shoulder.* "Are you coming?"

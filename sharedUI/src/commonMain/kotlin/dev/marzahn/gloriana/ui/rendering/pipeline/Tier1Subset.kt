@@ -80,23 +80,6 @@ object Tier1Subset {
     "rel",
   )
 
-  val InlineCssProperties: Set<String> = setOf(
-    "color",
-    "background-color",
-    "font-weight",
-    "font-style",
-    "font-size",
-    "text-decoration",
-    "text-align",
-  )
-
-  val BlockOnlyCssProperties: Set<String> = setOf(
-    "padding",
-    "margin",
-    "border",
-    "border-radius",
-  )
-
   private const val DATA_PREFIX = "data-"
   private const val ARIA_PREFIX = "aria-"
 
@@ -107,7 +90,4 @@ object Tier1Subset {
 
   fun handledAttributesFor(elementName: String): Set<String> =
     HandledAttributesByElement[elementName].orEmpty()
-
-  fun isAllowedCssProperty(property: String, isBlockElement: Boolean): Boolean =
-    property in InlineCssProperties || (isBlockElement && property in BlockOnlyCssProperties)
 }

@@ -70,6 +70,7 @@ internal data class NativeTextConfig(
   val colors: LookColors,
   val surface: Color,
   val baseColor: Color,
+  val messageFontSize: TextUnit,
   val highlights: Highlights,
   val opensInBrowser: String,
   val taskDone: String,
@@ -189,8 +190,9 @@ private class NativeAnnotatedBuilder(
 
   private fun appendSpan(span: NativeInline.Span, surface: Color, inNarration: Boolean) {
     val style = span.style
-    val effectiveSurface = style.background ?: surface
-    val spanStyle = toSpanStyle(style, config.colors)
+    val css = style.css
+    val effectiveSurface = css.background ?: surface
+    val spanStyle = toSpanStyle(style, config)
     val start = out.length
     val nextNarration = inNarration || style.isNarration
 
@@ -221,9 +223,9 @@ private class NativeAnnotatedBuilder(
     }
 
     val resolvedColor = when {
-      style.background != null -> resolveBlockTextColor(style.color, style.background)
-      style.mark -> resolveBlockTextColor(style.color, config.colors.surface3)
-      style.color != null -> resolveTextColor(style.color, effectiveSurface, Color.Unspecified)
+      css.background != null -> resolveBlockTextColor(css.color, css.background)
+      style.mark -> resolveBlockTextColor(css.color, config.colors.surface3)
+      css.color != null -> resolveTextColor(css.color, effectiveSurface, Color.Unspecified)
       else -> Color.Unspecified
     }
     if (resolvedColor != Color.Unspecified) {
@@ -232,18 +234,23 @@ private class NativeAnnotatedBuilder(
   }
 }
 
-private fun toSpanStyle(style: NativeInlineStyle, colors: LookColors): SpanStyle {
-  val decoration = combineTextDecorations(style.underline, style.lineThrough)
-  val background = style.background ?: if (style.mark) colors.surface3 else Color.Unspecified
+private fun toSpanStyle(style: NativeInlineStyle, config: NativeTextConfig): SpanStyle {
+  val css = style.css
+  val background = css.background ?: if (style.mark) config.colors.surface3 else Color.Unspecified
   return SpanStyle(
-    fontWeight = style.fontWeight,
-    fontStyle = style.fontStyle,
-    fontSize = style.fontSizeFactor?.em ?: TextUnit.Unspecified,
+    fontWeight = css.fontWeight,
+    fontStyle = css.fontStyle,
+    fontSize = css.fontSize?.inSpan(config.messageFontSize) ?: TextUnit.Unspecified,
     baselineShift = style.baselineShift?.let(::BaselineShift),
     fontFamily = style.fontFamily,
-    textDecoration = decoration,
+    textDecoration = css.textDecoration,
     background = background,
   )
+}
+
+private fun FontSize.inSpan(message: TextUnit): TextUnit = when (start) {
+  FontSizeStart.Element, FontSizeStart.Parent -> factor.em
+  FontSizeStart.Message -> message * factor
 }
 
 private fun buildScanText(inlines: List<NativeInline>): String = flattenInlines(
@@ -258,6 +265,7 @@ private fun buildScanText(inlines: List<NativeInline>): String = flattenInlines(
 internal fun NativeRichText(
   inlines: List<NativeInline>,
   style: TextStyle,
+  messageFontSize: TextUnit,
   color: Color,
   surface: Color,
   highlights: Highlights,
@@ -277,6 +285,7 @@ internal fun NativeRichText(
     colors,
     surface,
     color,
+    messageFontSize,
     highlights,
     opensInBrowser,
     taskDone,
@@ -291,6 +300,7 @@ internal fun NativeRichText(
         colors = colors,
         surface = surface,
         baseColor = color,
+        messageFontSize = messageFontSize,
         highlights = highlights,
         opensInBrowser = opensInBrowser,
         taskDone = taskDone,

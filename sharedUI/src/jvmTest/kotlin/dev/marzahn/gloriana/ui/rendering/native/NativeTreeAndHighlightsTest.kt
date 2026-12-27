@@ -2,11 +2,15 @@ package dev.marzahn.gloriana.ui.rendering.native
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.testing.SentinelMono
@@ -23,6 +27,7 @@ private val LightColors = LightLookColors
 private val Surface = LightLookColors.raised
 private val DialogueColor = Color(0xFF9E1F58)
 private val NarrationColor = Color(0xFF5A524C)
+private val MessageStyle = TextStyle(fontSize = 16.sp)
 private val TestHighlights = Highlights(dialogue = DialogueColor, narration = NarrationColor)
 
 class NativeTreeAndHighlightsTest {
@@ -38,6 +43,7 @@ class NativeTreeAndHighlightsTest {
       colors = LightColors,
       surface = surface,
       baseColor = LightColors.text,
+      messageFontSize = MessageStyle.fontSize,
       highlights = TestHighlights,
       opensInBrowser = "Opens in browser",
       taskDone = "Done",
@@ -187,9 +193,9 @@ class NativeTreeAndHighlightsTest {
     assertTrue(table.caption != null)
     assertEquals(3, table.rows.size)
     assertTrue(table.rows[0].cells[0].header)
-    assertEquals(TextAlign.Start, table.rows[0].cells[0].css.textAlign)
-    assertEquals(TextAlign.End, table.rows[0].cells[1].css.textAlign)
-    assertEquals(TextAlign.Center, table.rows[1].cells[1].css.textAlign)
+    assertEquals(TextAlign.Start, table.rows[0].cells[0].css.inline.textAlign)
+    assertEquals(TextAlign.End, table.rows[0].cells[1].css.inline.textAlign)
+    assertEquals(TextAlign.Center, table.rows[1].cells[1].css.inline.textAlign)
   }
 
   @Test
@@ -206,19 +212,61 @@ class NativeTreeAndHighlightsTest {
     assertEquals(CssEdges(4.dp, 4.dp, 4.dp, 4.dp), blockCss.margin)
     assertEquals(CssBorder(1.dp, Color(0xFF4B5563)), blockCss.border)
     assertEquals(radius.dp, blockCss.borderRadius)
-    assertEquals(TextAlign.Center, blockCss.textAlign)
+    assertEquals(TextAlign.Center, blockCss.inline.textAlign)
     assertEquals(FontWeight.Bold, blockCss.inline.fontWeight)
     assertEquals(FontStyle.Italic, blockCss.inline.fontStyle)
-    assertEquals(0.95f, blockCss.inline.fontSizeFactor)
-    assertEquals(true, blockCss.inline.underline)
-    assertEquals(true, blockCss.inline.lineThrough)
+    assertEquals(0.95f, blockCss.inline.fontSize?.factor)
+    val bothLines = TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+    assertEquals(bothLines, blockCss.inline.textDecoration)
 
     val fontBlocks = walkNativeTree(htmlTree("""<p><font color="red" face="Courier New" size="5">Alert</font></p>"""))
     val fontParagraph = assertIs<NativeBlock.TextBlock>(fontBlocks.single())
     val span = assertIs<NativeInline.Span>(fontParagraph.inlines.single())
-    assertEquals(Color(0xFFFF0000), span.style.color)
+    assertEquals(Color(0xFFFF0000), span.style.css.color)
     assertEquals(FontFamily.Monospace, span.style.fontFamily)
-    assertEquals(1.5f, span.style.fontSizeFactor)
+    assertEquals(1.5f, span.style.css.fontSize?.factor)
+  }
+
+  private fun inlineStyleOf(html: String): SpanStyle {
+    val paragraph = assertIs<NativeBlock.TextBlock>(walkNativeTree(htmlTree("<p>$html</p>")).single())
+    return buildText(paragraph.inlines).text.spanStyles.map { it.item }.reduce(SpanStyle::merge)
+  }
+
+  @Test
+  fun aStyleSetToInheritReplacesTheOneItsTagBrings() {
+    val parentSize = inlineStyleOf("""<span style="font-size: 100%">x</span>""").fontSize
+    listOf("inherit", "unset").forEach { keyword ->
+      assertEquals(parentSize, inlineStyleOf("""<small style="font-size: $keyword">x</small>""").fontSize)
+      assertNull(inlineStyleOf("""<b style="font-weight: $keyword">x</b>""").fontWeight)
+      assertNull(inlineStyleOf("""<cite style="font-style: $keyword">x</cite>""").fontStyle)
+    }
+    assertNull(inlineStyleOf("""<u style="text-decoration: inherit">x</u>""").textDecoration)
+  }
+
+  @Test
+  fun aFontSizeSetToInitialIsTheMessagesInsideALargerText() {
+    val nested = """<span style="font-size: 2em"><small style="font-size: initial">x</small></span>"""
+    assertEquals(MessageStyle.fontSize, inlineStyleOf(nested).fontSize)
+  }
+
+  @Test
+  fun aHeadingTakesTheSizeItsKeywordNames() {
+    val heading = TextStyle(fontSize = 22.sp)
+    val container = TextStyle(fontSize = 32.sp)
+    val sizes = listOf("inherit", "unset", "initial", "50%").associateWith { value ->
+      val css = parseBlockCss("font-size: $value").inline
+      heading.startingFontSize(css, MessageStyle.fontSize, parent = container).styledBy(css).fontSize
+    }
+    assertEquals(mapOf("inherit" to 32.sp, "unset" to 32.sp, "initial" to 16.sp, "50%" to 11.sp), sizes)
+  }
+
+  @Test
+  fun theLastTextDecorationReplacesTheOnesBeforeIt() {
+    val lines = listOf(
+      """<u style="text-decoration: line-through">x</u>""",
+      """<span style="text-decoration: underline; text-decoration: line-through">x</span>""",
+    )
+    lines.forEach { assertEquals(TextDecoration.LineThrough, inlineStyleOf(it).textDecoration, it) }
   }
 
   @Test
