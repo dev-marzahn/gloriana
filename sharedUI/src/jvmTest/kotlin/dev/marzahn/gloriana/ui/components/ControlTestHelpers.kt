@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.components
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -14,7 +13,6 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import dev.marzahn.gloriana.ui.theme.FocusRingExtent
-import kotlin.math.abs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -34,9 +32,3 @@ internal fun ComposeUiTest.assertFocusShowsWholeOutline(control: SemanticsNodeIn
     "The outline around $bounds is cut by the edges of its $viewportWidth row",
   )
 }
-
-internal fun Color.isCloseTo(other: Color, tolerance: Float = 0.04f): Boolean =
-  abs(red - other.red) < tolerance &&
-    abs(green - other.green) < tolerance &&
-    abs(blue - other.blue) < tolerance &&
-    abs(alpha - other.alpha) < tolerance

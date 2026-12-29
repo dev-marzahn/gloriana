@@ -52,6 +52,9 @@ import dev.marzahn.gloriana.ui.resources.ic_favorite
 import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_person_filled
+import dev.marzahn.gloriana.ui.testing.assertColorNear
+import dev.marzahn.gloriana.ui.testing.containsNear
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -66,6 +69,8 @@ private const val CONTROL_TAG = "control"
 private const val MID_MOTION_MILLIS = 50L
 private const val MARK_MID_MILLIS = 30L
 private const val SETTLE_MILLIS = 1_000L
+private const val FADING_OR_ANTIALIASED = 0.25f
+private const val INSIDE_CHOICE_OUTLINE_PX = 5
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -165,7 +170,7 @@ class ChoicesAndChipTest {
       val hoveredPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val expectedHalo = colors.text.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(colors.canvas)
       val haloProbeY = hoveredPixels.height / 2 - ElizabethTokens.switchHeight.value.roundToInt() / 2 - 4
-      assertTrue(hoveredPixels[offSpan.first + offSpan.count() / 2, haloProbeY].isCloseTo(expectedHalo))
+      assertColorNear(expectedHalo, hoveredPixels[offSpan.first + offSpan.count() / 2, haloProbeY], "halo")
       source.tryEmit(HoverInteraction.Exit(hover))
 
       val focus = FocusInteraction.Focus()
@@ -174,7 +179,7 @@ class ChoicesAndChipTest {
       val focusedPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val ringY = focusedPixels.height / 2 - ElizabethTokens.switchHeight.value.roundToInt() / 2 -
         (ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2).value.roundToInt()
-      assertTrue(focusedPixels[focusedPixels.width / 2, ringY].isCloseTo(colors.accent))
+      assertColorNear(colors.accent, focusedPixels[focusedPixels.width / 2, ringY], "focus ring")
       source.tryEmit(FocusInteraction.Unfocus(focus))
 
       icons = true
@@ -183,7 +188,7 @@ class ChoicesAndChipTest {
       val iconsSpan = iconsPixels.interiorThumbSpan(colors.textSubtle)
       assertTrue(iconsSpan.count() >= ElizabethTokens.switchThumbOn.value.roundToInt() - 1)
       val iconCenterPixel = iconsPixels[iconsSpan.first + iconsSpan.count() / 2, iconsPixels.height / 2]
-      assertTrue(iconCenterPixel.isCloseTo(colors.surface2, 0.25f))
+      assertColorNear(colors.surface2, iconCenterPixel, "thumb icon", FADING_OR_ANTIALIASED)
 
       icons = false
       checked = true
@@ -193,8 +198,8 @@ class ChoicesAndChipTest {
       val disabledTrack = colors.text.copy(alpha = ElizabethTokens.disabledContainerAlpha).compositeOver(colors.canvas)
       val trackLeftX = disabledPixels.width / 2 - ElizabethTokens.switchWidth.value.roundToInt() / 2 + 6
       val thumbRightX = disabledPixels.width / 2 + ElizabethTokens.switchWidth.value.roundToInt() / 2 - 12
-      assertTrue(disabledPixels[trackLeftX, disabledPixels.height / 2].isCloseTo(disabledTrack))
-      assertTrue(disabledPixels[thumbRightX, disabledPixels.height / 2].isCloseTo(colors.raised))
+      assertColorNear(disabledTrack, disabledPixels[trackLeftX, disabledPixels.height / 2], "disabled track")
+      assertColorNear(colors.raised, disabledPixels[thumbRightX, disabledPixels.height / 2], "disabled thumb")
       onNodeWithTag(CONTROL_TAG).performClick()
       assertEquals(0, clicks)
     }
@@ -231,12 +236,12 @@ class ChoicesAndChipTest {
       mainClock.autoAdvance = false
       boxState = ToggleableState.On
       mainClock.advanceTimeBy(MARK_MID_MILLIS)
-      val midCount = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxMarkCount(6)
+      val midCount = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxMarkCount()
       mainClock.advanceTimeBy(SETTLE_MILLIS)
       box.assertIsOn()
       val onPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
-      val settledCount = onPixels.centerBoxMarkCount(6)
-      assertTrue(onPixels.hasPixelCloseTo(colors.accent), "Expected checked fill in accent")
+      val settledCount = onPixels.centerBoxMarkCount()
+      assertTrue(onPixels.containsNear(colors.accent), "Expected checked fill in accent")
       assertTrue(settledCount > midCount, "Expected check mark to scale up from $midCount to $settledCount px")
 
       reduced = true
@@ -247,8 +252,8 @@ class ChoicesAndChipTest {
       mainClock.advanceTimeByFrame()
       box.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate))
       val mixedInvalidPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
-      assertTrue(mixedInvalidPixels.hasPixelCloseTo(colors.danger))
-      assertTrue(mixedInvalidPixels.hasPixelCloseTo(colors.onDanger))
+      assertTrue(mixedInvalidPixels.containsNear(colors.danger))
+      assertTrue(mixedInvalidPixels.containsNear(colors.onDanger))
 
       invalid = false
       enabled = false
@@ -256,8 +261,8 @@ class ChoicesAndChipTest {
       mainClock.advanceTimeByFrame()
       val disabledPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val expectedDisabledFill = colors.text.copy(alpha = ElizabethTokens.disabledAlpha).compositeOver(colors.canvas)
-      assertTrue(disabledPixels.hasPixelCloseTo(expectedDisabledFill))
-      assertTrue(disabledPixels.hasPixelCloseTo(colors.raised))
+      assertTrue(disabledPixels.containsNear(expectedDisabledFill))
+      assertTrue(disabledPixels.containsNear(colors.raised))
       box.performClick()
       assertEquals(0, clicks)
     }
@@ -274,7 +279,7 @@ class ChoicesAndChipTest {
         }
       }
       fun markHeight(): Int =
-        onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxMarkRows(6).distinct().size
+        onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxMarkRows().distinct().size
       waitForIdle()
       val tickHeight = markHeight()
 
@@ -316,7 +321,7 @@ class ChoicesAndChipTest {
         waitForIdle()
         val hovered = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
         val expectedHalo = colors.text.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(colors.canvas)
-        assertTrue(hovered[hovered.width / 2, hovered.height / 2 - markSizePx / 2 - 6].isCloseTo(expectedHalo))
+        assertColorNear(expectedHalo, hovered[hovered.width / 2, hovered.height / 2 - markSizePx / 2 - 6], "halo")
         source.tryEmit(HoverInteraction.Exit(hover))
 
         val focus = FocusInteraction.Focus()
@@ -325,7 +330,7 @@ class ChoicesAndChipTest {
         val focused = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
         val ringY = focused.height / 2 - markSizePx / 2 -
           (ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2).value.roundToInt()
-        assertTrue(focused[focused.width / 2, ringY].isCloseTo(colors.accent))
+        assertColorNear(colors.accent, focused[focused.width / 2, ringY], "focus ring")
         source.tryEmit(FocusInteraction.Unfocus(focus))
         waitForIdle()
       }
@@ -363,23 +368,24 @@ class ChoicesAndChipTest {
 
       val radio = onNodeWithTag(CONTROL_TAG)
       radio.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
-      assertFalse(onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().hasPixelCloseTo(colors.accent))
+      assertFalse(onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().containsNear(colors.accent))
 
       mainClock.autoAdvance = false
       radio.performClick()
       assertEquals(1, clicks)
       mainClock.advanceTimeBy(MARK_MID_MILLIS)
-      val midDotCount = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxAccentCount(colors.accent, 5)
+      val midDotCount = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxCount(colors.accent)
       mainClock.advanceTimeBy(SETTLE_MILLIS)
       radio.assertIsSelected()
-      val settledDotCount = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxAccentCount(colors.accent, 5)
+      val settledDotCount = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap().centerBoxCount(colors.accent)
       assertTrue(settledDotCount > midDotCount, "Expected radio dot to scale from $midDotCount to $settledDotCount")
 
       enabled = false
       mainClock.advanceTimeBy(SETTLE_MILLIS)
       val disabledPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val expectedDisabledDot = colors.text.copy(alpha = ElizabethTokens.disabledAlpha).compositeOver(colors.canvas)
-      assertTrue(disabledPixels[disabledPixels.width / 2, disabledPixels.height / 2].isCloseTo(expectedDisabledDot))
+      val disabledDot = disabledPixels[disabledPixels.width / 2, disabledPixels.height / 2]
+      assertColorNear(expectedDisabledDot, disabledDot, "disabled dot")
       radio.performClick()
       assertEquals(1, clicks)
     }
@@ -415,8 +421,8 @@ class ChoicesAndChipTest {
       val offPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val probeX = offPixels.width / 2
       val probeY = offPixels.height / 2 - ElizabethTokens.targetDense.value.roundToInt() / 2 + 3
-      assertTrue(offPixels.hasPixelCloseTo(colors.borderStrong))
-      assertTrue(offPixels[probeX, probeY].isCloseTo(colors.canvas))
+      assertTrue(offPixels.containsNear(colors.borderStrong))
+      assertColorNear(colors.canvas, offPixels[probeX, probeY], "unselected fill")
 
       val chipBounds = chip.fetchSemanticsNode().boundsInRoot
       val iconXs = (chipBounds.left + ElizabethTokens.space12.value).roundToInt() until
@@ -429,8 +435,8 @@ class ChoicesAndChipTest {
       waitForIdle()
       val onPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val borderY = offPixels.height / 2 - ElizabethTokens.targetDense.value.roundToInt() / 2
-      assertTrue(onPixels[probeX, probeY].isCloseTo(colors.accentSoft))
-      assertTrue(onPixels[probeX, borderY].isCloseTo(colors.accentSoft))
+      assertColorNear(colors.accentSoft, onPixels[probeX, probeY], "selected fill")
+      assertColorNear(colors.accentSoft, onPixels[probeX, borderY], "selected edge")
       val onIconCount = onPixels.countPixelsInRect(iconXs, iconYs, colors.accentText)
       assertTrue(onIconCount > offIconCount + 10, "Expected filled person icon ($onIconCount vs $offIconCount)")
 
@@ -438,7 +444,8 @@ class ChoicesAndChipTest {
       source.tryEmit(hover)
       waitForIdle()
       val hoveredFill = colors.accentText.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(colors.accentSoft)
-      assertTrue(onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()[probeX, probeY].isCloseTo(hoveredFill))
+      val hoveredPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+      assertColorNear(hoveredFill, hoveredPixels[probeX, probeY], "hovered fill")
       source.tryEmit(HoverInteraction.Exit(hover))
 
       enabled = false
@@ -446,7 +453,8 @@ class ChoicesAndChipTest {
       chip.performClick()
       assertEquals(0, clicks)
       val disabledFill = colors.text.copy(alpha = ElizabethTokens.disabledContainerAlpha).compositeOver(colors.canvas)
-      assertTrue(onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()[probeX, probeY].isCloseTo(disabledFill))
+      val disabledPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
+      assertColorNear(disabledFill, disabledPixels[probeX, probeY], "disabled fill")
     }
 
   @Test
@@ -500,7 +508,7 @@ class ChoicesAndChipTest {
       val focusedPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val ringY = focusedPixels.height / 2 - ElizabethTokens.targetDense.value.roundToInt() / 2 -
         (ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2).value.roundToInt()
-      assertTrue(focusedPixels[focusedPixels.width / 2, ringY].isCloseTo(colors.accent))
+      assertColorNear(colors.accent, focusedPixels[focusedPixels.width / 2, ringY], "focus ring")
       source.tryEmit(FocusInteraction.Unfocus(focus))
 
       showClear = true
@@ -624,8 +632,8 @@ class ChoicesAndChipTest {
 
       val hoveredPixels = onNodeWithTag(BOX_TAG).captureToImage().toPixelMap()
       val expectedHalo = colors.text.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(colors.canvas)
-      assertTrue(hoveredPixels[rowRightX, rowMidY].isCloseTo(colors.canvas))
-      assertTrue(hoveredPixels[haloX, rowMidY].isCloseTo(expectedHalo))
+      assertColorNear(colors.canvas, hoveredPixels[rowRightX, rowMidY], "end of the hovered row")
+      assertColorNear(expectedHalo, hoveredPixels[haloX, rowMidY], "halo")
     }
 
   private fun PixelMap.interiorThumbSpan(target: Color): IntRange {
@@ -634,7 +642,7 @@ class ChoicesAndChipTest {
     val borderPx = ElizabethTokens.focusWidth.value.roundToInt() + 1
     val startX = width / 2 - trackHalf + borderPx
     val endX = width / 2 + trackHalf - borderPx
-    val xs = (startX..endX).filter { x -> this[x, midY].isCloseTo(target, tolerance = 0.25f) }
+    val xs = (startX..endX).filter { x -> this[x, midY].near(target, FADING_OR_ANTIALIASED) }
     assertTrue(xs.isNotEmpty(), "Expected thumb pixels matching $target in $startX..$endX")
     return xs.first()..xs.last()
   }
@@ -644,57 +652,30 @@ class ChoicesAndChipTest {
       (0 until width).filter { x -> this[x, y] != other[x, y] }.map { x -> Offset(x.toFloat(), y.toFloat()) }
     }
 
-  private fun PixelMap.hasPixelCloseTo(target: Color): Boolean = countPixelsCloseTo(target) > 0
+  private fun PixelMap.centerBoxMarkCount(): Int = centerBoxMarkRows().size
 
-  private fun PixelMap.countPixelsCloseTo(target: Color, tolerance: Float = 0.04f): Int {
-    var count = 0
-    for (y in 0 until height) {
-      for (x in 0 until width) {
-        if (this[x, y].isCloseTo(target, tolerance)) count++
-      }
-    }
-    return count
+  private fun PixelMap.centerBoxMarkRows(): List<Int> {
+    val xs = insideChoiceOutline(width)
+    val ys = insideChoiceOutline(height)
+    val fill = this[width / 2, ys.first]
+    return ys.flatMap { y -> xs.filter { x -> !this[x, y].near(fill) }.map { y } }
   }
 
-  private fun PixelMap.centerBoxMarkCount(halfSize: Int): Int = centerBoxMarkRows(halfSize).size
+  private fun PixelMap.centerBoxCount(target: Color): Int =
+    countPixelsInRect(insideChoiceOutline(width), insideChoiceOutline(height), target)
 
-  private fun PixelMap.centerBoxMarkRows(halfSize: Int): List<Int> {
-    val cx = width / 2
-    val cy = height / 2
-    val fill = this[cx, cy - halfSize]
-    return ((cy - halfSize)..(cy + halfSize)).flatMap { y ->
-      ((cx - halfSize)..(cx + halfSize)).filter { x -> !this[x, y].isCloseTo(fill, tolerance = 0.12f) }.map { y }
-    }
-  }
+  private fun insideChoiceOutline(size: Int): IntRange =
+    (size / 2 - INSIDE_CHOICE_OUTLINE_PX)..(size / 2 + INSIDE_CHOICE_OUTLINE_PX)
 
-  private fun PixelMap.centerBoxAccentCount(target: Color, halfSize: Int): Int {
-    val cx = width / 2
-    val cy = height / 2
-    var count = 0
-    for (y in (cy - halfSize)..(cy + halfSize)) {
-      for (x in (cx - halfSize)..(cx + halfSize)) {
-        if (this[x, y].isCloseTo(target, tolerance = 0.2f)) count++
-      }
-    }
-    return count
-  }
-
-  private fun PixelMap.countPixelsInRect(xs: IntRange, ys: IntRange, target: Color): Int {
-    var count = 0
-    for (y in ys) {
-      for (x in xs) {
-        if (this[x, y].isCloseTo(target, tolerance = 0.25f)) count++
-      }
-    }
-    return count
-  }
+  private fun PixelMap.countPixelsInRect(xs: IntRange, ys: IntRange, target: Color): Int =
+    ys.sumOf { y -> xs.count { x -> this[x, y].near(target) } }
 
   private fun PixelMap.meanYInRect(xs: IntRange, ys: IntRange, target: Color): Float {
     var sumY = 0f
     var count = 0
     for (y in ys) {
       for (x in xs) {
-        if (this[x, y].isCloseTo(target, tolerance = 0.25f)) {
+        if (this[x, y].near(target)) {
           sumY += y
           count++
         }

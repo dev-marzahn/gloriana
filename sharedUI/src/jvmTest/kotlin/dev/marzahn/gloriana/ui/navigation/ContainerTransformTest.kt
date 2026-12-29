@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -114,7 +115,7 @@ class ContainerTransformTest {
       ReducedBarViewportHeight.value - 10f,
     )
     assertTrue(
-      onRoot().captureToImage().hasColorIn(barStrip) { isCloseTo(it, barBackground) },
+      onRoot().captureToImage().hasColorIn(barStrip) { it.near(barBackground) },
       "Bottom bar should be drawn at root before push",
     )
 
@@ -183,7 +184,7 @@ class ContainerTransformTest {
       val image = onRoot().captureToImage()
       val showsList = image.hasColor(::isRed)
       val showsChat = image.hasColor(::isBlue)
-      val showsBar = image.hasColorIn(barStrip) { isCloseTo(it, barBackground) }
+      val showsBar = image.hasColorIn(barStrip) { it.near(barBackground) }
       assertFalse(showsList && showsChat, "$direction frame $frame drew both screens at once")
       if (showsChat) {
         assertFalse(showsBar, "$direction frame $frame drew bottom bar alongside chat page")

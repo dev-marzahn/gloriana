@@ -1,12 +1,12 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.inkOf
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.greeting_next
@@ -53,7 +54,6 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -174,7 +174,7 @@ class GreetingReaderTest {
     setContent {
       CompositionLocalProvider(LocalLayoutDirection provides direction) {
         GlorianaTheme(WidthClass.Compact, dark = false) {
-          Column(Modifier.size(400.dp, 600.dp)) {
+          Column(Modifier.size(400.dp, 600.dp).background(GlorianaTheme.colors.canvas)) {
             GreetingReader(greetings, start = start, onUse = {}, onBack = {})
           }
         }
@@ -203,9 +203,8 @@ class GreetingReaderTest {
 
   private fun iconMask(pixels: PixelMap): List<List<Boolean>> {
     val inset = pixels.width / 4
-    val container = LightLookColors.raised
     return (inset until pixels.height - inset).map { y ->
-      (inset until pixels.width - inset).map { x -> isInk(pixels[x, y], container) }
+      (inset until pixels.width - inset).map { x -> !pixels[x, y].near(LightLookColors.canvas) }
     }
   }
 
@@ -213,11 +212,7 @@ class GreetingReaderTest {
     assertTrue(ltr.any { row -> row.any { it } }, "expected $which icon ink in LTR")
     val width = ltr.first().size
     val mirroredLtr = ltr.map { row -> List(width) { x -> row[width - 1 - x] } }
+    assertTrue(mirroredLtr != ltr, "expected $which icon to point one way in LTR")
     assertTrue(mirroredLtr == rtl, "expected RTL $which chevron to be the horizontal mirror of LTR")
   }
-
-  private fun isInk(pixel: Color, container: Color): Boolean =
-    abs(pixel.red - container.red) > 0.1f ||
-      abs(pixel.green - container.green) > 0.1f ||
-      abs(pixel.blue - container.blue) > 0.1f
 }

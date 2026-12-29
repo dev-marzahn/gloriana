@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -40,6 +42,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.nearWithAlpha
 import dev.marzahn.gloriana.ui.testing.onWorkerThread
 import dev.marzahn.gloriana.ui.testing.solidPngBytes
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -93,12 +96,6 @@ private const val REMOTE_IMAGE_GREEN = 180
 private const val REMOTE_IMAGE_BLUE = 90
 private const val REMOTE_IMAGE_ARGB =
   (0xFF shl 24) or (REMOTE_IMAGE_RED shl 16) or (REMOTE_IMAGE_GREEN shl 8) or REMOTE_IMAGE_BLUE
-private const val MIN_OPAQUE_ALPHA = 200
-private const val CHANNEL_TOLERANCE = 6
-private const val BYTE_MASK = 0xFF
-private const val ALPHA_SHIFT = 24
-private const val RED_SHIFT = 16
-private const val GREEN_SHIFT = 8
 
 @HeavyE2e
 @Tag(JCEF_LIVE_TAG)
@@ -545,15 +542,15 @@ class DesktopJcefLiveTest {
           }
 
           waitUntil(timeoutMillis = 15_000L) { snapshots.size == 1 }
-          assertFalse(containsPixelColor(snapshots[0], REMOTE_IMAGE_ARGB))
+          assertFalse(snapshots[0].showsRemoteImage())
 
           runBlocking { imageLoading.allow(true) }
           waitUntil(timeoutMillis = 15_000L) { snapshots.size == 2 }
-          assertTrue(containsPixelColor(snapshots[1], REMOTE_IMAGE_ARGB))
+          assertTrue(snapshots[1].showsRemoteImage())
 
           runBlocking { imageLoading.allow(false) }
           waitUntil(timeoutMillis = 15_000L) { snapshots.size == 3 }
-          assertFalse(containsPixelColor(snapshots[2], REMOTE_IMAGE_ARGB))
+          assertFalse(snapshots[2].showsRemoteImage())
         }
       } finally {
         runBlocking { imagePool.close() }
@@ -585,27 +582,10 @@ class DesktopJcefLiveTest {
     )
   }
 
-  private fun containsPixelColor(image: ImageBitmap, expectedArgb: Int): Boolean {
-    val skia = image.asSkiaBitmap()
-    for (y in 0 until skia.height step 2) {
-      for (x in 0 until skia.width step 2) {
-        if (skiaPixelMatches(skia.getColor(x, y), expectedArgb)) return true
-      }
-    }
-    return false
-  }
-
-  private fun skiaPixelMatches(pixel: Int, expectedArgb: Int): Boolean {
-    if (((pixel ushr ALPHA_SHIFT) and BYTE_MASK) <= MIN_OPAQUE_ALPHA) return false
-    val r = (pixel shr RED_SHIFT) and BYTE_MASK
-    val g = (pixel shr GREEN_SHIFT) and BYTE_MASK
-    val b = pixel and BYTE_MASK
-    val expectedR = (expectedArgb shr RED_SHIFT) and BYTE_MASK
-    val expectedG = (expectedArgb shr GREEN_SHIFT) and BYTE_MASK
-    val expectedB = expectedArgb and BYTE_MASK
-    return kotlin.math.abs(r - expectedR) <= CHANNEL_TOLERANCE &&
-      kotlin.math.abs(g - expectedG) <= CHANNEL_TOLERANCE &&
-      kotlin.math.abs(b - expectedB) <= CHANNEL_TOLERANCE
+  private fun ImageBitmap.showsRemoteImage(): Boolean {
+    val pixels = toPixelMap()
+    val imageColor = Color(REMOTE_IMAGE_ARGB)
+    return (0 until width).any { x -> (0 until height).any { y -> pixels[x, y].nearWithAlpha(imageColor) } }
   }
 
   @Test

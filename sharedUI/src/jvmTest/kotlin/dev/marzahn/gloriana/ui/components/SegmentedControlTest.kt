@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.assertColorNear
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.FocusRingCenterOffset
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
@@ -157,12 +159,9 @@ class SegmentedControlTest {
 
       fun pillHorizontalSpan(): IntRange {
         val pixels = onRoot().captureToImage().toPixelMap()
-        assertTrue(
-          pixels[trackX, trackY].isCloseTo(colors.surface2),
-          "Track colour changed from ${colors.surface2} to ${pixels[trackX, trackY]}",
-        )
+        assertColorNear(colors.surface2, pixels[trackX, trackY], "track")
         val raisedXs = (track.left.value.roundToInt() until track.right.value.roundToInt()).filter { x ->
-          pixels[x, scanY].isCloseTo(colors.raised)
+          pixels[x, scanY].near(colors.raised)
         }
         assertTrue(raisedXs.isNotEmpty(), "Expected a visible raised pill at y=$scanY")
         return raisedXs.first()..raisedXs.last()
@@ -342,10 +341,7 @@ class SegmentedControlTest {
       val scanY = ((lastBounds.top.value + lastBounds.bottom.value) / 2f).roundToInt()
       val probeX = (lastBounds.left.value + 4f).roundToInt()
       val pixels = onRoot().captureToImage().toPixelMap()
-      assertTrue(
-        pixels[probeX, scanY].isCloseTo(colors.raised),
-        "Expected pill on segment 8 on first frame, got ${pixels[probeX, scanY]}",
-      )
+      assertColorNear(colors.raised, pixels[probeX, scanY], "pill on segment 8 on the first frame")
     }
 
   @HeavyUi
@@ -393,8 +389,7 @@ class SegmentedControlTest {
 
     onTab("Characters").performTouchInput { down(center) }
     val pressLayer = colors.text.copy(alpha = ElizabethTokens.stateLayerPressed)
-    val pressed = pixelNear("Characters", below = 10.dp)
-    assertTrue(pressed.isCloseTo(pressLayer.compositeOver(colors.raised), tolerance = 0.02f), "Pressed, got $pressed")
+    assertColorNear(pressLayer.compositeOver(colors.raised), pixelNear("Characters", below = 10.dp), "pressed")
   }
 
   @HeavyUi
@@ -555,7 +550,7 @@ class SegmentedControlTest {
     val bounds = tabBounds(label)
     val scanY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
     val pixels = onRoot().captureToImage().toPixelMap()
-    val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].isCloseTo(raised) }
+    val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].near(raised) }
     assertTrue(raisedXs.isNotEmpty(), "Expected a raised pill in the row of $label")
     return raisedXs.first()..raisedXs.last()
   }

@@ -49,13 +49,14 @@ import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.library_kind_regex
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.StandInProcess
+import dev.marzahn.gloriana.ui.testing.assertColorNear
 import dev.marzahn.gloriana.ui.testing.assertStacked
 import dev.marzahn.gloriana.ui.testing.awaitNode
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -346,7 +347,7 @@ class LibraryKindPickerTest {
         val savedPresetsBounds = onNode(tab(presets)).getBoundsInRoot()
         val pillColor = tabBackgroundColor(presets)
         val unselectedColor = tabBackgroundColor(lorebooks)
-        assertFalse(pillColor.isCloseTo(unselectedColor), "Expected raised pill colour to differ from unselected tab")
+        assertFalse(pillColor.near(unselectedColor), "Expected raised pill colour to differ from unselected tab")
 
         process.killAndReopen()
         awaitNode(hasText(characters))
@@ -355,11 +356,7 @@ class LibraryKindPickerTest {
         assertEquals(savedScroll, kindPickerScroll(characters).value())
         val restoredPresetsBounds = onNode(tab(presets)).getBoundsInRoot()
         assertEquals(savedPresetsBounds, restoredPresetsBounds)
-        val restoredPillColor = tabBackgroundColor(presets)
-        assertTrue(
-          restoredPillColor.isCloseTo(pillColor),
-          "Expected pill on Presets on the first restored frame ($pillColor), got $restoredPillColor",
-        )
+        assertColorNear(pillColor, tabBackgroundColor(presets), "pill on Presets on the first restored frame")
         stepFrames(characters) { current, _ ->
           assertEquals(savedScroll, current, "Restored strip jumped from $savedScroll to $current")
         }
@@ -479,12 +476,6 @@ class LibraryKindPickerTest {
     val probeY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
     return onRoot().captureToImage().toPixelMap()[probeX, probeY]
   }
-
-  private fun Color.isCloseTo(other: Color): Boolean =
-    abs(red - other.red) < 0.04f &&
-      abs(green - other.green) < 0.04f &&
-      abs(blue - other.blue) < 0.04f &&
-      abs(alpha - other.alpha) < 0.04f
 
   private fun ComposeUiTest.stepFrames(anyTabLabel: String, check: (current: Float, previous: Float) -> Unit) {
     var previous = kindPickerScroll(anyTabLabel).value()

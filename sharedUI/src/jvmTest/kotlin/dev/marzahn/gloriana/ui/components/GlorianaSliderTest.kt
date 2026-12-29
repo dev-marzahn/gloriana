@@ -60,14 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
-import dev.marzahn.gloriana.ui.testing.COLOR_TOLERANCE
-import dev.marzahn.gloriana.ui.testing.near
+import dev.marzahn.gloriana.ui.testing.nearWithAlpha
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
 import dev.marzahn.gloriana.ui.testing.sliderShowing
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -493,7 +491,7 @@ class GlorianaSliderTest {
     val y = pixels.height / 4
     var count = 0
     for (x in 0 until pixels.width) {
-      if (pixels[x, y].matches(accent)) count++
+      if (pixels[x, y].nearWithAlpha(accent)) count++
     }
     return count
   }
@@ -525,7 +523,7 @@ class GlorianaSliderTest {
       }
     }
     val pixels = track().captureToImage().toPixelMap()
-    val accented = (0 until pixels.width).filter { x -> pixels[x, pixels.height / 2].matches(accent) }
+    val accented = (0 until pixels.width).filter { x -> pixels[x, pixels.height / 2].nearWithAlpha(accent) }
     assertTrue(accented.isNotEmpty(), "the unset track should draw its stop")
     assertTrue(accented.all { it > pixels.width * 9 / 10 }, "the stop should sit at the track's end, was at $accented")
   }
@@ -606,14 +604,11 @@ class GlorianaSliderTest {
   private fun hasAddedColor(before: PixelMap, after: PixelMap, target: Color): Boolean {
     for (y in 0 until after.height) {
       for (x in 0 until after.width) {
-        if (after[x, y].matches(target) && !before[x, y].matches(target)) return true
+        if (after[x, y].nearWithAlpha(target) && !before[x, y].nearWithAlpha(target)) return true
       }
     }
     return false
   }
-
-  private fun Color.matches(target: Color): Boolean =
-    near(target) && abs(alpha - target.alpha) <= COLOR_TOLERANCE
 
   private fun ComposeUiTest.track() = onNodeWithTag(SLIDER_TRACK_TAG, useUnmergedTree = true)
 

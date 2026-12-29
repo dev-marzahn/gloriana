@@ -74,6 +74,8 @@ fun channelDistance(a: Color, b: Color): Float =
 fun Color.near(other: Color, tolerance: Float = COLOR_TOLERANCE): Boolean =
   channelDistance(this, other) <= tolerance
 
+fun Color.nearWithAlpha(other: Color): Boolean = near(other) && abs(alpha - other.alpha) <= COLOR_TOLERANCE
+
 fun assertColorNear(expected: Color, actual: Color, label: String = "", tolerance: Float = COLOR_TOLERANCE) {
   assertTrue(actual.near(expected, tolerance), "$label expected=$expected actual=$actual")
 }

@@ -16,25 +16,23 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_edit
+import dev.marzahn.gloriana.ui.testing.assertColorNear
+import dev.marzahn.gloriana.ui.testing.channelDistance
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+private const val LEAST_HOVER_TO_PRESS_CHANGE = 0.005f
+
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class TonalIconButtonTest {
-  private fun colorsMatch(a: Color, b: Color, tolerance: Float = 0.02f): Boolean =
-    abs(a.red - b.red) <= tolerance &&
-      abs(a.green - b.green) <= tolerance &&
-      abs(a.blue - b.blue) <= tolerance &&
-      abs(a.alpha - b.alpha) <= tolerance
-
   private fun assertTonalStatesDistinct(dark: Boolean, colors: LookColors) = runComposeUiTest {
     setContent {
       GlorianaTheme(WidthClass.Compact, dark = dark) {
@@ -58,24 +56,21 @@ class TonalIconButtonTest {
 
     waitForIdle()
     val rest = sampleFill()
-    assertTrue(
-      colorsMatch(rest, colors.accentContainer),
-      "dark=$dark rest=$rest expected accentContainer=${colors.accentContainer}",
-    )
+    assertColorNear(colors.accentContainer, rest, "dark=$dark rest")
 
     button.performMouseInput { enter(center) }
     mainClock.advanceTimeBy(500)
     val hovered = sampleFill()
-    assertFalse(colorsMatch(hovered, colors.surface2), "dark=$dark hovered=$hovered must differ from surface2")
-    assertFalse(colorsMatch(hovered, rest), "dark=$dark hovered=$hovered must differ from rest=$rest")
+    assertFalse(hovered.near(colors.surface2), "dark=$dark hovered=$hovered must differ from surface2")
+    assertFalse(hovered.near(rest), "dark=$dark hovered=$hovered must differ from rest=$rest")
 
     button.performMouseInput { press() }
     mainClock.advanceTimeBy(500)
     val pressed = sampleFill()
-    assertFalse(colorsMatch(pressed, colors.surface2), "dark=$dark pressed=$pressed must differ from surface2")
-    assertFalse(colorsMatch(pressed, rest), "dark=$dark pressed=$pressed must differ from rest=$rest")
-    assertFalse(
-      colorsMatch(pressed, hovered, tolerance = 0.005f),
+    assertFalse(pressed.near(colors.surface2), "dark=$dark pressed=$pressed must differ from surface2")
+    assertFalse(pressed.near(rest), "dark=$dark pressed=$pressed must differ from rest=$rest")
+    assertTrue(
+      channelDistance(pressed, hovered) > LEAST_HOVER_TO_PRESS_CHANGE,
       "dark=$dark pressed=$pressed must differ from hovered=$hovered",
     )
   }
