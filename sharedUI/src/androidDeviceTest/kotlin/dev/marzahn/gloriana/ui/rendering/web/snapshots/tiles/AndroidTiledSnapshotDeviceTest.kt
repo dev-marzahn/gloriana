@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.drawn
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
 import kotlinx.coroutines.runBlocking
@@ -49,9 +50,7 @@ class AndroidTiledSnapshotDeviceTest {
 
     withLiveWebViewEnvironment { env ->
       val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
-      val first = assertIs<SnapshotResult.Ready>(
-        snapshotRenderer.render(SnapshotRequest(page = page, environment = environment)),
-      ).bitmap
+      val first = snapshotRenderer.render(SnapshotRequest(page = page, environment = environment)).drawn()
 
       assertTrue(first.content.px > SnapshotConstants.MAX_SNAPSHOT_HEIGHT_PX)
       assertEquals(SnapshotConstants.MAX_TILE_HEIGHT_PX, first.heightPx)
@@ -84,16 +83,14 @@ class AndroidTiledSnapshotDeviceTest {
     page: dev.marzahn.gloriana.ui.rendering.web.document.WebPage,
     environment: SnapshotEnvironment,
     slice: TileSlice,
-  ) = assertIs<SnapshotResult.Ready>(
-    renderer.render(
-      SnapshotRequest(
-        page = page,
-        environment = environment,
-        maxHeightPx = slice.heightPx,
-        offsetYPx = slice.offsetYPx,
-      ),
+  ) = renderer.render(
+    SnapshotRequest(
+      page = page,
+      environment = environment,
+      maxHeightPx = slice.heightPx,
+      offsetYPx = slice.offsetYPx,
     ),
-  ).bitmap
+  ).drawn()
 
   private fun tallBandedMarkup(density: Float): String {
     val band1CssPx = ceil(SnapshotConstants.MAX_TILE_HEIGHT_PX / density).toInt()

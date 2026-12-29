@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web
 
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -42,7 +43,7 @@ suspend inline fun <T : WebRenderer, R> WebRendererPool<T>.useRenderer(
   return try {
     block(renderer)
   } finally {
-    release(renderer)
+    failingAs(Unit) { release(renderer) }
   }
 }
 

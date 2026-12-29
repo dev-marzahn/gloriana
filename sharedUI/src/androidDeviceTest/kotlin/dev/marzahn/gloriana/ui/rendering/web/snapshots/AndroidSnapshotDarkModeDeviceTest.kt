@@ -48,7 +48,7 @@ class AndroidSnapshotDarkModeDeviceTest {
       val result = runBlocking {
         snapshotRenderer.render(SnapshotRequest(page = page, environment = environment, javaScriptRequested = false))
       }
-      val bitmap = assertIs<SnapshotResult.Ready>(result).bitmap.image.asAndroidBitmap()
+      val bitmap = result.drawn().image.asAndroidBitmap()
       return bitmap.getPixel(bitmap.width / SAMPLE_X_DIVISOR, bitmap.height / 2)
     }
 

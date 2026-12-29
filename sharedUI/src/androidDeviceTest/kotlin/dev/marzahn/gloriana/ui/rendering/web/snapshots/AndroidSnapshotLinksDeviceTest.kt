@@ -74,8 +74,7 @@ class AndroidSnapshotLinksDeviceTest {
     assertEquals(SnapshotResult.Failed("Link extraction failed"), result)
   }
 
-  private suspend fun render(markup: String): SnapshotBitmap =
-    assertIs<SnapshotResult.Ready>(renderResult(markup)).bitmap
+  private suspend fun render(markup: String): SnapshotBitmap = renderResult(markup).drawn()
 
   private suspend fun renderResult(
     markup: String,
