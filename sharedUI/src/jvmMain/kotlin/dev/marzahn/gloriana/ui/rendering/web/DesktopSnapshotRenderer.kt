@@ -131,7 +131,8 @@ private suspend fun DesktopWebRenderer.readTargets(part: SnapshotPart, density: 
         return window.scrollY + '\n' + ${SnapshotLinkRects.EXTRACT_LINKS_SCRIPT};
       })()
     """.trimIndent(),
-    attemptTimeout = DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT,
+    limit = SNAPSHOT_PAINT_TIMEOUT,
+    askAgainAfter = ASK_SLOW_WORK_AGAIN_AFTER,
   )
   val windowTopCssPx = answer?.substringBefore('\n')?.toFloatOrNull() ?: return null
   return SnapshotLinkRects.parseLines(answer.substringAfter('\n'), density)

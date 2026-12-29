@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.VariantSnapshots
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -201,6 +202,24 @@ class DesktopSnapshotRendererTest {
     for (offset in listOf(5_000, 6_144)) {
       assertIs<SnapshotResult.Failed>(page.renderer().render(page.request(offset)))
     }
+  }
+
+  @Test
+  fun `a page is drawn when the browser loses its first three answers to every question`() = runTest {
+    val page = StripedPage(heightCss = 120)
+    val loadSignals = DesktopLoadSignals()
+    val timesAsked = mutableMapOf<Pair<String, String?>, Int>()
+    val renderer = fakeDesktopWebRenderer(
+      loadSignals = loadSignals,
+      browser = fakeCefBrowser(onLoadUrl = loadSignals::onLoadEnd),
+    ) { method, params ->
+      val asked = timesAsked.merge(method to params, 1, Int::plus) ?: 1
+      if (asked <= 3) CompletableFuture() else CompletableFuture.completedFuture(page.answer(method, params))
+    }
+    val pool = BoundedWebRendererPool(capacity = 1) { renderer }
+    val result = DesktopSnapshotRenderer(pool, StandardTestDispatcher(testScheduler)).render(page.request())
+
+    assertContentEquals((0 until 120).toList(), assertIs<SnapshotResult.Ready>(result, "$result").bitmap.pageRows())
   }
 
   @Test

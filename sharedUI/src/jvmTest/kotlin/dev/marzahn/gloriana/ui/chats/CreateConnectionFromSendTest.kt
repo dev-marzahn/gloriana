@@ -8,12 +8,11 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -38,10 +37,13 @@ import dev.marzahn.gloriana.ui.resources.format_openai_chat_completions
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapScrolled
+import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.waitFor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -55,8 +57,6 @@ private const val WAIT_MILLIS = 10_000L
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
 @HeavyUi
 class CreateConnectionFromSendTest {
-  private fun text(resource: StringResource): String = runBlocking { getString(resource) }
-
   private fun LiveLibrary.chatWithNoConnection(): Uuid = runBlocking {
     val chats = koin.get<ChatRepository>()
     val defaults = chats.newChatDefaults()
@@ -82,17 +82,10 @@ class CreateConnectionFromSendTest {
     return navigator
   }
 
-  private fun ComposeUiTest.tap(text: String, inScroll: Boolean = true) {
-    val node = hasText(text) and hasClickAction()
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(node).fetchSemanticsNodes().isNotEmpty() }
-    val found = onAllNodes(node).onFirst()
-    if (inScroll) found.performScrollTo()
-    found.performClick()
-  }
-
-  private fun ComposeUiTest.field(showing: String): SemanticsNodeInteraction {
-    val node = hasSetTextAction() and (hasText(showing) or hasAnyDescendant(hasText(showing)))
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(node).fetchSemanticsNodes().isNotEmpty() }
+  private fun ComposeUiTest.field(label: StringResource): SemanticsNodeInteraction {
+    val showing = hasText(text(label))
+    val node = hasSetTextAction() and (showing or hasAnyDescendant(showing))
+    waitFor(node)
     return onAllNodes(node).onFirst().performScrollTo()
   }
 
@@ -110,17 +103,15 @@ class CreateConnectionFromSendTest {
       val id = library.chatWithNoConnection()
       val navigator = showChat(library, id)
       runOnIdle { library.koin.get<ChatDrafts>().field(id).setTextAndPlaceCursorAtEnd("Hi") }
-      val send = hasContentDescription(text(Res.string.composer_send))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(send).fetchSemanticsNodes().isNotEmpty() }
-      onAllNodes(send).onFirst().performClick()
+      tap(hasContentDescription(text(Res.string.composer_send)) and isEnabled())
 
-      tap(text(Res.string.create_connection), inScroll = false)
-      field(text(Res.string.field_name)).performTextReplacement("Local")
-      tap(text(Res.string.field_api_format))
-      tap(text(Res.string.format_openai_chat_completions))
-      field(text(Res.string.field_base_url)).performTextReplacement(UNREACHABLE)
-      field(text(Res.string.field_model)).performTextReplacement("example/model")
-      tap(text(Res.string.save), inScroll = false)
+      tap(Res.string.create_connection)
+      field(Res.string.field_name).performTextReplacement("Local")
+      tapScrolled(Res.string.field_api_format)
+      tapScrolled(Res.string.format_openai_chat_completions)
+      field(Res.string.field_base_url).performTextReplacement(UNREACHABLE)
+      field(Res.string.field_model).performTextReplacement("example/model")
+      tap(Res.string.save)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
       val made = library.connections().single().id

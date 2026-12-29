@@ -22,7 +22,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private val RESET_TIMEOUT: Duration = 2.seconds
+private val BLANK_PAGE_LOAD_LIMIT: Duration = 2.seconds
+private val CLEAR_SIZE_OVERRIDE_LIMIT: Duration = 5.seconds
 private val PAINT_RETRY_INTERVAL: Duration = 500.milliseconds
 private const val TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS = """{"color":{"r":0,"g":0,"b":0,"a":0}}"""
 private const val AWAIT_IMAGES_DECODED_SCRIPT = """
@@ -43,7 +44,7 @@ class DesktopWebRenderer internal constructor(
   internal val loader: DesktopPageLoader,
   internal val renderHandler: DesktopOsrRenderHandler,
   internal val devTools: DesktopDevTools,
-  private val resetTimeout: Duration = RESET_TIMEOUT,
+  private val blankPageLoadLimit: Duration = BLANK_PAGE_LOAD_LIMIT,
   private val decoding: CoroutineDispatcher = Dispatchers.IO,
 ) : WebRenderer, LiveViewportSurface {
   @Volatile private var hasDeviceMetricsOverride: Boolean = false
@@ -82,22 +83,22 @@ class DesktopWebRenderer internal constructor(
       put("deviceScaleFactor", viewport.density.toDouble())
       put("mobile", false)
     }.toString()
-    val attemptTimeout = minOf(timeout, DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT)
     hasDeviceMetricsOverride = true
     devTools.executeIdempotentCall(
       call = IdempotentDevToolsCall("Emulation.setDeviceMetricsOverride", metricsParams),
-      attemptTimeout = attemptTimeout,
+      limit = timeout,
     )
     devTools.executeIdempotentCall(
       call = IdempotentDevToolsCall(
         "Emulation.setDefaultBackgroundColorOverride",
         TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS,
       ),
-      attemptTimeout = attemptTimeout,
+      limit = timeout,
     )
     val imagesDecoded = devTools.evaluateIdempotentString(
       AWAIT_IMAGES_DECODED_SCRIPT,
-      attemptTimeout = attemptTimeout,
+      limit = timeout,
+      askAgainAfter = ASK_SLOW_WORK_AGAIN_AFTER,
       awaitPromise = true,
     )
     if (imagesDecoded == null) {
@@ -119,7 +120,8 @@ class DesktopWebRenderer internal constructor(
     }.toString()
     val raw = devTools.executeIdempotentCall(
       call = IdempotentDevToolsCall("Page.captureScreenshot", screenshotParams),
-      attemptTimeout = attemptTimeout,
+      limit = timeout,
+      askAgainAfter = ASK_SLOW_WORK_AGAIN_AFTER,
     )
     return DesktopJcefConfig.parseScreenshotPng(raw)?.let { bytes ->
       withContext(decoding) { decodeTopRows(bytes, part.heightPx) }
@@ -139,18 +141,18 @@ class DesktopWebRenderer internal constructor(
       try {
         devTools.executeIdempotentCall(
           call = IdempotentDevToolsCall("Emulation.clearDeviceMetricsOverride"),
-          attemptTimeout = resetTimeout,
+          limit = CLEAR_SIZE_OVERRIDE_LIMIT,
         )
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (clearFailure: Exception) {
         failingAs({ loadFailure -> clearFailure.addSuppressed(loadFailure) }) {
-          loader.loadAboutBlank(resetTimeout)
+          loader.loadAboutBlank(blankPageLoadLimit)
         }
         throw clearFailure
       }
     }
-    loader.loadAboutBlank(resetTimeout)
+    loader.loadAboutBlank(blankPageLoadLimit)
   }
 
   override suspend fun destroy() {

@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -40,8 +40,9 @@ import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.waitFor
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -49,8 +50,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
-
-private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
 @HeavyUi
@@ -84,18 +83,12 @@ class OpenConnectionFromChatTest {
     return navigator
   }
 
-  private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) =
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
-
   private fun ComposeUiTest.openFromTheKeysMissingNote(connectionName: String) {
-    val composer = hasSetTextAction() and hasText(runBlocking { getString(Res.string.composer_placeholder) })
+    val composer = hasSetTextAction() and hasText(text(Res.string.composer_placeholder))
     waitFor(composer)
     onNode(composer).performTextInput("Hello")
-    onNode(hasContentDescription(runBlocking { getString(Res.string.composer_send) }) and hasClickAction())
-      .performClick()
-    val open = hasText(runBlocking { getString(Res.string.open_connection, connectionName) }) and hasClickAction()
-    waitFor(open)
-    onNode(open).performClick()
+    tap(hasContentDescription(text(Res.string.composer_send)) and isEnabled())
+    tap(hasText(text(Res.string.open_connection, connectionName)) and hasClickAction())
   }
 
   private fun LiveLibrary.connectionWithItsKeyLost(name: String): Uuid {
@@ -140,9 +133,9 @@ class OpenConnectionFromChatTest {
       val navigator = showChat(library, id)
       runOnIdle { navigator.openConnection(ConnectionRoute.Saved(connectionId)) }
       library.refuseChangesTo("library_settings")
-      tap(hasContentDescription(runBlocking { getString(Res.string.more_for, "Home box") }).inDetailHeader())
-      tap(hasText(runBlocking { getString(Res.string.make_default) }) and hasClickAction())
-      val notMadeDefault = hasText(runBlocking { getString(Res.string.not_made_default, "Home box") }, substring = true)
+      tap(hasContentDescription(text(Res.string.more_for, "Home box")).inDetailHeader())
+      tap(Res.string.make_default)
+      val notMadeDefault = hasText(text(Res.string.not_made_default, "Home box"), substring = true)
       waitFor(notMadeDefault)
       runOnIdle { navigator.select(Destination.Chats) }
       openFromTheKeysMissingNote("Home box")

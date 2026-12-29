@@ -459,8 +459,8 @@ class DesktopJcefPolicyTest {
     val failure = assertFailsWith<LostDevToolsResultException> {
       awaitIdempotentDevToolsResult(
         call = call,
-        attemptTimeout = 50.milliseconds,
-        maxAttempts = 1,
+        limit = 50.milliseconds,
+        askAgainAfter = 50.milliseconds,
       ) { dispatched ->
         dispatchedCalls += dispatched
         CompletableFuture()
@@ -477,7 +477,8 @@ class DesktopJcefPolicyTest {
     val dispatchedCalls = mutableListOf<IdempotentDevToolsCall>()
     val recovered = awaitIdempotentDevToolsResult(
       call = call,
-      attemptTimeout = 50.milliseconds,
+      limit = 150.milliseconds,
+      askAgainAfter = 50.milliseconds,
     ) { dispatched ->
       dispatchedCalls += dispatched
       if (dispatchedCalls.size == 1) CompletableFuture() else CompletableFuture.completedFuture("0")
@@ -493,17 +494,18 @@ class DesktopJcefPolicyTest {
     val exhausted = assertFailsWith<LostDevToolsResultException> {
       awaitIdempotentDevToolsResult(
         call = call,
-        attemptTimeout = 50.milliseconds,
+        limit = 150.milliseconds,
+        askAgainAfter = 50.milliseconds,
       ) {
         attempts++
         CompletableFuture()
       }
     }
     assertEquals("Runtime.evaluate", exhausted.method)
-    assertEquals(MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS, exhausted.lostAttempts)
-    assertEquals(MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS, attempts)
+    assertEquals(3, exhausted.lostAttempts)
+    assertEquals(3, attempts)
     assertTrue(exhausted.message.orEmpty().contains("Runtime.evaluate"))
-    assertTrue(exhausted.message.orEmpty().contains("$MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS"))
+    assertTrue(exhausted.message.orEmpty().contains("3"))
   }
 
   @Test
@@ -517,7 +519,8 @@ class DesktopJcefPolicyTest {
     }
     val result = awaitIdempotentDevToolsResult(
       call = call,
-      attemptTimeout = 50.milliseconds,
+      limit = 150.milliseconds,
+      askAgainAfter = 50.milliseconds,
     ) {
       attempts++
       if (attempts == 1) first else CompletableFuture()
@@ -534,7 +537,8 @@ class DesktopJcefPolicyTest {
     val failure = assertFailsWith<IllegalStateException> {
       awaitIdempotentDevToolsResult(
         call = call,
-        attemptTimeout = 50.milliseconds,
+        limit = 150.milliseconds,
+        askAgainAfter = 50.milliseconds,
       ) {
         attempts++
         CompletableFuture.failedFuture(CompletionException(IllegalStateException("Execution context was destroyed")))
