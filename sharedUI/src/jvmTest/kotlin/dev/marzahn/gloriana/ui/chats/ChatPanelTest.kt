@@ -97,6 +97,7 @@ import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.backTo
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
+import dev.marzahn.gloriana.ui.testing.sheet
 import dev.marzahn.gloriana.ui.testing.tap
 import dev.marzahn.gloriana.ui.testing.waitFor
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
@@ -206,8 +207,6 @@ class ChatPanelTest {
     waitForIdle()
     assertEquals(1, panel.dismissed)
   }
-
-  private fun sheet() = SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
 
   @Test
   fun `the open modal panel rests fully open when the chat loads again as the user comes back to it`() =

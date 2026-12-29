@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -58,6 +59,7 @@ import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.in_progress
 import dev.marzahn.gloriana.ui.testing.GRAPHIC_CONTRAST
 import dev.marzahn.gloriana.ui.testing.PlatformMinimumTouchTarget
+import dev.marzahn.gloriana.ui.testing.assertColorNear
 import dev.marzahn.gloriana.ui.testing.assertContrast
 import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
@@ -199,16 +201,6 @@ class GlorianaButtonTest {
     val fillY = (button.top + with(density) { 4.dp.toPx() }).toInt()
     assertEquals(canvas, pixels[centerX, borderY])
     assertEquals(canvas, pixels[centerX, fillY])
-  }
-
-  private fun assertColorNear(expected: Color, actual: Color) {
-    val tolerance = 0.02f
-    assertTrue(
-      abs(expected.red - actual.red) <= tolerance &&
-        abs(expected.green - actual.green) <= tolerance &&
-        abs(expected.blue - actual.blue) <= tolerance,
-      "expected $expected near $actual",
-    )
   }
 
   @HeavyScreenshot
@@ -480,7 +472,7 @@ class GlorianaButtonTest {
         spoken.getOrNull(SemanticsProperties.StateDescription),
       )
       assertEquals(LiveRegionMode.Polite, spoken.getOrNull(SemanticsProperties.LiveRegion))
-      onNode(hasClickAction()).performClick()
+      onNode(hasClickAction()).performTouchInput { click() }
       assertEquals(0, clicks, "$case: a busy button took a tap")
     }
   }

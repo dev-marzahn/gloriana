@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -56,7 +57,7 @@ class SegmentIndicatorTest {
         val probeX = (firstBounds.left.value + 4f).roundToInt()
         val pixels = onRoot().captureToImage().toPixelMap()
         val brightYs = (0 until pixels.height).filter { y ->
-          pixels[probeX, y].isCloseTo(colors.scheme.containerBright)
+          pixels[probeX, y].near(colors.scheme.containerBright)
         }
         assertTrue(brightYs.isNotEmpty(), "Expected active tab indicator at x=$probeX")
         return brightYs.last() - brightYs.first() + 1
@@ -103,7 +104,7 @@ class SegmentIndicatorTest {
 
         fun accentSpan(): Int {
           val pixels = onRoot().captureToImage().toPixelMap()
-          val xs = (0 until pixels.width).filter { x -> pixels[x, notchY].isCloseTo(colors.accent) }
+          val xs = (0 until pixels.width).filter { x -> pixels[x, notchY].near(colors.accent) }
           assertTrue(xs.isNotEmpty(), "Expected accent notch at y=$notchY")
           return xs.last() - xs.first() + 1
         }
@@ -152,9 +153,12 @@ class SegmentIndicatorTest {
       fun indicatorCornerIsTight(label: String): Boolean {
         val bounds = tabBounds(label)
         val cornerX = (bounds.left.value + 1f).roundToInt()
-        val cornerY = (bounds.top.value + 1f).roundToInt()
-        val pixel = onRoot().captureToImage().toPixelMap()[cornerX, cornerY]
-        return !pixel.isCloseTo(colors.scheme.containerHigh)
+        val middleX = ((bounds.left + bounds.right).value / 2f).roundToInt()
+        val y = (bounds.top.value + 1f).roundToInt()
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val indicatorFill = pixels[middleX, y]
+        assertTrue(!indicatorFill.near(colors.scheme.containerHigh), "Expected the indicator behind $label")
+        return pixels[cornerX, y].near(indicatorFill)
       }
 
       assertTrue(!indicatorCornerIsTight("Third"), "Expected 8 dp corner at rest (track visible at +1,+1)")
@@ -212,7 +216,7 @@ class SegmentIndicatorTest {
         .compositeOver(colors.scheme.containerHigh)
       val hoveredPixel = onRoot().captureToImage().toPixelMap()[probeX, probeY]
       assertTrue(
-        hoveredPixel.isCloseTo(expectedHover),
+        hoveredPixel.near(expectedHover),
         "Expected hover state layer $expectedHover on inactive segment, got $hoveredPixel",
       )
 
@@ -222,7 +226,7 @@ class SegmentIndicatorTest {
         .roundToInt()
       val ringPixel = onRoot().captureToImage().toPixelMap()[probeX, ringY]
       assertTrue(
-        ringPixel.isCloseTo(colors.accent),
+        ringPixel.near(colors.accent),
         "Expected accent focus ring above focused segment at ($probeX,$ringY), got $ringPixel",
       )
     }

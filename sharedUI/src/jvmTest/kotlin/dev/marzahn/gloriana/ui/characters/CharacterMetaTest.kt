@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.GreetingCase
 import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
+import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.files.FilePicker
 import dev.marzahn.gloriana.ui.library.CharacterPreview
@@ -249,6 +250,10 @@ class CharacterMetaTest {
     onNodeWithText(SHORT_VERSION).assertExists()
   }
 
+  @Composable
+  private fun RowWithShortMeta() =
+    ListRow("Ada", characterMetaLine(SHORT_CREATOR, SHORT_VERSION), onClick = null, avatar = {})
+
   @Test
   fun setupCharacterRowsBoundLongMetaRowToOneLine() = runComposeUiTest {
     val shortMeta = getString(Res.string.meta_creator_version, SHORT_CREATOR, SHORT_VERSION)
@@ -258,7 +263,7 @@ class CharacterMetaTest {
     val stepActions = CharacterStepActions(FilePicker {}, {}, {})
     show {
       Column {
-        CharacterMetaRow(SHORT_CREATOR, SHORT_VERSION)
+        RowWithShortMeta()
         CharacterStep(setupState(SetupStep.Character, character), {}, stepActions, frame)
       }
     }
@@ -275,7 +280,7 @@ class CharacterMetaTest {
     val frame = SetupFrameActions({}, {}, {})
     show {
       Column {
-        CharacterMetaRow(SHORT_CREATOR, SHORT_VERSION)
+        RowWithShortMeta()
         FirstChatStep(setupState(SetupStep.FirstChat, character), {}, {}, frame, {}, {})
       }
     }

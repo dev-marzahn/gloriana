@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -58,6 +57,7 @@ import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
+import dev.marzahn.gloriana.ui.testing.sheet
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -68,7 +68,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal const val SCRIM = "Close navigation menu"
-private const val PANE_TITLE = "Navigation menu"
 private const val CONTENT = "Panel content"
 private const val SIDEWAYS = "sideways"
 private const val SLOW_MILLIS = 4_000L
@@ -127,8 +126,6 @@ class SidePanelTest {
     }
     waitForIdle()
   }
-
-  private fun sheet() = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, PANE_TITLE)
 
   private fun ComposeUiTest.panelShown(): Boolean = onAllNodes(hasText(CONTENT)).fetchSemanticsNodes().isNotEmpty()
 
