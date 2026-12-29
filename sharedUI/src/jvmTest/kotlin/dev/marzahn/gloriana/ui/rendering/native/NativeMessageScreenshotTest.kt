@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.native
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -10,8 +9,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -22,6 +23,9 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertPixelNear
+import dev.marzahn.gloriana.ui.testing.containsNear
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
@@ -31,7 +35,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -39,6 +43,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 private const val EVIDENCE_DIR_PROPERTY = "gloriana.evidenceDir"
+private val InsideCellPadding = 4.dp
 
 private val FullSubsetMarkdown = """
 ### Harbour log
@@ -75,46 +80,54 @@ class NativeMessageScreenshotTest {
   fun fullSubsetMessageDrawsInLightAndDarkOnDesktop() {
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(FullSubsetMarkdown))
     assertEquals(Tier.Native, rendered.tier)
+    val subset = Fixture("subset", rendered, width = 420.dp)
     LiveLibrary.use { library ->
-      val light = captureMessage(library, rendered, dark = false, width = 420.dp, name = "subset-light")
-      val dark = captureMessage(library, rendered, dark = true, width = 420.dp, name = "subset-dark")
+      val light = captureMessage(library, subset, dark = false) {
+        assertSubsetElementsDrawn(it, LightLookColors)
+      }
+      val dark = captureMessage(library, subset, dark = true) {
+        assertSubsetElementsDrawn(it, DarkLookColors)
+      }
 
       assertNotBlank(light)
       assertNotBlank(dark)
       assertNotEquals(light.toPixelMap()[2, 2], dark.toPixelMap()[2, 2])
-      assertSubsetElementsDrawn(light, LightLookColors)
-      assertSubsetElementsDrawn(dark, DarkLookColors)
     }
   }
 
-  private fun assertSubsetElementsDrawn(image: ImageBitmap, colors: LookColors) {
+  private fun ComposeUiTest.assertSubsetElementsDrawn(image: ImageBitmap, colors: LookColors) {
     assertHasColorNear(image, Color(0xFF1B5E20), "status panel background")
-    assertHasColorNear(image, colors.surface2, "table header and inline code fill")
     assertHasColorNear(image, colors.borderStrong, "blockquote bar")
-    assertHasColorNear(image, colors.border, "table and details border")
     assertHasColorNear(image, colors.accentText, "dialogue highlight")
     assertHasColorNear(image, colors.textMuted, "task checkbox and chevron ink")
+    assertTableHeaderFilled(image, colors)
+    assertTableEdgeDrawn(image, colors)
+  }
+
+  private fun ComposeUiTest.assertTableHeaderFilled(image: ImageBitmap, colors: LookColors) {
+    val label = onNodeWithText("Crossing").fetchSemanticsNode().boundsInRoot
+    val besideLabel = (label.left - with(density) { InsideCellPadding.toPx() }).roundToInt()
+    image.assertPixelNear(besideLabel, label.center.y.roundToInt(), colors.surface2, "table header fill")
+  }
+
+  private fun ComposeUiTest.assertTableEdgeDrawn(image: ImageBitmap, colors: LookColors) {
+    val label = onNodeWithText("Ferry").fetchSemanticsNode().boundsInRoot
+    val row = label.center.y.roundToInt()
+    val pixels = image.toPixelMap()
+    assertTrue(
+      (0 until label.left.roundToInt()).any { x -> pixels[x, row].near(colors.border) },
+      "expected the table's edge (${colors.border}) left of its first body cell",
+    )
   }
 
   @Test
   fun nativeFixtureMessageDrawsInLightAndDarkOnDesktop() {
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(NativeFixtureHtml))
     assertEquals(Tier.Native, rendered.tier)
+    val desktopFixture = Fixture("desktop-fixture", rendered, width = 560.dp)
     LiveLibrary.use { library ->
-      val light = captureMessage(
-        library,
-        rendered,
-        dark = false,
-        width = 560.dp,
-        name = "desktop-fixture-light",
-      )
-      val dark = captureMessage(
-        library,
-        rendered,
-        dark = true,
-        width = 560.dp,
-        name = "desktop-fixture-dark",
-      )
+      val light = captureMessage(library, desktopFixture, dark = false)
+      val dark = captureMessage(library, desktopFixture, dark = true)
 
       assertNotBlank(light)
       assertNotBlank(dark)
@@ -124,28 +137,28 @@ class NativeMessageScreenshotTest {
     }
   }
 
+  private class Fixture(val name: String, val rendered: RenderedMessage, val width: Dp)
+
   private fun captureMessage(
     library: LiveLibrary,
-    rendered: RenderedMessage,
+    fixture: Fixture,
     dark: Boolean,
-    width: Dp,
-    name: String,
+    check: ComposeUiTest.(ImageBitmap) -> Unit = {},
   ): ImageBitmap {
     lateinit var captured: ImageBitmap
     runComposeUiTest {
       setContent {
         library.Show {
-          GlorianaTheme(WidthClass.of(width), dark = dark) {
+          GlorianaTheme(WidthClass.of(fixture.width), dark = dark) {
             val bubble = GlorianaTheme.chat.characterBubble
-            Box(Modifier.background(GlorianaTheme.colors.canvas).padding(16.dp).width(width)) {
+            Box(Modifier.background(GlorianaTheme.colors.canvas).padding(16.dp).width(fixture.width)) {
               Box(
                 Modifier
                   .background(bubble.container, bubble.shape)
-                  .border(1.dp, bubble.border, bubble.shape)
                   .padding(bubble.padding),
               ) {
                 MessageBody(
-                  rendered = rendered,
+                  rendered = fixture.rendered,
                   style = GlorianaTheme.type.message,
                   color = bubble.content,
                   panel = bubble.container,
@@ -157,8 +170,9 @@ class NativeMessageScreenshotTest {
       }
       waitForIdle()
       captured = onRoot().captureToImage()
+      saveEvidenceIfRequested(captured, "${fixture.name}-${if (dark) "dark" else "light"}")
+      check(captured)
     }
-    saveEvidenceIfRequested(captured, name)
     return captured
   }
 
@@ -175,22 +189,7 @@ class NativeMessageScreenshotTest {
   }
 
   private fun assertHasColorNear(image: ImageBitmap, expected: Color, what: String = expected.toString()) {
-    val map = image.toPixelMap()
-    var found = false
-    for (y in 0 until map.height step 2) {
-      for (x in 0 until map.width step 2) {
-        val px = map[x, y]
-        val close = abs(px.red - expected.red) < 0.08f &&
-          abs(px.green - expected.green) < 0.08f &&
-          abs(px.blue - expected.blue) < 0.08f
-        if (close) {
-          found = true
-          break
-        }
-      }
-      if (found) break
-    }
-    assertTrue(found, "expected $what ($expected) not found in rendered pixels")
+    assertTrue(image.toPixelMap().containsNear(expected), "expected $what ($expected) not found in rendered pixels")
   }
 
   private fun saveEvidenceIfRequested(image: ImageBitmap, name: String) {

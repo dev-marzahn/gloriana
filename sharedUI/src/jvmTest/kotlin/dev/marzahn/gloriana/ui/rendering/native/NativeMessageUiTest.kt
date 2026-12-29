@@ -45,12 +45,12 @@ import dev.marzahn.gloriana.ui.resources.render_error_html
 import dev.marzahn.gloriana.ui.resources.task_done
 import dev.marzahn.gloriana.ui.resources.task_not_done
 import dev.marzahn.gloriana.ui.testing.allRenderedTexts
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -281,10 +281,7 @@ class NativeMessageUiTest {
     val secondBounds = onNodeWithText("Second item", substring = true).getUnclippedBoundsInRoot()
     val pixels = onRoot().captureToImage().toPixelMap()
     val accentYs = (0 until pixels.height).filter { y ->
-      (0 until pixels.width).any { x ->
-        val px = pixels[x, y]
-        abs(px.red - accent.red) < 0.08f && abs(px.green - accent.green) < 0.08f && abs(px.blue - accent.blue) < 0.08f
-      }
+      (0 until pixels.width).any { x -> pixels[x, y].near(accent) }
     }
     assertTrue(accentYs.isNotEmpty(), "expected streaming cursor pixels")
     val cursorTopDp = with(density) { accentYs.first().toDp() }

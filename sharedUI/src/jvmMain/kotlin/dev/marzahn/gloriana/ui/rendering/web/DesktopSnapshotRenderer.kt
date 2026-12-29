@@ -23,11 +23,15 @@ private const val INITIAL_LAYOUT_HEIGHT_CSS = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val SNAPSHOT_PAINT_TIMEOUT: Duration = 10.seconds
 
-private const val HOLD_ELEMENTS_WHERE_PICTURED_SCRIPT = """
+private fun scrollScript(topCssPx: Double): String = "window.scrollTo({top:$topCssPx,behavior:'instant'});"
+
+private fun scrollHoldingElementsWherePicturedScript(topCssPx: Double): String = """
+  const topOnPage = (element) => element.getBoundingClientRect().top + window.scrollY;
+  const fixedElements = [];
   for (const element of document.querySelectorAll('*')) {
     const position = getComputedStyle(element).position;
-    if (position === 'fixed' && !element.offsetParent) {
-      element.style.setProperty('display', 'none', 'important');
+    if (position === 'fixed') {
+      fixedElements.push({ element, picturedTop: topOnPage(element) });
     } else if (position === 'sticky') {
       const pictured = { left: element.offsetLeft, top: element.offsetTop };
       element.style.setProperty('position', 'relative', 'important');
@@ -36,6 +40,14 @@ private const val HOLD_ELEMENTS_WHERE_PICTURED_SCRIPT = """
       element.style.setProperty('left', left + 'px', 'important');
       element.style.setProperty('top', top + 'px', 'important');
     }
+  }
+  ${scrollScript(topCssPx)}
+  for (const { element, picturedTop } of fixedElements) {
+    element.style.setProperty('transition', 'none', 'important');
+    const down = picturedTop - topOnPage(element);
+    const { marginTop, marginBottom } = getComputedStyle(element);
+    element.style.setProperty('margin-top', parseFloat(marginTop) + down + 'px', 'important');
+    element.style.setProperty('margin-bottom', parseFloat(marginBottom) - down + 'px', 'important');
   }
 """
 
@@ -109,12 +121,13 @@ private suspend fun DesktopWebRenderer.drawPart(
 }
 
 private suspend fun DesktopWebRenderer.readTargets(part: SnapshotPart, density: Float): SnapshotTargets? {
-  val holdElements = if (part.offsetYPx > 0) HOLD_ELEMENTS_WHERE_PICTURED_SCRIPT else ""
+  val topCssPx = part.topCssPx(density)
+  val scrollToPart =
+    if (part.offsetYPx > 0) scrollHoldingElementsWherePicturedScript(topCssPx) else scrollScript(topCssPx)
   val answer = devTools.evaluateIdempotentString(
     expression = """
       (() => {
-        $holdElements
-        window.scrollTo({top:${part.topCssPx(density)},behavior:'instant'});
+        $scrollToPart
         return window.scrollY + '\n' + ${SnapshotLinkRects.EXTRACT_LINKS_SCRIPT};
       })()
     """.trimIndent(),
