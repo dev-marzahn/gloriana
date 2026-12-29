@@ -22,9 +22,9 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestInstance
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 private const val WIDTH_PX = 300
 private const val IMAGE_SIDE_PX = 64
@@ -56,32 +56,51 @@ class DesktopSnapshotPartsLiveTest {
     val bandHeightCss = 100
     val bands = 40
     val bandAfterStickyLink = 30
-    val stickyLink = """<a href="https://example.org/sticky" class="sticky"></a>"""
-    val html = "<style>html,body{margin:0;padding:0}.pinned{position:fixed;inset:0;z-index:9;opacity:.99}" +
-      ".sticky{position:sticky;bottom:0;display:block;height:40px;margin-bottom:-40px}</style>" +
+    val stickyLink = "https://example.org/sticky"
+    val fixedLink = "https://example.org/fixed"
+    val html = "<style>html,body{margin:0;padding:0}a{display:block;height:40px}" +
+      ".sticky{position:sticky;bottom:0;margin-bottom:-40px;background:#f00}" +
+      ".fixed{position:fixed;top:1500px;left:0;right:0;background:#0f0}" +
+      ".overlay{position:fixed;inset:0 0 0 50%;z-index:9;opacity:.99}</style>" +
       (0 until bands).joinToString("") { band ->
-        (if (band == bandAfterStickyLink) stickyLink else "") +
+        (if (band == bandAfterStickyLink) """<a href="$stickyLink" class="sticky"></a>""" else "") +
           """<div style="height:${bandHeightCss}px;background:rgb($band,0,86)">""" +
-          """<a href="https://example.org/$band" style="display:block;height:40px"></a></div>"""
-      } + """<div class="pinned"></div>"""
+          """<a href="https://example.org/$band" style="background:rgb($band,255,86)"></a></div>"""
+      } + """<a href="$fixedLink" class="fixed"></a><div class="overlay"></div>"""
+    val slices = TileLayout.slicesFor((bands * bandHeightCss * density).toInt())
+    val overlayBottomPx = cssPxCovering(slices.first().heightPx, density) * density
+    val besideOverlayPx = WIDTH_PX * 0.25f
+    val underOverlayPx = WIDTH_PX * 0.75f
 
-    for (slice in TileLayout.slicesFor((bands * bandHeightCss * density).toInt()).drop(1)) {
+    fun linkPicturedAs(color: Color, rowOnPage: Int): String? {
+      val band = (rowOnPage / (bandHeightCss * density)).toInt()
+      return when (color) {
+        Color.Red -> stickyLink
+        Color.Green -> fixedLink
+        Color(band, 255, 86) -> "https://example.org/$band"
+        else -> null.also { assertEquals(Color(band, 0, 86), color, "row $rowOnPage of the page") }
+      }
+    }
+
+    val picturedAfterFirstPart = mutableSetOf<String?>()
+    for (slice in slices) {
       val part = drawPart(html, density, slice.offsetYPx, slice.heightPx, javaScriptRequested = false)
       val pixels = IntArray(part.widthPx * part.heightPx)
       part.image.readPixels(pixels)
 
       assertEquals(slice.heightPx, part.heightPx)
       for (y in 0 until part.heightPx) {
-        val band = ((slice.offsetYPx + y) / (bandHeightCss * density)).toInt()
-        assertEquals(Color(band, 0, 86).toArgb(), pixels[y * part.widthPx], "row $y of part ${slice.index}")
+        val row = "row $y of part ${slice.index}"
+        val rowOnPage = slice.offsetYPx + y
+        val pictured = linkPicturedAs(Color(pixels[y * part.widthPx]), rowOnPage)
+        val reachable = pictured.takeUnless { rowOnPage < overlayBottomPx }
+        assertEquals(pictured, part.targets.linkAt(besideOverlayPx, y + 0.5f), "$row, beside the overlay")
+        assertEquals(reachable, part.targets.linkAt(underOverlayPx, y + 0.5f), "$row, on the overlay's side")
+        if (slice.index > 0) picturedAfterFirstPart += pictured
       }
-      for (link in part.targets.links) {
-        val middlePx = (link.topPx + link.bottomPx) / 2
-        val band = ((slice.offsetYPx + middlePx) / (bandHeightCss * density)).toInt()
-        assertEquals("https://example.org/$band", link.url)
-      }
-      assertTrue(part.targets.links.isNotEmpty())
     }
+    assertContains(picturedAfterFirstPart, stickyLink)
+    assertContains(picturedAfterFirstPart, fixedLink)
   }
 
   @Test

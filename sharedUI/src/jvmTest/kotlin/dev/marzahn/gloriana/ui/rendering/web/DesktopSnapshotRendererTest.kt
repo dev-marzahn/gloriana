@@ -4,6 +4,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
+import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.ScriptLimits
+import dev.marzahn.gloriana.logic.template.engine.ScriptResult
+import dev.marzahn.gloriana.logic.template.engine.scriptEngineModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -18,6 +22,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotVariant
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.VariantSnapshots
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -30,9 +35,9 @@ import kotlinx.serialization.json.putJsonObject
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.IRect
 import org.jetbrains.skia.Image
+import org.koin.dsl.koinApplication
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
-import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -42,6 +47,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private const val TEST_WIDTH_PX = 8
 private const val OPAQUE = 0xFF shl 24
@@ -84,7 +90,7 @@ class DesktopSnapshotRendererTest {
       targets = listOf(
         PageTarget("https://example.org/earlier", topCss = 2_600),
         PageTarget("https://example.org/last", topCss = 2_800),
-        PageTarget("closed:2:notes", topCss = 2_900),
+        PageTarget("notes", topCss = 2_900, sectionHeader = true),
       ),
     )
     val last = page.draws(offsetYPx = 4_096, maxHeightPx = 404).targets
@@ -93,6 +99,82 @@ class DesktopSnapshotRendererTest {
     assertEquals("https://example.org/last", last.linkAt(4f, 2_805 * 1.5f - 4_096))
     assertNull(last.linkAt(4f, 2_795 * 1.5f - 4_096))
     assertEquals("notes", last.summaryAt(Offset(4f, 2_905 * 1.5f - 4_096))?.id)
+  }
+
+  @Test
+  fun `a fixed link pictured in a later part is hit there, and the link it covers is not`() = runTest {
+    val page = StripedPage(
+      heightCss = 5_000,
+      targets = listOf(
+        PageTarget("https://example.org/covered", topCss = 2_100),
+        PageTarget("https://example.org/below", topCss = 2_200),
+        PageTarget("https://example.org/fixed", topCss = 2_090, heightCss = 50, fixed = FixedPlacement()),
+      ),
+    )
+    val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
+    val last = page.draws(offsetYPx = 4_096, maxHeightPx = 904).targets
+
+    assertEquals("https://example.org/fixed", second.linkAt(4f, 2_091f - 2_048))
+    assertEquals("https://example.org/fixed", second.linkAt(4f, 2_110f - 2_048))
+    assertEquals("https://example.org/below", second.linkAt(4f, 2_210f - 2_048))
+    assertEquals(emptyList(), last.links.map { it.url })
+  }
+
+  @Test
+  fun `a fixed link inside a fixed box is hit where a later part pictures it`() = runTest {
+    val page = StripedPage(
+      heightCss = 5_000,
+      targets = listOf(
+        PageTarget("box", topCss = 2_090, heightCss = 50, fixed = FixedPlacement(leftCss = 4, widthCss = 4)),
+        PageTarget(
+          "https://example.org/nested",
+          topCss = 2_100,
+          fixed = FixedPlacement(leftCss = 0, widthCss = 4),
+          inside = "box",
+        ),
+      ),
+    )
+    val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
+
+    assertEquals("https://example.org/nested", second.linkAt(2f, 2_110f - 2_048))
+    assertNull(second.linkAt(6f, 2_110f - 2_048))
+  }
+
+  @Test
+  fun `a fixed link with its own scale is hit where a later part pictures it`() = runTest {
+    val page = StripedPage(
+      heightCss = 5_000,
+      targets = listOf(
+        PageTarget(
+          "https://example.org/scaled",
+          topCss = 2_100,
+          heightCss = 40,
+          fixed = FixedPlacement(scale = 0.5),
+        ),
+      ),
+    )
+    val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
+
+    assertEquals("https://example.org/scaled", second.linkAt(4f, 2_111f - 2_048))
+    assertEquals("https://example.org/scaled", second.linkAt(4f, 2_129f - 2_048))
+    assertNull(second.linkAt(4f, 2_109f - 2_048))
+    assertNull(second.linkAt(4f, 2_131f - 2_048))
+  }
+
+  @Test
+  fun `a full-height link with no height in a fixed box stays out of the way in a later part`() = runTest {
+    val page = StripedPage(
+      heightCss = 5_000,
+      targets = listOf(
+        PageTarget("https://example.org/below-box", topCss = 2_140),
+        PageTarget("box", topCss = 2_090, heightCss = 40, fixed = FixedPlacement()),
+        PageTarget("https://example.org/empty", topCss = 40, inside = "box", fullHeight = true),
+      ),
+    )
+    val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
+
+    assertEquals("https://example.org/below-box", second.linkAt(4f, 2_150f - 2_048))
+    assertEquals(listOf("https://example.org/below-box"), second.links.map { it.url })
   }
 
   @Test
@@ -194,9 +276,109 @@ class DesktopSnapshotRendererTest {
   }
 }
 
-private class PageTarget(val target: String, val topCss: Int) {
-  val bottomCss: Int = topCss + 20
+private val PageScriptLimits = ScriptLimits(perCall = 5.seconds, perTask = 5.seconds, memoryBytes = 8L * 1024 * 1024)
+
+private class PageTarget(
+  private val name: String,
+  private val topCss: Int,
+  private val heightCss: Int = 20,
+  private val fixed: FixedPlacement? = null,
+  private val inside: String? = null,
+  private val fullHeight: Boolean = false,
+  private val sectionHeader: Boolean = false,
+) {
+  fun script(): String =
+    "{ name: '$name', top: $topCss, height: $heightCss, fixed: ${fixed?.script()}, " +
+      "inside: '${inside.orEmpty()}', fullHeight: $fullHeight, sectionHeader: $sectionHeader }"
 }
+
+private class FixedPlacement(
+  private val leftCss: Int = 0,
+  private val widthCss: Int = TEST_WIDTH_PX,
+  private val scale: Double = 1.0,
+) {
+  fun script(): String = "{ left: $leftCss, width: $widthCss, scale: $scale }"
+}
+
+private fun pageScript(targets: List<PageTarget>, heightCss: Int, windowHeightCss: Int): String = """
+  globalThis.window = globalThis;
+  globalThis.innerWidth = $TEST_WIDTH_PX;
+  globalThis.innerHeight = $windowHeightCss;
+  globalThis.scrollY = 0;
+  globalThis.scrollTo = ({ top }) => {
+    scrollY = Math.floor(Math.min(top, Math.max(0, $heightCss - innerHeight)));
+  };
+  globalThis.getComputedStyle = (element) => ({
+    position: element.fixed ? 'fixed' : 'static',
+    transform: 'none',
+    opacity: '1',
+    visibility: 'visible',
+    ...(element.fixed && { ...element.usedInsets(), ...element.margins() }),
+  });
+  ${pageElementsScript(targets)}
+  const contains = (rect, x, y) => rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom;
+  globalThis.document = {
+    images: [],
+    querySelectorAll: () => elements,
+    elementFromPoint: (x, y) => elements.slice().reverse()
+      .find((element) => element.getClientRects().some((rect) => contains(rect, x, y))),
+  };
+"""
+
+private fun pageElementsScript(targets: List<PageTarget>): String = """
+  const rectOf = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const targets = [${targets.joinToString { it.script() }}];
+  const elements = targets.map(({ name, top, height, fixed, inside, fullHeight, sectionHeader }) => ({
+    fixed,
+    tagName: sectionHeader ? 'SUMMARY' : 'A',
+    href: name,
+    get parentElement() {
+      if (sectionHeader) return { open: false, parentElement: null, getAttribute: () => name };
+      return elements.find((element) => element.href === inside) ?? null;
+    },
+    style: {
+      display: 'block',
+      transform: '',
+      setProperty(property, value) { this[property] = value; },
+    },
+    containingRect() {
+      let ancestor = this.parentElement;
+      while (ancestor && !ancestor.style.transform) ancestor = ancestor.parentElement;
+      return ancestor?.getBoundingClientRect() ?? rectOf(0, 0, innerWidth, innerHeight);
+    },
+    margins() {
+      return { marginTop: this.style['margin-top'] ?? '0px', marginBottom: this.style['margin-bottom'] ?? '0px' };
+    },
+    marginHeight() { return parseFloat(this.margins().marginTop) + parseFloat(this.margins().marginBottom); },
+    usedInsets() {
+      const usedTop = parseFloat(this.style.top ?? top);
+      const autoBottom = this.containingRect().height - usedTop - this.marginHeight() - height;
+      return { top: usedTop + 'px', bottom: parseFloat(this.style.bottom ?? autoBottom) + 'px' };
+    },
+    hasDefiniteHeight() { return this.style.bottom !== undefined; },
+    getBoundingClientRect() {
+      if (fullHeight) {
+        const box = this.parentElement.getBoundingClientRect();
+        return rectOf(box.left, box.top + top, box.width, this.parentElement.hasDefiniteHeight() ? box.height : 0);
+      }
+      if (!fixed) return rectOf(0, top - scrollY, innerWidth, height);
+      const container = this.containingRect(), insets = this.usedInsets();
+      const layoutTop = parseFloat(insets.top) + parseFloat(this.margins().marginTop);
+      const layoutHeight =
+        container.height - parseFloat(insets.top) - parseFloat(insets.bottom) - this.marginHeight();
+      const translated = Number(/translateY\((.*)px\)/.exec(this.style.transform)?.[1] ?? 0);
+      const inset = (1 - fixed.scale) / 2;
+      return rectOf(
+        container.left + fixed.left + fixed.width * inset,
+        container.top + layoutTop + layoutHeight * inset + translated * fixed.scale,
+        fixed.width * fixed.scale,
+        layoutHeight * fixed.scale,
+      );
+    },
+    getClientRects() { return this.style.display === 'none' ? [] : [this.getBoundingClientRect()]; },
+    closest() { return this; },
+  }));
+"""
 
 private class StripedPage(
   private val heightCss: Int,
@@ -254,18 +436,15 @@ private class StripedPage(
   }
 
   private fun evaluated(expression: String): String {
-    val scrolledTo = Regex("""scrollTo\(\{top:([\d.]+)""").find(expression)?.groupValues?.get(1)?.toDouble()
-    val value = if (scrolledTo == null) "ok" else readFrom(scrolledTo)
+    val result = scriptEngine.open(PageScriptLimits).use { session ->
+      runBlocking { session.evaluate(pageScript(targets, heightCss, windowHeightCss) + expression) }
+    }
+    val value = assertIs<ScriptResult.Value<String>>(result).value
     return buildJsonObject { putJsonObject("result") { put("value", value) } }.toString()
   }
 
-  private fun readFrom(scrolledTo: Double): String {
-    val windowTop = floor(scrolledTo).toInt().coerceAtMost((heightCss - windowHeightCss).coerceAtLeast(0))
-    val inWindow = targets.filter { it.bottomCss > windowTop && it.topCss < windowTop + windowHeightCss }
-    val lines = inWindow.map {
-      listOf(0, it.topCss - windowTop, 8, it.bottomCss - windowTop, it.target).joinToString("\t")
-    }
-    return (listOf("$windowTop") + lines).joinToString("\n")
+  private companion object {
+    val scriptEngine = koinApplication { modules(scriptEngineModule) }.koin.get<ScriptEngine>()
   }
 }
 
