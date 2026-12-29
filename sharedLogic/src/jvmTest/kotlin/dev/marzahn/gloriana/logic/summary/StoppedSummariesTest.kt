@@ -233,7 +233,7 @@ class StoppedSummariesTest {
       }
 
       regenerateOn(cutOff)
-      val failed = scheduler.observeRegenerationFailures(chat.id).first()[snippet.id]
+      val failed = host.harness.summaryProgress.observeRegenerationFailures(chat.id).first()[snippet.id]
       assertEquals(ReplyFailure.SummaryTooLong, assertIs<SummaryFailure.RequestFailed>(failed).why)
       assertNull(host.failure(chat.id))
 
@@ -297,10 +297,10 @@ private class StoppableChat(directory: Path, tokens: TokenCounter? = null) : Aut
   }
 
   suspend fun awaitIdle(chatId: Uuid) = withTimeout(15.seconds) {
-    harness.summaryScheduler.observeRunning(chatId).first { !it }
+    harness.summaryProgress.observeRunning(chatId).first { !it }
   }
 
-  suspend fun failure(chatId: Uuid): SummaryFailure? = harness.summaryScheduler.observeFailure(chatId).first()
+  suspend fun failure(chatId: Uuid): SummaryFailure? = harness.summaryProgress.observeFailure(chatId).first()
 
   suspend fun assertStopped(chatId: Uuid) {
     assertIs<SummaryFailure.CutOff>(failure(chatId))

@@ -9,7 +9,7 @@ import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
-import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummaryRunProgress
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
 
 internal class ChatSummaryStatus(
   private val snippets: SnippetRepository,
-  private val scheduler: SummaryScheduler,
+  private val runs: SummaryRunProgress,
   private val replies: ReplyWriter,
   private val presets: PresetRepository,
   private val dismissals: SummaryWarningDismissals,
@@ -30,8 +30,8 @@ internal class ChatSummaryStatus(
     val chatId = chat.id
     val progress = combine(
       snippets.observeCountdown(chatId),
-      scheduler.observeRunning(chatId),
-      scheduler.observeFailureOccurrence(chatId),
+      runs.observeRunning(chatId),
+      runs.observeFailureOccurrence(chatId),
       ::SummaryProgress,
     )
     val leftOut = replies.summaryLeftOut.map { it[chatId] }.distinctUntilChanged()
@@ -45,17 +45,6 @@ internal class ChatSummaryStatus(
         problems.record("Summary status for chat could not be loaded", cause)
         emit(lastKnown)
       }
-  }
-
-  suspend fun on(page: ChatPage, intent: ChatIntent.Summary) {
-    val chatId = page.chat.id
-    when (intent) {
-      ChatIntent.TrySummaryNow -> scheduler.tryNow(chatId)
-      ChatIntent.DismissSummaryFailure ->
-        page.summary.shownFailure?.let { dismissals.dismissFailure(chatId, it.id) }
-      ChatIntent.DismissPresetSummaryWarning ->
-        page.summary.presetLeftOut?.let { dismissals.dismissPreset(chatId, it.occurrenceId) }
-    }
   }
 
   private fun summaryUi(presetId: Uuid, progress: SummaryProgress, warnings: WarningContext): ChatSummaryUi {

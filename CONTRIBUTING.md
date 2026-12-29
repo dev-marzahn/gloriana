@@ -751,14 +751,19 @@ device test, the walk or `androidApp/src/smoke`. No task runs detekt on `build-l
 
 - detekt runs the shared conventions rules plus the Compose rules, layered with `config/detekt/detekt.yml`, where the
   project differs: Material 2 is refused, since the app is Material 3 only; `TooManyFunctions` skips Room's `@Dao` and
-  `@Database` classes, `logicTesting` and the test source sets the file lists; a `CompositionLocal` must be on the
-  file's allowlist; and `LongParameterList` lets a constructor have up to 23 parameters. Functions
-  follow the shared limit of 5. Existing detekt findings are recorded per module and source set in
+  `@Database` classes, `logicTesting` and the test source sets the file lists; and a `CompositionLocal` must be on the
+  file's allowlist. Existing detekt findings are recorded per module and source set in
   `<module>/detekt-baseline-*.xml`.
-- For a function over the `LongParameterList` limit, in tests too, group values that only make sense together into a
-  type, or move the function to the type that holds them. Don't add a class only to get under the limit. The rule skips
-  [composables](https://github.com/dev-marzahn/conventions/blob/108.1.0/docs/quality.md#compose-rules), overrides and
-  the constructors of data classes.
+- **A function may take 5 parameters and a constructor 6** (`LongParameterList`), in tests too. One over the limit is
+  missing a class that owns some of its work. Find the part of the work that uses only some of the parameters, and move
+  it into a class of its own together with them.
+  - **Example:** `ChatSummaryStatus` (`ui/chats/`) works out what a chat shows about its Summary, and
+    `ChatSummaryActions` carries out what the user taps there. They share one dependency, `SummaryWarningDismissals`.
+    A single class for both jobs would need 7.
+  - **A class that only carries dependencies isn't the fix.** The work stays where it was and needs as much as before.
+  - **Values that only make sense together** can become a type. If a type already holds them, move the function there.
+  - The rule skips [composables](https://github.com/dev-marzahn/conventions/blob/108.1.0/docs/quality.md#compose-rules),
+    overrides and the constructors of data classes.
 - A `LaunchedEffect` that calls nothing suspending fails typed detekt (`UnnecessaryLaunchedEffect`). Use a `SideEffect`
   with keys instead. It runs before layout, so for work that needs the content laid out, such as a focus request, use
   `Modifier.focusOnceLaidOut` or `Modifier.onceLaidOut` (`ui/components/OnceLaidOut.kt`).

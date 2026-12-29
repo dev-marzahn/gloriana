@@ -82,7 +82,7 @@ class SummaryBlockersTest {
       }
 
       harness.summaryScheduler.onMessageSaved(chat.id)
-      withTimeout(BLOCKER_TIMEOUT) { harness.summaryScheduler.observeRunning(chat.id).first { !it } }
+      withTimeout(BLOCKER_TIMEOUT) { harness.summaryProgress.observeRunning(chat.id).first { !it } }
 
       val snippet = harness.snippets.summary(chat.id).single()
       assertEquals(SnippetWriteResult.Saved, harness.snippets.updateText(snippet.id, "Manual edit"))
@@ -90,16 +90,16 @@ class SummaryBlockersTest {
 
       harness.summaryScheduler.regenerate(snippet.id)
       withTimeout(BLOCKER_TIMEOUT) { regenEntered.await() }
-      assertTrue(harness.summaryScheduler.observeRunning(chat.id).first())
+      assertTrue(harness.summaryProgress.observeRunning(chat.id).first())
 
       harness.insertMessage(chat.id, 8L, "Turn 8")
       harness.insertMessage(chat.id, 9L, "Turn 9")
       harness.summaryScheduler.onMessageSaved(chat.id)
-      assertTrue(harness.summaryScheduler.observeRunning(chat.id).first())
+      assertTrue(harness.summaryProgress.observeRunning(chat.id).first())
       assertEquals(1, maxConcurrent.get())
 
       releaseRegen.complete(Unit)
-      withTimeout(BLOCKER_TIMEOUT) { harness.summaryScheduler.observeRunning(chat.id).first { !it } }
+      withTimeout(BLOCKER_TIMEOUT) { harness.summaryProgress.observeRunning(chat.id).first { !it } }
 
       val refreshed = harness.snippets.find(snippet.id)
       assertNotNull(refreshed)
@@ -188,7 +188,7 @@ class SummaryBlockersTest {
       assertNotNull(savedReply)
       assertTrue(savedReply.shown.text.isNotBlank())
       assertTrue("Summary check after saved message failed" in harness.problems)
-      assertEquals(SummaryFailure.Failed, harness.summaryScheduler.observeFailure(chat.id).first())
+      assertEquals(SummaryFailure.Failed, harness.summaryProgress.observeFailure(chat.id).first())
       val persisted = SummaryWarnings(
         harness.library.database,
         LibrarySettings(harness.library.database, UpdatedAtClock()),

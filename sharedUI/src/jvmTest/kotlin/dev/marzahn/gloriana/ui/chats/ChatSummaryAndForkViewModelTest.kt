@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
+import dev.marzahn.gloriana.logic.summary.SummaryRunProgress
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
@@ -358,6 +359,7 @@ class ChatSummaryAndForkViewModelTest {
         val id = library.startedChat()
         val replies = library.koin.get<ReplyWriter>()
         val scheduler = library.koin.get<SummaryScheduler>()
+        val runs = library.koin.get<SummaryRunProgress>()
         status.set(200)
         replies.send(id, "First")
         withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] !is LiveReply.Writing } }
@@ -365,7 +367,7 @@ class ChatSummaryAndForkViewModelTest {
         library.koin.get<ConnectionRepository>().delete(connection.id)
         settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
         scheduler.onMessageSaved(id)
-        withTimeout(WAIT_MILLIS) { scheduler.observeFailure(id).first { it == SummaryFailure.NoConnection } }
+        withTimeout(WAIT_MILLIS) { runs.observeFailure(id).first { it == SummaryFailure.NoConnection } }
 
         val pages = library.koin.get<ChatPageSource>()
         val dismissals = library.koin.get<SummaryWarningDismissals>()
@@ -383,7 +385,7 @@ class ChatSummaryAndForkViewModelTest {
 
         scheduler.onMessageSaved(id)
         withTimeout(WAIT_MILLIS) {
-          scheduler.observeFailureOccurrence(id).first { it != null && it.id != firstOccurrence.id }
+          runs.observeFailureOccurrence(id).first { it != null && it.id != firstOccurrence.id }
         }
 
         val reopened = withTimeout(WAIT_MILLIS) {

@@ -109,7 +109,7 @@ class DesktopSnapshotRendererTest {
       targets = listOf(
         PageTarget("https://example.org/covered", topCss = 2_100),
         PageTarget("https://example.org/below", topCss = 2_200),
-        PageTarget("https://example.org/fixed", topCss = 2_090, heightCss = 50, fixed = FixedPlacement()),
+        PageTarget("https://example.org/fixed", topCss = 2_090, heightCss = 50, Placement.Fixed()),
       ),
     )
     val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
@@ -126,12 +126,11 @@ class DesktopSnapshotRendererTest {
     val page = StripedPage(
       heightCss = 5_000,
       targets = listOf(
-        PageTarget("box", topCss = 2_090, heightCss = 50, fixed = FixedPlacement(leftCss = 4, widthCss = 4)),
+        PageTarget("box", topCss = 2_090, heightCss = 50, Placement.Fixed(leftCss = 4, widthCss = 4)),
         PageTarget(
           "https://example.org/nested",
           topCss = 2_100,
-          fixed = FixedPlacement(leftCss = 0, widthCss = 4),
-          inside = "box",
+          placement = Placement.Fixed(leftCss = 0, widthCss = 4, inside = "box"),
         ),
       ),
     )
@@ -146,12 +145,7 @@ class DesktopSnapshotRendererTest {
     val page = StripedPage(
       heightCss = 5_000,
       targets = listOf(
-        PageTarget(
-          "https://example.org/scaled",
-          topCss = 2_100,
-          heightCss = 40,
-          fixed = FixedPlacement(scale = 0.5),
-        ),
+        PageTarget("https://example.org/scaled", topCss = 2_100, heightCss = 40, Placement.Fixed(scale = 0.5)),
       ),
     )
     val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
@@ -168,8 +162,8 @@ class DesktopSnapshotRendererTest {
       heightCss = 5_000,
       targets = listOf(
         PageTarget("https://example.org/below-box", topCss = 2_140),
-        PageTarget("box", topCss = 2_090, heightCss = 40, fixed = FixedPlacement()),
-        PageTarget("https://example.org/empty", topCss = 40, inside = "box", fullHeight = true),
+        PageTarget("box", topCss = 2_090, heightCss = 40, Placement.Fixed()),
+        PageTarget("https://example.org/empty", topCss = 40, placement = Placement.FullHeightOf("box")),
       ),
     )
     val second = page.draws(offsetYPx = 2_048, maxHeightPx = 2_048).targets
@@ -301,22 +295,34 @@ private class PageTarget(
   private val name: String,
   private val topCss: Int,
   private val heightCss: Int = 20,
-  private val fixed: FixedPlacement? = null,
-  private val inside: String? = null,
-  private val fullHeight: Boolean = false,
+  private val placement: Placement = Placement.InFlow,
   private val sectionHeader: Boolean = false,
 ) {
   fun script(): String =
-    "{ name: '$name', top: $topCss, height: $heightCss, fixed: ${fixed?.script()}, " +
-      "inside: '${inside.orEmpty()}', fullHeight: $fullHeight, sectionHeader: $sectionHeader }"
+    "{ name: '$name', top: $topCss, height: $heightCss, sectionHeader: $sectionHeader, ${placement.script()} }"
 }
 
-private class FixedPlacement(
-  private val leftCss: Int = 0,
-  private val widthCss: Int = TEST_WIDTH_PX,
-  private val scale: Double = 1.0,
-) {
-  fun script(): String = "{ left: $leftCss, width: $widthCss, scale: $scale }"
+private sealed interface Placement {
+  fun script(): String
+
+  data object InFlow : Placement {
+    override fun script(): String = "fixed: null, inside: null, fullHeight: false"
+  }
+
+  class Fixed(
+    private val leftCss: Int = 0,
+    private val widthCss: Int = TEST_WIDTH_PX,
+    private val scale: Double = 1.0,
+    private val inside: String? = null,
+  ) : Placement {
+    override fun script(): String =
+      "fixed: { left: $leftCss, width: $widthCss, scale: $scale }, " +
+        "inside: ${inside?.let { "'$it'" }}, fullHeight: false"
+  }
+
+  class FullHeightOf(private val box: String) : Placement {
+    override fun script(): String = "fixed: null, inside: '$box', fullHeight: true"
+  }
 }
 
 private fun pageScript(targets: List<PageTarget>, heightCss: Int, windowHeightCss: Int): String = """

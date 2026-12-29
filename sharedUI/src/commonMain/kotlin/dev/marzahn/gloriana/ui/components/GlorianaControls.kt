@@ -36,9 +36,6 @@ private fun buttonSizeFor(size: Dp): ButtonSize = when {
   else -> ButtonSize.M
 }
 
-private fun Painter.sizeAtHeight(height: Dp): DpSize =
-  DpSize(height * (intrinsicSize.width / intrinsicSize.height), height)
-
 @Composable
 @ReadOnlyComposable
 private fun iconButtonLook(kind: IconButtonKind): ControlLook {
@@ -74,18 +71,23 @@ private fun iconToggleLook(kind: IconButtonKind, checked: Boolean): ControlLook 
   }
 }
 
+private class DrawnIcon(val painter: Painter, val contentDescription: String, height: Dp) {
+  val size = DpSize(height * (painter.intrinsicSize.width / painter.intrinsicSize.height), height)
+}
+
 private class IconFace(
-  val icon: DrawableResource,
-  val contentDescription: String,
-  val iconSize: Dp,
-  val height: Dp,
-  val width: IconButtonWidth,
+  private val height: Dp,
+  private val width: IconButtonWidth,
   val look: ControlLook,
   val corners: TighteningCorners,
-)
+) {
+  @Composable
+  fun size(): DpSize = DpSize(buttonSizeFor(height).scale().iconButton.widthOf(height, width), height)
+}
 
 @Composable
 private fun IconControl(
+  icon: DrawnIcon,
   face: IconFace,
   enabled: Boolean,
   tooltip: String,
@@ -94,18 +96,16 @@ private fun IconControl(
   area: PressArea,
   modifier: Modifier = Modifier,
 ) {
-  val painter = painterResource(face.icon)
-  val drawnIcon = painter.sizeAtHeight(face.iconSize)
-  val width = buttonSizeFor(face.height).scale().iconButton.widthOf(face.height, face.width)
-  GlorianaTooltip(tooltip, modifier.inkOnEdge(drawnIcon.width, edge)) {
+  val faceSize = face.size()
+  GlorianaTooltip(tooltip, modifier.inkOnEdge(icon.size.width, edge)) {
     ControlSurface(
       interactionSource,
       rememberControlVisuals(face.look, enabled, face.corners, interactionSource),
       area.aroundFace,
-      Modifier.size(width, face.height).then(area.onFace),
+      Modifier.size(faceSize).then(area.onFace),
     ) {
       Box(contentAlignment = Alignment.Center) {
-        Icon(painter, face.contentDescription, Modifier.markingIconEdge().size(drawnIcon))
+        Icon(icon.painter, icon.contentDescription, Modifier.markingIconEdge().size(icon.size))
       }
     }
   }
@@ -129,12 +129,12 @@ fun GlorianaIconButton(
   edge: EdgeAlignment? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
-  val corners = buttonSizeFor(size).scale().round
-  val face = IconFace(icon, contentDescription, iconSize, height = size, width, iconButtonLook(kind), corners)
+  val drawnIcon = DrawnIcon(painterResource(icon), contentDescription, iconSize)
+  val face = IconFace(height = size, width, iconButtonLook(kind), corners = buttonSizeFor(size).scale().round)
   val press = Modifier
     .describingState(stateDescription)
     .pressTarget(interactionSource, enabled, takesFocus, onClick)
-  IconControl(face, enabled, tooltip, edge, interactionSource, PressArea(press, targetPadding), modifier)
+  IconControl(drawnIcon, face, enabled, tooltip, edge, interactionSource, PressArea(press, targetPadding), modifier)
 }
 
 @Composable
@@ -174,9 +174,9 @@ fun GlorianaIconToggle(
   val interactionSource = remember { MutableInteractionSource() }
   val scale = buttonSizeFor(size).scale()
   val corners = if (checked && kind != IconButtonKind.Ghost) scale.square else scale.round
-  val shownIcon = if (checked) checkedIcon else icon
-  val look = iconToggleLook(kind, checked)
-  val face = IconFace(shownIcon, contentDescription, scale.iconButton.icon, height = size, width, look, corners)
+  val shownIcon = painterResource(if (checked) checkedIcon else icon)
+  val drawnIcon = DrawnIcon(shownIcon, contentDescription, scale.iconButton.icon)
+  val face = IconFace(height = size, width, iconToggleLook(kind, checked), corners)
   val toggle = Modifier.toggleable(
     checked,
     interactionSource,
@@ -185,5 +185,6 @@ fun GlorianaIconToggle(
     role = Role.Switch,
     onValueChange = onCheckedChange,
   )
-  IconControl(face, enabled, tooltip, edge, interactionSource, PressArea(toggle, targetPadding = null), modifier)
+  val area = PressArea(toggle, targetPadding = null)
+  IconControl(drawnIcon, face, enabled, tooltip, edge, interactionSource, area, modifier)
 }

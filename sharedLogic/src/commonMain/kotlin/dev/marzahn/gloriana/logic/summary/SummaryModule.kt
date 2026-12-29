@@ -30,5 +30,9 @@ val summaryModule = module {
   singleOf(::SummaryRequester)
   singleOf(::SummaryJobRunner)
   singleOf(::DueSummaries)
+  singleOf(::SummaryRunState)
+  singleOf(::ChatStepQueue)
+  singleOf(::ChatSummaryRuns)
+  singleOf(::SummaryRunProgress)
   singleOf(::SummaryScheduler)
 }

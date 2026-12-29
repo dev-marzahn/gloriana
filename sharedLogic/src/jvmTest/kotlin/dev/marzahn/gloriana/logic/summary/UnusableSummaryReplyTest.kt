@@ -47,7 +47,7 @@ class UnusableSummaryReplyTest {
       harness.summarised(chat)
 
       assertEquals(emptyList(), harness.snippets.summary(chat.id))
-      assertIs<SummaryFailure.CutOff>(harness.summaryScheduler.observeFailure(chat.id).first())
+      assertIs<SummaryFailure.CutOff>(harness.summaryProgress.observeFailure(chat.id).first())
       val log = harness.library.contextLogs.logs(chat.id).first().single()
       assertEquals(RequestFailure.SummaryTooLong, log.failure)
     }
@@ -86,7 +86,7 @@ class UnusableSummaryReplyTest {
 
   private suspend fun ReplyHarness.assertFailedAndLogged(chat: Chat, why: ReplyFailure, logged: RequestFailure) {
     assertEquals(emptyList(), snippets.summary(chat.id))
-    val failure = assertIs<SummaryFailure.RequestFailed>(summaryScheduler.observeFailure(chat.id).first())
+    val failure = assertIs<SummaryFailure.RequestFailed>(summaryProgress.observeFailure(chat.id).first())
     val log = library.contextLogs.logs(chat.id).first().single()
     assertEquals(why, failure.why)
     assertEquals(log.id, failure.logId)
@@ -113,7 +113,7 @@ class UnusableSummaryReplyTest {
         harness.idle(chat)
 
         assertEquals(written, harness.snippets.summary(chat.id).single(), mode)
-        val failure = harness.summaryScheduler.observeRegenerationFailures(chat.id).first()[written.id]
+        val failure = harness.summaryProgress.observeRegenerationFailures(chat.id).first()[written.id]
         assertEquals(why, assertIs<SummaryFailure.RequestFailed>(failure, mode).why)
       }
     }
@@ -132,5 +132,5 @@ private suspend fun ReplyHarness.summarised(chat: Chat) {
 }
 
 private suspend fun ReplyHarness.idle(chat: Chat) = withTimeout(15.seconds) {
-  summaryScheduler.observeRunning(chat.id).first { !it }
+  summaryProgress.observeRunning(chat.id).first { !it }
 }

@@ -37,7 +37,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
-import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummaryRunProgress
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.summary.SummarySetupFingerprint
@@ -404,7 +404,7 @@ class ChatSummaryUiTest {
         replies.send(chatId, "First message")
         withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
         withTimeout(15_000L) {
-          library.koin.get<SummaryScheduler>().observeFailure(chatId).first { it is SummaryFailure.RequestFailed }
+          library.koin.get<SummaryRunProgress>().observeFailure(chatId).first { it is SummaryFailure.RequestFailed }
         }
       }
       library.restart()

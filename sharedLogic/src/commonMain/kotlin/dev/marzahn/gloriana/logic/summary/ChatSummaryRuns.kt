@@ -21,6 +21,12 @@ internal class ChatSummaryRuns(
   private val tasks: TaskRunner,
   private val problems: ProblemLog,
 ) {
+  suspend fun askForSummary(chatId: Uuid, setup: SummarySetupFingerprint) {
+    val isAnswered = queue.askIfRunning(chatId, setup) ||
+      startIfDue(chatId, isWanted = { state.stoppedBy(chatId) != setup })
+    if (!isAnswered) queue.askIfRunning(chatId, setup)
+  }
+
   suspend fun startIfDue(chatId: Uuid, isWanted: suspend () -> Boolean = { true }): Boolean {
     val due = dueSummaries.next(chatId)
     val token = due?.let { queue.startIf(chatId, isWanted) } ?: return false
@@ -103,8 +109,10 @@ internal class ChatSummaryRuns(
       }
     }
 
-  private suspend fun nextStep(chatId: Uuid, token: Long): SummaryStep? =
-    regenerateStep(chatId) ?: dueStepUnlessStopped(chatId) ?: askedStep(chatId, token)
+  private suspend fun nextStep(chatId: Uuid, token: Long): SummaryStep? {
+    val step = regenerateStep(chatId) ?: if (state.stoppedBy(chatId) == null) dueStep(chatId) else null
+    return step ?: askedStep(chatId, token)
+  }
 
   private suspend fun askedStep(chatId: Uuid, token: Long): SummaryStep? {
     while (!queue.finishUnlessAsked(chatId, token, state.stoppedBy(chatId))) {
@@ -116,9 +124,6 @@ internal class ChatSummaryRuns(
 
   private suspend fun regenerateStep(chatId: Uuid): SummaryStep? =
     queue.nextRegeneration(chatId)?.let { SummaryStep.Regenerate(chatId, it) }
-
-  private suspend fun dueStepUnlessStopped(chatId: Uuid): SummaryStep? =
-    if (state.stoppedBy(chatId) == null) dueStep(chatId) else null
 
   private suspend fun dueStep(chatId: Uuid): SummaryStep? {
     queue.answerSummaryAsks(chatId)

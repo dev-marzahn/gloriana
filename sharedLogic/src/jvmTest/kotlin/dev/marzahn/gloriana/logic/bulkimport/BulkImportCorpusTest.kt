@@ -354,7 +354,7 @@ class BulkImportCorpusTest {
 
       val completed = assertIs<ImportOutcome.Completed<BulkImportReport>>(outcome)
       assertOneEntryPerFullStorage(fallbacks, times = 2)
-      val storedIds =harness.characters.list().map { it.id }.toSet()
+      val storedIds = harness.characters.list().map { it.id }.toSet()
       assertEquals(2, storedIds.size)
       assertEquals(storedIds, completed.report.imported.map { it.id }.toSet())
       assertEquals(
