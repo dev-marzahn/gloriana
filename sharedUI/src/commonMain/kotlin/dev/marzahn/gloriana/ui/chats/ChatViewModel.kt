@@ -144,7 +144,7 @@ class ChatViewModel internal constructor(
   private val sender: ChatSender,
   private val work: MessageWork,
   private val settings: ChatSettingsWork,
-  private val summary: ChatSummaryStatus,
+  private val summary: ChatSummaryActions,
 ) : ViewModel(shown.scope, shown) {
   private val pageReads = StoredReads.states<ChatPageState>(ChatPageState.Loading(), ChatPageState.CouldNotLoad)
   private val closedChat = MutableStateFlow<Uuid?>(null)

@@ -45,7 +45,7 @@ class OutdatedSummaryWarningTest {
       )
       assertEquals(1, harness.snippets.summary(chat.id).size)
       assertEquals(SummaryFailure.Interrupted, stored.observe().first()[chat.id])
-      assertNull(harness.summaryScheduler.observeFailure(chat.id).first())
+      assertNull(harness.summaryProgress.observeFailure(chat.id).first())
     }
   }
 
@@ -71,7 +71,7 @@ class OutdatedSummaryWarningTest {
       val working = ConnectionPick.Chosen(harness.connected("normal"))
       harness.summarySettings.save(CUT_AFTER_TWO_MESSAGES.copy(summaryConnection = working))
       harness.recallDuringSummary(chat.id)
-      assertEquals(SummaryFailure.Restored, harness.summaryScheduler.observeFailure(chat.id).first())
+      assertEquals(SummaryFailure.Restored, harness.summaryProgress.observeFailure(chat.id).first())
     }
 
     assertEquals(SummaryFailure.Restored, failureAfterRestart(chat.id))
@@ -83,13 +83,13 @@ class OutdatedSummaryWarningTest {
       harness.chatWithOneCutDue("length").also {
         harness.summaryScheduler.onMessageSaved(it.id)
         harness.awaitSummaryEnd(it.id)
-        val stop = assertIs<SummaryFailure.CutOff>(harness.summaryScheduler.observeFailure(it.id).first())
+        val stop = assertIs<SummaryFailure.CutOff>(harness.summaryProgress.observeFailure(it.id).first())
 
         val working = ConnectionPick.Chosen(harness.connected("normal"))
         harness.summarySettings.save(CUT_AFTER_TWO_MESSAGES.copy(summaryConnection = working))
         harness.recallDuringSummary(it.id)
 
-        assertEquals(stop, harness.summaryScheduler.observeFailure(it.id).first())
+        assertEquals(stop, harness.summaryProgress.observeFailure(it.id).first())
       }
     }
 
@@ -98,7 +98,7 @@ class OutdatedSummaryWarningTest {
   }
 
   private suspend fun failureAfterRestart(chatId: Uuid): SummaryFailure? =
-    ReplyHarness(directory).use { it.summaryScheduler.observeFailure(chatId).first() }
+    ReplyHarness(directory).use { it.summaryProgress.observeFailure(chatId).first() }
 }
 
 private suspend fun ReplyHarness.chatWithOneCutDue(mode: String): Chat {
@@ -119,7 +119,7 @@ private suspend fun ReplyHarness.recallDuringSummary(chatId: Uuid) {
 }
 
 private suspend fun ReplyHarness.awaitSummaryEnd(chatId: Uuid) = withTimeout(15.seconds) {
-  summaryScheduler.observeRunning(chatId).first { !it }
+  summaryProgress.observeRunning(chatId).first { !it }
 }
 
 private suspend fun GlorianaDatabase.refuseToClearSummaryWarnings() = useWriterConnection { connection ->

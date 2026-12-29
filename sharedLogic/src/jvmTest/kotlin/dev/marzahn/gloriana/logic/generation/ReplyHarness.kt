@@ -35,10 +35,14 @@ import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.ChatStepQueue
+import dev.marzahn.gloriana.logic.summary.ChatSummaryRuns
 import dev.marzahn.gloriana.logic.summary.DueSummaries
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryJobRunner
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
+import dev.marzahn.gloriana.logic.summary.SummaryRunProgress
+import dev.marzahn.gloriana.logic.summary.SummaryRunState
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySetups
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
@@ -199,7 +203,9 @@ internal class ReplyHarness(
   )
   val globalModel = GlobalModelSettings(connections.settings)
   private val summarySetups = SummarySetups(library.repository, summarySettings, requestConnections, globalModel)
-  val summaryScheduler = SummaryScheduler(
+  private val summaryState = SummaryRunState(SummaryWarnings(library.database, summaryLibrarySettings, log))
+  val summaryProgress = SummaryRunProgress(summaryState, snippets)
+  private val summaryRuns = ChatSummaryRuns(
     DueSummaries(library.repository, snippets, summarySettings, windowTokens),
     SummaryJobRunner(
       chats = library.repository,
@@ -215,12 +221,12 @@ internal class ReplyHarness(
         problems = log,
       ),
     ),
-    summarySetups,
-    snippets,
-    SummaryWarnings(library.database, summaryLibrarySettings, log),
+    summaryState,
+    ChatStepQueue(summaryState),
     tasks,
     log,
   )
+  val summaryScheduler = SummaryScheduler(summaryRuns, summarySetups, snippets, log)
   val regexSetRepository = RegexSetRepository(
     library.database,
     library.database.regexSetDao(),

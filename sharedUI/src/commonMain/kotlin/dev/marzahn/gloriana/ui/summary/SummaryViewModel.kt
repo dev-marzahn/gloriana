@@ -199,7 +199,7 @@ private fun toUiState(load: SummaryLoad, ui: LocalUi): SummaryUiState = when (lo
   is SummaryLoad.Ready -> SummaryUiState.Shown(buildPage(load.chatId, load.stored, load.live, ui))
 }
 
-private fun buildPage(chatId: Uuid, data: ChatAndStored, runtime: SchedulerSnapshot, ui: LocalUi): SummaryPage {
+private fun buildPage(chatId: Uuid, data: ChatAndStored, runtime: SummaryRunSnapshot, ui: LocalUi): SummaryPage {
   val layers = buildSummaryLayers(data.snippets, data.messages)
   val allIds = data.snippets.mapTo(mutableSetOf()) { it.id }
   val activeEdit = ui.edit?.takeUnless { data.readOnly }?.let { open ->

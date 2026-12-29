@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.ui.chats.ChatScreen
 import dev.marzahn.gloriana.ui.chats.ChatSender
 import dev.marzahn.gloriana.ui.chats.ChatSettingsWork
 import dev.marzahn.gloriana.ui.chats.ChatSpeakers
+import dev.marzahn.gloriana.ui.chats.ChatSummaryActions
 import dev.marzahn.gloriana.ui.chats.ChatSummaryStatus
 import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
@@ -172,6 +173,7 @@ val uiModule = module {
   single<ChatSpeakers>()
   single<ShownMessagesSource>()
   single<ChatSummaryStatus>()
+  single<ChatSummaryActions>()
   single<JavaScriptPolicySource>()
   single<ChatDisplaySource>()
   single<ChatPageSource>()

@@ -21,7 +21,7 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
-import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummaryRunProgress
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
@@ -215,8 +215,8 @@ class SummaryViewModelTest {
         vm.shownWhen { it.edit?.typed == "Work in progress edit" }
 
         sendTurns(library, chatId, count = 2)
-        val scheduler = library.koin.get<SummaryScheduler>()
-        withTimeout(HANG_LIMIT) { scheduler.observeRunning(chatId).first { !it } }
+        val runs = library.koin.get<SummaryRunProgress>()
+        withTimeout(HANG_LIMIT) { runs.observeRunning(chatId).first { !it } }
         val afterCut = vm.shownWhen { it.layers.sumOf { l -> l.snippets.size } >= 2 }
 
         assertEquals(snippetId, afterCut.edit?.snippetId)
@@ -371,10 +371,10 @@ class SummaryViewModelTest {
     )
     val (charId, chatId) = seedChat(library, connectionId = conn.id)
     sendTurns(library, chatId, count = 2)
-    val scheduler = library.koin.get<SummaryScheduler>()
+    val runs = library.koin.get<SummaryRunProgress>()
     val snippets = library.koin.get<SnippetRepository>()
     withTimeout(HANG_LIMIT) { snippets.observeSnippets(chatId).first { it.isNotEmpty() } }
-    withTimeout(HANG_LIMIT) { scheduler.observeRunning(chatId).first { !it } }
+    withTimeout(HANG_LIMIT) { runs.observeRunning(chatId).first { !it } }
     return charId to chatId
   }
 
@@ -396,10 +396,10 @@ class SummaryViewModelTest {
     )
     val (charId, chatId) = seedChat(library, connectionId = conn.id)
     sendTurns(library, chatId, count = 3)
-    val scheduler = library.koin.get<SummaryScheduler>()
+    val runs = library.koin.get<SummaryRunProgress>()
     val snippets = library.koin.get<SnippetRepository>()
     withTimeout(HANG_LIMIT) { snippets.observeSnippets(chatId).first { list -> list.any { it.layer == 1 } } }
-    withTimeout(HANG_LIMIT) { scheduler.observeRunning(chatId).first { !it } }
+    withTimeout(HANG_LIMIT) { runs.observeRunning(chatId).first { !it } }
     return charId to chatId
   }
 

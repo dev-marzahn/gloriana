@@ -153,7 +153,7 @@ class SummaryEngineTest {
       harness.scheduler.onMessageSaved(chat.id)
       harness.awaitIdle(chat.id)
 
-      val failure = harness.scheduler.observeFailure(chat.id).first()
+      val failure = harness.progress.observeFailure(chat.id).first()
       assertIs<ReplyFailure.Host>(assertIs<SummaryFailure.RequestFailed>(failure).why)
       assertTrue(harness.snippets.layers(chat.id).isEmpty())
       assertEquals(8, harness.snippets.observeVerbatimWindow(chat.id).first().countedSize)
@@ -172,7 +172,7 @@ class SummaryEngineTest {
       harness.scheduler.onMessageSaved(chat.id)
       harness.awaitIdle(chat.id)
 
-      assertNull(harness.scheduler.observeFailure(chat.id).first())
+      assertNull(harness.progress.observeFailure(chat.id).first())
       assertEquals(1, harness.snippets.summary(chat.id).size)
       assertEquals(7, harness.snippets.observeVerbatimWindow(chat.id).first().countedSize)
     }
@@ -221,7 +221,7 @@ class SummaryEngineTest {
     SummaryHarness(directory).use { reopened ->
       assertTrue(reopened.snippets.layers(chatId).isEmpty())
       assertEquals(8, reopened.snippets.observeVerbatimWindow(chatId).first().countedSize)
-      assertEquals(SummaryFailure.Interrupted, reopened.scheduler.observeFailure(chatId).first())
+      assertEquals(SummaryFailure.Interrupted, reopened.progress.observeFailure(chatId).first())
     }
   }
 
@@ -242,7 +242,7 @@ class SummaryEngineTest {
       }
       harness.scheduler.onMessageSaved(noConnChat.id)
       harness.awaitIdle(noConnChat.id)
-      assertEquals(SummaryFailure.NoConnection, harness.scheduler.observeFailure(noConnChat.id).first())
+      assertEquals(SummaryFailure.NoConnection, harness.progress.observeFailure(noConnChat.id).first())
       assertTrue(harness.snippets.layers(noConnChat.id).isEmpty())
 
       val withConnChat = harness.library.started(
@@ -253,7 +253,7 @@ class SummaryEngineTest {
       }
       harness.scheduler.onMessageSaved(withConnChat.id)
       harness.awaitIdle(withConnChat.id)
-      assertNull(harness.scheduler.observeFailure(withConnChat.id).first())
+      assertNull(harness.progress.observeFailure(withConnChat.id).first())
       assertEquals(1, harness.snippets.summary(withConnChat.id).size)
       assertTrue("/normal/v1/chat/completions" in harness.stub.host.recorded())
     }
@@ -397,13 +397,13 @@ class SummaryEngineTest {
       gateRegen = true
       harness.scheduler.regenerate(snippet.id)
       withTimeout(TEST_TIMEOUT) { entered.await() }
-      assertEquals(snippet.id, harness.scheduler.observeRegeneratingSnippet(chat.id).first())
+      assertEquals(snippet.id, harness.progress.observeRegeneratingSnippet(chat.id).first())
       proceed.complete(Unit)
       harness.awaitIdle(chat.id)
 
-      assertNull(harness.scheduler.observeRegeneratingSnippet(chat.id).first())
-      assertNull(harness.scheduler.observeFailure(chat.id).first())
-      val regenFailures = harness.scheduler.observeRegenerationFailures(chat.id).first()
+      assertNull(harness.progress.observeRegeneratingSnippet(chat.id).first())
+      assertNull(harness.progress.observeFailure(chat.id).first())
+      val regenFailures = harness.progress.observeRegenerationFailures(chat.id).first()
       assertIs<ReplyFailure.Host>(assertIs<SummaryFailure.RequestFailed>(regenFailures[snippet.id]).why)
 
       assertEquals(
@@ -413,7 +413,7 @@ class SummaryEngineTest {
       harness.scheduler.regenerate(snippet.id)
       harness.awaitIdle(chat.id)
 
-      assertTrue(harness.scheduler.observeRegenerationFailures(chat.id).first().isEmpty())
+      assertTrue(harness.progress.observeRegenerationFailures(chat.id).first().isEmpty())
     }
   }
 
@@ -443,10 +443,10 @@ class SummaryEngineTest {
       )
       harness.scheduler.regenerate(snippet.id)
       harness.awaitIdle(chat.id)
-      assertTrue(snippet.id in harness.scheduler.observeRegenerationFailures(chat.id).first())
+      assertTrue(snippet.id in harness.progress.observeRegenerationFailures(chat.id).first())
 
       harness.library.messageActions.recall(chat.id, firstMsgId)
-      assertTrue(harness.scheduler.observeRegenerationFailures(chat.id).first().isEmpty())
+      assertTrue(harness.progress.observeRegenerationFailures(chat.id).first().isEmpty())
     }
   }
 
@@ -491,10 +491,10 @@ class SummaryEngineTest {
       harness.keepAlive.losses?.backgroundTimeRanOut()
       harness.awaitIdle(chat.id)
 
-      assertNull(harness.scheduler.observeFailure(chat.id).first())
+      assertNull(harness.progress.observeFailure(chat.id).first())
       assertEquals(
         SummaryFailure.BackgroundTimeRanOut,
-        harness.scheduler.observeRegenerationFailures(chat.id).first()[snippet.id],
+        harness.progress.observeRegenerationFailures(chat.id).first()[snippet.id],
       )
     }
   }
@@ -554,8 +554,8 @@ class SummaryEngineTest {
       harness.keepAlive.losses?.backgroundTimeRanOut()
       harness.awaitIdle(chat.id)
 
-      assertTrue(harness.scheduler.observeRegenerationFailures(chat.id).first().isEmpty())
-      assertEquals(SummaryFailure.BackgroundTimeRanOut, harness.scheduler.observeFailure(chat.id).first())
+      assertTrue(harness.progress.observeRegenerationFailures(chat.id).first().isEmpty())
+      assertEquals(SummaryFailure.BackgroundTimeRanOut, harness.progress.observeFailure(chat.id).first())
     }
   }
 
@@ -608,8 +608,8 @@ class SummaryEngineTest {
 
       assertEquals(1, harness.snippets.summary(chatA.id).size)
       assertEquals(1, harness.snippets.summary(chatB.id).size)
-      assertNull(harness.scheduler.observeFailure(chatA.id).first())
-      assertNull(harness.scheduler.observeFailure(chatB.id).first())
+      assertNull(harness.progress.observeFailure(chatA.id).first())
+      assertNull(harness.progress.observeFailure(chatB.id).first())
       assertTrue(harness.problems.isEmpty())
     }
   }
@@ -807,7 +807,9 @@ private class SummaryHarness(
   val warnings = SummaryWarnings(library.database, librarySettings, log)
   private val setups =
     SummarySetups(library.repository, settings, requestConnections, GlobalModelSettings(connections.settings))
-  val scheduler = SummaryScheduler(
+  private val state = SummaryRunState(warnings)
+  val progress = SummaryRunProgress(state, snippets)
+  private val runs = ChatSummaryRuns(
     DueSummaries(library.repository, snippets, settings, windowTokens),
     SummaryJobRunner(
       chats = library.repository,
@@ -829,12 +831,12 @@ private class SummaryHarness(
         problems = log,
       ),
     ),
-    setups,
-    snippets,
-    warnings,
+    state,
+    ChatStepQueue(state),
     tasks,
     log,
   )
+  val scheduler = SummaryScheduler(runs, setups, snippets, log)
 
   suspend fun saveConnection(name: String, mode: String, timeoutSeconds: Int = 5): Uuid {
     val draft = ConnectionDraft(
@@ -861,7 +863,7 @@ private class SummaryHarness(
 
   suspend fun awaitIdle(chatId: Uuid) {
     withTimeout(TEST_TIMEOUT) {
-      scheduler.observeRunning(chatId).first { !it }
+      progress.observeRunning(chatId).first { !it }
     }
   }
 

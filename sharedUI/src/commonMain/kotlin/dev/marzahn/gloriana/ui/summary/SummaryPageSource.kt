@@ -29,7 +29,7 @@ internal sealed interface SummaryLoad {
 
   data object CouldNotLoad : SummaryLoad
 
-  class Ready(val chatId: Uuid, val stored: ChatAndStored, val live: SchedulerSnapshot) : SummaryLoad
+  class Ready(val chatId: Uuid, val stored: ChatAndStored, val live: SummaryRunSnapshot) : SummaryLoad
 }
 
 internal class ChatAndStored(

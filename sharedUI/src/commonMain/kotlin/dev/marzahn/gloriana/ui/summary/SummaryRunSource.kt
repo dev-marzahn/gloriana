@@ -6,13 +6,13 @@ import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
-import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummaryRunProgress
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
-internal class SchedulerSnapshot(
+internal class SummaryRunSnapshot(
   val running: Boolean,
   val regeneratingId: Uuid?,
   val chatFailure: SummaryFailure?,
@@ -30,25 +30,25 @@ private class FailureAndLogs(
 )
 
 class SummaryRunSource(
-  private val scheduler: SummaryScheduler,
+  private val runs: SummaryRunProgress,
   private val replies: ReplyWriter,
   private val contextLogs: ContextLogs,
 ) {
-  internal fun observe(chatId: Uuid): Flow<SchedulerSnapshot> {
+  internal fun observe(chatId: Uuid): Flow<SummaryRunSnapshot> {
     val runState = combine(
-      scheduler.observeRunning(chatId),
-      scheduler.observeRegeneratingSnippet(chatId),
-      scheduler.observeFailure(chatId),
+      runs.observeRunning(chatId),
+      runs.observeRegeneratingSnippet(chatId),
+      runs.observeFailure(chatId),
       ::RunState,
     )
     val failureAndLogs = combine(
-      scheduler.observeRegenerationFailures(chatId),
+      runs.observeRegenerationFailures(chatId),
       replies.summaryLeftOut.map { it[chatId] },
       keptLogsOf(chatId),
       ::FailureAndLogs,
     )
     return combine(runState, failureAndLogs) { r, f ->
-      SchedulerSnapshot(
+      SummaryRunSnapshot(
         r.running,
         r.regeneratingId,
         r.chatFailure,
