@@ -134,6 +134,15 @@ class WebViewHardeningAndPoolTest {
   }
 
   @Test
+  fun useRendererKeepsWhatWasDrawnWhenTheRendererCannotBeReset() = runTest {
+    val pool = BoundedWebRendererPool(capacity = 1) {
+      PooledTestRenderer(RecordingHardeningTarget(), failOnReset = true)
+    }
+
+    assertEquals("drawn", pool.useRenderer { "drawn" })
+  }
+
+  @Test
   fun releaseStillFreesPermitAndDestroysRendererWhenResetThrows() = runTest {
     var created = 0
     val pool = BoundedWebRendererPool(capacity = 1) {

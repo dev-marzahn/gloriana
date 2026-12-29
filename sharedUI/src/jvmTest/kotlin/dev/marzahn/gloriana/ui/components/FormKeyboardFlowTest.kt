@@ -21,10 +21,10 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -54,10 +54,16 @@ import dev.marzahn.gloriana.ui.connections.NewPassphraseActions
 import dev.marzahn.gloriana.ui.connections.NewPassphraseEntry
 import dev.marzahn.gloriana.ui.connections.NewPassphraseFields
 import dev.marzahn.gloriana.ui.connections.TEST_CUSTOM_BODY
+import dev.marzahn.gloriana.ui.connections.TEST_SEED
 import dev.marzahn.gloriana.ui.connections.testConnectionPage
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_description
+import dev.marzahn.gloriana.ui.resources.sampler_frequency_penalty
+import dev.marzahn.gloriana.ui.resources.sampler_presence_penalty
+import dev.marzahn.gloriana.ui.resources.sampler_temperature
+import dev.marzahn.gloriana.ui.resources.sampler_top_p
+import dev.marzahn.gloriana.ui.resources.show_key
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
 import dev.marzahn.gloriana.ui.testing.pronounField
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -95,13 +101,17 @@ class FormKeyboardFlowTest {
 
     val name = fieldByText("Work")
     val baseUrl = fieldByText("https://example.test/v1")
+    val apiKey = onNode(hasSetTextAction() and hasAnyDescendant(hasContentDescription(getString(Res.string.show_key))))
     val model = fieldByText("gpt-test")
+    val seed = fieldByText("$TEST_SEED")
     val timeout = fieldByText("60")
     val customBody = fieldByText(TEST_CUSTOM_BODY)
 
     assertEquals(ImeAction.Next, name.imeAction())
     assertEquals(ImeAction.Next, baseUrl.imeAction())
+    assertEquals(ImeAction.Next, apiKey.imeAction())
     assertEquals(ImeAction.Next, model.imeAction())
+    assertEquals(ImeAction.Next, seed.imeAction())
     assertEquals(ImeAction.Next, timeout.imeAction())
     assertEquals(ImeAction.Default, customBody.imeAction())
 
@@ -111,17 +121,27 @@ class FormKeyboardFlowTest {
     baseUrl.assertIsFocused()
 
     baseUrl.performImeAction()
-    val apiKey = onNode(isFocused())
-    assertEquals(ImeAction.Next, apiKey.imeAction())
+    apiKey.assertIsFocused()
 
     apiKey.performImeAction()
     model.assertIsFocused()
 
     model.performImeAction()
-    val maxTokens = onNode(isFocused())
-    assertEquals(ImeAction.Next, maxTokens.imeAction())
+    val sliderNames = listOf(
+      Res.string.sampler_temperature,
+      Res.string.sampler_top_p,
+      Res.string.sampler_frequency_penalty,
+      Res.string.sampler_presence_penalty,
+    )
+    for (sliderName in sliderNames) {
+      val amount = onNode(hasSetTextAction() and hasContentDescription(getString(sliderName)))
+      amount.assertIsFocused()
+      assertEquals(ImeAction.Next, amount.imeAction())
+      amount.performImeAction()
+    }
+    seed.assertIsFocused()
 
-    maxTokens.performImeAction()
+    seed.performImeAction()
     timeout.assertIsFocused()
 
     timeout.performImeAction()

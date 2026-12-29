@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -13,6 +15,17 @@ import kotlin.time.Duration
 internal interface WebViewLoadClient {
   val renderProcess: Job
   var onPageFinished: ((String?) -> Unit)?
+}
+
+internal suspend fun <T> Job.whileItRuns(onceEnded: T, work: suspend () -> T): T = coroutineScope {
+  val result = async { work() }
+  select {
+    onJoin {
+      result.cancel()
+      onceEnded
+    }
+    result.onAwait { it }
+  }
 }
 
 internal class WebViewLoadController(
@@ -49,9 +62,9 @@ internal class WebViewLoadController(
       try {
         applyLoad(page, allowJs, onLinkTap)
         withTimeoutOrNull(timeout) {
-          select {
-            client.renderProcess.onJoin { false }
-            finished.onAwait { true }
+          client.renderProcess.whileItRuns(onceEnded = false) {
+            finished.await()
+            true
           }
         } == true
       } finally {

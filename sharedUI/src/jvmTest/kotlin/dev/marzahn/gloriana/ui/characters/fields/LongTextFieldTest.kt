@@ -49,11 +49,11 @@ import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
-import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.BarLine
 import dev.marzahn.gloriana.ui.components.CaretClearance
 import dev.marzahn.gloriana.ui.components.DetailPage
+import dev.marzahn.gloriana.ui.components.FieldMetrics
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.WindowFocusHost
@@ -139,7 +139,9 @@ class LongTextFieldTest {
     val node = onNode(FocusedField).fetchSemanticsNode()
     val caret = node.config[SemanticsProperties.TextSelectionRange].end
     val layout = node.textLayout()
-    val textTop = node.size.height - px(ElizabethTokens.space8) - layout.size.height
+    val fieldPadding = FieldMetrics.of(WidthClass.Compact, labelled = true)
+      .padding(singleLine = false, endsInButton = false)
+    val textTop = node.size.height - px(fieldPadding.calculateBottomPadding()) - layout.size.height
     return node.positionInRoot.y + textTop + layout.getCursorRect(caret).bottom
   }
 

@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.live.PageExtent
 import dev.marzahn.gloriana.ui.rendering.web.useRenderer
+import dev.marzahn.gloriana.ui.rendering.web.whileItRuns
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -25,11 +26,7 @@ import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-internal sealed interface PageRead {
-  data class Value(val text: String?) : PageRead
-
-  data object TimedOut : PageRead
-}
+private val LIVE_READ_TIMEOUT: Duration = 2.seconds
 
 internal class PageReader(private val view: WebView) {
   private val enabled = view.settings.javaScriptEnabled
@@ -37,14 +34,14 @@ internal class PageReader(private val view: WebView) {
 
   suspend fun read(
     script: String,
-    timeout: Duration = VISUAL_STATE_TIMEOUT,
+    timeout: Duration = LIVE_READ_TIMEOUT,
   ): String? = when (val result = readResult(script, timeout)) {
     is PageRead.Value -> result.text
     PageRead.TimedOut -> null
   }
 
   @SuppressLint("SetJavaScriptEnabled")
-  suspend fun readResult(script: String, timeout: Duration = VISUAL_STATE_TIMEOUT): PageRead {
+  suspend fun readResult(script: String, timeout: Duration = LIVE_READ_TIMEOUT): PageRead {
     if (!enabled && pending == 0) view.settings.javaScriptEnabled = true
     pending++
     return try {
@@ -73,12 +70,11 @@ internal class PageReader(private val view: WebView) {
 }
 
 private const val INITIAL_LAYOUT_HEIGHT_PX = 1
-private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 
 class AndroidSnapshotRenderer internal constructor(
   private val pool: WebRendererPool<AndroidWebRenderer>,
   private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-  private val linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+  private val linkEvalTimeout: Duration = SNAPSHOT_STEP_TIMEOUT,
   private val requestVisualStateOf: (WebView, onReached: () -> Unit) -> Unit,
 ) : SnapshotRenderer {
   constructor(
@@ -89,7 +85,9 @@ class AndroidSnapshotRenderer internal constructor(
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
     pool.useRenderer(dark = request.environment.theme.dark) { renderer ->
-      renderOnRenderer(renderer, request)
+      renderer.renderProcess.whileItRuns(onceEnded = SnapshotResult.Failed("WebView render process exited")) {
+        renderOnRenderer(renderer, request)
+      }
     }
   } catch (cancelled: CancellationException) {
     throw cancelled
@@ -108,7 +106,7 @@ class AndroidSnapshotRenderer internal constructor(
     val loaded = renderer.loadAndAwaitFinished(
       page = request.page,
       javaScriptRequested = request.javaScriptRequested,
-      timeout = SNAPSHOT_LOAD_TIMEOUT,
+      timeout = SNAPSHOT_STEP_TIMEOUT,
     )
     if (!loaded) return@withContext SnapshotResult.Failed("Timed out waiting for document load")
 
@@ -120,10 +118,7 @@ class AndroidSnapshotRenderer internal constructor(
 
     override fun requestVisualState(onReached: () -> Unit) = requestVisualStateOf(webView, onReached)
 
-    override suspend fun readExtentPx(): Int? =
-      PageExtent.devicePx(reader.read(PageExtent.READ), environment.density)
-
-    override fun contentHeightCss(): Int = webView.contentHeight
+    override suspend fun readExtent(): PageRead = reader.readResult(PageExtent.READ, SNAPSHOT_STEP_TIMEOUT)
 
     override fun layOut(heightPx: Int) = layoutWebView(webView, environment.widthPx, heightPx)
 

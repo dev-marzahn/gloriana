@@ -5,12 +5,12 @@ import androidx.compose.ui.graphics.toArgb
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.drawn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertIs
@@ -34,6 +34,4 @@ internal class DrawnSnapshots(private val delegate: SnapshotRenderer) : Snapshot
     val request = SnapshotRequest(WebDocument.build(rendered.tree, headStyle), environment)
     delegate.render(request).drawn().content.px
   }
-
-  private fun SnapshotResult.drawn(): SnapshotBitmap = assertIs<SnapshotResult.Ready>(this).bitmap
 }

@@ -1,12 +1,14 @@
 package dev.marzahn.gloriana.ui.connections
 
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
+import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 
 internal const val TEST_CUSTOM_BODY = """{"k":1}"""
+internal const val TEST_SEED = 4711L
 
 internal fun testConnectionPage(activity: PageActivity = PageActivity.Idle): ConnectionPageState.Shown {
   val form = ConnectionForm.of(ConnectionTemplate.OpenRouter).copy(
@@ -14,6 +16,7 @@ internal fun testConnectionPage(activity: PageActivity = PageActivity.Idle): Con
     baseUrl = "https://example.test/v1",
     key = KeyEdit.Entering,
     model = "gpt-test",
+    samplers = SamplerTexts(mapOf(Sampler.Seed to TypedAmount("$TEST_SEED", lastValid = TEST_SEED))),
     timeout = "60",
     customBody = TEST_CUSTOM_BODY,
   )

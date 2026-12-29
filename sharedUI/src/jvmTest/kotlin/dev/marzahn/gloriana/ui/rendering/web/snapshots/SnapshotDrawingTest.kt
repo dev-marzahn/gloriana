@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -22,23 +24,71 @@ private const val LATER_PART_OFFSET_PX = 10
 @OptIn(ExperimentalCoroutinesApi::class)
 class SnapshotDrawingTest {
   @Test
-  fun `a loaded page that never answers fails the picture after 2 seconds`() = runTest {
+  fun `a loaded page that never answers fails the picture at the limit`() = runTest {
     assertFailsAtTheLimit(unansweredAfter = PageStep.Loaded, wait = "initial")
   }
 
   @Test
-  fun `a later part that never answers once laid out fails the picture after 2 seconds`() = runTest {
+  fun `a later part that never answers once laid out fails the picture at the limit`() = runTest {
     assertFailsAtTheLimit(unansweredAfter = PageStep.LaidOut, wait = "offset")
   }
 
   @Test
-  fun `a scrolled page that never answers fails the picture after 2 seconds`() = runTest {
+  fun `a scrolled page that never answers fails the picture at the limit`() = runTest {
     assertFailsAtTheLimit(unansweredAfter = PageStep.Scrolled, wait = "scrolled")
   }
 
   @Test
-  fun `a drawn page that never answers fails the picture after 2 seconds`() = runTest {
+  fun `a drawn page that never answers fails the picture at the limit`() = runTest {
     assertFailsAtTheLimit(unansweredAfter = PageStep.Drawn, wait = "drawn")
+  }
+
+  @Test
+  fun `a later part of a page that paints slowly is drawn`() = runTest {
+    val page = object : FakePage() {
+      override fun requestVisualState(onReached: () -> Unit) {
+        launch {
+          delay(5.seconds)
+          onReached()
+        }
+      }
+    }
+
+    val result = SnapshotDrawing(page, requestAt(LATER_PART_OFFSET_PX)).draw()
+
+    assertEquals(CONTENT_HEIGHT_PX - LATER_PART_OFFSET_PX, assertIs<SnapshotResult.Ready>(result).bitmap.heightPx)
+  }
+
+  @Test
+  fun `a page whose height isn't read in time fails the picture`() = runTest {
+    val page = FakePage(extent = PageRead.TimedOut)
+
+    val result = SnapshotDrawing(page, requestAt(offsetYPx = 0)).draw()
+
+    assertEquals(SnapshotResult.Failed("Timed out reading the page's height"), result)
+  }
+
+  @Test
+  fun `a page that answers without a height and stops painting fails the picture at once`() = runTest {
+    var paints = 0
+    val page = object : FakePage(extent = PageRead.Value(null)) {
+      override fun requestVisualState(onReached: () -> Unit) {
+        if (paints++ == 0) onReached()
+      }
+    }
+    val drawing = backgroundScope.async { SnapshotDrawing(page, requestAt(offsetYPx = 0)).draw() }
+
+    runCurrent()
+
+    assertTrue(drawing.isCompleted, "The drawing kept waiting for a height")
+    assertEquals(SnapshotResult.Failed("The page answered without a height"), drawing.getCompleted())
+  }
+
+  @Test
+  fun `an empty page is a measured picture`() = runTest {
+    val result = SnapshotDrawing(FakePage(extent = PageRead.Value("0")), requestAt(offsetYPx = 0)).draw()
+
+    assertTrue(assertIs<SnapshotResult.Ready>(result).bitmap.content.measured)
   }
 
   @Test
@@ -55,7 +105,7 @@ class SnapshotDrawingTest {
       SnapshotDrawing(FakePage(unansweredAfter), requestAt(LATER_PART_OFFSET_PX)).draw()
     }
 
-    advanceTimeBy(2.seconds)
+    advanceTimeBy(SNAPSHOT_STEP_TIMEOUT)
     assertFalse(drawing.isCompleted, "The $wait wait ended before its limit")
     runCurrent()
 
@@ -78,16 +128,17 @@ class SnapshotDrawingTest {
 
 private enum class PageStep { Loaded, LaidOut, Scrolled, Drawn }
 
-private class FakePage(private val unansweredAfter: PageStep) : DrawablePage {
+private open class FakePage(
+  private val unansweredAfter: PageStep? = null,
+  private val extent: PageRead = PageRead.Value("$CONTENT_HEIGHT_PX"),
+) : DrawablePage {
   private var step = PageStep.Loaded
 
   override fun requestVisualState(onReached: () -> Unit) {
     if (step != unansweredAfter) onReached()
   }
 
-  override suspend fun readExtentPx(): Int = CONTENT_HEIGHT_PX
-
-  override fun contentHeightCss(): Int = CONTENT_HEIGHT_PX
+  override suspend fun readExtent(): PageRead = extent
 
   override fun layOut(heightPx: Int) {
     step = PageStep.LaidOut

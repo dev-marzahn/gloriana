@@ -19,7 +19,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -82,15 +81,13 @@ class AndroidScriptSnapshotDeviceTest {
         }
       }
 
-      val afterLive = assertIs<SnapshotResult.Ready>(
-        snapshotRenderer.render(
-          SnapshotRequest(
-            page = jsPage,
-            environment = environment,
-            javaScriptRequested = true,
-          ),
+      val afterLive = snapshotRenderer.render(
+        SnapshotRequest(
+          page = jsPage,
+          environment = environment,
+          javaScriptRequested = true,
         ),
-      ).bitmap
+      ).drawn()
 
       assertCenterPixelIsIndigo(afterLive.image.asAndroidBitmap())
     }

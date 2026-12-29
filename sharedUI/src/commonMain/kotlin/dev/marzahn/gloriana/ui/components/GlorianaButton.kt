@@ -46,6 +46,7 @@ private fun Modifier.pulledInBy(start: Dp, edge: LabelEdge): Modifier = when (ed
 }
 
 @Composable
+@ReadOnlyComposable
 private fun buttonLook(kind: ButtonKind, opaqueSurface: Boolean): ControlLook {
   val colors = GlorianaTheme.colors
   return when (kind) {
@@ -121,7 +122,7 @@ fun GlorianaButton(
         BusyContent(
           running,
           scale.insets.iconGap,
-          trailing = { ButtonIcon(icon, if (chipped) chipModifier(scale.insets.chip, enabled) else Modifier) },
+          trailing = { ButtonIcon(icon, if (chipped) Modifier.chip(scale.insets.chip, enabled) else Modifier) },
           content = shownLabel,
         )
       }
@@ -134,9 +135,9 @@ private fun Modifier.speaking(label: String?): Modifier =
 
 @Composable
 @ReadOnlyComposable
-private fun chipModifier(size: Dp, enabled: Boolean): Modifier {
+private fun Modifier.chip(size: Dp, enabled: Boolean): Modifier {
   val color = if (enabled) GlorianaTheme.colors.accentChip else Color.Transparent
-  return Modifier.size(size).background(color, GlorianaTheme.shapes.pill)
+  return size(size).background(color, GlorianaTheme.shapes.pill)
 }
 
 @Composable

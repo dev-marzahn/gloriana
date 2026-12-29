@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -176,7 +178,9 @@ class ListRowLayoutTest {
   private fun assertLetterCentred(what: String, picture: @Composable (Modifier) -> Unit) = runComposeUiTest {
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(PIXELS_PER_DP)) {
-        GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) { picture(Modifier.testTag(what)) }
+        GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
+          picture(Modifier.testTag(what).background(Color.Black))
+        }
       }
     }
     val pixels = onNodeWithTag(what).captureToImage().toPixelMap()
