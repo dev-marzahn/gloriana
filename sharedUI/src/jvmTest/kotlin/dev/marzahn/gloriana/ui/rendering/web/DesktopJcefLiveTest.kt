@@ -6,13 +6,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
@@ -32,6 +33,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
@@ -75,12 +77,12 @@ import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -89,6 +91,7 @@ private const val REMOTE_FONT_AND_SCRIPT_FIXTURE = "remote-font-and-script"
 private const val UNSUPPORTED_CSS_FIXTURE = "unsupported-css"
 private const val RUNTIME_FAKE_ASSET_IMAGE = "${WebDocument.ASSET_ORIGIN}/remote-images/99"
 private val LOAD_TIMEOUT = 15.seconds
+private val SNAPSHOT_REPORTS_FAILURE_WITHIN = 30.seconds
 private const val COLOR_PROBE_ARGB = (0xFF shl 24) or (18 shl 16) or (52 shl 8) or 86
 private const val REMOTE_IMAGE_SIDE_PX = 64
 private const val REMOTE_IMAGE_RED = 18
@@ -332,20 +335,17 @@ class DesktopJcefLiveTest {
         ),
       ),
     )
-    val colorReady = assertIs<SnapshotResult.Ready>(colorResult, "Expected color probe snapshot to succeed")
-    assertEquals(200, colorReady.bitmap.widthPx, "Unexpected color probe width")
-    assertTrue(
-      colorReady.bitmap.heightPx >= 100,
-      "Expected color probe height >= 100, got ${colorReady.bitmap.heightPx}",
-    )
-    val pixels = IntArray(colorReady.bitmap.widthPx * colorReady.bitmap.heightPx)
-    colorReady.bitmap.image.readPixels(pixels)
-    val centerRow = (colorReady.bitmap.heightPx / 2) * colorReady.bitmap.widthPx
-    val centerPixel = pixels[centerRow + (colorReady.bitmap.widthPx / 2)]
+    val colorProbe = colorResult.drawn()
+    assertEquals(200, colorProbe.widthPx, "Unexpected color probe width")
+    assertTrue(colorProbe.heightPx >= 100, "Expected color probe height >= 100, got ${colorProbe.heightPx}")
+    val pixels = IntArray(colorProbe.widthPx * colorProbe.heightPx)
+    colorProbe.image.readPixels(pixels)
+    val centerRow = (colorProbe.heightPx / 2) * colorProbe.widthPx
+    val centerPixel = pixels[centerRow + (colorProbe.widthPx / 2)]
     assertEquals(
       COLOR_PROBE_ARGB,
       centerPixel,
-      "Frame ${colorReady.bitmap.widthPx}x${colorReady.bitmap.heightPx} center pixel " +
+      "Frame ${colorProbe.widthPx}x${colorProbe.heightPx} center pixel " +
         "expected=0x${COLOR_PROBE_ARGB.toUInt().toString(16)} " +
         "actual=0x${centerPixel.toUInt().toString(16)}",
     )
@@ -363,9 +363,9 @@ class DesktopJcefLiveTest {
         ),
       ),
     )
-    val cardReady = assertIs<SnapshotResult.Ready>(cardResult)
-    assertEquals(360, cardReady.bitmap.widthPx)
-    assertTrue(cardReady.bitmap.heightPx > 20)
+    val card = cardResult.drawn()
+    assertEquals(360, card.widthPx)
+    assertTrue(card.heightPx > 20)
   }
 
   @Test
@@ -383,13 +383,13 @@ class DesktopJcefLiveTest {
         ),
       ),
     )
-    val ready = assertIs<SnapshotResult.Ready>(result, "Expected sub-1x density snapshot to succeed")
-    assertEquals(320, ready.bitmap.widthPx, "Unexpected sub-1x snapshot width")
-    assertTrue(ready.bitmap.heightPx >= 100, "Expected sub-1x snapshot height >= 100, got ${ready.bitmap.heightPx}")
-    val pixels = IntArray(ready.bitmap.widthPx * ready.bitmap.heightPx)
-    ready.bitmap.image.readPixels(pixels)
-    val centerRow = (ready.bitmap.heightPx / 2) * ready.bitmap.widthPx
-    val centerPixel = pixels[centerRow + (ready.bitmap.widthPx / 2)]
+    val drawn = result.drawn()
+    assertEquals(320, drawn.widthPx, "Unexpected sub-1x snapshot width")
+    assertTrue(drawn.heightPx >= 100, "Expected sub-1x snapshot height >= 100, got ${drawn.heightPx}")
+    val pixels = IntArray(drawn.widthPx * drawn.heightPx)
+    drawn.image.readPixels(pixels)
+    val centerRow = (drawn.heightPx / 2) * drawn.widthPx
+    val centerPixel = pixels[centerRow + (drawn.widthPx / 2)]
     assertEquals(COLOR_PROBE_ARGB, centerPixel)
   }
 
@@ -431,7 +431,7 @@ class DesktopJcefLiveTest {
             ),
           ),
         )
-        assertIs<SnapshotResult.Ready>(snapshotResult)
+        val _ = snapshotResult.drawn()
       } finally {
         releaseSlowFetch.complete(Unit)
         slowJob.await()
@@ -458,14 +458,7 @@ class DesktopJcefLiveTest {
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
 
     listOf(false to "desktop-tier2-light", true to "desktop-tier2-dark").forEach { (dark, fileName) ->
-      val ready = AtomicBoolean(false)
-      val trackingRenderer = object : SnapshotRenderer {
-        override suspend fun render(request: SnapshotRequest): SnapshotResult {
-          val result = baseRenderer.render(request)
-          if (result is SnapshotResult.Ready) ready.set(true)
-          return result
-        }
-      }
+      val snapshots = RecordedSnapshots(baseRenderer)
       runComposeUiTest {
         setContent {
           GlorianaTheme(dark = dark, widthClass = WidthClass.Expanded) {
@@ -479,7 +472,7 @@ class DesktopJcefLiveTest {
                 rendered = rendered,
                 style = GlorianaTheme.type.material.bodyLarge,
                 color = GlorianaTheme.colors.text,
-                renderer = trackingRenderer,
+                renderer = snapshots,
                 cache = cache,
                 liveCoordinator = LiveWebCoordinator(),
                 liveHost = UnsupportedLiveWebViewHost,
@@ -487,7 +480,7 @@ class DesktopJcefLiveTest {
             }
           }
         }
-        waitUntil(timeoutMillis = 15_000L) { ready.get() }
+        val _ = awaitDrawn(snapshots, count = 1)
         waitForIdle()
         val captured = onRoot().captureToImage()
         assertTrue(captured.width > 0 && captured.height > 0)
@@ -521,8 +514,8 @@ class DesktopJcefLiveTest {
         },
         gate = DesktopJavaScriptGate(),
       )
-      val snapshots = CopyOnWriteArrayList<ImageBitmap>()
-      library.snapshotRenderer = recordingSnapshotRenderer(DesktopSnapshotRenderer(imagePool), snapshots)
+      val snapshots = RecordedSnapshots(DesktopSnapshotRenderer(imagePool))
+      library.snapshotRenderer = snapshots
       val rendered = remoteImageRenderedMessage()
 
       try {
@@ -541,16 +534,13 @@ class DesktopJcefLiveTest {
             }
           }
 
-          waitUntil(timeoutMillis = 15_000L) { snapshots.size == 1 }
-          assertFalse(snapshots[0].showsRemoteImage())
+          assertFalse(awaitDrawn(snapshots, count = 1).showsRemoteImage())
 
           runBlocking { imageLoading.allow(true) }
-          waitUntil(timeoutMillis = 15_000L) { snapshots.size == 2 }
-          assertTrue(snapshots[1].showsRemoteImage())
+          assertTrue(awaitDrawn(snapshots, count = 2).showsRemoteImage())
 
           runBlocking { imageLoading.allow(false) }
-          waitUntil(timeoutMillis = 15_000L) { snapshots.size == 3 }
-          assertFalse(snapshots[2].showsRemoteImage())
+          assertFalse(awaitDrawn(snapshots, count = 3).showsRemoteImage())
         }
       } finally {
         runBlocking { imagePool.close() }
@@ -558,15 +548,17 @@ class DesktopJcefLiveTest {
     }
   }
 
-  private fun recordingSnapshotRenderer(
-    delegate: SnapshotRenderer,
-    snapshots: CopyOnWriteArrayList<ImageBitmap>,
-  ): SnapshotRenderer = object : SnapshotRenderer {
-    override suspend fun render(request: SnapshotRequest): SnapshotResult {
-      val result = delegate.render(request)
-      if (result is SnapshotResult.Ready) snapshots += result.bitmap.image
-      return result
-    }
+  private class RecordedSnapshots(private val renderer: SnapshotRenderer) : SnapshotRenderer {
+    val results = CopyOnWriteArrayList<SnapshotResult>()
+
+    override suspend fun render(request: SnapshotRequest): SnapshotResult =
+      renderer.render(request).also { results += it }
+  }
+
+  @OptIn(ExperimentalTestApi::class)
+  private fun ComposeUiTest.awaitDrawn(snapshots: RecordedSnapshots, count: Int): SnapshotBitmap {
+    waitUntil(timeoutMillis = SNAPSHOT_REPORTS_FAILURE_WITHIN.inWholeMilliseconds) { snapshots.results.size >= count }
+    return snapshots.results[count - 1].drawn()
   }
 
   private fun remoteImageRenderedMessage(): RenderedMessage.Rendered {
@@ -582,20 +574,22 @@ class DesktopJcefLiveTest {
     )
   }
 
-  private fun ImageBitmap.showsRemoteImage(): Boolean {
-    val pixels = toPixelMap()
+  private fun SnapshotBitmap.showsRemoteImage(): Boolean {
+    val pixels = image.toPixelMap()
     val imageColor = Color(REMOTE_IMAGE_ARGB)
-    return (0 until width).any { x -> (0 until height).any { y -> pixels[x, y].nearWithAlpha(imageColor) } }
+    return (0 until widthPx).any { x -> (0 until heightPx).any { y -> pixels[x, y].nearWithAlpha(imageColor) } }
   }
 
   @Test
   fun clickingLinkInDesktopWebViewInvokesLinkTapWithoutNavigating() = runBlocking {
     val targetUrl = "https://tickets.harbour-ferries.example/night/crossing"
     val page = buildWebPageFromMarkdown(
-      """<a href="$targetUrl" style="display:block;width:320px;height:120px;">Buy ticket</a>""",
+      """<a href="$targetUrl" style="display:block;width:320px;height:120px;background:#0f0;">Buy ticket</a>""",
     )
     val tapped = CompletableDeferred<String>()
-    val viewport = DesktopViewport(logicalWidth = 400, logicalHeight = 200, density = 1f)
+    val size = IntSize(400, 200)
+    val viewport = DesktopViewport(size.width, size.height, density = 1f)
+    val onLink = IntOffset(200, 100)
     productionGatePool.useRenderer { renderer ->
       renderer.configureViewport(viewport)
       assertTrue(
@@ -607,16 +601,16 @@ class DesktopJcefLiveTest {
         ),
         "Expected link document to finish loading",
       )
-      assertTrue(
-        renderer.capturePaint(
-          viewport,
-          expectedPx = IntSize(400, 200),
-          timeout = LOAD_TIMEOUT,
-          allowTransparentFallback = false,
-        ) != null,
-        "Expected link document to paint an opaque frame before clicking",
+      assertNotNull(
+        withTimeoutOrNull(LOAD_TIMEOUT) {
+          do {
+            val frame = renderer.capturePaint(viewport, size, LOAD_TIMEOUT, allowTransparentFallback = false)
+            val pixel = frame?.bitmap?.toPixelMap()?.get(onLink.x, onLink.y)
+          } while (pixel?.nearWithAlpha(Color.Green) != true)
+        },
+        "Expected the link to be painted before clicking it",
       )
-      dispatchMouseClick(renderer, x = 40, y = 40)
+      dispatchMouseClick(renderer, onLink)
       val received = withTimeoutOrNull(LOAD_TIMEOUT) { tapped.await() }
       assertEquals(targetUrl, received)
       assertEquals(WebDocument.DOCUMENT_URL, renderer.browser.url)
@@ -638,33 +632,35 @@ class DesktopJcefLiveTest {
       loadImages = false,
     )
     val snapshotRenderer = DesktopSnapshotRenderer(productionGatePool)
-    val result = assertIs<SnapshotResult.Ready>(
-      snapshotRenderer.render(SnapshotRequest(page = page, environment = env, javaScriptRequested = false)),
-    )
-    val targets = result.bitmap.targets
+    val snapshot =
+      snapshotRenderer.render(SnapshotRequest(page = page, environment = env, javaScriptRequested = false)).drawn()
+    val targets = snapshot.targets
     val rect = targets.links.firstOrNull { it.url == targetUrl }
     assertTrue(rect != null, "Expected snapshot to capture link rect for $targetUrl")
     assertEquals(targetUrl, targets.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f))
-    assertEquals(null, targets.linkAt(350f, result.bitmap.heightPx - 5f))
+    assertEquals(null, targets.linkAt(350f, snapshot.heightPx - 5f))
   }
 
   private suspend fun DesktopPageLoader.loads(page: WebPage, javaScriptRequested: Boolean): Boolean =
     loadAndAwaitFinished(page, javaScriptRequested, timeout = LOAD_TIMEOUT, onLinkTap = null)
 
-  private suspend fun dispatchMouseClick(renderer: DesktopWebRenderer, x: Int, y: Int) =
+  private fun SnapshotResult.drawn(): SnapshotBitmap =
+    assertIs<SnapshotResult.Ready>(this, "Expected a snapshot, got $this").bitmap
+
+  private suspend fun dispatchMouseClick(renderer: DesktopWebRenderer, at: IntOffset) =
     onWorkerThread {
       val devTools = checkNotNull(renderer.browser.devToolsClient) { "Expected DevTools client on live browser" }
       val press = buildJsonObject {
         put("type", "mousePressed")
-        put("x", x)
-        put("y", y)
+        put("x", at.x)
+        put("y", at.y)
         put("button", "left")
         put("clickCount", 1)
       }.toString()
       val release = buildJsonObject {
         put("type", "mouseReleased")
-        put("x", x)
-        put("y", y)
+        put("x", at.x)
+        put("y", at.y)
         put("button", "left")
         put("clickCount", 1)
       }.toString()
@@ -692,7 +688,7 @@ private fun buildWebPageFromMarkdown(markdown: String): WebPage {
 private suspend fun awaitProbeJson(renderer: DesktopWebRenderer, elementId: String): Map<String, String> {
   val text = renderer.devTools.evaluateIdempotentString(
     expression = probeReadyExpression(elementId),
-    attemptTimeout = LOAD_TIMEOUT,
+    limit = LOAD_TIMEOUT,
     awaitPromise = true,
   )
   require(!text.isNullOrBlank()) { "Timed out waiting for probe results in #$elementId" }

@@ -375,7 +375,7 @@ class DesktopLiveSessionTest {
     val frames = Channel<ReceivedFrame>(Channel.CONFLATED)
     val repaintRequests = Channel<Unit>(Channel.CONFLATED)
     var showTapProbes = 0
-    val renderer = fakeDesktopWebRenderer(devToolsTimeout = 20.milliseconds) { method, params ->
+    val renderer = fakeDesktopWebRenderer(livePageAnswerLimit = 20.milliseconds) { method, params ->
       assertEquals("Runtime.evaluate", method)
       val script = Json.parseToJsonElement(requireNotNull(params)).jsonObject["expression"]?.jsonPrimitive?.content
       when (script) {

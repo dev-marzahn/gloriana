@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
-import dev.marzahn.gloriana.ui.rendering.web.DEFAULT_DEVTOOLS_TIMEOUT
+import dev.marzahn.gloriana.ui.rendering.web.LIVE_PAGE_ANSWER_LIMIT
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -14,7 +14,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 
-private val PAGE_ANSWER_LIMIT: Duration = LIVE_TOGGLE_PATIENCE + DEFAULT_DEVTOOLS_TIMEOUT
+private val PAGE_ANSWER_LIMIT: Duration = LIVE_TOGGLE_PATIENCE + LIVE_PAGE_ANSWER_LIMIT
 
 internal fun SectionMoving.onTap(
   scope: CoroutineScope,

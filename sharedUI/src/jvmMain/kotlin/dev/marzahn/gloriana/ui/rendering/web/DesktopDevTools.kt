@@ -16,10 +16,10 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
-internal val DEFAULT_DEVTOOLS_TIMEOUT: Duration = 5.seconds
-internal val DEFAULT_DEVTOOLS_ATTEMPT_TIMEOUT: Duration = 2.seconds
-private val LIVE_PAGE_ATTEMPT_TIMEOUT: Duration = 500.milliseconds
-internal const val MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS: Int = 3
+internal val LIVE_PAGE_ANSWER_LIMIT: Duration = 5.seconds
+private val DEFAULT_ANSWER_LIMIT: Duration = 15.seconds
+private val ASK_AGAIN_AFTER: Duration = 500.milliseconds
+internal val ASK_SLOW_WORK_AGAIN_AFTER: Duration = 2.seconds
 
 internal typealias IdempotentDevToolsDispatch = (IdempotentDevToolsCall) -> CompletableFuture<String>?
 
@@ -42,23 +42,25 @@ private sealed interface DevToolsAttempt {
 }
 
 internal class DesktopDevTools(
-  private val timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  private val livePageAnswerLimit: Duration = LIVE_PAGE_ANSWER_LIMIT,
   private val dispatch: IdempotentDevToolsDispatch,
 ) {
   suspend fun executeIdempotentCall(
     call: IdempotentDevToolsCall,
-    attemptTimeout: Duration = timeout,
-    maxAttempts: Int = MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS,
-  ): String = awaitIdempotentDevToolsResult(call, attemptTimeout, maxAttempts, dispatch)
+    limit: Duration = DEFAULT_ANSWER_LIMIT,
+    askAgainAfter: Duration = ASK_AGAIN_AFTER,
+  ): String = awaitIdempotentDevToolsResult(call, limit, askAgainAfter, dispatch)
 
   suspend fun evaluateIdempotentString(
     expression: String,
-    attemptTimeout: Duration = timeout,
+    limit: Duration = DEFAULT_ANSWER_LIMIT,
+    askAgainAfter: Duration = ASK_AGAIN_AFTER,
     awaitPromise: Boolean = false,
   ): String? = parseEvalStringValue(
     executeIdempotentCall(
       IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(expression, awaitPromise)),
-      attemptTimeout,
+      limit,
+      askAgainAfter,
     ),
   )
 
@@ -66,13 +68,7 @@ internal class DesktopDevTools(
     askLivePageOrNull("((window.glorianaAnswers ??= {})['${Uuid.random()}'] ??= [($script)])[0]")
 
   suspend fun askLivePageOrNull(script: String): String? = failingAs(null) {
-    val attemptTimeout = minOf(LIVE_PAGE_ATTEMPT_TIMEOUT, timeout)
-    val answer = executeIdempotentCall(
-      call = IdempotentDevToolsCall("Runtime.evaluate", runtimeEvaluateParams(script, awaitPromise = false)),
-      attemptTimeout = attemptTimeout,
-      maxAttempts = ceil(timeout / attemptTimeout).toInt(),
-    )
-    parseEvalStringValue(answer)
+    evaluateIdempotentString(script, limit = livePageAnswerLimit)
   }
 
   suspend fun contentHeightCss(): Int {
@@ -89,14 +85,15 @@ private fun runtimeEvaluateParams(expression: String, awaitPromise: Boolean): St
 
 internal suspend fun awaitIdempotentDevToolsResult(
   call: IdempotentDevToolsCall,
-  attemptTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
-  maxAttempts: Int = MAX_IDEMPOTENT_DEVTOOLS_ATTEMPTS,
+  limit: Duration,
+  askAgainAfter: Duration,
   dispatch: IdempotentDevToolsDispatch,
 ): String {
-  require(maxAttempts > 0) { "maxAttempts must be positive" }
-  require(attemptTimeout > Duration.ZERO) { "attemptTimeout must be positive" }
+  require(limit > Duration.ZERO) { "limit must be positive" }
+  require(askAgainAfter > Duration.ZERO) { "askAgainAfter must be positive" }
   val settled = CompletableDeferred<DevToolsAttempt>()
-  repeat(maxAttempts) {
+  val attempts = ceil(limit / askAgainAfter).toInt()
+  repeat(attempts) {
     val future = checkNotNull(dispatch(call)) { "DevTools client unavailable for ${call.method}" }
     future.whenComplete { value, error ->
       when {
@@ -107,13 +104,13 @@ internal suspend fun awaitIdempotentDevToolsResult(
         )
       }
     }
-    when (val attempt = withTimeoutOrNull(attemptTimeout) { settled.await() } ?: DevToolsAttempt.Lost) {
+    when (val attempt = withTimeoutOrNull(limit / attempts) { settled.await() } ?: DevToolsAttempt.Lost) {
       is DevToolsAttempt.Settled -> return attempt.value
       is DevToolsAttempt.Failed -> throw attempt.error
       DevToolsAttempt.Lost -> Unit
     }
   }
-  throw LostDevToolsResultException(call.method, maxAttempts)
+  throw LostDevToolsResultException(call.method, attempts)
 }
 
 private fun unwrapCompletionException(error: Throwable): Throwable =

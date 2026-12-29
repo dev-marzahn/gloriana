@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class DesktopWebRendererTest {
   @Test
@@ -42,7 +43,7 @@ class DesktopWebRendererTest {
     acquired.captureSnapshot(
       DesktopViewport(logicalWidth = 100, logicalHeight = 100, density = 1f),
       SnapshotPart(offsetYPx = 0, heightPx = 100),
-      timeout = DEFAULT_DEVTOOLS_TIMEOUT,
+      timeout = 5.seconds,
     )
 
     val failure = assertFailsWith<IllegalStateException> {
@@ -70,7 +71,7 @@ class DesktopWebRendererTest {
       renderer.captureSnapshot(
         DesktopViewport(logicalWidth = 100, logicalHeight = 100, density = 1f),
         SnapshotPart(offsetYPx = 0, heightPx = 100),
-        timeout = DEFAULT_DEVTOOLS_TIMEOUT,
+        timeout = 5.seconds,
       )
       val failure = assertFailsWith<IllegalStateException> {
         renderer.reset()
@@ -114,7 +115,7 @@ internal fun fakeCefBrowser(onLoadUrl: (String) -> Unit = {}, onClose: () -> Uni
 
 internal fun fakeDesktopWebRenderer(
   loadSignals: DesktopLoadSignals = DesktopLoadSignals(),
-  devToolsTimeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  livePageAnswerLimit: Duration = LIVE_PAGE_ANSWER_LIMIT,
   browser: CefBrowser = fakeCefBrowser(),
   onDisposeClient: () -> Unit = {},
   executeDevToolsMethod: (String, String?) -> CompletableFuture<String>?,
@@ -126,7 +127,7 @@ internal fun fakeDesktopWebRenderer(
       JavaScriptGateDecision(JavaScriptGateStatus.Allowed)
     },
     renderHandler = DesktopOsrRenderHandler(),
-    devTools = DesktopDevTools(devToolsTimeout) { executeDevToolsMethod(it.method, it.params) },
-    resetTimeout = DEFAULT_DEVTOOLS_TIMEOUT,
+    devTools = DesktopDevTools(livePageAnswerLimit) { executeDevToolsMethod(it.method, it.params) },
+    blankPageLoadLimit = 5.seconds,
   )
 }
