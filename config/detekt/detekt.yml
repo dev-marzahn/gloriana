@@ -1,6 +1,4 @@
 complexity:
-  LongParameterList:
-    allowedConstructorParameters: 23
   TooManyFunctions:
     ignoreAnnotated: ['Dao', 'Database']
     excludes:
