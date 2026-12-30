@@ -1,6 +1,6 @@
 services:
   sillytavern:
-    image: ghcr.io/sillytavern/sillytavern@sha256:660d1a23c70517fa6d5b9b76f4456ee11f002cd911007d838569e4a771a096bc
+    image: ghcr.io/sillytavern/sillytavern@sha256:8fc9a039c77afeb9fa78beb0483428ba45ba7381f31561d17fcc2f80e77d18e7
     volumes:
       - ./config.yaml:/home/node/app/config/config.yaml:ro
     healthcheck:
