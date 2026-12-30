@@ -8,7 +8,7 @@ services:
       interval: 2s
       retries: 60
   capture:
-    image: mcr.microsoft.com/playwright@sha256:b27e719ecbfef153e13fd24e8341736733bf2658b229677eb21ff57ff5d7fb29
+    image: mcr.microsoft.com/playwright@sha256:02810c978d5396bf382ab6015c25ad6bed9e39f4a41c5b9c829e9fea439274e2
     working_dir: /opt/capture
     environment:
       ITEM: ${ITEM:?set ITEM to a folder name}
